@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -7,28 +7,51 @@ import {
   Clock,
   Download,
   Globe,
+  LayoutGrid,
+  List,
   ListTodo,
+  Mail,
   Receipt,
   RefreshCw,
   SlidersHorizontal,
-  X,
 } from 'lucide-react';
 import { JOINT_TASKS_DATA, type JointTaskItem } from '../data/jointTasks';
 import { MESHAWIR_MILESTONES, type ProjectTaskItem } from '../data/meshawirMasterData';
+import {
+  appendEmailDigestLog,
+  fetchEmailServiceStatus,
+  filterDigestItemsBySettings,
+  getCurrentHHMM,
+  getEmailDigestSettings,
+  getTodayIsoDate,
+  isValidEmailAddress,
+  saveEmailDigestSettings,
+  sendDailyEmailDigest,
+  syncEmailScheduleWithBackend,
+  type CriticalDigestItem,
+  type EmailDigestSettings,
+} from '../lib/emailDigest';
 import { listDueRows, listTableRows, loadMeshawirTasks, updateMeshawirTaskStatus } from '../lib/dataService';
 import {
-  DEFAULT_ALERT_LEAD_DAYS,
   daysLeft,
   exportRowsToCsv,
   formatMoney,
   getAlertLeadDays,
   getDueStatus,
-  saveAlertLeadDays,
 } from '../lib/supabase';
-import type { AnyRecord, AppRecord, DeliverableRecord, DueRow } from '../types/crm';
+import type { AnyRecord, AppRecord, DeliverableRecord, DueRow, ViewId } from '../types/crm';
+import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 
 interface ExecutiveDashboardProps {
+  sectionMode?: 'overview' | 'alerts' | 'charts';
   onSelectApp: (appId: string) => void;
+  canAccessView?: (view: ViewId) => boolean;
+  canViewAdminDetails?: boolean;
+  canViewCosts?: boolean;
+  canEdit?: boolean;
+  canExport?: boolean;
+  onOpenSettings?: () => void;
+  onNavigateView?: (view: ViewId) => void;
 }
 
 const CAT_COLORS: Record<string, string> = {
@@ -51,7 +74,16 @@ function readJointTasksSnapshot(): JointTaskItem[] {
   return JOINT_TASKS_DATA;
 }
 
-export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelectApp }) => {
+export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
+  sectionMode = 'overview',
+  onSelectApp,
+  canAccessView,
+  canViewCosts = true,
+  canEdit = true,
+  canExport = true,
+  onOpenSettings,
+  onNavigateView,
+}) => {
   const [dueRows, setDueRows] = useState<DueRow[]>([]);
   const [apps, setApps] = useState<AppRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
@@ -61,12 +93,19 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
   const [jointTasks, setJointTasks] = useState<JointTaskItem[]>(readJointTasksSnapshot);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [alertLeadDays, setAlertLeadDays] = useState<number>(() => getAlertLeadDays());
-  const [notifSettingsOpen, setNotifSettingsOpen] = useState(false);
-  const [draftLeadDays, setDraftLeadDays] = useState<string>(() => String(getAlertLeadDays()));
+  const [alertLeadDays] = useState<number>(() => getAlertLeadDays());
+  const [emailSettings, setEmailSettings] = useState<EmailDigestSettings>(() => getEmailDigestSettings());
   const [alertFilter, setAlertFilter] = useState<'urgent' | 'overdue' | 'near' | 'all'>('urgent');
   const [statusFilter, setStatusFilter] = useState<'all' | 'bad' | 'warn' | 'ok'>('all');
   const [catFilter, setCatFilter] = useState<string>('all');
+  const [duesLayout, setDuesLayout] = useState<'table' | 'cards'>('table');
+  const [inspectedItem, setInspectedItem] = useState<{
+    title: string;
+    subtitle?: string;
+    statusLabel?: string;
+    statusTone?: 'ok' | 'warn' | 'bad' | 'neutral';
+    fields: InspectorField[];
+  } | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -96,6 +135,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
 
   useEffect(() => {
     fetchData();
+    fetchEmailServiceStatus();
   }, []);
 
   const metrics = useMemo(() => {
@@ -189,6 +229,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
       days_left: number;
       urgency: 'overdue' | 'near' | 'scheduled';
       appId?: string;
+      isHighPriority?: boolean;
     };
 
     const items: AlertItem[] = [];
@@ -210,6 +251,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
         due_date: t.due_date,
         days_left: left,
         urgency: classify(left),
+        isHighPriority: t.priority === 'عالية' || t.priority === 'حرجة',
       });
     });
 
@@ -266,37 +308,95 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
     return taskAlerts;
   }, [taskAlerts, alertFilter]);
 
-  const parsedDraftDays = useMemo(() => {
-    const num = Number(draftLeadDays);
-    if (!Number.isFinite(num) || num < 1) return 1;
-    if (num > 60) return 60;
-    return Math.round(num);
-  }, [draftLeadDays]);
+  const allDigestCandidates = useMemo<CriticalDigestItem[]>(() => {
+    const candidates: CriticalDigestItem[] = taskAlerts.map((t) => ({
+      id: `${t.source}-${t.id}`,
+      sourceLabel: t.sourceLabel,
+      title: t.title,
+      category: t.category,
+      owner: t.owner,
+      statusLabel: t.statusLabel,
+      dueDate: t.due_date,
+      daysLeft: t.days_left,
+      urgency: t.urgency,
+      isHighPriority: t.isHighPriority || t.source === 'milestone',
+    }));
 
-  const previewNearCount = useMemo(() => {
-    const tasksMatch = taskAlerts.filter((t) => t.days_left >= 0 && t.days_left <= parsedDraftDays).length;
-    const duesMatch = dueRows.filter((r) => r.days_left >= 0 && r.days_left <= parsedDraftDays).length;
-    return { tasksMatch, duesMatch };
-  }, [taskAlerts, dueRows, parsedDraftDays]);
+    dueRows.forEach((r, idx) => {
+      const urgency: CriticalDigestItem['urgency'] =
+        r.days_left < 0 ? 'overdue' : r.days_left <= alertLeadDays ? 'near' : 'scheduled';
+      candidates.push({
+        id: `due-${idx}-${r.item}`,
+        sourceLabel: r.cat,
+        title: r.item,
+        category: `التزام مالي · ${r.cat}`,
+        owner: 'الإدارة المالية / التقنية',
+        statusLabel:
+          canViewCosts && r.amount != null ? `${formatMoney(r.amount)} ج.م` : 'مستحق',
+        dueDate: r.due_date,
+        daysLeft: r.days_left,
+        urgency,
+        isHighPriority: r.days_left < 0 || Number(r.amount || 0) >= 10000,
+      });
+    });
 
-  const openNotifSettings = () => {
-    setDraftLeadDays(String(alertLeadDays));
-    setNotifSettingsOpen(true);
+    return candidates.sort((a, b) => a.daysLeft - b.daysLeft);
+  }, [taskAlerts, dueRows, alertLeadDays, canViewCosts]);
+
+  const activeDigestItems = useMemo(
+    () => filterDigestItemsBySettings(allDigestCandidates, emailSettings),
+    [allDigestCandidates, emailSettings]
+  );
+
+  const latestDigestRef = useRef({
+    items: activeDigestItems,
+    settings: emailSettings,
+  });
+  latestDigestRef.current = {
+    items: activeDigestItems,
+    settings: emailSettings,
   };
 
-  const handleSaveNotifSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    const saved = saveAlertLeadDays(parsedDraftDays);
-    setAlertLeadDays(saved);
-    setNotifSettingsOpen(false);
-  };
+  useEffect(() => {
+    if (loading || !emailSettings.enabled || !isValidEmailAddress(emailSettings.recipientEmail)) return;
+    let cancelled = false;
 
-  const handleResetNotifSettings = () => {
-    const saved = saveAlertLeadDays(DEFAULT_ALERT_LEAD_DAYS);
-    setAlertLeadDays(saved);
-    setDraftLeadDays(String(saved));
-    setNotifSettingsOpen(false);
-  };
+    const runDailyCheck = async () => {
+      const { items: digestItems, settings: currentSettings } = latestDigestRef.current;
+      const status = await syncEmailScheduleWithBackend(currentSettings, alertLeadDays, digestItems);
+      if (cancelled) return;
+
+      const today = getTodayIsoDate();
+      if (
+        status.configured &&
+        currentSettings.lastSentDate !== today &&
+        getCurrentHHMM() >= currentSettings.sendTime &&
+        digestItems.length > 0
+      ) {
+        const res = await sendDailyEmailDigest(
+          currentSettings.recipientEmail,
+          digestItems,
+          alertLeadDays
+        );
+        if (!cancelled && res.delivered) {
+          const updated = appendEmailDigestLog(currentSettings, {
+            sentAt: res.sentAt,
+            recipientEmail: currentSettings.recipientEmail,
+            itemCount: digestItems.length,
+            overdueCount: digestItems.filter((i) => i.daysLeft < 0).length,
+            mode: res.provider === 'resend' ? 'resend' : 'smtp',
+            statusText: res.message,
+          });
+          setEmailSettings(saveEmailDigestSettings(updated));
+        }
+      }
+    };
+
+    runDailyCheck();
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, emailSettings.enabled, emailSettings.recipientEmail, emailSettings.sendTime, alertLeadDays]);
 
   const formatDaysWindowLabel = (days: number) => {
     if (days === 1) return 'يوم واحد';
@@ -320,10 +420,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
   const handleExportDue = () => {
     exportRowsToCsv(
       'noub-crm-dues',
-      ['الفئة', 'البند', 'المبلغ (ج.م)', 'تاريخ الاستحقاق', 'الأيام المتبقية', 'الحالة'],
+      canViewCosts
+        ? ['الفئة', 'البند', 'المبلغ (ج.م)', 'تاريخ الاستحقاق', 'الأيام المتبقية', 'الحالة']
+        : ['الفئة', 'البند', 'تاريخ الاستحقاق', 'الأيام المتبقية', 'الحالة'],
       filteredDue.map((r) => {
         const st = getDueStatus(r.days_left, alertLeadDays);
-        return [r.cat, r.item, r.amount ?? 0, r.due_date, r.days_left, st?.label || ''];
+        return canViewCosts
+          ? [r.cat, r.item, r.amount ?? 0, r.due_date, r.days_left, st?.label || '']
+          : [r.cat, r.item, r.due_date, r.days_left, st?.label || ''];
       })
     );
   };
@@ -333,17 +437,13 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
       <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 bg-white border border-slate-200 rounded-xl animate-pulse" />
+            <div key={i} className="h-24 card-2027" />
           ))}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 bg-white border border-slate-200 rounded-xl animate-pulse" />
+            <div key={i} className="h-24 card-2027" />
           ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
-          <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
         </div>
       </div>
     );
@@ -369,741 +469,850 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({ onSelect
     );
   }
 
-  // Donut arc calculations for category financial commitments
   let cumulativePct = 0;
   const radius = 56;
   const circumference = 2 * Math.PI * radius;
 
   return (
     <div className="space-y-6">
-      {/* 4-column KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div
-          className={`rounded-xl border p-5 ${
-            metrics.lateCount > 0 ? 'bg-red-50/70 border-red-200' : 'bg-white border-slate-200'
-          }`}
-        >
-          <p className="text-xs font-semibold text-slate-600">بنود متأخرة عن السداد</p>
-          <p
-            className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
-              metrics.lateCount > 0 ? 'text-red-700' : 'text-slate-900'
-            }`}
-          >
-            {metrics.lateCount}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">تتطلب متابعة فورية</p>
-        </div>
-
-        <div
-          className={`rounded-xl border p-5 ${
-            metrics.lateCount > 0 ? 'bg-red-50/70 border-red-200' : 'bg-white border-slate-200'
-          }`}
-        >
-          <p className="text-xs font-semibold text-slate-600">إجمالي المبلغ المتأخر</p>
-          <p
-            className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
-              metrics.lateCount > 0 ? 'text-red-700' : 'text-slate-900'
-            }`}
-          >
-            {formatMoney(metrics.lateAmount)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">جنيه مصري (ج.م)</p>
-        </div>
-
-        <div
-          className={`rounded-xl border p-5 ${
-            metrics.w7Count > 0 ? 'bg-amber-50/70 border-amber-200' : 'bg-white border-slate-200'
-          }`}
-        >
-          <p className="text-xs font-semibold text-slate-600">
-            مستحق خلال {formatDaysWindowLabel(alertLeadDays)}
-          </p>
-          <p
-            className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
-              metrics.w7Count > 0 ? 'text-amber-700' : 'text-slate-900'
-            }`}
-          >
-            {metrics.w7Count}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">بنود قريبة الاستحقاق</p>
-        </div>
-
-        <div className="rounded-xl border bg-white border-slate-200 p-5">
-          <p className="text-xs font-semibold text-slate-600">مستحق خلال 30 يوماً</p>
-          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[#1E3A5F]">
-            {formatMoney(metrics.m30Amount)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">جنيه مصري (ج.م)</p>
-        </div>
-      </div>
-
-      {/* 3-column Operational & Financial KPIs: Active Domains, Total Payments, Pending Tasks */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border bg-white border-slate-200 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-slate-600">الدومينات والاستضافة النشطة</p>
-            <Globe className="w-4 h-4 text-[#1E3A5F] shrink-0" />
-          </div>
-          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-emerald-700">
-            {metrics.activeDomainsCount}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
-            من إجمالي {metrics.totalDomainsCount} مسجلة ({metrics.activeDomainEntriesOnly} نطاقات)
-          </p>
-        </div>
-
-        <div className="rounded-xl border bg-white border-slate-200 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-slate-600">إجمالي المدفوعات المسجلة</p>
-            <Receipt className="w-4 h-4 text-[#1E3A5F] shrink-0" />
-          </div>
-          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[#1E3A5F]">
-            {formatMoney(metrics.totalPaymentsAmount)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
-            ج.م · عبر {metrics.paymentsCount} عملية سداد
-          </p>
-        </div>
-
-        <div
-          className={`rounded-xl border p-5 ${
-            metrics.pendingTasksCount > 0 ? 'bg-amber-50/50 border-amber-200' : 'bg-white border-slate-200'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-slate-600">عدد المهام المعلقة</p>
-            <ListTodo className="w-4 h-4 text-amber-700 shrink-0" />
-          </div>
-          <p
-            className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
-              metrics.pendingTasksCount > 0 ? 'text-amber-700' : 'text-emerald-700'
-            }`}
-          >
-            {metrics.pendingTasksCount}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
-            {metrics.pendingJointCount} مشتركة (لم يتم) · {metrics.pendingMeshawirCount} مشاوير معلقة
-          </p>
-        </div>
-      </div>
-
-      {/* Due-Date Alerts Panel for Overdue & Upcoming Tasks */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
+      {/* SECTION: OVERVIEW KPIs */}
+      {sectionMode === 'overview' && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div
-              className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${
-                alertCounts.overdue > 0
-                  ? 'bg-red-50 border-red-200 text-red-700'
-                  : alertCounts.near > 0
-                    ? 'bg-amber-50 border-amber-200 text-amber-700'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              className={`card-2027 p-5 ${
+                metrics.lateCount > 0 ? 'border-red-400/50 bg-red-500/8' : ''
               }`}
             >
-              <BellRing className="w-5 h-5" />
+              <p className="text-xs font-semibold text-[var(--app-muted)]">بنود متأخرة عن السداد</p>
+              <p
+                className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
+                  metrics.lateCount > 0 ? 'text-red-600 dark:text-red-400' : ''
+                }`}
+              >
+                {metrics.lateCount}
+              </p>
+              <p className="mt-1 text-xs text-[var(--app-muted)]">تتطلب متابعة فورية</p>
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                تنبيهات المهام القريبة والمتأخرة عن تاريخ الاستحقاق
-              </h2>
-              <p className="text-xs text-slate-600 mt-0.5 font-mono tabular-nums">
-                <span className={alertCounts.overdue > 0 ? 'text-red-700 font-bold' : ''}>
-                  {alertCounts.overdue} مهام متأخرة (بالأحمر)
-                </span>
-                {' · '}
-                <span className={alertCounts.near > 0 ? 'text-amber-700 font-bold' : ''}>
-                  {alertCounts.near} قريبة خلال {formatDaysWindowLabel(alertLeadDays)}
-                </span>
-                {' · '}
-                <span>{alertCounts.total} إجمالي المهام المجدولة</span>
+
+            {canViewCosts && (
+              <div
+                className={`card-2027 p-5 ${
+                  metrics.lateCount > 0 ? 'border-red-400/50 bg-red-500/8' : ''
+                }`}
+              >
+                <p className="text-xs font-semibold text-[var(--app-muted)]">إجمالي المبلغ المتأخر</p>
+                <p
+                  className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
+                    metrics.lateCount > 0 ? 'text-red-600 dark:text-red-400' : ''
+                  }`}
+                >
+                  {formatMoney(metrics.lateAmount)}
+                </p>
+                <p className="mt-1 text-xs text-[var(--app-muted)]">جنيه مصري (ج.م)</p>
+              </div>
+            )}
+
+            <div
+              className={`card-2027 p-5 ${
+                metrics.w7Count > 0 ? 'border-amber-400/50 bg-amber-500/8' : ''
+              }`}
+            >
+              <p className="text-xs font-semibold text-[var(--app-muted)]">
+                مستحق خلال {formatDaysWindowLabel(alertLeadDays)}
+              </p>
+              <p
+                className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
+                  metrics.w7Count > 0 ? 'text-amber-600 dark:text-amber-400' : ''
+                }`}
+              >
+                {metrics.w7Count}
+              </p>
+              <p className="mt-1 text-xs text-[var(--app-muted)]">بنود قريبة الاستحقاق</p>
+            </div>
+
+            {canViewCosts && (
+              <div className="card-2027 p-5">
+                <p className="text-xs font-semibold text-[var(--app-muted)]">مستحق خلال 30 يوماً</p>
+                <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[var(--app-accent)]">
+                  {formatMoney(metrics.m30Amount)}
+                </p>
+                <p className="mt-1 text-xs text-[var(--app-muted)]">جنيه مصري (ج.م)</p>
+              </div>
+            )}
+          </div>
+
+          {/* 3-column Operational & Financial KPIs */}
+          <div className={`grid grid-cols-1 ${canViewCosts ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
+            <div className="card-2027 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[var(--app-muted)]">الدومينات والاستضافة النشطة</p>
+                <Globe className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
+              </div>
+              <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                {metrics.activeDomainsCount}
+              </p>
+              <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
+                من إجمالي {metrics.totalDomainsCount} مسجلة ({metrics.activeDomainEntriesOnly} نطاقات)
+              </p>
+            </div>
+
+            {canViewCosts && (
+              <div className="card-2027 p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[var(--app-muted)]">إجمالي المدفوعات المسجلة</p>
+                  <Receipt className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
+                </div>
+                <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[var(--app-accent)]">
+                  {formatMoney(metrics.totalPaymentsAmount)}
+                </p>
+                <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
+                  ج.م · عبر {metrics.paymentsCount} عملية سداد
+                </p>
+              </div>
+            )}
+
+            <div
+              className={`card-2027 p-5 ${
+                metrics.pendingTasksCount > 0 ? 'border-amber-400/50 bg-amber-500/8' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[var(--app-muted)]">عدد المهام المعلقة</p>
+                <ListTodo className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              </div>
+              <p
+                className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
+                  metrics.pendingTasksCount > 0
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {metrics.pendingTasksCount}
+              </p>
+              <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
+                {metrics.pendingJointCount} مشتركة (لم يتم) · {metrics.pendingMeshawirCount} مشاوير معلقة
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-              {[
-                { id: 'urgent', label: `العاجلة (${alertCounts.urgent})` },
-                { id: 'overdue', label: `متأخرة (${alertCounts.overdue})` },
-                { id: 'near', label: `قريبة الاستحقاق (${alertCounts.near})` },
-                { id: 'all', label: `الكل (${alertCounts.total})` },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setAlertFilter(opt.id as any)}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    alertFilter === opt.id
-                      ? opt.id === 'overdue'
-                        ? 'bg-red-700 text-white'
-                        : 'bg-white text-slate-900 shadow-xs'
-                      : opt.id === 'overdue' && alertCounts.overdue > 0
-                        ? 'text-red-700 hover:text-red-900'
-                        : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+          {/* Quick Jump Cards to Focused Sub-Screens */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {(!canAccessView || canAccessView('dash-alerts')) && (
+              <button
+                type="button"
+                onClick={() => onNavigateView?.('dash-alerts')}
+                className="card-2027 card-2027-interactive p-5 text-right space-y-2 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-red-600 dark:text-red-400">
+                    شاشة الاستحقاقات والتنبيهات
+                  </span>
+                  <ArrowLeft className="w-4 h-4 text-[var(--app-muted)]" />
+                </div>
+                <p className="text-lg font-bold tabular-nums">
+                  {alertCounts.overdue} متأخرة · {alertCounts.near} قريبة
+                </p>
+                <p className="text-xs text-[var(--app-muted)]">
+                  استعراض كافة التنبيهات الحرجة ومواعيد تجديد الدومينات والاتصالات.
+                </p>
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={openNotifSettings}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-              title="إعدادات تنبيهات المهام (Dashboard Notifications)"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#1E3A5F]" />
-              <span>إعدادات التنبيهات ({alertLeadDays} أيام)</span>
-            </button>
+            {(!canAccessView || canAccessView('dash-charts')) && (
+              <button
+                type="button"
+                onClick={() => onNavigateView?.('dash-charts')}
+                className="card-2027 card-2027-interactive p-5 text-right space-y-2 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[var(--app-accent)]">
+                    الرسوم البيانية وجاهزية التطبيقات الـ 3
+                  </span>
+                  <ArrowLeft className="w-4 h-4 text-[var(--app-muted)]" />
+                </div>
+                <p className="text-lg font-bold tabular-nums">{apps.length} تطبيقات رئيسية</p>
+                <p className="text-xs text-[var(--app-muted)]">
+                  مؤشرات استلام 4B الموحد و WeKaLa و DARO وتوزيع الالتزامات.
+                </p>
+              </button>
+            )}
+
+            {(!canAccessView || canAccessView('task-routing')) && (
+              <button
+                type="button"
+                onClick={() => onNavigateView?.('task-routing')}
+                className="card-2027 card-2027-interactive p-5 text-right space-y-2 cursor-pointer"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    إسناد المهام وإرسال الإشعارات
+                  </span>
+                  <ArrowLeft className="w-4 h-4 text-[var(--app-muted)]" />
+                </div>
+                <p className="text-lg font-bold tabular-nums">450 بنداً مرجعياً</p>
+                <p className="text-xs text-[var(--app-muted)]">
+                  توزيع المهام المتبقية على أعضاء الفريق مع إشعار فوري داخل الحسابات.
+                </p>
+              </button>
+            )}
           </div>
-        </div>
+        </>
+      )}
 
-        <div className="p-4 space-y-2.5">
-          {filteredTaskAlerts.length === 0 ? (
-            <div className="py-8 text-center text-sm text-emerald-700 flex items-center justify-center gap-2">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>لا توجد مهام متأخرة أو قريبة الاستحقاق ضمن هذا الفلتر.</span>
-            </div>
-          ) : (
-            filteredTaskAlerts.map((item) => {
-              const isOverdue = item.urgency === 'overdue';
-              const isNear = item.urgency === 'near';
-              return (
+      {/* SECTION: ALERTS & DUES */}
+      {sectionMode === 'alerts' && (
+        <>
+          <section className="card-2027 overflow-hidden">
+            <div className="p-5 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
                 <div
-                  key={`${item.source}-${item.id}`}
-                  className={`rounded-lg border p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors ${
-                    isOverdue
-                      ? 'bg-red-50/90 border-red-300 text-red-950'
-                      : isNear
-                        ? 'bg-amber-50/75 border-amber-200 text-slate-900'
-                        : 'bg-white border-slate-200 text-slate-900'
+                  className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${
+                    alertCounts.overdue > 0
+                      ? 'bg-red-500/12 border-red-500/35 text-red-600 dark:text-red-400'
+                      : alertCounts.near > 0
+                        ? 'bg-amber-500/12 border-amber-500/35 text-amber-600 dark:text-amber-400'
+                        : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-600 dark:text-emerald-400'
                   }`}
                 >
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div
-                      className={`mt-0.5 shrink-0 ${
-                        isOverdue ? 'text-red-600' : isNear ? 'text-amber-600' : 'text-slate-400'
-                      }`}
-                      title={
-                        isOverdue
-                          ? 'مهمة متأخرة عن تاريخ الاستحقاق'
-                          : isNear
-                            ? 'تنبيه: مهمة قريبة من تاريخ الاستحقاق'
-                            : 'مهمة مجدولة'
-                      }
-                    >
-                      {isOverdue ? (
-                        <AlertTriangle className="w-5 h-5" />
-                      ) : isNear ? (
-                        <BellRing className="w-5 h-5" />
-                      ) : (
-                        <Clock className="w-5 h-5" />
-                      )}
-                    </div>
+                  <BellRing className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold">
+                    تنبيهات المهام القريبة والمتأخرة عن تاريخ الاستحقاق
+                  </h2>
+                  <p className="text-xs text-[var(--app-muted)] mt-0.5 font-mono tabular-nums">
+                    <span className={alertCounts.overdue > 0 ? 'text-red-600 dark:text-red-400 font-bold' : ''}>
+                      {alertCounts.overdue} مهام متأخرة (بالأحمر)
+                    </span>
+                    {' · '}
+                    <span className={alertCounts.near > 0 ? 'text-amber-600 dark:text-amber-400 font-bold' : ''}>
+                      {alertCounts.near} قريبة خلال {formatDaysWindowLabel(alertLeadDays)}
+                    </span>
+                    {' · '}
+                    <span>{alertCounts.total} إجمالي المهام المجدولة</span>
+                  </p>
+                </div>
+              </div>
 
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span
-                          className={`font-bold ${
-                            isOverdue ? 'text-red-700' : isNear ? 'text-amber-800' : 'text-[#1E3A5F]'
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-lg border border-[var(--app-border)]">
+                  {[
+                    { id: 'urgent', label: `العاجلة (${alertCounts.urgent})` },
+                    { id: 'overdue', label: `متأخرة (${alertCounts.overdue})` },
+                    { id: 'near', label: `قريبة الاستحقاق (${alertCounts.near})` },
+                    { id: 'all', label: `الكل (${alertCounts.total})` },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAlertFilter(opt.id as any)}
+                      className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        alertFilter === opt.id
+                          ? opt.id === 'overdue'
+                            ? 'bg-red-700 text-white'
+                            : 'bg-[var(--app-surface)] text-[var(--app-text)] shadow-xs'
+                          : opt.id === 'overdue' && alertCounts.overdue > 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                    title="ضبط عدد الأيام المسبقة والبريد اليومي من شاشة الإعدادات"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--app-accent)]" />
+                    <span>ضبط التنبيهات ({alertLeadDays} أيام)</span>
+                    {emailSettings.enabled && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 border-r border-[var(--app-border)] pr-2 mr-0.5">
+                        <Mail className="w-3 h-3" />
+                        <span>بريد يومي</span>
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 space-y-2.5">
+              {filteredTaskAlerts.length === 0 ? (
+                <div className="py-8 text-center text-sm text-emerald-600 dark:text-emerald-400 flex items-center justify-center gap-2">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>لا توجد مهام متأخرة أو قريبة الاستحقاق ضمن هذا الفلتر.</span>
+                </div>
+              ) : (
+                filteredTaskAlerts.map((item) => {
+                  const isOverdue = item.urgency === 'overdue';
+                  const isNear = item.urgency === 'near';
+                  return (
+                    <div
+                      key={`${item.source}-${item.id}`}
+                      onClick={() =>
+                        setInspectedItem({
+                          title: item.title,
+                          subtitle: `${item.sourceLabel} · ${item.category}`,
+                          statusLabel: formatCountdown(item.days_left),
+                          statusTone: isOverdue ? 'bad' : isNear ? 'warn' : 'ok',
+                          fields: [
+                            { label: 'المصدر', value: item.sourceLabel },
+                            { label: 'التصنيف', value: item.category },
+                            { label: 'المسؤول', value: item.owner },
+                            { label: 'الحالة الحالية', value: item.statusLabel },
+                            { label: 'تاريخ الاستحقاق', value: item.due_date, dir: 'ltr' },
+                            { label: 'العد التنازلي', value: formatCountdown(item.days_left) },
+                          ],
+                        })
+                      }
+                      className={`rounded-lg border p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors cursor-pointer ${
+                        isOverdue
+                          ? 'bg-red-500/10 border-red-400/50'
+                          : isNear
+                            ? 'bg-amber-500/10 border-amber-400/40'
+                            : 'bg-[var(--app-surface-2)]/40 border-[var(--app-border)] hover:bg-[var(--app-surface-2)]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div
+                          className={`mt-0.5 shrink-0 ${
+                            isOverdue
+                              ? 'text-red-600 dark:text-red-400'
+                              : isNear
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-[var(--app-muted)]'
                           }`}
                         >
-                          {item.sourceLabel}
-                        </span>
-                        <span className="text-slate-400">·</span>
-                        <span className={isOverdue ? 'text-red-700/80' : 'text-slate-500'}>
-                          {item.category}
-                        </span>
-                        <span className="text-slate-400">·</span>
-                        <span className={isOverdue ? 'text-red-700 font-semibold' : 'text-slate-600'}>
-                          {item.statusLabel}
-                        </span>
-                      </div>
-
-                      <p
-                        className={`text-sm font-bold leading-snug ${
-                          isOverdue ? 'text-red-800' : 'text-slate-900'
-                        }`}
-                      >
-                        {item.title}
-                      </p>
-
-                      <p className={`text-xs ${isOverdue ? 'text-red-700/90' : 'text-slate-500'}`}>
-                        المسؤول: {item.owner}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 pr-8 md:pr-0">
-                    <div className="text-left md:text-left">
-                      <p
-                        className={`text-xs font-bold font-mono tabular-nums flex items-center gap-1.5 ${
-                          isOverdue ? 'text-red-700' : isNear ? 'text-amber-700' : 'text-slate-600'
-                        }`}
-                      >
-                        {(isOverdue || isNear) && (
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                        <span>{formatCountdown(item.days_left)}</span>
-                      </p>
-                      <p
-                        className={`text-xs font-mono tabular-nums mt-0.5 ${
-                          isOverdue ? 'text-red-600 font-semibold' : 'text-slate-500'
-                        }`}
-                        dir="ltr"
-                      >
-                        {item.due_date}
-                      </p>
-                    </div>
-
-                    {item.source === 'task' && (
-                      <button
-                        type="button"
-                        onClick={() => handleCompleteTaskAlert(item.id)}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg border whitespace-nowrap cursor-pointer transition-colors ${
-                          isOverdue
-                            ? 'bg-red-700 hover:bg-red-800 text-white border-red-800'
-                            : 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-300'
-                        }`}
-                      >
-                        تحديد كمكتمل
-                      </button>
-                    )}
-
-                    {item.source === 'deliverable' && item.appId && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectApp(item.appId!)}
-                        className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 whitespace-nowrap cursor-pointer"
-                      >
-                        عرض التطبيق
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </section>
-
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* App Readiness & Deliverables Stacked Chart */}
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
-          <div className="flex items-center justify-between gap-4 mb-5">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">مؤشر جاهزية التطبيقات ونسبة الاستلام</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                اضغط على أي تطبيق لعرض المراحل والهيكل الوظيفي الخاص به
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-xs text-slate-600 shrink-0">
-              <span className="inline-flex items-center gap-1.5">
-                <i className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block" />
-                تم الاستلام
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <i className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
-                قيد التنفيذ
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <i className="w-2.5 h-2.5 rounded-xs bg-red-500 inline-block" />
-                يحتاج تعديل
-              </span>
-            </div>
-          </div>
-
-          {appStats.length === 0 ? (
-            <p className="text-sm text-slate-500 py-8 text-center">لا توجد تطبيقات مسجلة بعد.</p>
-          ) : (
-            <div className="space-y-4">
-              {appStats.map(({ app, total, done, inProg, revision, notStarted, pct }) => {
-                const doneW = total ? (done / total) * 100 : 0;
-                const progW = total ? (inProg / total) * 100 : 0;
-                const revW = total ? (revision / total) * 100 : 0;
-                return (
-                  <button
-                    key={app.id}
-                    type="button"
-                    onClick={() => onSelectApp(app.id)}
-                    className="w-full text-right p-3.5 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-slate-50/70 transition-colors cursor-pointer group"
-                  >
-                    <div className="flex items-center justify-between gap-4 mb-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm font-bold text-slate-900 truncate">{app.name}</span>
-                        <span className="text-xs text-slate-400">·</span>
-                        <span className="text-xs text-slate-600 whitespace-nowrap">
-                          {app.status || 'لم يبدأ'}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs text-slate-500 font-mono tabular-nums">
-                          {done}/{total} بند
-                        </span>
-                        <span className="text-sm font-bold font-mono tabular-nums text-[#1E3A5F]">
-                          {pct}%
-                        </span>
-                        <ArrowLeft className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 transition-colors" />
-                      </div>
-                    </div>
-
-                    <div className="h-3 w-full bg-slate-100 rounded-md overflow-hidden flex">
-                      {doneW > 0 && <div style={{ width: `${doneW}%` }} className="bg-emerald-600 h-full" />}
-                      {progW > 0 && <div style={{ width: `${progW}%` }} className="bg-amber-500 h-full" />}
-                      {revW > 0 && <div style={{ width: `${revW}%` }} className="bg-red-500 h-full" />}
-                    </div>
-
-                    <div className="mt-2 flex items-center gap-4 text-xs text-slate-500 tabular-nums">
-                      <span>تم الاستلام: {done}</span>
-                      <span>قيد التنفيذ: {inProg}</span>
-                      <span>يحتاج تعديل: {revision}</span>
-                      <span>لم يبدأ: {notStarted}</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Financial Commitments Donut Chart */}
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">توزيع الالتزامات المسجلة حسب الفئة</h2>
-            <p className="text-xs text-slate-500 mt-0.5">إجمالي مبالغ البنود ذات تواريخ الاستحقاق</p>
-          </div>
-
-          {categoryBreakdown.items.length === 0 ? (
-            <p className="text-sm text-slate-500 py-10 text-center">
-              أضف مبالغ وتواريخ استحقاق في الجداول لعرض التوزيع المالي.
-            </p>
-          ) : (
-            <div className="my-5 flex flex-col sm:flex-row items-center gap-6">
-              <div className="relative w-36 h-36 shrink-0">
-                <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
-                  <circle
-                    cx="70"
-                    cy="70"
-                    r={radius}
-                    fill="none"
-                    stroke="#F1F5F9"
-                    strokeWidth="16"
-                  />
-                  {categoryBreakdown.items.map((item) => {
-                    const strokeDash = (item.pct / 100) * circumference;
-                    const offset = -(cumulativePct / 100) * circumference;
-                    cumulativePct += item.pct;
-                    return (
-                      <circle
-                        key={item.cat}
-                        cx="70"
-                        cy="70"
-                        r={radius}
-                        fill="none"
-                        stroke={item.color}
-                        strokeWidth="16"
-                        strokeDasharray={`${strokeDash} ${circumference}`}
-                        strokeDashoffset={offset}
-                      />
-                    );
-                  })}
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-[11px] text-slate-500">الإجمالي</span>
-                  <span className="text-sm font-bold font-mono tabular-nums text-slate-900">
-                    {formatMoney(categoryBreakdown.total)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex-1 w-full space-y-3">
-                {categoryBreakdown.items.map((item) => (
-                  <div key={item.cat} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800 flex items-center gap-2">
-                        <i
-                          className="w-2.5 h-2.5 rounded-xs inline-block"
-                          style={{ backgroundColor: item.color }}
-                        />
-                        {item.cat} ({item.count})
-                      </span>
-                      <span className="font-mono tabular-nums font-bold text-slate-900">
-                        {formatMoney(item.amount)} ج.م
-                      </span>
-                    </div>
-                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${item.pct}%`, backgroundColor: item.color }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>إجمالي البنود المجدولة</span>
-            <span className="font-mono tabular-nums font-semibold text-slate-800">
-              {dueRows.length} بند
-            </span>
-          </div>
-        </section>
-      </div>
-
-      {/* Upcoming & Overdue Dues Table */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">جدول الاستحقاقات والتنبيهات</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              مجمع تلقائياً من الاتصالات والدومينات ومزودي الخدمات
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-              {[
-                { id: 'all', label: 'الكل' },
-                { id: 'bad', label: 'متأخر' },
-                { id: 'warn', label: 'قريب' },
-                { id: 'ok', label: 'سليم' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setStatusFilter(opt.id as any)}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    statusFilter === opt.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <select
-              value={catFilter}
-              onChange={(e) => setCatFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-800"
-            >
-              <option value="all">كل الفئات</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={handleExportDue}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>تصدير CSV</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 text-xs">
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الفئة</th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">البند</th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">المبلغ (ج.م)</th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">تاريخ الاستحقاق</th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الأيام المتبقية</th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الحالة</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredDue.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-slate-500">
-                    لا توجد استحقاقات مطابقة للتصفية الحالية.
-                  </td>
-                </tr>
-              ) : (
-                filteredDue.map((row, idx) => {
-                  const st = getDueStatus(row.days_left, alertLeadDays);
-                  const isLate = st?.tone === 'bad';
-                  const isNear = st?.tone === 'warn';
-                  const statusTone = isLate
-                    ? 'text-red-700'
-                    : isNear
-                      ? 'text-amber-700'
-                      : 'text-emerald-700';
-                  return (
-                    <tr
-                      key={`${row.cat}-${row.item}-${idx}`}
-                      className={
-                        isLate
-                          ? 'bg-red-50/90 hover:bg-red-100/75 text-red-950'
-                          : isNear
-                            ? 'bg-amber-50/45 hover:bg-amber-50/80'
-                            : 'hover:bg-slate-50/80'
-                      }
-                    >
-                      <td className={`py-2.5 px-4 whitespace-nowrap ${isLate ? 'text-red-800 font-medium' : 'text-slate-600'}`}>
-                        {row.cat}
-                      </td>
-                      <td className={`py-2.5 px-4 font-bold ${isLate ? 'text-red-800' : 'text-slate-900'}`}>
-                        <div className="flex items-center gap-2">
-                          {isLate && <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />}
-                          {isNear && <BellRing className="w-4 h-4 text-amber-600 shrink-0" />}
-                          <span>{row.item}</span>
+                          {isOverdue ? (
+                            <AlertTriangle className="w-5 h-5" />
+                          ) : isNear ? (
+                            <BellRing className="w-5 h-5" />
+                          ) : (
+                            <Clock className="w-5 h-5" />
+                          )}
                         </div>
-                      </td>
-                      <td className={`py-2.5 px-4 font-bold font-mono tabular-nums ${isLate ? 'text-red-800' : 'text-slate-900'}`}>
-                        {row.amount == null ? '—' : formatMoney(row.amount)}
-                      </td>
-                      <td className={`py-2.5 px-4 font-mono tabular-nums ${isLate ? 'text-red-700 font-semibold' : 'text-slate-700'}`} dir="ltr">
-                        {row.due_date}
-                      </td>
-                      <td className={`py-2.5 px-4 font-mono tabular-nums ${isLate ? 'text-red-700 font-bold' : isNear ? 'text-amber-700 font-bold' : 'text-slate-700'}`} dir="ltr">
-                        {row.days_left}
-                      </td>
-                      <td className={`py-2.5 px-4 font-bold whitespace-nowrap ${statusTone}`}>
-                        <span className="inline-flex items-center gap-1.5">
-                          {isLate && <AlertTriangle className="w-3.5 h-3.5" />}
-                          {isNear && <BellRing className="w-3.5 h-3.5" />}
-                          <span>{st?.label}</span>
-                        </span>
-                      </td>
-                    </tr>
+
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--app-muted)]">
+                            <span
+                              className={`font-bold ${
+                                isOverdue
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : isNear
+                                    ? 'text-amber-700 dark:text-amber-300'
+                                    : 'text-[var(--app-accent)]'
+                              }`}
+                            >
+                              {item.sourceLabel}
+                            </span>
+                            <span>·</span>
+                            <span>{item.category}</span>
+                            <span>·</span>
+                            <span>{item.statusLabel}</span>
+                          </div>
+
+                          <p
+                            className={`text-sm font-bold leading-snug ${
+                              isOverdue ? 'text-red-700 dark:text-red-300' : ''
+                            }`}
+                          >
+                            {item.title}
+                          </p>
+
+                          <p className="text-xs text-[var(--app-muted)]">المسؤول: {item.owner}</p>
+                        </div>
+                      </div>
+
+                      <div
+                        className="flex items-center justify-between md:justify-end gap-3 shrink-0 pr-8 md:pr-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div>
+                          <p
+                            className={`text-xs font-bold font-mono tabular-nums flex items-center gap-1.5 ${
+                              isOverdue
+                                ? 'text-red-600 dark:text-red-400'
+                                : isNear
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-[var(--app-muted)]'
+                            }`}
+                          >
+                            {(isOverdue || isNear) && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+                            <span>{formatCountdown(item.days_left)}</span>
+                          </p>
+                          <p className="text-xs font-mono tabular-nums mt-0.5 text-[var(--app-muted)]" dir="ltr">
+                            {item.due_date}
+                          </p>
+                        </div>
+
+                        {item.source === 'task' && canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleCompleteTaskAlert(item.id)}
+                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border whitespace-nowrap cursor-pointer transition-colors ${
+                              isOverdue
+                                ? 'bg-red-700 hover:bg-red-800 text-white border-red-800'
+                                : 'bg-[var(--app-surface)] hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
+                            }`}
+                          >
+                            تحديد كمكتمل
+                          </button>
+                        )}
+
+                        {item.source === 'deliverable' &&
+                          item.appId &&
+                          (!canAccessView || canAccessView('app-workspace')) && (
+                            <button
+                              type="button"
+                              onClick={() => onSelectApp(item.appId!)}
+                              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] whitespace-nowrap cursor-pointer"
+                            >
+                              عرض التطبيق
+                            </button>
+                          )}
+                      </div>
+                    </div>
                   );
                 })
               )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Dashboard Notifications Settings Modal */}
-      {notifSettingsOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
-          onClick={() => setNotifSettingsOpen(false)}
-        >
-          <div
-            className="bg-white border border-slate-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#1E3A5F]/10 text-[#1E3A5F] flex items-center justify-center shrink-0">
-                  <SlidersHorizontal className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    إعدادات تنبيهات المهام والاستحقاقات
-                  </h3>
-                  <p className="text-xs text-slate-500">Dashboard Notifications</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNotifSettingsOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                aria-label="إغلاق"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
+          </section>
 
-            <form onSubmit={handleSaveNotifSettings} className="p-5 space-y-4">
+          {/* Upcoming & Overdue Dues Table / Cards */}
+          <section className="card-2027 overflow-hidden">
+            <div className="p-5 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  إظهار التنبيه قبل تاريخ الاستحقاق بـ (عدد الأيام):
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    required
-                    value={draftLeadDays}
-                    onChange={(e) => setDraftLeadDays(e.target.value)}
-                    dir="ltr"
-                    className="w-28 px-3 py-2 text-sm font-bold font-mono tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
-                  />
-                  <span className="text-xs text-slate-600">
-                    يوم قبل الاستحقاق (الافتراضي: {DEFAULT_ALERT_LEAD_DAYS} أيام، النطاق: 1–60)
-                  </span>
-                </div>
+                <h2 className="text-base font-bold">جدول الاستحقاقات والتنبيهات</h2>
+                <p className="text-xs text-[var(--app-muted)] mt-0.5">
+                  مجمع تلقائياً من الاتصالات والدومينات ومزودي الخدمات · اضغط على أي بند للتكبير والتفاصيل
+                </p>
               </div>
 
-              <div>
-                <p className="text-xs font-semibold text-slate-600 mb-2">اختيارات سريعة:</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { days: 1, label: 'قبل 1 يوم' },
-                    { days: 3, label: 'قبل 3 أيام' },
-                    { days: 5, label: 'قبل 5 أيام' },
-                    { days: 7, label: '7 أيام (افتراضي)' },
-                    { days: 14, label: 'قبل 14 يوماً' },
-                    { days: 30, label: 'قبل 30 يوماً' },
-                  ].map((preset) => {
-                    const active = parsedDraftDays === preset.days;
-                    return (
-                      <button
-                        key={preset.days}
-                        type="button"
-                        onClick={() => setDraftLeadDays(String(preset.days))}
-                        className={`px-2.5 py-2 text-xs font-semibold rounded-lg border cursor-pointer transition-colors ${
-                          active
-                            ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
-                            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 font-mono tabular-nums">
-                معاينة مباشرة: عند ضبط التنبيه قبل {formatDaysWindowLabel(parsedDraftDays)} سيظهر{' '}
-                <span className="font-bold">{previewNearCount.tasksMatch}</span> تنبيه مهام قريبة و{' '}
-                <span className="font-bold">{previewNearCount.duesMatch}</span> بنود استحقاق مالية قريبة.
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={handleResetNotifSettings}
-                  className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
-                  استعادة الافتراضي (7 أيام)
-                </button>
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5">
                   <button
                     type="button"
-                    onClick={() => setNotifSettingsOpen(false)}
-                    className="px-3.5 py-2 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg cursor-pointer"
+                    onClick={() => setDuesLayout('cards')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                      duesLayout === 'cards' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
+                    }`}
                   >
-                    إلغاء
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <span>بطاقات</span>
                   </button>
                   <button
-                    type="submit"
-                    className="px-4 py-2 text-xs font-semibold bg-[#1E3A5F] hover:bg-[#2b4c7e] text-white rounded-lg cursor-pointer"
+                    type="button"
+                    onClick={() => setDuesLayout('table')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                      duesLayout === 'table' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
+                    }`}
                   >
-                    حفظ الإعدادات
+                    <List className="w-3.5 h-3.5" />
+                    <span>جدول</span>
                   </button>
                 </div>
+
+                <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-lg">
+                  {[
+                    { id: 'all', label: 'الكل' },
+                    { id: 'bad', label: 'متأخر' },
+                    { id: 'warn', label: 'قريب' },
+                    { id: 'ok', label: 'سليم' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setStatusFilter(opt.id as any)}
+                      className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        statusFilter === opt.id
+                          ? 'bg-[var(--app-surface)] text-[var(--app-text)] shadow-xs'
+                          : 'text-[var(--app-muted)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  aria-label="تصفية حسب الفئة"
+                  value={catFilter}
+                  onChange={(e) => setCatFilter(e.target.value)}
+                  className="px-3 py-1.5 text-xs font-medium border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+                >
+                  <option value="all">كل الفئات</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+
+                {canExport && (
+                  <button
+                    type="button"
+                    onClick={handleExportDue}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>تصدير CSV</span>
+                  </button>
+                )}
               </div>
-            </form>
-          </div>
+            </div>
+
+            {duesLayout === 'cards' ? (
+              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filteredDue.map((row, idx) => {
+                  const st = getDueStatus(row.days_left, alertLeadDays);
+                  const isLate = st?.tone === 'bad';
+                  const isNear = st?.tone === 'warn';
+                  return (
+                    <button
+                      key={`${row.cat}-${row.item}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        setInspectedItem({
+                          title: row.item,
+                          subtitle: row.cat,
+                          statusLabel: st?.label,
+                          statusTone: isLate ? 'bad' : isNear ? 'warn' : 'ok',
+                          fields: [
+                            { label: 'الفئة', value: row.cat },
+                            { label: 'البند', value: row.item },
+                            ...(canViewCosts
+                              ? [
+                                  {
+                                    label: 'المبلغ',
+                                    value: row.amount == null ? '—' : `${formatMoney(row.amount)} ج.م`,
+                                  },
+                                ]
+                              : []),
+                            { label: 'تاريخ الاستحقاق', value: row.due_date, dir: 'ltr' as const },
+                            { label: 'الأيام المتبقية', value: String(row.days_left), dir: 'ltr' as const },
+                            { label: 'الحالة', value: st?.label || '—' },
+                          ],
+                        })
+                      }
+                      className={`card-2027 card-2027-interactive p-4 text-right space-y-2 cursor-pointer ${
+                        isLate ? 'border-red-400/50 bg-red-500/8' : isNear ? 'border-amber-400/40 bg-amber-500/8' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[var(--app-muted)]">{row.cat}</span>
+                        <span
+                          className={`font-bold ${
+                            isLate
+                              ? 'text-red-600 dark:text-red-400'
+                              : isNear
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {st?.label}
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold leading-snug">{row.item}</p>
+                      <div className="flex items-center justify-between text-xs font-mono tabular-nums pt-1 border-t border-[var(--app-border)]">
+                        <span dir="ltr">{row.due_date}</span>
+                        {canViewCosts && (
+                          <span className="font-bold">
+                            {row.amount == null ? '—' : `${formatMoney(row.amount)} ج.م`}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الفئة</th>
+                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">البند</th>
+                      {canViewCosts && (
+                        <th className="py-3 px-4 text-right font-bold whitespace-nowrap">المبلغ (ج.م)</th>
+                      )}
+                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">تاريخ الاستحقاق</th>
+                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الأيام المتبقية</th>
+                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--app-border)]">
+                    {filteredDue.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={canViewCosts ? 6 : 5}
+                          className="py-10 text-center text-sm text-[var(--app-muted)]"
+                        >
+                          لا توجد استحقاقات مطابقة للتصفية الحالية.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredDue.map((row, idx) => {
+                        const st = getDueStatus(row.days_left, alertLeadDays);
+                        const isLate = st?.tone === 'bad';
+                        const isNear = st?.tone === 'warn';
+                        return (
+                          <tr
+                            key={`${row.cat}-${row.item}-${idx}`}
+                            onClick={() =>
+                              setInspectedItem({
+                                title: row.item,
+                                subtitle: row.cat,
+                                statusLabel: st?.label,
+                                statusTone: isLate ? 'bad' : isNear ? 'warn' : 'ok',
+                                fields: [
+                                  { label: 'الفئة', value: row.cat },
+                                  { label: 'البند', value: row.item },
+                                  ...(canViewCosts
+                                    ? [
+                                        {
+                                          label: 'المبلغ',
+                                          value: row.amount == null ? '—' : `${formatMoney(row.amount)} ج.م`,
+                                        },
+                                      ]
+                                    : []),
+                                  { label: 'تاريخ الاستحقاق', value: row.due_date, dir: 'ltr' as const },
+                                  { label: 'الأيام المتبقية', value: String(row.days_left), dir: 'ltr' as const },
+                                  { label: 'الحالة', value: st?.label || '—' },
+                                ],
+                              })
+                            }
+                            className={`cursor-pointer transition-colors ${
+                              isLate
+                                ? 'bg-red-500/10 hover:bg-red-500/15'
+                                : isNear
+                                  ? 'bg-amber-500/8 hover:bg-amber-500/14'
+                                  : 'hover:bg-[var(--app-surface-2)]/60'
+                            }`}
+                          >
+                            <td className="py-2.5 px-4 whitespace-nowrap text-[var(--app-muted)]">
+                              {row.cat}
+                            </td>
+                            <td className={`py-2.5 px-4 font-bold ${isLate ? 'text-red-600 dark:text-red-400' : ''}`}>
+                              <div className="flex items-center gap-2">
+                                {isLate && <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />}
+                                {isNear && <BellRing className="w-4 h-4 text-amber-600 shrink-0" />}
+                                <span>{row.item}</span>
+                              </div>
+                            </td>
+                            {canViewCosts && (
+                              <td className="py-2.5 px-4 font-bold font-mono tabular-nums">
+                                {row.amount == null ? '—' : formatMoney(row.amount)}
+                              </td>
+                            )}
+                            <td className="py-2.5 px-4 font-mono tabular-nums" dir="ltr">
+                              {row.due_date}
+                            </td>
+                            <td className="py-2.5 px-4 font-mono tabular-nums font-bold" dir="ltr">
+                              {row.days_left}
+                            </td>
+                            <td
+                              className={`py-2.5 px-4 font-bold whitespace-nowrap ${
+                                isLate
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : isNear
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-emerald-600 dark:text-emerald-400'
+                              }`}
+                            >
+                              {st?.label}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {/* SECTION: CHARTS */}
+      {sectionMode === 'charts' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* App Readiness & Deliverables Stacked Chart */}
+          <section className={`${canViewCosts ? 'lg:col-span-7' : 'lg:col-span-12'} card-2027 p-6`}>
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+              <div>
+                <h2 className="text-base font-bold">مؤشر جاهزية التطبيقات الثلاثة ونسبة الاستلام</h2>
+                <p className="text-xs text-[var(--app-muted)] mt-0.5">
+                  تطبيق 4B الموحد (العملاء + الكابتن) · WeKaLa · DARO
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-xs text-[var(--app-muted)] shrink-0">
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block" />
+                  تم الاستلام
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
+                  قيد التنفيذ
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-red-500 inline-block" />
+                  يحتاج تعديل
+                </span>
+              </div>
+            </div>
+
+            {appStats.length === 0 ? (
+              <p className="text-sm text-[var(--app-muted)] py-8 text-center">لا توجد تطبيقات مسجلة بعد.</p>
+            ) : (
+              <div className="space-y-4">
+                {appStats.map(({ app, total, done, inProg, revision, notStarted, pct }) => {
+                  const doneW = total ? (done / total) * 100 : 0;
+                  const progW = total ? (inProg / total) * 100 : 0;
+                  const revW = total ? (revision / total) * 100 : 0;
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      disabled={canAccessView ? !canAccessView('app-workspace') : false}
+                      onClick={() => onSelectApp(app.id)}
+                      className="w-full text-right p-4 rounded-xl border border-[var(--app-border)] hover:border-[var(--app-accent)] hover:bg-[var(--app-surface-2)]/60 transition-colors cursor-pointer group disabled:cursor-default"
+                    >
+                      <div className="flex items-center justify-between gap-4 mb-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-sm font-bold truncate">{app.name}</span>
+                          <span className="text-xs text-[var(--app-muted)]">·</span>
+                          <span className="text-xs text-[var(--app-muted)] whitespace-nowrap">
+                            {app.status || 'لم يبدأ'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs text-[var(--app-muted)] font-mono tabular-nums">
+                            {done}/{total} بند
+                          </span>
+                          <span className="text-sm font-bold font-mono tabular-nums text-[var(--app-accent)]">
+                            {pct}%
+                          </span>
+                          <ArrowLeft className="w-3.5 h-3.5 text-[var(--app-muted)] group-hover:text-[var(--app-accent)] transition-colors" />
+                        </div>
+                      </div>
+
+                      <div className="h-3 w-full bg-[var(--app-surface-2)] rounded-md overflow-hidden flex">
+                        {doneW > 0 && <div style={{ width: `${doneW}%` }} className="bg-emerald-600 h-full" />}
+                        {progW > 0 && <div style={{ width: `${progW}%` }} className="bg-amber-500 h-full" />}
+                        {revW > 0 && <div style={{ width: `${revW}%` }} className="bg-red-500 h-full" />}
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-[var(--app-muted)] tabular-nums">
+                        <span>تم الاستلام: {done}</span>
+                        <span>قيد التنفيذ: {inProg}</span>
+                        <span>يحتاج تعديل: {revision}</span>
+                        <span>لم يبدأ: {notStarted}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Financial Commitments Donut Chart (Gated by canViewCosts) */}
+          {canViewCosts && (
+            <section className="lg:col-span-5 card-2027 p-6 flex flex-col justify-between">
+              <div>
+                <h2 className="text-base font-bold">توزيع الالتزامات المسجلة حسب الفئة</h2>
+                <p className="text-xs text-[var(--app-muted)] mt-0.5">إجمالي مبالغ البنود ذات تواريخ الاستحقاق</p>
+              </div>
+
+              {categoryBreakdown.items.length === 0 ? (
+                <p className="text-sm text-[var(--app-muted)] py-10 text-center">
+                  أضف مبالغ وتواريخ استحقاق في الجداول لعرض التوزيع المالي.
+                </p>
+              ) : (
+                <div className="my-5 flex flex-col sm:flex-row items-center gap-6">
+                  <div className="relative w-36 h-36 shrink-0">
+                    <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
+                      <circle cx="70" cy="70" r={radius} fill="none" stroke="rgba(148,163,184,0.2)" strokeWidth="16" />
+                      {categoryBreakdown.items.map((item) => {
+                        const strokeDash = (item.pct / 100) * circumference;
+                        const offset = -(cumulativePct / 100) * circumference;
+                        cumulativePct += item.pct;
+                        return (
+                          <circle
+                            key={item.cat}
+                            cx="70"
+                            cy="70"
+                            r={radius}
+                            fill="none"
+                            stroke={item.color}
+                            strokeWidth="16"
+                            strokeDasharray={`${strokeDash} ${circumference}`}
+                            strokeDashoffset={offset}
+                          />
+                        );
+                      })}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span className="text-[11px] text-[var(--app-muted)]">الإجمالي</span>
+                      <span className="text-sm font-bold font-mono tabular-nums">
+                        {formatMoney(categoryBreakdown.total)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 w-full space-y-3">
+                    {categoryBreakdown.items.map((item) => (
+                      <div key={item.cat} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold flex items-center gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="w-2.5 h-2.5 rounded-xs inline-block"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            {item.cat} ({item.count})
+                          </span>
+                          <span className="font-mono tabular-nums font-bold">
+                            {formatMoney(item.amount)} ج.م
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-[var(--app-surface-2)] rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full"
+                            style={{ width: `${item.pct}%`, backgroundColor: item.color }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-3 border-t border-[var(--app-border)] flex items-center justify-between text-xs text-[var(--app-muted)]">
+                <span>إجمالي البنود المجدولة</span>
+                <span className="font-mono tabular-nums font-semibold">
+                  {dueRows.length} بند
+                </span>
+              </div>
+            </section>
+          )}
         </div>
       )}
+
+      <RowInspectorModal
+        open={Boolean(inspectedItem)}
+        onClose={() => setInspectedItem(null)}
+        title={inspectedItem?.title || ''}
+        subtitle={inspectedItem?.subtitle}
+        statusLabel={inspectedItem?.statusLabel}
+        statusTone={inspectedItem?.statusTone}
+        fields={inspectedItem?.fields || []}
+      />
     </div>
   );
 };

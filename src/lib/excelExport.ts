@@ -4,6 +4,10 @@ import { JOINT_TASKS_DATA, type JointTaskItem } from '../data/jointTasks';
 import { MASTER_REGISTRY } from '../data/masterRegistry';
 import {
   EXTERNAL_SERVICES_17,
+  FOURB_GORIDE_TECHNICAL_HANDOVER,
+  MARKETING_PENDING_TOPICS_SEED,
+  MARKETING_ROLLOUT_SCHEDULE,
+  MARKETING_TEAM_MEMBERS,
   MESHAWIR_CCTV_CAMERAS,
   MESHAWIR_FACILITY_ZONES,
   MESHAWIR_HARDWARE,
@@ -18,13 +22,18 @@ import {
   MESHAWIR_TASKS,
   MESHAWIR_TEAM_PROFILES,
   MESHAWIR_VOIP_EXTENSIONS,
+  OPEN_PROPOSALS_8,
+  UNCONFIRMED_CONFLICTS_7,
   VERIFICATION_MATRIX_30,
+  WE_CLOUD_AND_FIBER_BREAKDOWN,
   type ProjectTaskItem,
   type RackDevice,
   type RackPort,
   type VerificationMatrixItem,
 } from '../data/meshawirMasterData';
-import type { AnyRecord, TableId } from '../types/crm';
+import { getAppUsers } from './authPermissions';
+import { getQuestions100Local, getTaskAssignmentsLocal } from './dataService';
+import type { AnyRecord, MarketingTopicItem, TableId } from '../types/crm';
 
 export interface ExcelBuildInput {
   crmDb?: Partial<Record<TableId, AnyRecord[]>>;
@@ -33,6 +42,7 @@ export interface ExcelBuildInput {
   rackDevices?: RackDevice[];
   rackPorts?: RackPort[];
   verification30?: VerificationMatrixItem[];
+  marketingTopics?: MarketingTopicItem[];
 }
 
 function appendRtlSheet(
@@ -190,10 +200,10 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
     }))
   );
 
-  // 5. Service Providers (12 Official Partners)
+  // 5. Service Providers (20 Official Portals & Partners)
   appendRtlSheet(
     wb,
-    'مزودو الخدمات (12)',
+    'مزودو الخدمات والبوابات (20)',
     MESHAWIR_PROVIDERS.map((p) => ({
       المزود: p.name,
       التصنيف: p.category,
@@ -257,22 +267,45 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
   ];
   appendRtlSheet(wb, 'المواقع والبريد (Zoho)', sitesAndEmailRows);
 
-  // 8. Invoices, Quotations & Payments (12 + CRM payments)
-  appendRtlSheet(
-    wb,
-    'الفواتير والسداد (12)',
-    MESHAWIR_QUOTATIONS.map((q) => ({
-      رقم_الفاتورة_أو_الأمر: q.quote_number,
+  // 8. Invoices, Quotations & Payments (ETA + CRM Payments including 45,000 EGP Marketing Contract)
+  const paymentRows =
+    db.payments && db.payments.length > 0
+      ? db.payments
+      : [
+          {
+            paid_on: '2026-11-27',
+            item: 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد',
+            amount: 45000,
+            method: 'تحويل بنكي',
+            ref: 'عقد دعاية 12 شهر',
+            notes: 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WeKaLa ثم DARO واستدامة عام كامل)',
+          },
+        ];
+  const combinedFinanceRows = [
+    ...MESHAWIR_QUOTATIONS.map((q) => ({
+      المصدر: 'فاتورة / أمر شراء ETA',
+      رقم_المرجع: q.quote_number,
       البيان: q.title,
       التاريخ: q.submission_date,
       قبل_الضريبة_ج_م: q.subtotal_egp,
       الضريبة_ج_م: q.vat_egp,
       الإجمالي_ج_م: q.total_egp,
-      فاتورة_ضريبية_ETA: q.is_tax_invoice ? 'نعم' : 'لا',
-      معرف_ETA_UUID: q.eta_uuid || '—',
+      طريقة_السداد_أو_ETA: q.is_tax_invoice ? `ETA: ${q.eta_uuid || 'ضريبية'}` : 'غير ضريبي',
       الحالة: q.status,
-    }))
-  );
+    })),
+    ...paymentRows.map((p) => ({
+      المصدر: 'سجل السداد والعقود',
+      رقم_المرجع: p.ref || '—',
+      البيان: p.item || '',
+      التاريخ: p.paid_on || '',
+      قبل_الضريبة_ج_م: p.amount ?? 0,
+      الضريبة_ج_م: 0,
+      الإجمالي_ج_م: p.amount ?? 0,
+      طريقة_السداد_أو_ETA: p.method || '—',
+      الحالة: p.notes || 'مسدد / معتمد',
+    })),
+  ];
+  appendRtlSheet(wb, 'الفواتير والسداد والعقود', combinedFinanceRows);
 
   // 9. Apps, Milestones & Deliverables
   const appsList = db.apps || [];
@@ -281,7 +314,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
   const appDeliverableRows = [
     ...MESHAWIR_MILESTONES.map((m) => ({
       السجل: 'مرحلة 4B التنفيذية',
-      التطبيق: '4B — تطبيق العملاء وكابتن مشاوير',
+      التطبيق: '4B الموحد (العملاء + الكابتن)',
       المرحلة: m.phase_code,
       البند: m.title,
       المسؤول: m.sign_off_by,
@@ -443,6 +476,148 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       البيان: r.title,
       المسؤول: r.owners,
       الحالة: r.status,
+    }))
+  );
+
+  // 17. Marketing Team, 12-Month Rollout & Pending Topics
+  const mktTopics = input.marketingTopics || MARKETING_PENDING_TOPICS_SEED;
+  const marketingRows: Array<Record<string, unknown>> = [
+    ...MARKETING_TEAM_MEMBERS.map((m) => ({
+      القسم: 'فريق الدعاية (4 أفراد)',
+      العنوان_أو_الاسم: m.name,
+      التطبيق_أو_الدور: m.role,
+      التوقيت_أو_الحساب: m.accountUsername,
+      المسؤول: m.name,
+      الحالة: m.status,
+      ملاحظات: 'عقد سنوي لمدة عام كامل',
+    })),
+    ...MARKETING_ROLLOUT_SCHEDULE.map((r) => ({
+      القسم: 'خطة النشر والاستدامة (12 شهراً)',
+      العنوان_أو_الاسم: r.monthLabel,
+      التطبيق_أو_الدور: r.primaryLaunch,
+      التوقيت_أو_الحساب: r.sustainability,
+      المسؤول: 'فريق الدعاية (4 أفراد)',
+      الحالة: 'مجدول',
+      ملاحظات: r.summary,
+    })),
+    ...mktTopics.map((t) => ({
+      القسم: 'المواضيع المعلقة للدعاية',
+      العنوان_أو_الاسم: t.title,
+      التطبيق_أو_الدور: t.targetApp,
+      التوقيت_أو_الحساب: t.rolloutMonth,
+      المسؤول: t.owner,
+      الحالة: t.status,
+      ملاحظات: t.notes,
+    })),
+  ];
+  appendRtlSheet(wb, 'فريق ومواضيع الدعاية', marketingRows);
+
+  // 18. RBAC Account Permissions (No raw passwords exported)
+  const appUsers = getAppUsers();
+  appendRtlSheet(
+    wb,
+    'صلاحيات الحسابات (11)',
+    appUsers.map((u) => ({
+      اسم_المستخدم: u.username,
+      التسمية: u.displayLabel,
+      الدور: u.rolePreset,
+      الحالة: u.active ? 'نشط' : 'موقوف',
+      صلاحية_الإضافة: u.canAdd ? 'نعم' : 'لا',
+      صلاحية_التعديل: u.canEdit ? 'نعم' : 'لا',
+      صلاحية_التصدير: u.canExport ? 'نعم' : 'لا',
+      عرض_التكاليف: u.canViewCosts ? 'نعم' : 'لا',
+      بيانات_الإدارة: u.canViewAdminDetails ? 'نعم' : 'لا',
+      الشاشات_المسموحة: u.allowedViews.join(' · '),
+      ملاحظة_الإدارة: u.adminNote,
+    }))
+  );
+
+  // 19. Unconfirmed Conflicts (7) & Open Proposals (8)
+  const conflictProposalRows: Array<Record<string, unknown>> = [
+    ...UNCONFIRMED_CONFLICTS_7.map((c) => ({
+      النوع: 'تضارب غير مؤكد (7)',
+      رقم: c.num,
+      المعرف: c.id,
+      البند: c.title,
+      الطرف_الأول_أو_الاقتراح_1: c.sideA,
+      الطرف_الثاني_أو_الاقتراح_2: c.sideB,
+      الحالة_والقرار: c.statusTag,
+    })),
+    ...OPEN_PROPOSALS_8.map((p) => ({
+      النوع: 'مقترح معلق (8)',
+      رقم: p.num,
+      المعرف: p.id,
+      البند: p.title,
+      الطرف_الأول_أو_الاقتراح_1: p.option1,
+      الطرف_الثاني_أو_الاقتراح_2: p.option2,
+      الحالة_والقرار: p.statusTag,
+    })),
+  ];
+  appendRtlSheet(wb, 'التضاربات والمقترحات (15)', conflictProposalRows);
+
+  // 20. 4B / GoRide Technical Handover Bugs & WE Cloud/Fiber Breakdown
+  const techAndWeRows: Array<Record<string, unknown>> = [
+    ...FOURB_GORIDE_TECHNICAL_HANDOVER.criticalBugs5.map((b) => ({
+      القسم: 'ثغرات 4B / GoRide الحرجة قبل الإطلاق',
+      المرجع: b.id,
+      البند: b.title,
+      التصنيف_أو_المواصفة: b.severity,
+      التفاصيل: b.detail,
+      الإجراء_أو_القيمة_السنوية_ج_م: b.remediation,
+      الربع_سنوية_ج_م: '',
+    })),
+    ...WE_CLOUD_AND_FIBER_BREAKDOWN.items.map((l) => ({
+      القسم: 'بنود WE سحابة + فايبر',
+      المرجع: l.poNumber,
+      البند: l.item,
+      التصنيف_أو_المواصفة: l.specs,
+      التفاصيل: l.notes,
+      الإجراء_أو_القيمة_السنوية_ج_م: l.annualEgp,
+      الربع_سنوية_ج_م: l.quarterlyEgp,
+    })),
+    ...WE_CLOUD_AND_FIBER_BREAKDOWN.maadiCircuits.map((c) => ({
+      القسم: 'دوائر ربط مقر المعادي (L3VPN/DR)',
+      المرجع: c.ref,
+      البند: `${c.provider} (${c.ip})`,
+      التصنيف_أو_المواصفة: `Port ${c.port}`,
+      التفاصيل: c.role,
+      الإجراء_أو_القيمة_السنوية_ج_م: c.monthlyEgp > 0 ? c.monthlyEgp * 12 : 0,
+      الربع_سنوية_ج_م: c.monthlyEgp > 0 ? c.monthlyEgp * 3 : 0,
+    })),
+  ];
+  appendRtlSheet(wb, 'تسليم 4B وتفصيل WE', techAndWeRows);
+
+  // 21. Task Assignments & Routing
+  const taskAssignments = getTaskAssignmentsLocal();
+  appendRtlSheet(
+    wb,
+    'توزيع وإسناد المهام',
+    taskAssignments.map((a) => ({
+      رقم_البند_الشامل: a.sourceRegistryId ?? '—',
+      المهمة: a.taskTitle,
+      القسم: a.category,
+      المكلف: a.assigneeName,
+      المسؤول_المسند: a.assignedBy,
+      الأولوية: a.priority,
+      الحالة: a.status,
+      ملاحظة_الإشعار: a.notificationNote,
+      تاريخ_الإسناد: a.createdAt,
+    }))
+  );
+
+  // 22. 100 Discovery Questions
+  const questions100 = getQuestions100Local();
+  appendRtlSheet(
+    wb,
+    'الأسئلة الاستكشافية (100)',
+    questions100.map((q) => ({
+      رقم: q.number,
+      المحور: q.category,
+      السؤال: q.question,
+      الاقتراح_المعروض: q.suggestedOption,
+      الإجابة_المختارة: q.selectedOption || '—',
+      نص_حر_إضافي: q.customAnswer || '—',
+      تمت_الإجابة: q.answered ? 'نعم' : 'لا',
     }))
   );
 

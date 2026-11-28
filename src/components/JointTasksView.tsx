@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Download, Plus, RotateCcw } from 'lucide-react';
+import { Search, Download, Plus, RotateCcw, LayoutGrid, Table2, Eye } from 'lucide-react';
 import { JOINT_TASKS_DATA, type JointTaskItem, type JointTaskStatus } from '../data/jointTasks';
 import { exportRowsToCsv } from '../lib/supabase';
+import { RowInspectorModal } from './RowInspectorModal';
 
 const STORAGE_KEY = 'noub_crm_joint_tasks_v1';
 const JOINT_VERSION_KEY = 'noub_crm_joint_tasks_ver_v1';
@@ -38,15 +39,28 @@ function loadTasks(): JointTaskItem[] {
   return JOINT_TASKS_DATA;
 }
 
-export const JointTasksView: React.FC = () => {
+interface JointTasksViewProps {
+  canAdd?: boolean;
+  canEdit?: boolean;
+  canExport?: boolean;
+}
+
+export const JointTasksView: React.FC<JointTasksViewProps> = ({
+  canAdd,
+  canEdit = true,
+  canExport = true,
+}) => {
+  const allowAdd = canAdd ?? canEdit;
   const [tasks, setTasks] = useState<JointTaskItem[]>(loadTasks);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | JointTaskStatus>('all');
   const [sectionFilter, setSectionFilter] = useState<string>('all');
   const [ownerFilter, setOwnerFilter] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('table');
+  const [selectedTask, setSelectedTask] = useState<JointTaskItem | null>(null);
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [newOwner, setNewOwner] = useState('م/ عماد الشرقاوي + م/ سامح يس');
+  const [newOwner, setNewOwner] = useState('م/ عماد + م/ سامح');
   const [newSection, setNewSection] = useState('العتاد والراك');
   const [newStatus, setNewStatus] = useState<JointTaskStatus>('جاري التنفيذ');
 
@@ -100,18 +114,21 @@ export const JointTasksView: React.FC = () => {
 
   const handleStatusChange = (id: number, status: JointTaskStatus) => {
     persist(tasks.map((t) => (t.id === id ? { ...t, status } : t)));
+    if (selectedTask && selectedTask.id === id) {
+      setSelectedTask({ ...selectedTask, status });
+    }
   };
 
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!allowAdd || !newTitle.trim()) return;
     const nextId = tasks.reduce((max, t) => Math.max(max, t.id), 0) + 1;
     persist([
       ...tasks,
       {
         id: nextId,
         title: newTitle.trim(),
-        owner: newOwner.trim() || 'م/ عماد الشرقاوي',
+        owner: newOwner.trim() || 'م/ عماد',
         section: newSection,
         status: newStatus,
       },
@@ -136,67 +153,67 @@ export const JointTasksView: React.FC = () => {
     <div className="space-y-6">
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-semibold text-slate-600">إجمالي البنود المشتركة</p>
-          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[#1E3A5F]">
+        <div className="card-2027 p-5">
+          <p className="text-xs font-semibold text-[var(--app-muted)]">إجمالي البنود المشتركة</p>
+          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[var(--app-accent)]">
             {counts.total}
           </p>
-          <p className="mt-1 text-xs text-slate-500">نسبة الإنجاز الكلية: {counts.pct}%</p>
+          <p className="mt-1 text-xs text-[var(--app-muted)]">نسبة الإنجاز الكلية: {counts.pct}%</p>
         </div>
 
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-5">
-          <p className="text-xs font-semibold text-emerald-900">بنود مكتملة (تم)</p>
-          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-emerald-700">
+        <div className="card-2027 p-5 border-r-4 border-r-emerald-600">
+          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">بنود مكتملة (تم)</p>
+          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
             {counts.done}
           </p>
-          <p className="mt-1 text-xs text-emerald-700">منفذة ومعتمدة</p>
+          <p className="mt-1 text-xs text-[var(--app-muted)]">منفذة ومعتمدة</p>
         </div>
 
-        <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-5">
-          <p className="text-xs font-semibold text-amber-900">جاري التنفيذ</p>
-          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-amber-700">
+        <div className="card-2027 p-5 border-r-4 border-r-amber-500">
+          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">جاري التنفيذ</p>
+          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
             {counts.prog}
           </p>
-          <p className="mt-1 text-xs text-amber-700">تحت العمل حالياً</p>
+          <p className="mt-1 text-xs text-[var(--app-muted)]">تحت العمل حالياً</p>
         </div>
 
-        <div className="bg-red-50/70 border border-red-200 rounded-xl p-5">
-          <p className="text-xs font-semibold text-red-900">لم يتم بعد</p>
-          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-red-700">
+        <div className="card-2027 p-5 border-r-4 border-r-red-600">
+          <p className="text-xs font-semibold text-red-700 dark:text-red-300">لم يتم بعد</p>
+          <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-red-600 dark:text-red-400">
             {counts.todo}
           </p>
-          <p className="mt-1 text-xs text-red-700">بنود معلقة للتنفيذ</p>
+          <p className="mt-1 text-xs text-[var(--app-muted)]">بنود معلقة للتنفيذ</p>
         </div>
       </div>
 
       {/* Overall Stacked Chart + Section Breakdown */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+      <div className="card-2027 p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              مؤشر إنجاز جدول العمل المشترك — م/ عماد الشرقاوي وم/ سامح يس
+            <h2 className="text-base font-bold text-[var(--app-text)]">
+              مؤشر إنجاز جدول العمل المشترك — م/ عماد وم/ سامح
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[var(--app-muted)] mt-0.5">
               يمكنك تحديث حالة أي بند مباشرة وسيتم تحديث النسب والرسوم البيانية فوراً
             </p>
           </div>
-          <div className="flex items-center gap-3 text-xs text-slate-600">
+          <div className="flex items-center gap-3 text-xs text-[var(--app-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <i className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block" /> تم ({counts.done})
+              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block" /> تم ({counts.done})
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <i className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" /> جاري ({counts.prog})
+              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" /> جاري ({counts.prog})
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <i className="w-2.5 h-2.5 rounded-xs bg-red-500 inline-block" /> لم يتم ({counts.todo})
+              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-red-500 inline-block" /> لم يتم ({counts.todo})
             </span>
           </div>
         </div>
 
-        <div className="h-3.5 w-full bg-slate-100 rounded-md overflow-hidden flex">
-          <div style={{ width: `${(counts.done / counts.total) * 100}%` }} className="bg-emerald-600 h-full" />
-          <div style={{ width: `${(counts.prog / counts.total) * 100}%` }} className="bg-amber-500 h-full" />
-          <div style={{ width: `${(counts.todo / counts.total) * 100}%` }} className="bg-red-500 h-full" />
+        <div className="h-3.5 w-full bg-[var(--app-surface-2)] rounded-md overflow-hidden flex">
+          <div style={{ width: `${counts.total ? (counts.done / counts.total) * 100 : 0}%` }} className="bg-emerald-600 h-full" />
+          <div style={{ width: `${counts.total ? (counts.prog / counts.total) * 100 : 0}%` }} className="bg-amber-500 h-full" />
+          <div style={{ width: `${counts.total ? (counts.todo / counts.total) * 100 : 0}%` }} className="bg-red-500 h-full" />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
@@ -205,20 +222,20 @@ export const JointTasksView: React.FC = () => {
               key={s.sec}
               type="button"
               onClick={() => setSectionFilter((prev) => (prev === s.sec ? 'all' : s.sec))}
-              className={`text-right p-3 rounded-lg border transition-colors cursor-pointer ${
+              className={`text-right p-3 rounded-xl border transition-colors cursor-pointer ${
                 sectionFilter === s.sec
-                  ? 'border-blue-500 bg-blue-50/50'
-                  : 'border-slate-200 hover:bg-slate-50'
+                  ? 'border-[var(--app-accent)] bg-[var(--app-surface-2)]'
+                  : 'border-[var(--app-border)] hover:bg-[var(--app-surface-2)]'
               }`}
             >
-              <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-1.5">
+              <div className="flex items-center justify-between text-xs font-bold text-[var(--app-text)] mb-1.5">
                 <span className="truncate">{s.sec}</span>
-                <span className="font-mono tabular-nums text-[#1E3A5F]">
+                <span className="font-mono tabular-nums text-[var(--app-accent)]">
                   {s.done}/{s.total} ({s.pct}%)
                 </span>
               </div>
-              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-[#1E3A5F] rounded-full" style={{ width: `${s.pct}%` }} />
+              <div className="h-1.5 bg-[var(--app-surface-2)] rounded-full overflow-hidden">
+                <div className="h-full bg-[var(--app-accent)] rounded-full" style={{ width: `${s.pct}%` }} />
               </div>
             </button>
           ))}
@@ -226,28 +243,31 @@ export const JointTasksView: React.FC = () => {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+      <div className="card-2027 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
             <div className="relative flex-1 min-w-[200px] max-w-xs">
-              <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                aria-label="بحث في بنود العمل المشتركة"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="ابحث برقم البند أو الوصف أو المسؤول..."
-                className="w-full pr-9 pl-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full pr-9 pl-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
               />
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-lg">
               {(['all', 'تم', 'جاري التنفيذ', 'لم يتم'] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
                   className={`px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer ${
-                    statusFilter === st ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    statusFilter === st
+                      ? 'bg-[var(--app-surface)] text-[var(--app-text)] shadow-xs'
+                      : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
                   }`}
                 >
                   {st === 'all' ? 'الكل' : st}
@@ -256,9 +276,10 @@ export const JointTasksView: React.FC = () => {
             </div>
 
             <select
+              aria-label="تصفية حسب المسؤول"
               value={ownerFilter}
               onChange={(e) => setOwnerFilter(e.target.value)}
-              className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-800"
+              className="px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)]"
             >
               <option value="all">كل المسؤولين</option>
               {ownerKeywords.map((k) => (
@@ -269,9 +290,10 @@ export const JointTasksView: React.FC = () => {
             </select>
 
             <select
+              aria-label="تصفية حسب القسم"
               value={sectionFilter}
               onChange={(e) => setSectionFilter(e.target.value)}
-              className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-800"
+              className="px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)]"
             >
               <option value="all">كل الأقسام</option>
               {sections.map((s) => (
@@ -282,56 +304,92 @@ export const JointTasksView: React.FC = () => {
             </select>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleReset}
-              title="استعادة الحالات الافتراضية"
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>استعادة</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleExport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 rounded-lg cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>تصدير Excel</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdding((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>إضافة بند</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center p-1 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)]">
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer ${
+                  viewMode === 'cards'
+                    ? 'bg-[var(--app-surface)] text-[var(--app-accent)] shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>عرض بطاقات</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-[var(--app-surface)] text-[var(--app-accent)] shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>جدول منسق</span>
+              </button>
+            </div>
+
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleReset}
+                title="استعادة الحالات الافتراضية"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>استعادة</span>
+              </button>
+            )}
+            {canExport && (
+              <button
+                type="button"
+                onClick={handleExport}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 text-[var(--app-accent)]" />
+                <span>تصدير Excel</span>
+              </button>
+            )}
+            {allowAdd && (
+              <button
+                type="button"
+                onClick={() => setAdding((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[var(--app-accent)] hover:opacity-90 text-white rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>إضافة بند</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {adding && (
-          <form onSubmit={handleAddTask} className="pt-3 border-t border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-2.5">
+        {adding && allowAdd && (
+          <form onSubmit={handleAddTask} className="pt-3 border-t border-[var(--app-border)] grid grid-cols-1 md:grid-cols-12 gap-2.5">
             <input
               type="text"
+              aria-label="عنوان البند الجديد"
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="عنوان البند الجديد..."
-              className="md:col-span-5 px-3 py-2 text-xs border border-slate-300 rounded-lg"
+              className="md:col-span-5 px-3 py-2 text-xs border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] rounded-lg"
             />
             <input
               type="text"
+              aria-label="المسؤول"
               value={newOwner}
               onChange={(e) => setNewOwner(e.target.value)}
               placeholder="المسؤول..."
-              className="md:col-span-3 px-3 py-2 text-xs border border-slate-300 rounded-lg"
+              className="md:col-span-3 px-3 py-2 text-xs border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] rounded-lg"
             />
             <select
+              aria-label="القسم"
               value={newSection}
               onChange={(e) => setNewSection(e.target.value)}
-              className="md:col-span-2 px-2 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+              className="md:col-span-2 px-2 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)]"
             >
               {sections.map((s) => (
                 <option key={s} value={s}>
@@ -341,9 +399,10 @@ export const JointTasksView: React.FC = () => {
             </select>
             <div className="md:col-span-2 flex items-center gap-1.5">
               <select
+                aria-label="حالة البند الجديد"
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value as JointTaskStatus)}
-                className="flex-1 px-2 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                className="flex-1 px-2 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)]"
               >
                 <option value="تم">تم</option>
                 <option value="جاري التنفيذ">جاري التنفيذ</option>
@@ -351,7 +410,7 @@ export const JointTasksView: React.FC = () => {
               </select>
               <button
                 type="submit"
-                className="px-3 py-2 bg-[#1E3A5F] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                className="px-3 py-2 bg-[var(--app-accent)] text-white text-xs font-semibold rounded-lg cursor-pointer"
               >
                 حفظ
               </button>
@@ -360,70 +419,191 @@ export const JointTasksView: React.FC = () => {
         )}
       </div>
 
-      {/* 105 Items Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 text-xs">
-                <th className="py-3 px-4 text-right font-bold w-16">#</th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">القسم</th>
-                <th className="py-3 px-4 text-right font-bold">البند / المهمة</th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">المسؤول</th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الحالة</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/80">
-                  <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-slate-500">
-                    {item.id}
-                  </td>
-                  <td className="py-2.5 px-4 text-xs text-slate-500 whitespace-nowrap">
-                    {item.section}
-                  </td>
-                  <td className="py-2.5 px-4 font-semibold text-slate-900">{item.title}</td>
-                  <td className="py-2.5 px-4 text-xs font-medium text-[#1E3A5F] whitespace-nowrap">
-                    {item.owner}
-                  </td>
-                  <td className="py-2.5 px-4 whitespace-nowrap">
-                    <select
-                      value={item.status}
-                      onChange={(e) =>
-                        handleStatusChange(item.id, e.target.value as JointTaskStatus)
-                      }
-                      className={`px-2.5 py-1 text-xs font-bold border border-slate-200 rounded-md bg-white cursor-pointer ${
-                        item.status === 'تم'
-                          ? 'text-emerald-700'
-                          : item.status === 'جاري التنفيذ'
-                            ? 'text-amber-700'
-                            : 'text-red-700'
-                      }`}
+      {/* 105 Items Content */}
+      {viewMode === 'cards' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {filtered.map((item) => (
+            <div
+              key={item.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelectedTask(item)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedTask(item);
+                }
+              }}
+              className={`card-2027-interactive p-4 flex flex-col justify-between gap-3 cursor-pointer border-r-4 ${
+                item.status === 'تم'
+                  ? 'border-r-emerald-600'
+                  : item.status === 'جاري التنفيذ'
+                    ? 'border-r-amber-500'
+                    : 'border-r-red-600'
+              }`}
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-mono tabular-nums font-bold text-[var(--app-accent)]">
+                    #{item.id} · {item.section}
+                  </span>
+                  <Eye className="w-3.5 h-3.5 text-[var(--app-muted)] shrink-0" />
+                </div>
+                <p className="text-sm font-bold text-[var(--app-text)] leading-snug">{item.title}</p>
+              </div>
+
+              <div
+                className="pt-2.5 border-t border-[var(--app-border)] flex items-center justify-between gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="text-xs font-medium text-[var(--app-muted)] truncate">{item.owner}</span>
+                <select
+                  aria-label={`حالة البند ${item.id}`}
+                  disabled={!canEdit}
+                  value={item.status}
+                  onChange={(e) => handleStatusChange(item.id, e.target.value as JointTaskStatus)}
+                  className={`px-2 py-1 text-xs font-bold border border-[var(--app-border)] rounded-md bg-[var(--app-surface)] cursor-pointer disabled:cursor-default ${
+                    item.status === 'تم'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : item.status === 'جاري التنفيذ'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-red-600 dark:text-red-400'
+                  }`}
+                >
+                  <option value="تم">تم</option>
+                  <option value="جاري التنفيذ">جاري التنفيذ</option>
+                  <option value="لم يتم">لم يتم</option>
+                </select>
+              </div>
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <div className="sm:col-span-2 lg:col-span-3 card-2027 py-10 text-center text-sm text-[var(--app-muted)]">
+              لا توجد بنود مطابقة لبحثك.
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="card-2027 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)] text-xs">
+                  <th className="py-3 px-4 text-right font-bold w-16">#</th>
+                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">القسم</th>
+                  <th className="py-3 px-4 text-right font-bold">البند / المهمة</th>
+                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">المسؤول</th>
+                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الحالة</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--app-border)]">
+                {filtered.map((item, idx) => (
+                  <tr
+                    key={item.id}
+                    onClick={() => setSelectedTask(item)}
+                    className={`cursor-pointer transition-colors hover:bg-[var(--app-surface-2)] ${
+                      idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''
+                    }`}
+                  >
+                    <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-[var(--app-muted)]">
+                      {item.id}
+                    </td>
+                    <td className="py-2.5 px-4 text-xs text-[var(--app-muted)] whitespace-nowrap">
+                      {item.section}
+                    </td>
+                    <td className="py-2.5 px-4 font-semibold text-[var(--app-text)]">{item.title}</td>
+                    <td className="py-2.5 px-4 text-xs font-medium text-[var(--app-accent)] whitespace-nowrap">
+                      {item.owner}
+                    </td>
+                    <td
+                      className="py-2.5 px-4 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <option value="تم">تم</option>
-                      <option value="جاري التنفيذ">جاري التنفيذ</option>
-                      <option value="لم يتم">لم يتم</option>
-                    </select>
-                  </td>
-                </tr>
+                      <select
+                        aria-label={`حالة البند ${item.id}`}
+                        disabled={!canEdit}
+                        value={item.status}
+                        onChange={(e) =>
+                          handleStatusChange(item.id, e.target.value as JointTaskStatus)
+                        }
+                        className={`px-2.5 py-1 text-xs font-bold border border-[var(--app-border)] rounded-md bg-[var(--app-surface)] cursor-pointer disabled:cursor-default ${
+                          item.status === 'تم'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : item.status === 'جاري التنفيذ'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-red-600 dark:text-red-400'
+                        }`}
+                      >
+                        <option value="تم">تم</option>
+                        <option value="جاري التنفيذ">جاري التنفيذ</option>
+                        <option value="لم يتم">لم يتم</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-sm text-[var(--app-muted)]">
+                      لا توجد بنود مطابقة لبحثك.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="px-4 py-2.5 bg-[var(--app-surface-2)] border-t border-[var(--app-border)] flex items-center justify-between text-xs text-[var(--app-muted)]">
+            <span>عدد البنود المعروضة (اضغط على أي صف لفتحه بالكامل)</span>
+            <span className="font-mono tabular-nums font-bold text-[var(--app-text)]">
+              {filtered.length} من {tasks.length}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <RowInspectorModal
+        open={Boolean(selectedTask)}
+        onClose={() => setSelectedTask(null)}
+        title={selectedTask ? `بند العمل المشترك #${selectedTask.id}` : ''}
+        subtitle={selectedTask?.section}
+        statusLabel={selectedTask?.status}
+        statusTone={
+          selectedTask?.status === 'تم'
+            ? 'ok'
+            : selectedTask?.status === 'جاري التنفيذ'
+              ? 'warn'
+              : 'bad'
+        }
+        fields={
+          selectedTask
+            ? [
+                { label: 'القسم التشغيلي', value: selectedTask.section },
+                { label: 'المسؤول المباشر', value: selectedTask.owner },
+                { label: 'وصف البند والمهمة', value: selectedTask.title, fullWidth: true },
+                { label: 'الحالة الحالية', value: selectedTask.status },
+              ]
+            : []
+        }
+        footerExtra={
+          selectedTask && canEdit ? (
+            <div className="flex items-center gap-1.5">
+              {(['تم', 'جاري التنفيذ', 'لم يتم'] as JointTaskStatus[]).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => handleStatusChange(selectedTask.id, st)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                    selectedTask.status === st
+                      ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                      : 'bg-[var(--app-surface)] text-[var(--app-text)] border-[var(--app-border)]'
+                  }`}
+                >
+                  {st}
+                </button>
               ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="py-10 text-center text-sm text-slate-500">
-                    لا توجد بنود مطابقة لبحثك.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-          <span>عدد البنود المعروضة</span>
-          <span className="font-mono tabular-nums font-bold text-slate-800">
-            {filtered.length} من {tasks.length}
-          </span>
-        </div>
-      </div>
+            </div>
+          ) : undefined
+        }
+      />
     </div>
   );
 };

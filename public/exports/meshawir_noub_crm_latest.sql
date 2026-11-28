@@ -1,10 +1,11 @@
 -- ==============================================================================
 -- NOUB CRM + MESHAWIR DIGITAL PLATFORMS — LATEST UNIFIED IDEMPOTENT SUPABASE SQL
--- Version: 2026-11-25 (Zero-Conflict Upsert for Existing & Fresh Databases)
+-- Version: 2026-11-27 (Zero-Conflict Upsert for Existing & Fresh Databases)
 -- Includes:
---   1. All 10 NOUB CRM tables (UUID safe upsert without duplicate rows or conflicts)
+--   1. All 10 NOUB CRM tables (UUID safe upsert + Marketing 45,000 EGP Contract)
 --   2. View public.v_due (upcoming/overdue financial & domain obligations)
---   3. All 24 Meshawir tables (Projects, 4B/Captain/Daro/WeKaLa, Rack 27U + 58 Ports,
+--   3. RBAC Permissions table (public.app_users: admin + user1..user10) & Marketing Topics
+--   4. All 24 Meshawir tables (Projects, 4B/Captain/Daro/WeKaLa, Rack 27U + 58 Ports,
 --      Leased Lines, 16 CCTV, 12 VoIP, Zoho Emails, 12 ETA Invoices, 10 Facility Zones,
 --      Hardware, 4 Legal Dossiers, Tasks + due_date, Verification 30, Joint Tasks 105)
 -- Run directly in Supabase > SQL Editor > Run
@@ -303,15 +304,15 @@ BEGIN
   -- 5) Providers (update legacy or matching rows, insert if missing)
   FOR r_prv IN
     SELECT * FROM (VALUES
-      ('المصرية للاتصالات (WE Cloud & WAF)', ARRAY['المصرية للاتصالات (WE)','WE Cloud','WE Cloud & WAF'], 'سحابة / متاجر', '4B', 'https://cloud.te.eg/portal', 'mashweer_telecom_admin', 'برايفت (الماستر)', 'اشتراك ثابت', 201874::numeric, 'ربع سنوي', 'المهندس عماد الشرقاوي + المهندس سامح يس', 'PO #6078933 بإجمالي 807,496 ج.م/سنة'),
-      ('المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', ARRAY['WE Fiber','WE L3VPN'], 'أخرى', 'عدة تطبيقات', 'https://cloud.te.eg/portal', NULL, 'برايفت (الماستر)', 'اشتراك ثابت', 90000::numeric, 'ربع سنوي', 'المهندس عماد الشرقاوي + م/ أحمد محرم', 'PO #6078927 بإجمالي 360,000 ج.م/سنة'),
-      ('Google Cloud & Maps', ARRAY['Google','Google Cloud','Google Maps'], 'خرائط', 'عدة تطبيقات', 'https://console.cloud.google.com', 'admin@mashweer.com.eg', 'جوجل لوجن', 'حسب الاستخدام', NULL::numeric, 'حسب الاستخدام', 'المهندس سامح يس + أ/ هاني', NULL),
-      ('Cloudinary', ARRAY['Cloudinary'], 'وسائط', '4B', 'https://cloudinary.com', 'mashweer-cloud', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'المهندس سامح يس', NULL),
-      ('BroadNet SMS', ARRAY['BroadNet','Broadnet'], 'رسائل / إشعارات', '4B', 'https://broadnetme.com/portal/login', 'mashawer', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'المهندس عماد الشرقاوي + المهندس سامح يس', NULL),
-      ('Twilio', ARRAY['Twilio'], 'رسائل / إشعارات', 'WIKALA', 'https://console.twilio.com', NULL, 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'المهندس عماد الشرقاوي + المهندس سامح يس', NULL),
+      ('المصرية للاتصالات (WE Cloud & WAF)', ARRAY['المصرية للاتصالات (WE)','WE Cloud','WE Cloud & WAF'], 'سحابة / متاجر', '4B', 'https://cloud.te.eg/portal', 'mashweer_telecom_admin', 'برايفت (الماستر)', 'اشتراك ثابت', 201874::numeric, 'ربع سنوي', 'م/ عماد + م/ سامح', 'PO #6078933 بإجمالي 807,496 ج.م/سنة'),
+      ('المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', ARRAY['WE Fiber','WE L3VPN'], 'أخرى', 'عدة تطبيقات', 'https://cloud.te.eg/portal', NULL, 'برايفت (الماستر)', 'اشتراك ثابت', 90000::numeric, 'ربع سنوي', 'م/ عماد + م/ أحمد محرم', 'PO #6078927 بإجمالي 360,000 ج.م/سنة'),
+      ('Google Cloud & Maps', ARRAY['Google','Google Cloud','Google Maps'], 'خرائط', 'عدة تطبيقات', 'https://console.cloud.google.com', 'admin@mashweer.com.eg', 'جوجل لوجن', 'حسب الاستخدام', NULL::numeric, 'حسب الاستخدام', 'م/ سامح + أ/ هاني', NULL),
+      ('Cloudinary', ARRAY['Cloudinary'], 'وسائط', '4B', 'https://cloudinary.com', 'mashweer-cloud', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ سامح', NULL),
+      ('BroadNet SMS', ARRAY['BroadNet','Broadnet'], 'رسائل / إشعارات', '4B', 'https://broadnetme.com/portal/login', 'mashawer', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ عماد + م/ سامح', NULL),
+      ('Twilio', ARRAY['Twilio'], 'رسائل / إشعارات', 'WIKALA', 'https://console.twilio.com', NULL, 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ عماد + م/ سامح', NULL),
       ('Fawry Enterprise', ARRAY['Fawry','فوري'], 'دفع', '4B', 'https://fawry.com', 'FAWRY_MERCHANT_CODE_MASHWEER', 'برايفت (الماستر)', 'حسب الاستخدام', NULL::numeric, NULL, 'أ/ هاني', NULL),
-      ('Supabase Cloud', ARRAY['Supabase'], 'قواعد بيانات', 'عدة تطبيقات', 'https://supabase.com/dashboard', 'salkyuytjvjxspxbawzg', 'برايفت (الماستر)', 'اشتراك ثابت', NULL::numeric, NULL, 'المهندس سامح يس', NULL),
-      ('Zoho Mail Lite (5 حسابات)', ARRAY['Zoho Mail','Zoho'], 'أخرى', 'عدة تطبيقات', 'https://mail.zoho.com', 'admin@mashweer.com.eg', 'برايفت (الماستر)', 'مجاني', NULL::numeric, NULL, 'المهندس عماد الشرقاوي', NULL)
+      ('Supabase Cloud', ARRAY['Supabase'], 'قواعد بيانات', 'عدة تطبيقات', 'https://supabase.com/dashboard', 'salkyuytjvjxspxbawzg', 'برايفت (الماستر)', 'اشتراك ثابت', NULL::numeric, NULL, 'م/ سامح', NULL),
+      ('Zoho Mail Lite (5 حسابات)', ARRAY['Zoho Mail','Zoho'], 'أخرى', 'عدة تطبيقات', 'https://mail.zoho.com', 'admin@mashweer.com.eg', 'برايفت (الماستر)', 'مجاني', NULL::numeric, NULL, 'م/ عماد', NULL)
     ) AS v(name, aliases, category, site, login_url, username, pwd_type, funding, amount, cycle, owner, notes)
   LOOP
     UPDATE public.providers
@@ -355,11 +356,11 @@ BEGIN
   -- 7) Sites (upsert by name)
   FOR r_site IN
     SELECT * FROM (VALUES
-      ('راوتر وفايروول TP-Link ER8411 (رئيسي)', 'https://192.168.10.1', 'إدارة خط WE ADSL + Static Public IP + Vodafone 5G + WireGuard VPN', 'مقر المعادي', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي'),
-      ('سنترال Grandstream UCM6304A (604A)', 'https://192.168.30.1:8089', 'التحويلات 100-116 وWave عن بُعد (25–30 مستخدماً عبر WireGuard VLAN 30)', 'مقر المعادي', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي'),
-      ('بوابة WE Cloud & F5 WAF', 'https://cloud.te.eg/portal', 'إدارة خوادم 4B السحابية وجدار F5 WAF', 'المصرية للاتصالات WE', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي'),
-      ('لوحة EC للنطاقات والاستضافة', 'https://clients.ec.com.eg/clientarea.php', 'إدارة DNS وتجديد mashawer.com.eg', 'EC Egypt', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي'),
-      ('لوحة Proxmox VE 8.x (Z440 #1)', 'https://192.168.10.20:8006', 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', 'مقر المعادي', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي')
+      ('راوتر وفايروول TP-Link ER8411 (رئيسي)', 'https://192.168.10.1', 'إدارة خط WE ADSL + Static Public IP + Vodafone 5G + WireGuard VPN', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
+      ('سنترال Grandstream UCM6304A (604A)', 'https://192.168.30.1:8089', 'التحويلات 100-116 وWave عن بُعد (25–30 مستخدماً عبر WireGuard VLAN 30)', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
+      ('بوابة WE Cloud & F5 WAF', 'https://cloud.te.eg/portal', 'إدارة خوادم 4B السحابية وجدار F5 WAF', 'المصرية للاتصالات WE', 'برايفت (الماستر)', 'م/ عماد'),
+      ('لوحة EC للنطاقات والاستضافة', 'https://clients.ec.com.eg/clientarea.php', 'إدارة DNS وتجديد mashawer.com.eg', 'EC Egypt', 'برايفت (الماستر)', 'م/ عماد'),
+      ('لوحة Proxmox VE 8.x (Z440 #1)', 'https://192.168.10.20:8006', 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد')
     ) AS v(name, url, purpose, providers, pwd_type, it_owner)
   LOOP
     UPDATE public.sites
@@ -371,20 +372,21 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 8) Payments
-  INSERT INTO public.payments (paid_on, item, amount, method, ref)
-  SELECT v.paid_on::date, v.item, v.amount, v.method, v.ref
+  -- 8) Payments (Includes single canonical entry for the 45,000 EGP Annual Marketing Contract)
+  INSERT INTO public.payments (paid_on, item, amount, method, ref, notes)
+  SELECT v.paid_on::date, v.item, v.amount, v.method, v.ref, v.notes
   FROM (VALUES
-    ('2026-09-26', 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', 96295.80::numeric, 'تحويل بنكي', 'ETA #1169'),
-    ('2026-06-09', 'فاتورة تكنو ستورز الدقي (3 أجهزة Dell + 3 شاشات HP)', 39901.14::numeric, 'تحويل بنكي', 'ETA Techno'),
-    ('2026-03-29', 'فاتورة رد لاين البستان (كابينة راك بيرلا 27U وأدوات الشبكة)', 18550.00::numeric, 'نقدي', 'ETA RedLine'),
-    ('2026-09-28', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850 48P)', 11970.00::numeric, 'تحويل بنكي', 'ETA #1172'),
-    ('2026-09-28', 'إذن المنشاوي البستان (هاردات SAS 1.2TB و 2TB) — بانتظار الضريبية', 8510.00::numeric, 'نقدي', 'إذن مؤقت #001096'),
-    ('2026-09-28', 'فاتورة فودافون صقر قريش (راوتر H153-381 والشريحة والباقة)', 3326.46::numeric, 'نقدي', '748994'),
-    ('2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951.00::numeric, 'نقدي', 'ETA Tiba'),
-    ('2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508.00::numeric, 'تحويل بنكي', 'EC #1331'),
-    ('2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254.00::numeric, 'تحويل بنكي', 'EC #1325')
-  ) AS v(paid_on, item, amount, method, ref)
+    ('2026-09-26', 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', 96295.80::numeric, 'تحويل بنكي', 'ETA #1169', NULL),
+    ('2026-06-09', 'فاتورة تكنو ستورز الدقي (3 أجهزة Dell + 3 شاشات HP)', 39901.14::numeric, 'تحويل بنكي', 'ETA Techno', NULL),
+    ('2026-03-29', 'فاتورة رد لاين البستان (كابينة راك بيرلا 27U وأدوات الشبكة)', 18550.00::numeric, 'نقدي', 'ETA RedLine', NULL),
+    ('2026-09-28', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850 48P)', 11970.00::numeric, 'تحويل بنكي', 'ETA #1172', NULL),
+    ('2026-09-28', 'إذن المنشاوي البستان (هاردات SAS 1.2TB و 2TB) — بانتظار الضريبية', 8510.00::numeric, 'نقدي', 'إذن مؤقت #001096', NULL),
+    ('2026-09-28', 'فاتورة فودافون صقر قريش (راوتر H153-381 والشريحة والباقة)', 3326.46::numeric, 'نقدي', '748994', NULL),
+    ('2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951.00::numeric, 'نقدي', 'ETA Tiba', NULL),
+    ('2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508.00::numeric, 'تحويل بنكي', 'EC #1331', NULL),
+    ('2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254.00::numeric, 'تحويل بنكي', 'EC #1325', NULL),
+    ('2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000.00::numeric, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WeKaLa ثم DARO واستدامة عام كامل)')
+  ) AS v(paid_on, item, amount, method, ref, notes)
   WHERE NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.item = v.item AND p.paid_on = v.paid_on::date);
 
   -- 9) Deliverables (add missing template deliverables for any app including Captain Mashawir)
@@ -421,28 +423,32 @@ BEGIN
 
   -- Mark completed Planning/Design stages for 4B & Captain only when still untouched ('لم يبدأ')
   UPDATE public.deliverables
-  SET status = 'تم الاستلام', acceptance = 'اجتاز', owner = COALESCE(owner, 'المهندس سامح يس')
+  SET status = 'تم الاستلام', acceptance = 'اجتاز', owner = COALESCE(owner, 'م/ سامح')
   WHERE app_id IN (v_app_4b, v_app_cap)
     AND stage IN ('التخطيط والمتطلبات', 'التصميم')
     AND status = 'لم يبدأ';
 
-  -- 10) Team (NOUB CRM table)
+  -- 10) Team (NOUB CRM table — Includes 4 Marketing Team Members)
   INSERT INTO public.team (app_id, level, title, person, party, job_status, reports_to, duties)
   SELECT v.app_id, v.level, v.title, v.person, v.party, v.job_status, v.reports_to, v.duties
   FROM (VALUES
-    (v_app_4b, 'الإدارة العليا', 'المستشار التقني الأول ومدير فرع المعادي', 'المهندس عماد الشرقاوي', 'استشاري', 'معيّن', 'أ/ أبو خالد', 'إدارة مقر المعادي، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي'),
-    (v_app_4b, 'الإدارة العليا', 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', 'المهندس سامح يس', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية (مفصول عن الاعتماد المالي)'),
-    (v_app_4b, 'الإدارة العليا', 'المالك والمستثمر الرئيسي', 'أ/ أبو خالد', 'شركتنا', 'معيّن', NULL, 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام'),
-    (v_app_4b, 'الإدارة العليا', 'المدير المالي (CFO)', 'أ/ هاني', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'الإدارة المالية، فوري، الفواتير الضريبية ETA، ومطعم العجوزة'),
-    (v_app_4b, 'إدارة المنتج والمشروع', 'قيادة غرفة عمليات النقل الذكي', 'م/ موفق و م/ عمرو', 'شركتنا', 'معيّن', 'المهندس عماد الشرقاوي', 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير'),
-    (v_app_4b, 'الهندسة والتطوير', 'شركة التطوير البرمجي', 'قيمة تك (ValueTech)', 'مقاول خارجي', 'معيّن', 'المهندس سامح يس', 'تطوير تطبيقات 4B وكابتن مشاوير ووكالة ودارو ولوحات الإدارة'),
-    (v_app_4b, 'الهندسة والتطوير', 'مهندس برمجيات ومساعد تقني', 'م/ أحمد عبيد', 'شركتنا', 'معيّن', 'المهندس عماد الشرقاوي', 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر'),
-    (v_app_4b, 'الجودة', 'مسؤول ضمان الجودة (QA)', 'م/ علي (QA مكتب 7)', 'شركتنا', 'معيّن', 'المهندس سامح يس', 'اختبار التطبيقات ومطابقة فيجما وتقارير الباجز على هواتف حقيقية'),
-    (v_app_4b, 'الأعمال والدعم', 'المستشار القانوني والمحامي', 'أ/ محمد مصطفى', 'استشاري', 'معيّن', 'أ/ أبو خالد', 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية'),
-    (v_app_4b, 'الأعمال والدعم', 'مسؤولة الموارد البشرية (HR)', 'أ/ سارة حسن', 'شركتنا', 'معيّن', 'المهندس عماد الشرقاوي', 'شؤون الموظفين، جهاز البصمة، وعهدة الأجهزة'),
-    (v_app_cap, 'الإدارة العليا', 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', 'المهندس سامح يس', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA'),
-    (v_app_wikala, 'الإدارة العليا', 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', 'المهندس سامح يس', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)'),
-    (v_app_daro, 'الإدارة العليا', 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', 'المهندس سامح يس', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)')
+    (v_app_4b, 'الإدارة العليا', 'إدارة فرع المعادي والاستشارات التقنية', 'م/ عماد', 'استشاري', 'معيّن', 'أ/ أبو خالد', 'إدارة مقر المعادي، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي'),
+    (v_app_4b, 'الإدارة العليا', 'إدارة قطاع التكنولوجيا والمشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية'),
+    (v_app_4b, 'الإدارة العليا', 'المالك والمستثمر', 'أ/ أبو خالد', 'شركتنا', 'معيّن', NULL, 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام'),
+    (v_app_4b, 'الإدارة العليا', 'الإدارة المالية', 'أ/ هاني', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'الإدارة المالية، فوري، الفواتير الضريبية ETA، ومطعم العجوزة'),
+    (v_app_4b, 'إدارة المنتج والمشروع', 'غرفة عمليات النقل', 'أ/ موفق و أ/ عمرو', 'شركتنا', 'معيّن', 'م/ عماد', 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير'),
+    (v_app_4b, 'الهندسة والتطوير', 'شركة التطوير البرمجي', 'قيمة تك (ValueTech)', 'مقاول خارجي', 'معيّن', 'م/ سامح', 'تطوير تطبيقات 4B وكابتن مشاوير ووكالة ودارو ولوحات الإدارة'),
+    (v_app_4b, 'الهندسة والتطوير', 'مساعد تقني وبرمجيات', 'م/ أحمد عبيد', 'شركتنا', 'معيّن', 'م/ عماد', 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر'),
+    (v_app_4b, 'الجودة', 'ضمان الجودة (QA)', 'م/ علي (QA مكتب 7)', 'شركتنا', 'معيّن', 'م/ سامح', 'اختبار التطبيقات ومطابقة فيجما وتقارير الباجز على هواتف حقيقية'),
+    (v_app_4b, 'الأعمال والدعم', 'المستشار القانوني', 'أ/ محمد مصطفى', 'استشاري', 'معيّن', 'أ/ أبو خالد', 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية'),
+    (v_app_4b, 'الأعمال والدعم', 'الموارد البشرية (HR)', 'أ/ سارة حسن', 'شركتنا', 'معيّن', 'م/ عماد', 'شؤون الموظفين، جهاز البصمة، وعهدة الأجهزة'),
+    (v_app_cap, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA'),
+    (v_app_wikala, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)'),
+    (v_app_daro, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)'),
+    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد محسن', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام'),
+    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد شاكر', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام'),
+    (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق', 'مساعد تسويق 1', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'أ/ محمد محسن', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة'),
+    (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق', 'مساعد تسويق 2', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'أ/ محمد شاكر', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة')
   ) AS v(app_id, level, title, person, party, job_status, reports_to, duties)
   WHERE v.app_id IS NOT NULL
     AND NOT EXISTS (
@@ -452,8 +458,35 @@ BEGIN
 END $$;
 
 -- ==============================================================================
--- PART 2: MESHAWIR FULL SCHEMA (IF NOT EXISTS + SAFE COLUMN MIGRATIONS)
+-- PART 2: MESHAWIR, RBAC & MARKETING SCHEMA (IF NOT EXISTS + SAFE MIGRATIONS)
 -- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.app_users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  password_key TEXT NOT NULL,
+  display_label TEXT NOT NULL,
+  admin_note TEXT DEFAULT '',
+  role_preset TEXT NOT NULL DEFAULT 'custom',
+  active BOOLEAN DEFAULT TRUE,
+  allowed_views JSONB DEFAULT '[]'::jsonb,
+  can_edit BOOLEAN DEFAULT TRUE,
+  can_export BOOLEAN DEFAULT FALSE,
+  can_view_admin_details BOOLEAN DEFAULT FALSE,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.marketing_topics (
+  id TEXT PRIMARY KEY,
+  topic_number INT NOT NULL,
+  title TEXT NOT NULL,
+  target_app TEXT NOT NULL,
+  rollout_month TEXT NOT NULL,
+  owner TEXT,
+  status TEXT NOT NULL DEFAULT 'معلق',
+  notes TEXT DEFAULT '',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS public.meshawir_enterprises (
   id TEXT PRIMARY KEY,
@@ -467,8 +500,8 @@ CREATE TABLE IF NOT EXISTS public.meshawir_enterprises (
   country TEXT DEFAULT 'مصر',
   established_date DATE,
   ceo_name TEXT,
-  branch_manager_name TEXT DEFAULT 'المهندس عماد الشرقاوي',
-  cto_name TEXT DEFAULT 'المهندس سامح يس',
+  branch_manager_name TEXT DEFAULT 'م/ عماد',
+  cto_name TEXT DEFAULT 'م/ سامح',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -754,7 +787,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_subsidiary_proposals (
   id TEXT PRIMARY KEY,
   proposal_title TEXT NOT NULL,
   recipient_investor TEXT DEFAULT 'أ/ أبو خالد',
-  proposed_by TEXT DEFAULT 'المهندس سامح يس',
+  proposed_by TEXT DEFAULT 'م/ سامح',
   strategic_objectives JSONB DEFAULT '[]'::jsonb,
   corporate_structure JSONB DEFAULT '[]'::jsonb,
   status TEXT DEFAULT 'معروض للنقاش'
@@ -777,7 +810,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_kaggle_research (
   paper_title TEXT NOT NULL,
   track_name TEXT DEFAULT 'Kaggle Paper Track ($100,000)',
   deadline_date DATE DEFAULT '2026-10-17',
-  primary_author TEXT DEFAULT 'المهندس سامح يس',
+  primary_author TEXT DEFAULT 'م/ سامح',
   abstract_text TEXT,
   framework_model TEXT DEFAULT 'UCP-LLM (25 Sections) + Gemma 4 LoRA/Unsloth + Eve v1.1.0',
   submission_status TEXT DEFAULT 'جاري التنفيذ حتى 17 أكتوبر'
@@ -818,8 +851,8 @@ VALUES (
   'قيد الاستخراج والتحديث (يحتاج تحققاً من الإتمام الفعلي)',
   'مدينة المعراج بجوار كارفور المعادي، قسم المعادي، القاهرة (25.91م × 20.94م)',
   'أبو خالد',
-  'المهندس عماد الشرقاوي',
-  'المهندس سامح يس'
+  'م/ عماد',
+  'م/ سامح'
 )
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
@@ -833,11 +866,11 @@ ON CONFLICT (id) DO UPDATE SET
 -- 2. All 9 Projects (Including 4B, Captain Mashawir, Deferred Daro & WeKaLa, Maadi HQ, NOC, Kaggle, Agouza, Subsidiary)
 INSERT INTO public.projects (id, enterprise_id, name, code, category, status, knowledge_status, priority_tier, figma_completion_pct, description, repo_url, figma_url, live_url, apk_files, context_hints, db_info)
 VALUES
-('proj-4b', 'ent-mashawer', 'تطبيق 4B — منصة النقل الذكي واللوجستيات للعملاء (الاسم التاريخي: مشاوير / Veri / GA Ride / GoPlex)', '4B', 'الأولوية الأولى — نشط', 'نشط — الأولوية الأولى (قيد المراجعة والاختبار قبل الإطلاق)', 'قيد التنفيذ', 'الأولوية #1 (نشط)', 95, 'التطبيق التجاري المعتمد (4B / Four Brothers سابقاً GoPlex وGA Ride وVeri). يشمل 4 فئات مركبات بحدود تشغيل صارمة (نصف النقل Pickup للطرود والبضائع فقط لا للركاب)، ميزة Add Stop متعددة المحطات (تغني عن Shared Load)، منظومة 4B Prepaid Trips للشركات (قيد التطوير)، وبنية Node.js/NestJS + Flutter + MongoDB/Prisma + PostgreSQL 16/PostGIS على خوادم WE.', 'https://github.com/mashweer/4b-passenger-app', 'https://www.figma.com/design/ulWwUzLnKThS2cfJWDetX6/%D9%85%D8%B4%D8%A7%D9%88%D9%8A%D8%B1---backlog?node-id=221-63531', 'https://admin.4b.com.eg', '[{"id":"apk-4b-1","version":"v1.4.2-beta","buildNumber":142,"fileName":"4B_Passenger_v1.4.2_release.apk","fileSize":"34.8 MB","status":"جاهز للاختبار — لا يثبت وحده جاهزية الإنتاج"},{"id":"apk-4b-drv","version":"v2.4.1-rc","buildNumber":241,"fileName":"Mashweer_Driver_4B.apk","fileSize":"42.5 MB","status":"تطبيق كابتن مشاوير المستقل"}]'::jsonb, '["التمييز الحاسم: تطبيق 4B للعملاء منفصل تماماً عن تطبيق كابتن مشاوير (Captain Mashawir)","حوكمة التحقق: وجود ميزة في Figma أو المحاكي Android Emulator API 37 لا يثبت تشغيلها الفعلي أو أمان الـ GPS — مطلوب GPS Integrity Test 01 على هاتف حقيقي","التوصيل متعدد المحطات موجود فعلياً باسم Add Stop داخل المنظومة؛ لا يُعامل Daro أو Shared Load كأفكار بديلة عنه","4B Prepaid Trips (المسودة السابقة: 4B Digital Trips) مسار كوبونات شركات B2B وليس وكالة تسويق وإعلانات","فجوات ما قبل الإطلاق: (1) FCM OAuth2، (2) خريطة الأدمن من Leaflet لـ Google Maps، (3) طوابير BullMQ، (4) NestJS 11، (5) CompreFace داخل مصر وربط LTRA وفصل فوري/الدفع الفعلي"]'::jsonb, '{"engine":"PostgreSQL 16 + PostGIS 3.4 + Redis 7 (WE Cloud) + Flutter/Node.js/Prisma/MongoDB (كود التطبيق)","tables":["trips","passengers","captains","saved_addresses","ride_ratings","bidding_offers","wallets","fawry_transactions","coupons"]}'::jsonb),
+('proj-4b', 'ent-mashawer', 'تطبيق 4B — منصة النقل الذكي واللوجستيات للعملاء (الاسم التاريخي: مشاوير / Veri / GA Ride / GoPlex)', '4B', 'الأولوية الأولى — نشط', 'نشط — الأولوية الأولى (قيد المراجعة والاختبار قبل الإطلاق)', 'قيد التنفيذ', 'الأولوية #1 (نشط)', 95, 'التطبيق التجاري المعتمد (4B / Four Brothers — الاسم الكودي السابق: GoRide / GoPlex / GA Ride / Veri). يشمل 4 فئات مركبات بحدود تشغيل صارمة (نصف النقل Pickup للطرود والبضائع فقط لا للركاب)، ميزة Add Stop متعددة المحطات، منظومة 4B Prepaid Trips للشركات (قيد التطوير)، وبنية NestJS 10 + Prisma + PostgreSQL 16 + PostGIS 3.4 + Redis 7 (BullMQ 21 queues + Socket.IO) + Next.js Admin + Ubuntu 22.04/24.04 على خوادم WE.', 'https://github.com/mashweer/4b-passenger-app', 'https://www.figma.com/design/ulWwUzLnKThS2cfJWDetX6/%D9%85%D8%B4%D8%A7%D9%88%D9%8A%D8%B1---backlog?node-id=221-63531', 'https://admin.4b.com.eg', '[{"id":"apk-4b-1","version":"v1.4.2-beta","buildNumber":142,"fileName":"4B_Passenger_v1.4.2_release.apk","fileSize":"34.8 MB","status":"جاهز للاختبار — مطلوب فحص MobSF قبل التجارب الحية"},{"id":"apk-4b-drv","version":"v2.4.1-rc","buildNumber":241,"fileName":"Mashweer_Driver_4B.apk","fileSize":"42.5 MB","status":"تطبيق كابتن مشاوير المستقل"}]'::jsonb, '["تأكيد مرجعي: GoRide هو الاسم الكودي لتطبيق 4B (Package IDs: com.qeema.go_ride_user & com.qeema.go_ride_captain، شعار #32639e) ويعمل على PostgreSQL 16 + PostGIS + Prisma + NestJS","التمييز الحاسم: تطبيق 4B للعملاء منفصل تماماً عن تطبيق كابتن مشاوير (Captain Mashawir)","حوكمة التحقق: وجود ميزة في Figma أو المحاكي Android Emulator API 37 لا يثبت تشغيلها الفعلي — مطلوب GPS Integrity Test 01 على هاتف حقيقي وفحص MobSF للـ APK","شاشات العميل والكابتن المؤكدة: Trip/Reserve/Intercity/Scooter/Comfort/XL + طرود To Building/To Door (Small–XL حتى 20 كجم) + مزايدة السعر ومستوى Bronze؛ وظهر خطأ Google Play Services على شاشة الكابتن أثناء اختبار أغسطس 2026","التوصيل متعدد المحطات موجود فعلياً باسم Add Stop داخل المنظومة؛ لا يُعامل Daro أو Shared Load كأفكار بديلة عنه","نتائج تدقيق 5 نوفمبر 2026: (1) 1 من 21 BullMQ queue فقط له processor، (2) CSP تحجب بحث المدن بالإنتاج، (3) Next.js Admin خرائطه ما زالت Leaflet/OSM، (4) NestJS 10 يحتاج ترقية لـ 11، (5) Cloudinary غير مرسل ويوقف الإطلاق، (6) شاشة 802-20710 للمكالمات المقنّعة (Agora vs بدون VoIP) لم تُبنَ بعد، (7) تدوير المفاتيح المرسلة سابقاً بالمحادثات"]'::jsonb, '{"engine":"PostgreSQL 16 + PostGIS 3.4 + Redis 7 (BullMQ 21 Queues) + NestJS 10/11 + Prisma (WE Cloud)","tables":["trips","passengers","captains","saved_addresses","ride_ratings","bidding_offers","wallets","fawry_transactions","coupons"]}'::jsonb),
 ('proj-captain-mashawir', 'ent-mashawer', 'تطبيق كابتن مشاوير (Captain Mashawir — واجهة مستقلة مرتبطة بـ 4B)', 'CAPTAIN-4B', 'الأولوية الأولى (ب) — نشط', 'نشط ومرتبط بـ 4B — مطلوب اختبار رحلة End-to-End على هاتف حقيقي', 'قيد التنفيذ', 'الأولوية #1B (نشط)', 95, 'تطبيق السائق/الكابتن المستقل المربوط بمنظومة 4B؛ يدعم تسجيل الكابتن والمركبة والمستندات، التحقق من الوجه/الشخصية (CompreFace Liveness داخل مصر)، Online/Offline، استقبال وقبول الطلبات عبر 4 فئات مركبات، التتبع اللحظي، المحفظة والتسويات، وتأكيد التسليم/SOS.', 'https://github.com/mashweer/4b-captain-app', 'https://www.figma.com/design/ulWwUzLnKThS2cfJWDetX6/%D9%85%D8%B4%D8%A7%D9%88%D9%8A%D8%B1---backlog', '', '[{"id":"apk-cap-1","version":"v2.4.1-rc","buildNumber":241,"fileName":"Mashweer_Driver_4B.apk","fileSize":"42.5 MB","status":"يحتاج اختبار حقيقي بعيداً عن المحاكي"}]'::jsonb, '["تجربة 23 نوفمبر 2026 تمت على محاكي Android API 37 ولا تصلح كدليل أمان GPS أو جاهزية إطلاق","متطلبات اختبار End-to-End الـ 5: حساب كابتن تجريبي + حساب عميل تجريبي + لوحة إدارة + هاتف أندرويد حقيقي + تجربة دورة كاملة من الإنشاء حتى الإغلاق","احتفاظ صور التحقق من الوجه 1–3 أسابيع على خوادم داخل مصر (WE / MIST) بدون Backup طويل الأمد ينتظر الاعتماد القانوني والأمني النهائي"]'::jsonb, '{"engine":"WE Cloud Isolated VM + Docker + Ubuntu + CompreFace + PostGIS","tables":["captains","captain_documents","vehicle_categories","trip_offers","captain_wallets","liveness_checks"]}'::jsonb),
-('proj-daro', 'ent-mashawer', 'منصة دارو (Daro Super App — منصة خدمات متكاملة للزوار العرب والسياح ورجال الأعمال والطلاب في مصر)', 'DARO', 'مؤجل مؤقتاً حتى استلام 4B', 'مؤجل مؤقتاً — ملف فيجما يضم 9 صفحات وبها 8 ملاحظات ومشكلات مراجعة (24 نوفمبر 2026)', 'مؤجل', 'مؤجل #3 (بعد تشغيل 4B)', 70, 'سوبر آب مخصص للزوار العرب والسياح ورجال الأعمال والطلاب القادمين إلى مصر (لا يستهدف المصريين كشريحة تسويقية رئيسية) عبر حساب موحد يضم 5 أدوار منطقية. يشمل 6 قطاعات: (1) الإقامة والعقارات، (2) السيارات والنقل + 4B، (3) الطيران والفنادق (طيران داخلي داخل مصر فقط عبر Amadeus / EgyptAir NDC)، (4) المطاعم والأكل المنزلي، (5) الخدمات الطبية، (6) خدمات الترجمة والإرشاد والطلاب والتنظيف والصيانة.', 'https://github.com/mashweer/daro-cargo-system', 'https://www.figma.com/design/aR1aanpRzGL7aMoxROGgt5/Daro?node-id=3214-2', 'https://daro.eg', '[]'::jsonb, '["قيد جغرافي صارم: حجز الطيران في دارو يقتصر على الطيران الداخلي داخل مصر فقط (Amadeus / EgyptAir NDC)","توقف التحليل الآلي في قيمة تك بعد ~44 دقيقة بسبب حد الـ Credit/Quota (إعادة الضبط 30 نوفمبر 2026)","8 عيوب موثقة في Figma بتاريخ 24 نوفمبر: تناقض الأرقام (25,000 / 3,200 / 1,000 / 40,000 / 15% / 10%)، تواريخ 2024–2028، 13 شيك، عدم وضوح حجز vs حجز مبدئي، وانقطاع مسار الدفع والتأكيد","لا يوجد فريق تشغيل مستقل لـ Daro بالمعادي حالياً؛ الأولوية التنفيذية الكاملة لـ 4B"]'::jsonb, '{"engine":"قيد التأجيل حتى استلام وتشغيل 4B","tables":["users","property_owners","service_providers","medical_roles","domestic_flights","stays_bookings","restaurants_homefood"]}'::jsonb),
-('proj-wekala', 'ent-mashawer', 'منصة وكالة (WeKaLa — سوق النخبة الذكي: بيع، مزاد، ومقايضة Marketplace)', 'WEKALA', 'مؤجل مؤقتاً حتى استلام 4B', 'مؤجل مؤقتاً لحين استلام وتشغيل 4B (نموذج العمولات والرسوم غير محسوم نهائياً)', 'مؤجل', 'مؤجل #3 (بعد تشغيل 4B)', 80, 'منصة Marketplace إلكترونية ("وكالة – سوق النخبة الذكي: بيع، مزاد، ومقايضة") تستهدف الأفراد والتجار والمتاجر وأصحاب المنتجات. تتكون من 5 وحدات أساسية: الإعلانات المبوبة والبيع المباشر، Buy Now، المزادات (Auctions)، المقايضة (Barter)، وصفحات التجار الموثقين — دون ربطها حالياً بهيكل عمولات أو تشغيل نهائي معتمد.', 'https://github.com/mashweer/wekala-fleet-management', 'https://www.figma.com/design/oYxkmwZcGae674BRA5ZOen/Wikala', 'https://wekala.mashawer.com.eg', '[{"id":"apk-w-1","version":"v1.2.0","buildNumber":12,"fileName":"Wekala_v1.2.apk","fileSize":"28.7 MB","status":"يحتاج تحققاً ومطابقة مع السورس الفعلي"}]'::jsonb, '["يُكتب بالإنجليزية WeKaLa ويعمل بنموذج Marketplace (بيع، مزاد، مقاىضة) وليس تطبيق إدارة مناديب أو رحلات","نسب العمولات، رسوم الإعلانات، سياسات الدفع والضمان، وهيكلة فريق التشغيل غير محسومة نهائياً وتحتاج تحققاً بعد إطلاق 4B","ضرورة استلام السورس كود الكامل ومفاتيح Keystore رسمياً ضمن تسوية قيمة تك"]'::jsonb, '{"engine":"غير معتمد نهائياً لحين تسليم 4B (متوقع Node.js/MongoDB أو PostgreSQL)","tables":["listings","buy_now_orders","auctions","barter_offers","verified_merchants","escrow_ledger"]}'::jsonb),
-('proj-maadi-hq', 'ent-mashawer', 'البنية التحتية وغرفة سيرفرات مقر المعادي (Maadi HQ IT)', 'MAADI-HQ-IT', 'بنية تحتية', 'في الإنتاج والتشغيل الفعلي', 'مؤكد', 'بنية مقر المعادي (مُفعّل)', 100, 'المقر الرئيسي بالمعراج المعادي بقيادة المهندس عماد الشرقاوي كمدير للفرع: راك Perla 27U، جدار الحماية والراوتر TP-Link ER8411 (شغال فعلياً يدمج خط أرضي WE ADSL + خط Vodafone 5G + تخطيط WireGuard VPN لـ 25–30 موظفاً عن بُعد)، سنترال Grandstream 604A (شغال فعلياً بالخط الأرضي الثاني)، قرار شراء Static Public IP من مزود الخدمة، سويتش سيسكو 3850 48P، سيرفر Dell R640، محطتي HP Z440، 16 كاميرا 5MP + NVR 4K، و3 أجهزة ديل مكتبية.', 'https://github.com/mashweer/maadi-infrastructure', '', 'https://mashawer.com.eg', '[]'::jsonb, '["القرار الأحدث (مؤكد): شراء Static Public IP من مزود الخدمة (يتجاوز الاعتماد على DDNS القديم)","حالة العمل عن بُعد (قيد التنفيذ/يحتاج تحققاً): دراسة WireGuard VPN على ER8411 لـ 25–30 موظفاً باستخدام Grandstream Wave مع عزل الوصول للسنترال فقط","أصل تاريخي موثق (يحتاج تحققاً من وضعه الحالي): ذكر خادم Dell PowerEdge R730 + Windows Server Standard + 20 CALs في مرحلة سابقة — لا يُخلط مع R640 الجديد"]'::jsonb, '{"engine":"Proxmox VE 8.x + TP-Link ER8411 (Static IP + WireGuard) + Cisco IOS-XE","tables":["vlans","firewall_rules","pbx_extensions","nvr_streams","dhcp_leases","rack_ports"]}'::jsonb),
+('proj-daro', 'ent-mashawer', 'منصة دارو (Daro Super App — منصة خدمات متكاملة للزوار العرب والسياح ورجال الأعمال والطلاب في مصر)', 'DARO', 'مؤجل مؤقتاً حتى استلام 4B', 'مؤجل مؤقتاً — ملف فيجما يضم 9 صفحات وبها 8 ملاحظات ومشكلات مراجعة (24 نوفمبر 2026)', 'مؤجل', 'مؤجل #3 (بعد تشغيل 4B)', 70, 'سوبر آب مخصص للزوار العرب والسياح ورجال الأعمال والطلاب القادمين إلى مصر (لا يستهدف المصريين كشريحة تسويقية رئيسية) عبر حساب موحد يضم 5 أدوار منطقية. يشمل 6 قطاعات: (1) الإقامة والعقارات، (2) السيارات والنقل + 4B، (3) الطيران والفنادق (طيران داخلي داخل مصر فقط عبر Amadeus / EgyptAir NDC)، (4) المطاعم والأكل المنزلي، (5) الخدمات الطبية، (6) خدمات الترجمة والإرشاد والطلاب والتنظيف والصيانة.', 'https://github.com/mashweer/daro-cargo-system', 'https://www.figma.com/design/aR1aanpRzGL7aMoxROGgt5/Daro?node-id=3214-2', 'https://daro.eg', '[]'::jsonb, '["الهوية والأصول المؤكدة: ألوان دارو #284270 و#f26400، وإعلان VIP بمطار الكويت الدولي (~مايو 2026)؛ وبقرار ما بعد 21 أغسطس 2026 تم رفع دارو مؤقتاً من بوابة mashawer.com.eg لحين الجاهزية","قيد جغرافي صارم: حجز الطيران في دارو يقتصر على الطيران الداخلي داخل مصر فقط (Amadeus / EgyptAir NDC)","توقف التحليل الآلي في قيمة تك بعد ~44 دقيقة بسبب حد الـ Credit/Quota (إعادة الضبط 30 نوفمبر 2026)","8 عيوب موثقة في Figma بتاريخ 24 نوفمبر: تناقض الأرقام (25,000 / 3,200 / 1,000 / 40,000 / 15% / 10%)، تواريخ 2024–2028، 13 شيك، عدم وضوح حجز vs حجز مبدئي، وانقطاع مسار الدفع والتأكيد","مجدول للنشر الدعائي التدريجي في شهر 2 (فبراير) بعد إطلاق 4B في ديسمبر ووكالة في يناير"]'::jsonb, '{"engine":"قيد التأجيل حتى استلام وتشغيل 4B","tables":["users","property_owners","service_providers","medical_roles","domestic_flights","stays_bookings","restaurants_homefood"]}'::jsonb),
+('proj-wekala', 'ent-mashawer', 'منصة وكالة (WeKaLa — سوق النخبة الذكي: بيع، مزاد، ومقايضة Marketplace)', 'WEKALA', 'مؤجل مؤقتاً حتى استلام 4B', 'مؤجل مؤقتاً لحين استلام وتشغيل 4B (نموذج العمولات والرسوم غير محسوم نهائياً)', 'مؤجل', 'مؤجل #3 (بعد تشغيل 4B)', 80, 'منصة Marketplace إلكترونية ("وكالة – سوق النخبة الذكي: بيع، مزاد، ومقايضة") تستهدف الأفراد والتجار والمتاجر وأصحاب المنتجات. تتكون من 5 وحدات أساسية: الإعلانات المبوبة والبيع المباشر، Buy Now، المزادات (Auctions)، المقايضة (Barter)، وصفحات التجار الموثقين — دون ربطها حالياً بهيكل عمولات أو تشغيل نهائي معتمد.', 'https://github.com/mashweer/wekala-fleet-management', 'https://www.figma.com/design/oYxkmwZcGae674BRA5ZOen/Wikala', 'https://wekala.mashawer.com.eg', '[{"id":"apk-w-1","version":"v1.2.0","buildNumber":12,"fileName":"Wekala_v1.2.apk","fileSize":"28.7 MB","status":"يحتاج تحققاً ومطابقة مع السورس الفعلي"}]'::jsonb, '["يُكتب بالإنجليزية WeKaLa ويعمل بنموذج Marketplace (بيع، مزاد، مقاىضة) وليس تطبيق إدارة مناديب أو رحلات","البيئة التقنية المؤكدة من ملف المطور: MongoDB 7 + Redis 7 (نطاقات التطوير wikala.app و wikala-back.nodeteam.site)","حسابات الخدمات الحالية الحاملة لاسم وكالة (wikala-vision، Wikala OTP، مشروع Agora Wikala) مستخدمة مؤقتاً عبر حسابات مشاوير وتُفصل لاحقاً عند التشغيل","نسب العمولات، رسوم الإعلانات، سياسات الدفع والضمان، وهيكلة فريق التشغيل غير محسومة نهائياً وتحتاج تحققاً بعد إطلاق 4B"]'::jsonb, '{"engine":"MongoDB 7 + Redis 7 (تطوير على wikala-back.nodeteam.site — التشغيل مؤجل لبعد 4B)","tables":["listings","buy_now_orders","auctions","barter_offers","verified_merchants","escrow_ledger"]}'::jsonb),
+('proj-maadi-hq', 'ent-mashawer', 'البنية التحتية وغرفة سيرفرات مقر المعادي (Maadi HQ IT)', 'MAADI-HQ-IT', 'بنية تحتية', 'في الإنتاج والتشغيل الفعلي', 'مؤكد', 'بنية مقر المعادي (مُفعّل)', 100, 'المقر الرئيسي بالمعراج المعادي بقيادة م/ عماد كمدير للفرع: راك Perla 27U، جدار الحماية والراوتر TP-Link ER8411 (شغال فعلياً يدمج خط أرضي WE ADSL + خط Vodafone 5G + تخطيط WireGuard VPN لـ 25–30 موظفاً عن بُعد)، سنترال Grandstream 604A (شغال فعلياً بالخط الأرضي الثاني)، قرار شراء Static Public IP من مزود الخدمة، سويتش سيسكو 3850 48P، سيرفر Dell R640، محطتي HP Z440، 16 كاميرا 5MP + NVR 4K، و3 أجهزة ديل مكتبية.', 'https://github.com/mashweer/maadi-infrastructure', '', 'https://mashawer.com.eg', '[]'::jsonb, '["بوابة mashawer.com.eg (أغسطس 2026): استضافة EC Host1 (cPanel 2083، IP 144.76.103.15، LiteSpeed) + WordPress 7.0.3 + Hello Elementor + Elementor 4.2.2 + ACF 6.8.8 + إضافة Mashawer Content Manager 1.0 (مسار REST: /wp-json/wp/v2/mw_offer) — الاسم الإنجليزي الرسمي Mashawer for digital platforms","البريدات المؤكدة على البوابة: mashawer.eg@gmail.com (أدمن WP) وsupport@mashawer.com.eg وoperations@mashawer.com.eg (مع ملاحظة خطأ مطبعي opration@ في مسودة V3.5)","القرار الأحدث (مؤكد): شراء Static Public IP من مزود الخدمة (يتجاوز الاعتماد على DDNS القديم)","حالة العمل عن بُعد (قيد التنفيذ/يحتاج تحققاً): دراسة WireGuard VPN على ER8411 لـ 25–30 موظفاً باستخدام Grandstream Wave مع عزل الوصول للسنترال فقط","أصل تاريخي موثق (يحتاج تحققاً من وضعه الحالي): ذكر خادم Dell PowerEdge R730 + Windows Server Standard + 20 CALs في مرحلة سابقة — لا يُخلط مع R640 الجديد"]'::jsonb, '{"engine":"Proxmox VE 8.x + TP-Link ER8411 (Static IP + WireGuard) + Cisco IOS-XE","tables":["vlans","firewall_rules","pbx_extensions","nvr_streams","dhcp_leases","rack_ports"]}'::jsonb),
 ('proj-4b-operations-noc', 'ent-mashawer', 'غرفة عمليات ومراقبة 4B (4B Operations NOC)', '4B-OPS-NOC', 'عمليات وتشغيل', 'في الإنتاج والتجهيز', 'قيد التنفيذ', 'تشغيل 4B بالمعادي', 100, 'غرفة العمليات المركزية بالمعادي بقيادة م/ موفق وم/ عمرو وفريق الكول سنتر ومحلل البيانات: تتابع لحظياً خوادم WE السحابية الثلاثة (4B-App, 4B-DB, 4B-Cache)، جدار F5 WAF، دوائر الفايبر وLTRA، والرد على مكالمات العملاء والكباتن عبر سنترال Grandstream 604A وWave.', 'https://github.com/mashweer/4b-operations-noc', '', 'https://ops.mashawer.com.eg', '[]'::jsonb, '["نشأت من إعادة توجيه وتطوير فكرة غرفة مراقبة التداول السابقة لخدمة أسطول 4B","مراقبة زمن التأخير < 5ms وتجربة محاكاة الفشل DR"]'::jsonb, '{"engine":"PostgreSQL / PostGIS","tables":["trips_stream","active_drivers","sos_alerts","latency_metrics","audit_logs"]}'::jsonb),
 ('proj-kaggle-ucp', 'ent-mashawer', 'مسابقة كاجل العالمية ($100k) وبروتوكول الأسد الأبيض UCP-LLM', 'KAGGLE-UCP', 'أبحاث وذكاء', 'جاري التنفيذ (موعد 17 أكتوبر)', 'قيد التنفيذ', 'مسار بحثي مستقل', 90, 'مشروع بحثي يقوده المهندس سامح يس في مسار Paper Track ($100,000) على Kaggle بالتنسيق مع معايير Ryan Holbrook، قبل 17 أكتوبر. يقوم على فلسفة الأسد الأبيض وبروتوكول UCP-LLM من 25 قسماً وتدريب Gemma 4 بـ LoRA/Unsloth وأداة Eve v1.1.0.', 'https://github.com/mashweer/kaggle-gemma-ucp', '', 'https://kaggle.com', '[]'::jsonb, '["الحالة الدراسية الأولى: توفير 80–120 ألف جنيه سنوياً بتطبيق القيود الهندسية","خطة 17 يوماً من 1 إلى 17 أكتوبر"]'::jsonb, '{"engine":"Python / Unsloth / LoRA","tables":["benchmarks","eval_runs","ucp_sections","token_logs"]}'::jsonb),
 ('proj-agouza-restaurant', 'ent-mashawer', 'مشروع مطعم المشويات بالعجوزة (توريدات POS وCCTV — مفصول مالياً)', 'AGOUZA-REST', 'مشروعات جانبية', 'في التأسيس والتوريد (حسابات مفصولة تماماً عن مشاوير)', 'قيد التنفيذ', 'مفصول مالياً عن مشاوير', 100, 'مشروع تجاري مملوك لأبو خالد تحت الإدارة التنفيذية الحصرية للأستاذ هاني (CFO)، مع توحيد المشتريات التقنية مع المهندس علي (شركة الأصدقاء): نظام كاشير POS، درج نقدية، طابعات مطبخ وفواتير، و14 كاميرا مراقبة بالمشاهدة عن بعد، مع فصل حساباته تماماً عن مشاوير.', '', '', '', '[]'::jsonb, '["فصل مالي وقانوني وتشغيلي كامل عن شركة مشاوير و4B","إمكانية ربط توصيل طلبات المطعم لاحقاً بأسطول 4B"]'::jsonb, '{}'::jsonb),
@@ -878,19 +911,23 @@ ON CONFLICT (id) DO UPDATE SET
 -- 4. Team Profiles (13 Members — Eng. Emad always listed first)
 INSERT INTO public.meshawir_team_profiles (id, full_name, short_name, title, category, efficiency_rate, email, phone, role_description, readiness_status, priority_order)
 VALUES
-('eng-emad', 'المهندس عماد الشرقاوي', 'المهندس عماد الشرقاوي', 'المستشار التقني الأول ومدير فرع المعادي (استلام كامل الإدارة)', 'leadership', 98, 'admin@mashweer.com.eg', '01000000003', 'مدير فرع المعادي والمستشار التقني الأول؛ يتسلم إدارة المقر، الاتصالات، السنترال Grandstream 604A، راوتر/فايروول TP-Link ER8411، سيرفرات WE والـ SSL VPN، والتنسيق مع LTRA. يُذكر اسمه دائماً قبل المهندس سامح يس.', 'جاهز وحاضر', 1),
-('eng-sameh', 'المهندس سامح يس', 'المهندس سامح يس', 'رئيس قطاع التكنولوجيا (CTO) وقائد المنظومة البرمجية والذكاء الاصطناعي', 'leadership', 99, 'admin@mashweer.com.eg', '01000000002', 'رئيس قطاع التكنولوجيا ومسؤول المنظومة البرمجية للتطبيقات الثلاثة (4B، وكالة، دارو)، خطة قيمة تك، سوبابيز، وبحث كاجل والأسد الأبيض.', 'جاهز وحاضر', 2),
-('investor-abu-khaled', 'أبو خالد', 'أبو خالد', 'المالك والمستثمر الرئيسي للشركة كلها', 'leadership', 95, 'ceo@mashawer.com.eg', '01000000001', 'المالك الاستراتيجي للمجموعة؛ يعتمد الميزانيات الكبرى، الشركة التابعة، التسويق، ومطعم العجوزة.', 'متابعة استراتيجية', 3),
-('admin-hany', 'الأستاذ هاني', 'أ/ هاني', 'المدير المالي (CFO) وقائد مشروع مطعم العجوزة', 'finance', 90, 'finance@mashweer.com.eg', '01000000005', 'يدير الحسابات والفواتير الضريبية ETA وفيزا الشركة وبوابة فوري وتسويات الكباتن والمتابعة الحصرية لمطعم المشويات بالعجوزة.', 'جاهز وحاضر', 4),
-('lawyer-mostafa', 'الأستاذ محمد مصطفى', 'أ/ محمد مصطفى (المحامي)', 'المستشار القانوني العام للشركة', 'legal', 95, 'legal@mashawer.com.eg', '01000000004', 'مسؤول الملفات القانونية الأربعة: قيمة تك، تراخيص LTRA، إيداعات ITIDA والشهر العقاري، وعقود الموظفين والخطوط الرسمية.', 'جاهز وحاضر', 5),
-('ops-mowaffaq', 'الأستاذ موفق', 'م/ موفق', 'مدير عمليات المنظومة والجودة والطوارئ (4B)', 'operations', 99, 'operation@mashweer.com.eg', '01000000007', 'خبرة +10 سنوات أوبر/كريم؛ مسؤول ضبط الجودة والنزاعات وSOS وتدريب الكول سنتر على السنترال.', 'جاهز وحاضر', 6),
-('ops-amr', 'المهندس عمرو', 'م/ عمرو', 'قائد العمليات الميدانية للأسطول والتسويق الفني (4B)', 'operations', 99, 'operation@mashweer.com.eg', '01000000012', 'خبرة +10 سنوات أوبر/كريم؛ يدير أسطول الكباتن والحوافز والتسعير ومتابعة وكالات الدعاية.', 'جاهز وحاضر', 7),
-('eng-obeid', 'المهندس أحمد عبيد', 'م/ أحمد عبيد', 'مهندس IT ومساعد تقني معتمد (The Assist - خبرة +5 سنوات)', 'technical', 68, 'support@mashweer.com.eg', '01000000013', 'المساعد التقني المعتمد بالمقر لصيانة الأجهزة والشبكة ودعم الموظفين يومياً.', 'جاهز وحاضر', 8),
-('tech-hatem', 'حاتم الفني', 'حاتم', 'فني تمديدات شبكات وبنية سلكية (بالأجرة)', 'technical', 85, 'hatem@mashweer.com.eg', '01000000014', 'مسؤول سحب كابلات Cat6 بالسقف المعلق، تأريج الباتش بانل الـ 48 منفذاً، واختبارها بجهاز I-Pook.', 'ميداني بالاستدعاء', 9),
-('hr-sara', 'الأستاذة سارة حسن', 'أ/ سارة حسن', 'مسؤولة الموارد البشرية والشؤون الإدارية', 'operations', 90, 'info@mashweer.com.eg', '01000000016', 'متابعة جهاز البصمة ZKTeco، عقود الموظفين، وعهدة أجهزة المقر (بعد إلغاء إيميل hr@ لتوفير التكلفة).', 'جاهز وحاضر', 10),
-('eng-enad', 'المهندس عناد', 'م/ عناد', 'استشاري جدوى وتكامل تقني خارجي', 'technical', 90, '', '', 'استشاري دراسات الجدوى الفنية والتوسعية.', 'استشاري', 11),
-('qa-ali-office7', 'المهندس علي (مكتب 7)', 'م/ علي QA', 'مسؤول ضمان جودة تطبيقات الموبايل', 'technical', 88, '', '', 'اختبار تطبيقات 4B ووكالة ودارو ومطابقتها لتصاميم فيجما (مكتب 7).', 'نشط', 12),
-('support-team-5', 'فريق خدمة العملاء والكول سنتر (5 موظفين) + محلل بيانات', 'الكول سنتر والتحليل', 'طاقم تشغيل صالة العمليات الكبرى بالمعادي', 'operations', 92, 'support@mashweer.com.eg', '', 'الرد على الركاب والكباتن عبر تحويلات السنترال 107-111 ومتابعة الخرائط الحرارية.', 'جاري التسكين', 13)
+('eng-emad', 'م/ عماد', 'م/ عماد', 'مدير فرع المعادي والبنية التحتية', 'leadership', 95, 'admin@mashweer.com.eg', '01000000003', 'إدارة مقر المعادي، الاتصالات، السنترال Grandstream 604A، راوتر TP-Link ER8411، سيرفرات WE والـ SSL VPN، والتنسيق مع LTRA.', 'معيّن', 1),
+('eng-sameh', 'م/ سامح', 'م/ سامح', 'إدارة المشروعات الرقمية والأنظمة', 'leadership', 95, 'admin@mashweer.com.eg', '01000000002', 'متابعة التطبيقات الثلاثة (4B، وكالة، دارو)، خطة قيمة تك، Supabase، والمراجعة الفنية.', 'معيّن', 2),
+('investor-abu-khaled', 'أ/ أبو خالد', 'أ/ أبو خالد', 'المالك والمستثمر الرئيسي', 'leadership', 95, 'ceo@mashawer.com.eg', '01000000001', 'الاعتماد التعاقدي والاستثماري العام.', 'معيّن', 3),
+('admin-hany', 'أ/ هاني', 'أ/ هاني', 'المدير المالي (CFO)', 'finance', 90, 'finance@mashweer.com.eg', '01000000005', 'الحسابات، الفواتير الضريبية ETA، بوابة فوري، ومطعم العجوزة.', 'معيّن', 4),
+('lawyer-mostafa', 'أ/ محمد مصطفى', 'أ/ محمد مصطفى', 'المستشار القانوني', 'legal', 95, 'legal@mashawer.com.eg', '01000000004', 'ملفات قيمة تك، تراخيص LTRA، إيداعات ITIDA، والعقود.', 'معيّن', 5),
+('ops-mowaffaq', 'أ/ موفق', 'أ/ موفق', 'إدارة العمليات (4B)', 'operations', 95, 'operation@mashweer.com.eg', '01000000007', 'متابعة التشغيل، الشكاوى، SOS، وتنسيق الكول سنتر على السنترال.', 'معيّن', 6),
+('ops-amr', 'أ/ عمرو', 'أ/ عمرو', 'إدارة الأسطول والمتابعة (4B)', 'operations', 95, 'operation@mashweer.com.eg', '01000000012', 'إدارة الكباتن والحوافز ومتابعة التنفيذ الميداني.', 'معيّن', 7),
+('mkt-mohsen', 'أ/ محمد محسن', 'أ/ محمد محسن', 'فريق الدعاية والتسويق (عقد سنوي)', 'marketing', 90, '', '', 'تخطيط وتنفيذ نشر التطبيقات الثلاثة (ديسمبر 4B، يناير WeKaLa، فبراير DARO) واستدامة الدعاية لمدة عام.', 'معيّن ومثبت', 8),
+('mkt-shaker', 'أ/ محمد شاكر', 'أ/ محمد شاكر', 'فريق الدعاية والتسويق (عقد سنوي)', 'marketing', 90, '', '', 'إدارة الحملات والمنصات واستدامة النشر على مدار 12 شهراً.', 'معيّن ومثبت', 9),
+('mkt-asst-1', 'مساعد تسويق 1', 'مساعد تسويق 1', 'مساعد دعاية وتسويق', 'marketing', 85, '', '', 'تنفيذ ومتابعة المهام اليومية للحملات والمحتوى ضمن عقد الـ 12 شهراً.', 'معيّن ومثبت', 10),
+('mkt-asst-2', 'مساعد تسويق 2', 'مساعد تسويق 2', 'مساعد دعاية وتسويق', 'marketing', 85, '', '', 'دعم التشغيل التسويقي وتقارير التفاعل ضمن عقد الـ 12 شهراً.', 'معيّن ومثبت', 11),
+('eng-obeid', 'م/ أحمد عبيد', 'م/ أحمد عبيد', 'مهندس برمجيات ومساعد تقني', 'technical', 85, 'support@mashweer.com.eg', '01000000013', 'الدعم التقني وصيانة الأجهزة والشبكة بالمقر.', 'معيّن', 12),
+('tech-hatem', 'حاتم الفني', 'حاتم', 'فني شبكات وتمديدات', 'technical', 85, 'hatem@mashweer.com.eg', '01000000014', 'تمديدات Cat6 وتأريج الباتش بانل واختبارات الشبكة.', 'بالاستدعاء', 13),
+('hr-sara', 'أ/ سارة حسن', 'أ/ سارة حسن', 'الموارد البشرية والشؤون الإدارية', 'operations', 90, 'info@mashweer.com.eg', '01000000016', 'متابعة البصمة ZKTeco والعقود وعهدة الأجهزة.', 'معيّن', 14),
+('eng-enad', 'م/ عناد', 'م/ عناد', 'استشاري جدوى وتكامل', 'technical', 90, '', '', 'دراسات الجدوى الفنية والتوسعية.', 'استشاري', 15),
+('qa-ali-office7', 'م/ علي QA', 'م/ علي QA', 'ضمان الجودة (مكتب 7)', 'technical', 88, '', '', 'اختبار التطبيقات ومطابقتها لتصاميم فيجما.', 'معيّن', 16),
+('support-team-5', 'فريق الكول سنتر والتحليل', 'الكول سنتر والتحليل', 'تشغيل خدمة العملاء بالمعادي', 'operations', 90, 'support@mashweer.com.eg', '', 'استقبال مكالمات العملاء والكباتن عبر تحويلات 107-111.', 'جاري التسكين', 17)
 ON CONFLICT (id) DO UPDATE SET
   full_name = EXCLUDED.full_name,
   short_name = EXCLUDED.short_name,
@@ -1184,7 +1221,7 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO public.meshawir_legal_dossiers (id, dossier_title, authority_name, case_reference, lead_counsel, status, action_required)
 VALUES
 ('leg-1-valuetech', 'ملف تسوية/إنذار شركة قيمة تك وحماية السورس كود وKeystore', 'القضاء المدني / تسوية تعاقدية', 'خطة 7 أسابيع أو إنذار على يد محضر', 'أ/ محمد مصطفى (المحامي)', 'عاجل وقيد الحسم', 'ربط كل دفعة بتسليم السورس كود الفعلي ومفاتيح التوقيع'),
-('leg-2-ltra', 'ملف ترخيص النقل الذكي والربط المباشر وفق قانون 87/2018 وقرار 2180/2019', 'جهاز تنظيم النقل البري (LTRA)', 'خطاب م/ ضياء الدين يوسف (24/05/2026)', 'أ/ محمد مصطفى (المحامي)', 'نشط ومستمر', 'استكمال الربط الإلكتروني عبر خوادم WE والالتزام بالمعايير'),
+('leg-2-ltra', 'ملف ترخيص النقل الذكي والربط المباشر + تسليم 7 شهادات SSL VPN (قانون 87/2018 وقرار 2180/2019)', 'جهاز تنظيم النقل البري (LTRA) والمصرية للاتصالات WE', 'طلب 12/12/2023 · كتاب #1422 (6/5/2026) · توقيع م/ ضياء الدين يوسف', 'أ/ محمد مصطفى (المحامي) وم/ سامح يس', 'نشط ومستمر', 'استكمال الربط الإلكتروني عبر WE (م/ أحمد محرم 01555053555)، وتسليم خطابات SSL VPN المرقمة باليد (IP السيرفر فقط في ظرف مغلق داخل A4)'),
 ('leg-3-ip-itida', 'حماية الملكية الفكرية وإيداع البرمجيات والعلامات التجارية', 'هيئة ITIDA والسجل التجاري والشهر العقاري', 'حماية تطبيقات 4B ووكالة ودارو', 'أ/ محمد مصطفى (المحامي)', 'قيد التجهيز', 'استخراج شهادات الإيداع وإثبات التاريخ وإتمام رقم DUNS للمتاجر'),
 ('leg-4-hr-contracts', 'عقود الموظفين وإقرارات السرية NDA وعهدة الأجهزة والخطوط الرسمية', 'الشؤون القانونية والاتصالات', 'خطوط المحمول والأرضي للمقر', 'أ/ محمد مصطفى (المحامي)', 'جاري التنفيذ', 'توثيق عقود الكول سنتر وعهدة الأجهزة واستكمال ملفات المحمول والأرضي')
 ON CONFLICT (id) DO UPDATE SET
@@ -1271,7 +1308,11 @@ VALUES
 ('inq-02', 'كيف نغلق فجوات 4B قبل الإطلاق التجاري وتنفيذ GPS Integrity Test رقم 01؟', 'اختبار 23 نوفمبر تم على محاكي API 37 ولا يثبت أمان GPS الحقيقي ولا يعوّض تجربة كابتن + عميل على هاتف حقيقي', 'تطبيق 4B وكابتن مشاوير', 'critical', '["تنفيذ GPS Integrity Test 01 على هاتف حقيقي + اختبار رحلة كاملة + إغلاق FCM/Maps/Fawry/CompreFace","الاعتماد على نتائج المحاكي الحالية"]'::jsonb, FALSE, NULL),
 ('inq-03', 'نطاق إطلاق دارو (Daro Super App للزوار والسياح) ومشاكل Figma الـ 8', 'Daro موجه للزوار العرب والسياح وطيرانه داخلي داخل مصر فقط (Amadeus / EgyptAir NDC)، ومؤجل لحين استلام 4B', 'تطبيق دارو (مؤجل)', 'medium', '["إبقاء Daro مؤجلاً حتى تشغيل 4B ثم حل الـ 8 عيوب في Figma","تشغيل مسار تطوير موازٍ الآن"]'::jsonb, TRUE, 'مؤجل مؤقتاً حتى استلام وتشغيل 4B والتركيز الكامل بالمعادي على 4B'),
 ('inq-04', 'تحديد الإجراء القانوني والتقني مع شركة قيمة تك واستلام الأصول الـ 12', 'متابعة تسليم السورس كود الفعلي ومفاتيح Keystore وAPNs .p8 وأكواد Daro وWeKaLa', 'قانوني وحوكمة الأصول', 'critical', '["ربط أي دفعات بتسليم الأصول الـ 12 والـ Keystore فعلياً أو إنذار محضر","ملحق جدولة جديد دون تسليم الكود الآن"]'::jsonb, FALSE, NULL),
-('inq-05', 'تأكيد نطاق وحجم تمويل 4B Prepaid Trips وعرض لامبادا/Ocean Foods', 'السابقة التاريخية (100,000 ج.م / 1,000 كوبون بحد أقصى 90 ج.م) لا يثبت توقيع عقد نهائي حتى الآن', 'المسار التجاري B2B', 'high', '["حسم التعاقد الرسمي والفصل المحاسبي السبعـي مع CFO أ/ هاني","إبقاؤها قيد التطوير دون طرح تجاري"]'::jsonb, FALSE, NULL)
+('inq-05', 'تأكيد نطاق وحجم تمويل 4B Prepaid Trips وعرض لامبادا/Ocean Foods', 'السابقة التاريخية (100,000 ج.م / 1,000 كوبون بحد أقصى 90 ج.م) لا يثبت توقيع عقد نهائي حتى الآن', 'المسار التجاري B2B', 'high', '["حسم التعاقد الرسمي والفصل المحاسبي السبعـي مع CFO أ/ هاني","إبقاؤها قيد التطوير دون طرح تجاري"]'::jsonb, FALSE, NULL),
+('inq-06', 'معالجة الفجوات الهندسية السبع بتقرير GoRide/4B (5 نوفمبر) وتثبيت خوادم WE؟', '1/21 BullMQ queues فقط، CSP تحجب بحث المدن، خرائط الأدمن Leaflet، NestJS 10→11، تعطل Fawry Staging، نقص Cloudinary، وخلاف تكلفة تجهيز 3 VMs (>350 ألف لدى المطور)', 'هندسة 4B وخوادم WE', 'critical', '["تجهيز بيئة Linux/PostGIS/Redis داخلياً وتسليمها للمطور وتدوير كل المفاتيح","إسناد التجهيز للمطور مقابل تكلفة إضافية"]'::jsonb, FALSE, NULL),
+('inq-07', 'حسم تعارض الميزات والحسابات المشتركة بين 4B وWeKaLa (Agora / OpenAI / Vision / Twilio)؟', 'تقرير 5 نوفمبر يذكر شاشة 802-20710 بـ Agora وكشف الإساءة بـ OpenAI بينما مستند 2 ينفي VoIP وOpenAI في 4B؛ كما تحمل حسابات Google/Twilio/Agora أسماء Wikala و4B-App فارغ', 'توافق المزايا والحسابات', 'high', '["اعتماد حسابات مخصصة لـ 4B وحسم إدراج Agora وOpenAI في النطاق الأول","الإبقاء على الحسابات المشتركة وتأجيل Agora/OpenAI لما بعد الإطلاق"]'::jsonb, FALSE, NULL),
+('inq-08', 'حسم خطة WhatsApp Business API وعدد خطوط الموبايل وبطاقة فيزا الاشتراكات (12–15 موقعاً)؟', 'تعارض شراء خط واحد أم 3 خطوط، توقف حساب Meta الثاني (.com.eg) عند تحقق الروبوت، وعرض BroadNet البديل؛ إضافة لاعتماد مواقع الفيزا التلقائية الـ 6–15', 'الاتصالات والدفع والاشتراكات', 'high', '["استخدام BroadNet كمسار OTP/WhatsApp رئيسي بمصر واستكمال توثيق Meta لاحقاً","اعتماد Meta Cloud API مباشرة أو Twilio بعد الترقية"]'::jsonb, FALSE, NULL),
+('inq-09', 'اعتماد فحص اختراق APK بأداة MobSF قبل التجارب الحية وتحديد خط السنترال والطاقة؟', 'التحقق الأمني للنسختين قبل نزول الكباتن للشارع، وحسم ربط السنترال 604A (SIP Trunk أم خطوط أرضية) + مشتريات Online UPS (APC ~80k) ومولد صامت (~35k) وطفاية بافاريا', 'الأمان والطاقة والسنترال', 'high', '["تشغيل MobSF على الـ APKs قبل الميدان + اعتماد SIP Trunk وOnline UPS للمقر","الاختبار الميداني بالتوازي مع تجهيز المقر"]'::jsonb, FALSE, NULL)
 ON CONFLICT (id) DO UPDATE SET
   question = EXCLUDED.question,
   context = EXCLUDED.context,
@@ -1298,7 +1339,7 @@ VALUES
 ('v-14', 14, 'سابقة لامبادا / Ocean Foods', 'التحقق من موقف التعاقد النهائي مع لامبادا / أوشن فودز (100 ألف / 1,000 كوبون)', 'يحتاج تحققاً', 'لا يوجد حتى الآن إثبات لتوقيع عقد نهائي مكتمل', ''),
 ('v-15', 15, 'الفصل المحاسبي للكوبونات', 'تطبيق البنود المحاسبية السبعة في تقارير 4B Prepaid Trips بمراجعة المدير المالي', 'قيد التنفيذ', 'فصل Sold / خصم 4B / خصم المشتري / الكباتن / الإصدار / الإيراد / غير المستخدم', ''),
 ('v-16', 16, 'تغطية Add Stop vs Shared Load', 'مراجعة تغطية Add Stop لكل سيناريوهات التوصيل متعدد المحطات دون ازدواج', 'مؤكد', 'Add Stop قائمة فعلاً؛ Shared Load لا تُقترح كفكرة جديدة', ''),
-('v-17', 17, 'وضع تشغيل المعادي وفريق التسويق', 'تحقق التعاقد الفعلي مع الـ 4 مسوقين (Freelance/Part-time) وحسم الميزانيات 45k/70k/25k', 'يحتاج تحققاً', 'تضارب ميزانيات تاريخية يحتاج اعتماد CFO', ''),
+('v-17', 17, 'فريق الدعاية والتسويق الرسمي', 'فريق الدعاية المعيّن (أ/ محمد محسن، أ/ محمد شاكر، مساعد 1، مساعد 2) وخطة الـ 12 شهراً (ديسمبر 4B، يناير WeKaLa، فبراير DARO)', 'مؤكد', 'تم تثبيت الفريق رسمياً بعقد لمدة عام مع رصد قيمة التعاقد في سجل السداد المالي', ''),
 ('v-18', 18, 'قرار Static Public IP', 'تنفيذ شراء Static Public IP من مزود الخدمة وتفعيله على WAN1 في TP-Link ER8411', 'مؤكد', 'القرار الأحدث يغني عن الاعتماد الأساسي على DDNS', ''),
 ('v-19', 19, 'WireGuard + Grandstream Wave', 'اختبار ربط 25–30 مستخدماً عن بُعد عبر WireGuard على ER8411 نحو Grandstream 604A فقط', 'قيد التنفيذ', 'عزل VLAN 30 ومنع فتح SIP/RTP للإنترنت العام', ''),
 ('v-20', 20, 'جرد السيرفرات التاريخي Dell R730', 'التحقق من مصير ومكان Dell PowerEdge R730 + Windows Server + 20 CALs مقارنةً بـ R640', 'يحتاج تحققاً', 'مرجع قديم بالملف لا يُفترض دمجه بالراك دون فحص ميداني', ''),
@@ -1319,7 +1360,7 @@ ON CONFLICT (id) DO UPDATE SET
   context_note = EXCLUDED.context_note,
   updated_at = NOW();
 
--- 19. All 105 Joint Work Items (Eng. Emad El-Sharkawy & Eng. Sameh Youss)
+-- 19. All 105 Joint Work Items (Eng. Emad & Eng. Sameh)
 INSERT INTO public.meshawir_joint_tasks (id, section, title, status, owner)
 VALUES
 (1, 'العتاد والراك', 'شراء واعتماد سيرفر ديل بلاتينيوم Dell PowerEdge R640', 'تم', 'م/ سامح يس + شركة QTS'),
@@ -1434,9 +1475,51 @@ ON CONFLICT (id) DO UPDATE SET
   owner = EXCLUDED.owner,
   updated_at = NOW();
 
--- Disable RLS across all Meshawir tables for seamless passcode-gated direct client access
+-- 20. RBAC Accounts (admin + user1..user10)
+INSERT INTO public.app_users (id, username, password_key, display_label, admin_note, role_preset, active, allowed_views, can_edit, can_export, can_view_admin_details)
+VALUES
+('acc-admin', 'admin', '12345678', 'الإدارة', 'حساب الإدارة الكامل — يرى كل الأقسام وشاشة الصلاحيات', 'admin', TRUE, '["marketing","app-workspace","apps","deliverables","rack","handover","joint-tasks","telecom_lines","domains","wanted_domains","providers","api_keys","sites","dash","payments","ecosystem","team","master-registry","permissions"]'::jsonb, TRUE, TRUE, TRUE),
+('acc-user1', 'user1', '111111', 'أ/ محمد محسن', 'دعاية وتسويق — يرى المواضيع المعلقة للدعاية فقط', 'marketing', TRUE, '["marketing"]'::jsonb, TRUE, FALSE, FALSE),
+('acc-user2', 'user2', '222222', 'أ/ محمد شاكر', 'دعاية وتسويق — يرى المواضيع المعلقة للدعاية فقط', 'marketing', TRUE, '["marketing"]'::jsonb, TRUE, FALSE, FALSE),
+('acc-user3', 'user3', '333333', 'مساعد تسويق 1', 'فريق الدعاية — مساعد أول', 'marketing', TRUE, '["marketing"]'::jsonb, TRUE, FALSE, FALSE),
+('acc-user4', 'user4', '444444', 'مساعد تسويق 2', 'فريق الدعاية — مساعد ثانٍ', 'marketing', TRUE, '["marketing"]'::jsonb, TRUE, FALSE, FALSE),
+('acc-user5', 'user5', '555555', 'المنتج والاختبارات', 'متابعة التطبيقات ومسار الاستلام والجودة', 'apps', TRUE, '["app-workspace","apps","deliverables"]'::jsonb, TRUE, FALSE, FALSE),
+('acc-user6', 'user6', '666666', 'م/ عماد (IT والشبكات)', 'الراك والراوتر والتسليم وخطوط WE — بدون ملفات الدعاية والمالية', 'it', TRUE, '["rack","handover","joint-tasks","telecom_lines","domains","sites","providers"]'::jsonb, TRUE, TRUE, FALSE),
+('acc-user7', 'user7', '777777', 'م/ أحمد عبيد (IT والدعم)', 'الراك والتسليم والمواقع — بدون ملفات الدعاية والمالية', 'it', TRUE, '["rack","handover","joint-tasks","sites","api_keys"]'::jsonb, TRUE, FALSE, FALSE),
+('acc-user8', 'user8', '888888', 'التشغيل والمتابعة', 'متابعة التطبيقات ومؤشرات التشغيل بدون إعدادات IT أو الدعاية', 'ops', TRUE, '["dash","app-workspace","deliverables"]'::jsonb, FALSE, FALSE, FALSE),
+('acc-user9', 'user9', '999999', 'الإدارة المالية', 'سجل السداد والدومينات والاتصالات', 'finance', TRUE, '["dash","payments","domains","providers","telecom_lines"]'::jsonb, TRUE, TRUE, FALSE),
+('acc-user10', 'user10', '101010', 'حساب مخصص 10', 'حساب احتياطي قابل للتخصيص من شاشة الصلاحيات', 'custom', TRUE, '["dash","apps"]'::jsonb, FALSE, FALSE, FALSE)
+ON CONFLICT (id) DO UPDATE SET
+  username = EXCLUDED.username,
+  display_label = EXCLUDED.display_label,
+  admin_note = EXCLUDED.admin_note,
+  role_preset = EXCLUDED.role_preset,
+  allowed_views = EXCLUDED.allowed_views,
+  can_edit = EXCLUDED.can_edit,
+  can_export = EXCLUDED.can_export,
+  can_view_admin_details = EXCLUDED.can_view_admin_details,
+  updated_at = NOW();
+
+-- 21. Marketing Pending Topics (4 Phases across 12 Months)
+INSERT INTO public.marketing_topics (id, topic_number, title, target_app, rollout_month, owner, status, notes)
+VALUES
+('mkt-topic-1', 1, 'الموضوع 1: خطة تدشين ونشر تطبيق 4B بالكامل في شهر ديسمبر', '4B', 'ديسمبر (شهر 12)', 'أ/ محمد محسن + أ/ محمد شاكر', 'معلق', 'تجهيز الرسائل والمواد البصرية وخطة النشر الميداني والرقمي لإطلاق 4B.'),
+('mkt-topic-2', 2, 'الموضوع 2: خطة نشر تطبيق WeKaLa بالكامل في شهر يناير واستدامة 4B', 'WeKaLa', 'يناير (شهر 1)', 'أ/ محمد محسن + أ/ محمد شاكر', 'معلق', 'تقديم منصة WeKaLa بالتوازي مع استمرار الحملات الداعمة لتطبيق 4B.'),
+('mkt-topic-3', 3, 'الموضوع 3: خطة نشر تطبيق DARO بالكامل في شهر فبراير واستدامة 4B وWeKaLa', 'DARO', 'فبراير (شهر 2)', 'أ/ محمد محسن + أ/ محمد شاكر', 'معلق', 'استكمال نشر التطبيق الثالث مع استمرار التغطية الدعائية للتطبيقات السابقة.'),
+('mkt-topic-4', 4, 'الموضوع 4: جدول استدامة الدعاية السنوية لمدة عام كامل (12 شهراً) ومتابعة المساعدين', 'التطبيقات الثلاثة (4B + WeKaLa + DARO)', 'مارس – نوفمبر (باقي السنة)', 'الفريق الكامل (4 أفراد)', 'معلق', 'تثبيت وتيرة النشر الشهري وتقارير الأداء الدورية طوال فترة التعاقد السنوي.')
+ON CONFLICT (id) DO UPDATE SET
+  topic_number = EXCLUDED.topic_number,
+  title = EXCLUDED.title,
+  target_app = EXCLUDED.target_app,
+  rollout_month = EXCLUDED.rollout_month,
+  owner = EXCLUDED.owner,
+  notes = EXCLUDED.notes,
+  updated_at = NOW();
+
+-- Disable RLS across all Meshawir, RBAC & Marketing tables
 DO $$ DECLARE t TEXT; BEGIN
   FOREACH t IN ARRAY ARRAY[
+    'app_users','marketing_topics',
     'meshawir_enterprises','projects','meshawir_project_milestones','meshawir_team_profiles',
     'service_providers','meshawir_quotations','meshawir_server_racks','meshawir_rack_devices',
     'meshawir_rack_ports','meshawir_4b_leased_lines','meshawir_cctv_cameras','meshawir_voip_extensions',

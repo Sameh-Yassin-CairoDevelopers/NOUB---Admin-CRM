@@ -1,5 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Download, Pencil, Trash2, ArrowUpDown, RefreshCw, AlertTriangle } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Plus,
+  Search,
+  Download,
+  Pencil,
+  Trash2,
+  ArrowUpDown,
+  RefreshCw,
+  AlertTriangle,
+  LayoutGrid,
+  List,
+} from 'lucide-react';
 import {
   deleteTableRow,
   insertTableRow,
@@ -10,12 +21,25 @@ import {
 import { daysLeft, exportRowsToCsv, formatMoney, getDueStatus } from '../lib/supabase';
 import type { AnyRecord, FieldDef, TableDef } from '../types/crm';
 import { RecordModal } from './RecordModal';
+import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 
 interface DataGridViewProps {
   table: TableDef;
+  canAdd?: boolean;
+  canEdit?: boolean;
+  canExport?: boolean;
+  canViewCosts?: boolean;
+  canViewAdminDetails?: boolean;
 }
 
-export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
+export const DataGridView: React.FC<DataGridViewProps> = ({
+  table,
+  canAdd = true,
+  canEdit = true,
+  canExport = true,
+  canViewCosts = true,
+  canViewAdminDetails = false,
+}) => {
   const [rows, setRows] = useState<AnyRecord[]>([]);
   const [appsRef, setAppsRef] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
@@ -25,11 +49,13 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [viewLayout, setViewLayout] = useState<'cards' | 'table'>('table');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AnyRecord | null>(null);
+  const [inspectedRow, setInspectedRow] = useState<AnyRecord | null>(null);
 
-  const fetchTable = async () => {
+  const fetchTable = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -45,15 +71,16 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [table.id, table.fields, table.name]);
 
   useEffect(() => {
     setSearch('');
     setFilters({});
     setSortKey(null);
     setConfirmDeleteId(null);
+    setInspectedRow(null);
     fetchTable();
-  }, [table.id]);
+  }, [table.id, fetchTable]);
 
   const filterableFields = useMemo(
     () => table.fields.filter((f) => f.filterable).slice(0, 3),
@@ -61,8 +88,14 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
   );
 
   const visibleFields = useMemo(
-    () => table.fields.filter((f) => !f.hiddenInGrid),
-    [table]
+    () =>
+      table.fields.filter((f) => {
+        if (f.hiddenInGrid) return false;
+        if (!canViewAdminDetails && table.id === 'team' && f.key === 'duties') return false;
+        if (!canViewCosts && (f.key === 'amount' || f.key === 'price')) return false;
+        return true;
+      }),
+    [table, canViewAdminDetails, canViewCosts]
   );
 
   const appNameMap = useMemo(() => {
@@ -121,6 +154,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
   };
 
   const handleDelete = async (id: string) => {
+    if (!canEdit) return;
     try {
       await deleteTableRow(table.id, id);
       setConfirmDeleteId(null);
@@ -131,11 +165,14 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
   };
 
   const handleExport = () => {
+    const exportFields = table.fields.filter(
+      (f) => canViewCosts || (f.key !== 'amount' && f.key !== 'price')
+    );
     exportRowsToCsv(
       table.id,
-      table.fields.map((f) => f.label),
+      exportFields.map((f) => f.label),
       filteredAndSortedRows.map((row) =>
-        table.fields.map((f) => {
+        exportFields.map((f) => {
           const val = row[f.key];
           if (f.type === 'ref') return appNameMap[val] || '';
           if (f.type === 'bool') return val ? 'نعم' : 'لا';
@@ -145,19 +182,41 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
     );
   };
 
+  const formatFieldDisplay = (f: FieldDef, row: AnyRecord): string => {
+    const val = row[f.key];
+    if (f.type === 'bool') return val ? 'نعم' : 'لا';
+    if (f.type === 'ref') return appNameMap[val] || '—';
+    if (f.type === 'num') return val == null ? '—' : formatMoney(val);
+    return val ? String(val) : '—';
+  };
+
+  const inspectedFields = useMemo<InspectorField[]>(() => {
+    if (!inspectedRow) return [];
+    return table.fields
+      .filter((f) => canViewCosts || (f.key !== 'amount' && f.key !== 'price'))
+      .map((f) => ({
+        label: f.label,
+        value: formatFieldDisplay(f, inspectedRow),
+        dir: f.type === 'date' || f.type === 'num' ? 'ltr' : undefined,
+        fullWidth: f.key === 'notes' || f.key === 'duties' || f.key === 'url' || f.key === 'login_url',
+      }));
+  }, [inspectedRow, table.fields, canViewCosts, appNameMap]);
+
+  const primaryField = table.fields.find((f) => f.bold) || table.fields[0];
+
   const renderCell = (f: FieldDef, row: AnyRecord) => {
     const val = row[f.key];
     if (f.due) {
       const status = getDueStatus(daysLeft(val));
       const statusTone =
         status?.tone === 'bad'
-          ? 'text-red-700'
+          ? 'text-red-600 dark:text-red-400'
           : status?.tone === 'warn'
-            ? 'text-amber-700'
-            : 'text-emerald-700';
+            ? 'text-amber-600 dark:text-amber-400'
+            : 'text-emerald-600 dark:text-emerald-400';
       return (
         <td key={f.key} className={`py-2.5 px-4 whitespace-nowrap ${f.bold ? 'font-bold' : ''}`}>
-          <span className="font-mono tabular-nums text-slate-800" dir="ltr">
+          <span className="font-mono tabular-nums" dir="ltr">
             {val || '—'}
           </span>
           {status && f.key !== 'end_date' && (
@@ -169,7 +228,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
 
     if (f.type === 'bool') {
       return (
-        <td key={f.key} className="py-2.5 px-4 text-slate-700 whitespace-nowrap">
+        <td key={f.key} className="py-2.5 px-4 whitespace-nowrap">
           {val ? 'نعم' : 'لا'}
         </td>
       );
@@ -177,7 +236,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
 
     if (f.type === 'ref') {
       return (
-        <td key={f.key} className="py-2.5 px-4 font-bold text-[#1E3A5F] whitespace-nowrap">
+        <td key={f.key} className="py-2.5 px-4 font-bold text-[var(--app-accent)] whitespace-nowrap">
           {appNameMap[val] || '—'}
         </td>
       );
@@ -188,7 +247,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
         <td
           key={f.key}
           className={`py-2.5 px-4 font-mono tabular-nums whitespace-nowrap ${
-            f.bold ? 'font-bold text-slate-900' : 'text-slate-700'
+            f.bold ? 'font-bold' : 'text-[var(--app-muted)]'
           }`}
         >
           {val == null ? '—' : formatMoney(val)}
@@ -201,7 +260,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
         <td
           key={f.key}
           className={`py-2.5 px-4 font-mono tabular-nums whitespace-nowrap ${
-            f.bold ? 'font-bold text-slate-900' : 'text-slate-700'
+            f.bold ? 'font-bold' : 'text-[var(--app-muted)]'
           }`}
           dir="ltr"
         >
@@ -213,7 +272,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
     return (
       <td
         key={f.key}
-        className={`py-2.5 px-4 ${f.bold ? 'font-bold text-slate-900' : 'text-slate-700'}`}
+        className={`py-2.5 px-4 ${f.bold ? 'font-bold' : 'text-[var(--app-muted)]'}`}
       >
         {val || '—'}
       </td>
@@ -223,25 +282,27 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
           <div className="relative flex-1 min-w-[200px] max-w-xs">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
+              aria-label={`بحث في ${table.name}`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={`بحث في ${table.name}...`}
-              className="w-full pr-9 pl-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full pr-9 pl-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
             />
           </div>
 
           {filterableFields.map((f) => (
             <select
               key={f.key}
+              aria-label={`تصفية حسب ${f.label}`}
               value={filters[f.key] || ''}
               onChange={(e) => setFilters((prev) => ({ ...prev, [f.key]: e.target.value }))}
-              className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white text-slate-800"
+              className="px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
             >
               <option value="">كل {f.label}</option>
               {f.type === 'ref'
@@ -259,35 +320,62 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 rounded-lg whitespace-nowrap cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>تصدير Excel</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewLayout('cards')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                viewLayout === 'cards' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>بطاقات</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewLayout('table')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                viewLayout === 'table' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>جدول منسق</span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditingRecord(null);
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>إضافة جديد</span>
-          </button>
+          {canExport && (
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>تصدير Excel</span>
+            </button>
+          )}
+
+          {canAdd && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingRecord(null);
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[var(--app-accent)] hover:opacity-90 text-white rounded-lg whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>إضافة جديد</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Data Grid */}
+      {/* Data Display */}
       {loading ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-10 bg-slate-100 rounded animate-pulse" />
+        <div className="card-2027 p-4 space-y-2.5">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-10 bg-[var(--app-surface-2)] rounded" />
           ))}
         </div>
       ) : error ? (
@@ -306,103 +394,185 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
             <span>إعادة المحاولة</span>
           </button>
         </div>
+      ) : viewLayout === 'cards' ? (
+        <div className="space-y-3">
+          {filteredAndSortedRows.length === 0 ? (
+            <div className="card-2027 p-10 text-center text-sm text-[var(--app-muted)]">
+              لا توجد سجلات مطابقة في جدول {table.name}.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {filteredAndSortedRows.map((row) => (
+                <div
+                  key={row.id}
+                  onClick={() => setInspectedRow(row)}
+                  className="card-2027 card-2027-interactive p-4 flex flex-col justify-between gap-3 cursor-pointer"
+                >
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-bold leading-snug">
+                      {formatFieldDisplay(primaryField, row)}
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      {visibleFields
+                        .filter((f) => f.key !== primaryField.key)
+                        .slice(0, 4)
+                        .map((f) => (
+                          <div key={f.key} className="min-w-0">
+                            <span className="block text-[10px] text-[var(--app-muted)]">{f.label}</span>
+                            <span className="font-medium truncate block">
+                              {formatFieldDisplay(f, row)}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                  <div
+                    className="pt-2 border-t border-[var(--app-border)] flex items-center justify-between text-[11px]"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setInspectedRow(row)}
+                      className="text-[var(--app-accent)] font-semibold cursor-pointer"
+                    >
+                      عرض البطاقة كاملة
+                    </button>
+                    {canEdit && (
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRecord(row);
+                            setModalOpen(true);
+                          }}
+                          className="p-1.5 text-[var(--app-muted)] hover:text-blue-600 rounded cursor-pointer"
+                          title="تعديل"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(row.id)}
+                          className="p-1.5 text-[var(--app-muted)] hover:text-red-600 rounded cursor-pointer"
+                          title="حذف"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="card-2027 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 text-xs">
+                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
                   {visibleFields.map((f) => (
                     <th key={f.key} className="py-3 px-4 text-right font-bold whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => handleSort(f.key)}
-                        className="inline-flex items-center gap-1 hover:text-slate-950 cursor-pointer"
+                        className="inline-flex items-center gap-1 hover:text-[var(--app-text)] cursor-pointer"
                       >
                         <span>{f.label}</span>
-                        <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                        <ArrowUpDown className="w-3 h-3 opacity-60" />
                       </button>
                     </th>
                   ))}
-                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">إجراءات</th>
+                  {canEdit && <th className="py-3 px-4 text-right font-bold whitespace-nowrap">إجراءات</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--app-border)]">
                 {filteredAndSortedRows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={visibleFields.length + 1}
-                      className="py-12 text-center text-sm text-slate-500"
+                      colSpan={visibleFields.length + (canEdit ? 1 : 0)}
+                      className="py-12 text-center text-sm text-[var(--app-muted)]"
                     >
                       <p>لا توجد سجلات مطابقة في جدول {table.name}.</p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingRecord(null);
-                          setModalOpen(true);
-                        }}
-                        className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>إضافة أول سجل</span>
-                      </button>
+                      {canAdd && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRecord(null);
+                            setModalOpen(true);
+                          }}
+                          className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[var(--app-accent)] text-white rounded-lg cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>إضافة أول سجل</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ) : (
                   filteredAndSortedRows.map((row) => (
-                    <tr key={row.id} className="hover:bg-slate-50/80">
+                    <tr
+                      key={row.id}
+                      onClick={() => setInspectedRow(row)}
+                      className="hover:bg-[var(--app-surface-2)]/60 cursor-pointer"
+                    >
                       {visibleFields.map((f) => renderCell(f, row))}
-                      <td className="py-2.5 px-4 whitespace-nowrap">
-                        {confirmDeleteId === row.id ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(row.id)}
-                              className="px-2.5 py-1 text-xs font-semibold bg-red-600 text-white rounded cursor-pointer"
-                            >
-                              تأكيد الحذف
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="px-2 py-1 text-xs font-medium bg-slate-100 text-slate-700 rounded cursor-pointer"
-                            >
-                              تراجع
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingRecord(row);
-                                setModalOpen(true);
-                              }}
-                              className="p-1.5 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded cursor-pointer"
-                              title="تعديل"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(row.id)}
-                              className="p-1.5 text-slate-600 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer"
-                              title="حذف"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </td>
+                      {canEdit && (
+                        <td className="py-2.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          {confirmDeleteId === row.id ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(row.id)}
+                                className="px-2.5 py-1 text-xs font-semibold bg-red-600 text-white rounded cursor-pointer"
+                              >
+                                تأكيد الحذف
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-1 text-xs font-medium bg-[var(--app-surface-2)] rounded cursor-pointer"
+                              >
+                                تراجع
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingRecord(row);
+                                  setModalOpen(true);
+                                }}
+                                className="p-1.5 text-[var(--app-muted)] hover:text-blue-600 rounded cursor-pointer"
+                                title="تعديل"
+                                aria-label="تعديل"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(row.id)}
+                                className="p-1.5 text-[var(--app-muted)] hover:text-red-600 rounded cursor-pointer"
+                                title="حذف"
+                                aria-label="حذف"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
-          <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-            <span>عدد السجلات المعروضة</span>
-            <span className="font-mono tabular-nums font-bold text-slate-800">
+          <div className="px-4 py-2.5 bg-[var(--app-surface-2)] border-t border-[var(--app-border)] flex items-center justify-between text-xs text-[var(--app-muted)]">
+            <span>عدد السجلات المعروضة · اضغط على أي صف لفتح البطاقة المنبثقة</span>
+            <span className="font-mono tabular-nums font-bold text-[var(--app-text)]">
               {filteredAndSortedRows.length} من {rows.length}
             </span>
           </div>
@@ -416,6 +586,22 @@ export const DataGridView: React.FC<DataGridViewProps> = ({ table }) => {
         appsRef={appsRef}
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
+      />
+
+      <RowInspectorModal
+        open={Boolean(inspectedRow)}
+        onClose={() => setInspectedRow(null)}
+        title={inspectedRow ? formatFieldDisplay(primaryField, inspectedRow) : ''}
+        subtitle={table.name}
+        fields={inspectedFields}
+        onEdit={
+          canEdit && inspectedRow
+            ? () => {
+                setEditingRecord(inspectedRow);
+                setModalOpen(true);
+              }
+            : undefined
+        }
       />
     </div>
   );

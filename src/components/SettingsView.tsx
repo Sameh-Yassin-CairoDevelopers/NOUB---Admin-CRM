@@ -1,0 +1,636 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Palette,
+  Database,
+  BellRing,
+  Download,
+  Copy,
+  Check,
+  FileSpreadsheet,
+  RefreshCw,
+  Mail,
+  Send,
+  ShieldCheck,
+  RotateCcw,
+} from 'lucide-react';
+import { THEME_OPTIONS, type ThemeId } from '../lib/theme';
+import { LATEST_UNIFIED_SUPABASE_SQL } from '../data/latestUnifiedSql';
+import { JOINT_TASKS_DATA, type JointTaskItem } from '../data/jointTasks';
+import {
+  forceSyncCachesWithLatestSeed,
+  getFullLocalSnapshot,
+  testDirectSupabaseConnection,
+} from '../lib/dataService';
+import { downloadLatestExcelWorkbook } from '../lib/excelExport';
+import {
+  DEFAULT_ALERT_LEAD_DAYS,
+  daysLeft,
+  getAlertLeadDays,
+  saveAlertLeadDays,
+} from '../lib/supabase';
+import { MESHAWIR_TASKS } from '../data/meshawirMasterData';
+import {
+  appendEmailDigestLog,
+  buildMailtoDigestHref,
+  fetchEmailServiceStatus,
+  filterDigestItemsBySettings,
+  formatLocalDigestText,
+  getEmailDigestSettings,
+  isValidEmailAddress,
+  resetEmailDigestSettings,
+  saveEmailDigestSettings,
+  sendDailyEmailDigest,
+  syncEmailScheduleWithBackend,
+  type CriticalDigestItem,
+  type DigestSeverityMode,
+  type EmailDigestSettings,
+  type EmailServiceStatus,
+} from '../lib/emailDigest';
+
+interface SettingsViewProps {
+  currentTheme: ThemeId;
+  onSelectTheme: (theme: ThemeId) => void;
+  canExport: boolean;
+  canEdit: boolean;
+  onCacheSynced?: () => void;
+  onAlertDaysChanged?: (days: number) => void;
+}
+
+function readLatestJointTasks(): JointTaskItem[] {
+  if (typeof window === 'undefined') return JOINT_TASKS_DATA;
+  try {
+    const raw = window.localStorage.getItem('noub_crm_joint_tasks_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed as JointTaskItem[];
+    }
+  } catch {
+    // ignore
+  }
+  return JOINT_TASKS_DATA;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  currentTheme,
+  onSelectTheme,
+  canExport,
+  canEdit,
+  onCacheSynced,
+  onAlertDaysChanged,
+}) => {
+  const [activeTab, setActiveTab] = useState<'appearance' | 'sync' | 'alerts'>('appearance');
+
+  // Sync / Export state
+  const [copiedSql, setCopiedSql] = useState(false);
+  const [showSqlPreview, setShowSqlPreview] = useState(false);
+  const [downloadingXlsx, setDownloadingXlsx] = useState(false);
+  const [syncedMsg, setSyncedMsg] = useState(false);
+  const [dbTestResult, setDbTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [testingDb, setTestingDb] = useState(false);
+
+  // Alert Lead Days & Email Digest state
+  const [leadDays, setLeadDays] = useState<number>(() => getAlertLeadDays());
+  const [leadSaved, setLeadSaved] = useState(false);
+  const [emailSettings, setEmailSettings] = useState<EmailDigestSettings>(() =>
+    getEmailDigestSettings()
+  );
+  const [emailStatus, setEmailStatus] = useState<EmailServiceStatus>({
+    backendAvailable: false,
+    configured: false,
+    provider: 'none',
+  });
+  const [digestFeedback, setDigestFeedback] = useState<string | null>(null);
+  const [sendingDigest, setSendingDigest] = useState(false);
+
+  useEffect(() => {
+    fetchEmailServiceStatus().then(setEmailStatus);
+  }, []);
+
+  const previewItems = useMemo<CriticalDigestItem[]>(() => {
+    const snap = getFullLocalSnapshot();
+    const tasks = snap.meshawirTasks.length > 0 ? snap.meshawirTasks : MESHAWIR_TASKS;
+    const list: CriticalDigestItem[] = [];
+    tasks.forEach((t) => {
+      if (t.status === 'completed' || !t.due_date) return;
+      const d = daysLeft(t.due_date);
+      if (d === null) return;
+      list.push({
+        id: t.id,
+        sourceLabel: t.project_id,
+        title: t.title,
+        category: t.category,
+        owner: t.assigned_to,
+        statusLabel: t.status === 'in_progress' ? 'جاري التنفيذ' : 'لم يتم',
+        dueDate: t.due_date,
+        daysLeft: d,
+        urgency: d < 0 ? 'overdue' : d <= leadDays ? 'near' : 'scheduled',
+        isHighPriority: t.priority === 'حرجة' || t.priority === 'عالية',
+      });
+    });
+    return filterDigestItemsBySettings(list, emailSettings);
+  }, [leadDays, emailSettings]);
+
+  const handleCopySql = async () => {
+    await navigator.clipboard.writeText(LATEST_UNIFIED_SUPABASE_SQL);
+    setCopiedSql(true);
+    setTimeout(() => setCopiedSql(false), 2500);
+  };
+
+  const handleDownloadSql = () => {
+    const blob = new Blob([LATEST_UNIFIED_SUPABASE_SQL], { type: 'text/sql;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'meshawir_noub_crm_latest.sql';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadExcel = () => {
+    setDownloadingXlsx(true);
+    try {
+      const snap = getFullLocalSnapshot();
+      downloadLatestExcelWorkbook({
+        crmDb: snap.crmDb,
+        meshawirTasks: snap.meshawirTasks,
+        jointTasks: readLatestJointTasks(),
+        rackDevices: snap.rackDevices,
+        rackPorts: snap.rackPorts,
+        verification30: snap.verification30,
+        marketingTopics: snap.marketingTopics,
+      });
+    } finally {
+      setDownloadingXlsx(false);
+    }
+  };
+
+  const handleSyncCache = () => {
+    forceSyncCachesWithLatestSeed();
+    setSyncedMsg(true);
+    onCacheSynced?.();
+    setTimeout(() => setSyncedMsg(false), 2500);
+  };
+
+  const handleTestDb = async () => {
+    setTestingDb(true);
+    const res = await testDirectSupabaseConnection();
+    setDbTestResult({
+      ok: res.connected,
+      message: res.meshawirReady
+        ? `متصل بالكامل (${res.liveTablesCount} جدولاً حياً جاهزاً في Supabase)`
+        : res.connected
+          ? `متصل بـ Supabase (${res.liveTablesCount} جدولاً) — شغّل ملف SQL المحدث لإضافة الجداول الجديدة (dashboard_questions و task_assignments)`
+          : 'تعذر الاتصال المباشر بـ Supabase — يعمل التطبيق الآن بالذاكرة المحلية الهجينة',
+    });
+    setTestingDb(false);
+  };
+
+  const handleSaveAlertSettings = async () => {
+    const savedDays = saveAlertLeadDays(leadDays);
+    setLeadDays(savedDays);
+    onAlertDaysChanged?.(savedDays);
+    const savedEmail = saveEmailDigestSettings(emailSettings);
+    setEmailSettings(savedEmail);
+    await syncEmailScheduleWithBackend(savedEmail, savedDays, previewItems);
+    setLeadSaved(true);
+    setTimeout(() => setLeadSaved(false), 2200);
+  };
+
+  const handleSendDigestNow = async () => {
+    if (!isValidEmailAddress(emailSettings.recipientEmail)) {
+      setDigestFeedback('برجاء إدخال بريد إلكتروني صحيح للمستلم قبل الإرسال.');
+      return;
+    }
+    setSendingDigest(true);
+    setDigestFeedback(null);
+    const res = await sendDailyEmailDigest(
+      emailSettings.recipientEmail,
+      previewItems,
+      leadDays
+    );
+    const updated = appendEmailDigestLog(emailSettings, {
+      sentAt: res.sentAt,
+      recipientEmail: emailSettings.recipientEmail,
+      itemCount: previewItems.length,
+      overdueCount: previewItems.filter((i) => i.daysLeft < 0).length,
+      mode: res.provider === 'smtp' || res.provider === 'resend' ? res.provider : 'preview',
+      statusText: res.message,
+    });
+    setEmailSettings(updated);
+    setDigestFeedback(res.message);
+    setSendingDigest(false);
+  };
+
+  const mailtoPreview = useMemo(() => {
+    const local = formatLocalDigestText(previewItems, leadDays);
+    return buildMailtoDigestHref(emailSettings.recipientEmail, local.subject, local.body);
+  }, [previewItems, leadDays, emailSettings.recipientEmail]);
+
+  return (
+    <div className="space-y-5">
+      {/* Header + 3 clean internal sub-tabs */}
+      <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 className="text-base font-bold">إعدادات النظام والمظهر والمزامنة</h3>
+          <p className="text-xs text-[var(--app-muted)] mt-1">
+            تم تجميع ألوان الواجهة، مركز تصدير SQL وExcel، وإعدادات تنبيهات المهام والبريد اليومي في شاشة موحدة.
+          </p>
+        </div>
+        <div className="inline-flex rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] p-1 gap-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('appearance')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+              activeTab === 'appearance'
+                ? 'bg-[var(--app-accent)] text-white'
+                : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+            }`}
+          >
+            <Palette className="w-3.5 h-3.5" />
+            <span>ألوان الواجهة</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('sync')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+              activeTab === 'sync'
+                ? 'bg-[var(--app-accent)] text-white'
+                : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+            }`}
+          >
+            <Database className="w-3.5 h-3.5" />
+            <span>تصدير SQL وExcel</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('alerts')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+              activeTab === 'alerts'
+                ? 'bg-[var(--app-accent)] text-white'
+                : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+            }`}
+          >
+            <BellRing className="w-3.5 h-3.5" />
+            <span>تنبيهات المهام والبريد</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tab 1: Appearance Themes */}
+      {activeTab === 'appearance' && (
+        <div className="card-2027 p-6 space-y-4">
+          <div>
+            <h4 className="text-sm font-bold">مظهر لوحة التحكم وأنماط الإضاءة</h4>
+            <p className="text-xs text-[var(--app-muted)] mt-0.5">
+              اختر السمة المريحة للعمل؛ يتم حفظ تفضيلك محلياً فوراً عبر جميع الشاشات.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {THEME_OPTIONS.map((t) => {
+              const selected = currentTheme === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onSelectTheme(t.id)}
+                  className={`p-4 rounded-xl border text-right transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[var(--app-accent)] ring-2 ring-[var(--app-accent)]/25 bg-[var(--app-surface-2)]'
+                      : 'border-[var(--app-border)] hover:border-[var(--app-border-strong)] bg-[var(--app-surface)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="w-4 h-4 rounded-full border border-black/15"
+                        style={{ backgroundColor: t.swatchSidebar }}
+                      />
+                      <span
+                        className="w-4 h-4 rounded-full border border-black/15"
+                        style={{ backgroundColor: t.swatchAccent }}
+                      />
+                      <span
+                        className="w-4 h-4 rounded-full border border-black/15"
+                        style={{ backgroundColor: t.swatchBg }}
+                      />
+                    </div>
+                    {selected && (
+                      <span className="text-[10px] font-bold text-[var(--app-accent)]">مُفعل</span>
+                    )}
+                  </div>
+                  <p className="text-sm font-bold">{t.label}</p>
+                  <p className="text-[11px] text-[var(--app-muted)] mt-0.5">{t.shortLabel}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: SQL + Excel + Supabase Sync */}
+      {activeTab === 'sync' && (
+        <div className="space-y-4">
+          {!canExport ? (
+            <div className="card-2027 p-6 text-center text-sm text-[var(--app-muted)]">
+              حسابك الحالي لا يملك صلاحية تصدير SQL أو Excel. يمكنك إدارة الذاكرة المحلية أدناه أو مراجعة مدير النظام.
+            </div>
+          ) : (
+            <>
+              <div className="card-2027 p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Database className="w-4 h-4 text-[var(--app-accent)]" />
+                    <h4 className="text-sm font-bold">
+                      1) كود SQL الموحد لـ Supabase (صفر تعارضات · يضم الصلاحيات وتوزيع المهام والـ 100 سؤال)
+                    </h4>
+                  </div>
+                  <span className="text-[11px] font-mono text-[var(--app-muted)]" dir="ltr">
+                    /exports/meshawir_noub_crm_latest.sql
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--app-muted)] leading-relaxed">
+                  يحتوي على تحديثات الجداول الـ 10، دمج 4B موحداً مع WeKaLa وDARO (3 تطبيقات فقط)، أعمدة الصلاحيات المتقدمة (can_add, can_view_costs, view_permissions)، وجداول task_assignments وdashboard_questions.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopySql}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedSql ? 'تم نسخ SQL' : 'نسخ كود SQL المحدث'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSql}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>تحميل ملف .sql</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSqlPreview((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                  >
+                    <span>{showSqlPreview ? 'إخفاء المعاينة' : 'معاينة الكود'}</span>
+                  </button>
+                </div>
+                {showSqlPreview && (
+                  <textarea
+                    readOnly
+                    dir="ltr"
+                    value={LATEST_UNIFIED_SUPABASE_SQL}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="w-full h-56 p-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-mono leading-relaxed"
+                  />
+                )}
+              </div>
+
+              <div className="card-2027 p-5 space-y-3">
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <h4 className="text-sm font-bold">
+                    2) تصدير كتاب Excel الشامل (22 ورقة عمل RTL محدثة)
+                  </h4>
+                </div>
+                <p className="text-xs text-[var(--app-muted)] leading-relaxed">
+                  يصدر البيانات الحية الحالية شاملة 4B الموحد، فريق الدعاية (4 أفراد)، جدول توزيع وإسناد المهام، والأسئلة الاستكشافية (100) وصلاحيات الحسابات.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={downloadingXlsx}
+                    onClick={handleDownloadExcel}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{downloadingXlsx ? 'جاري التصدير...' : 'تحميل Excel المحدث (.xlsx)'}</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold">فحص الاتصال بـ Supabase ومزامنة الذاكرة المحلية</p>
+              {dbTestResult && (
+                <p className={`text-[11px] mt-1 ${dbTestResult.ok ? 'text-emerald-600' : 'text-amber-600'}`}>
+                  {dbTestResult.message}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleTestDb}
+                disabled={testingDb}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{testingDb ? 'جاري الفحص...' : 'اختبار اتصال Supabase'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSyncCache}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+              >
+                {syncedMsg ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                <span>{syncedMsg ? 'تم تحديث البذور' : 'تحديث البذور المحلية'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Alert Lead Days + Daily Email Digest */}
+      {activeTab === 'alerts' && (
+        <div className="card-2027 p-6 space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-bold">نافذة التنبيه المسبق للمهام</h4>
+                <span className="text-xs font-bold tabular-nums text-[var(--app-accent)]">
+                  قبل {leadDays} أيام
+                </span>
+              </div>
+              <p className="text-xs text-[var(--app-muted)]">
+                تحدد عدد الأيام قبل تاريخ الاستحقاق لتمييز المهام القريبة في شاشة التنبيهات.
+              </p>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={1}
+                  max={30}
+                  value={leadDays}
+                  disabled={!canEdit}
+                  onChange={(e) => setLeadDays(Number(e.target.value))}
+                  className="flex-1 accent-[var(--app-accent)]"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={leadDays}
+                  disabled={!canEdit}
+                  onChange={(e) => setLeadDays(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+                  className="w-16 px-2 py-1.5 text-center rounded-lg border border-[var(--app-border)] text-xs font-bold tabular-nums"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[3, 5, 7, 14, 30].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={!canEdit}
+                    onClick={() => setLeadDays(d)}
+                    className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
+                      leadDays === d
+                        ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                        : 'border-[var(--app-border)] text-[var(--app-muted)]'
+                    }`}
+                  >
+                    {d} أيام
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => setLeadDays(DEFAULT_ALERT_LEAD_DAYS)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--app-border)] text-[11px] text-[var(--app-muted)] cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>افتراضي</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-[var(--app-accent)]" />
+                  <h4 className="text-sm font-bold">الملخص البريدي اليومي للمهام الحرجة</h4>
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={emailSettings.enabled}
+                    disabled={!canEdit}
+                    onChange={(e) =>
+                      setEmailSettings((prev) => ({ ...prev, enabled: e.target.checked }))
+                    }
+                    className="rounded accent-[var(--app-accent)]"
+                  />
+                  <span>{emailSettings.enabled ? 'مفعّل' : 'متوقف'}</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-[var(--app-muted)] mb-1">بريد المستلم</label>
+                  <input
+                    type="email"
+                    dir="ltr"
+                    disabled={!canEdit}
+                    value={emailSettings.recipientEmail}
+                    onChange={(e) =>
+                      setEmailSettings((prev) => ({ ...prev, recipientEmail: e.target.value }))
+                    }
+                    placeholder="sameh@mashawer.com.eg"
+                    className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[var(--app-muted)] mb-1">ساعة الإرسال</label>
+                  <input
+                    type="time"
+                    dir="ltr"
+                    disabled={!canEdit}
+                    value={emailSettings.sendTime}
+                    onChange={(e) =>
+                      setEmailSettings((prev) => ({ ...prev, sendTime: e.target.value }))
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-[var(--app-muted)] mb-1">مستوى الشمول</label>
+                <select
+                  disabled={!canEdit}
+                  value={emailSettings.minimumSeverity}
+                  onChange={(e) =>
+                    setEmailSettings((prev) => ({
+                      ...prev,
+                      minimumSeverity: e.target.value as DigestSeverityMode,
+                    }))
+                  }
+                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-xs"
+                >
+                  <option value="overdue_only">المتأخرة فقط</option>
+                  <option value="overdue_and_high">المتأخرة + القريبة عالية الأولوية</option>
+                  <option value="all_urgent">كل المتأخرة والقريبة ضمن النافذة</option>
+                </select>
+              </div>
+
+              <p className="text-[11px] text-[var(--app-muted)]">
+                جاهز للإرسال حالياً: <strong className="tabular-nums">{previewItems.length}</strong> بند · حالة الخادم:{' '}
+                {emailStatus.backendAvailable ? (emailStatus.configured ? emailStatus.provider : 'متصل بدون مفتاح SMTP') : 'معاينة محلية / Mailto'}
+              </p>
+            </div>
+          </div>
+
+          {digestFeedback && (
+            <div className="p-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs">
+              {digestFeedback}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--app-border)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSendDigestNow}
+                disabled={sendingDigest}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{sendingDigest ? 'جاري الإرسال...' : 'إرسال ملخص تجريبي الآن'}</span>
+              </button>
+              {isValidEmailAddress(emailSettings.recipientEmail) && (
+                <a
+                  href={mailtoPreview}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold"
+                >
+                  <span>فتح في تطبيق البريد</span>
+                </a>
+              )}
+              <button
+                type="button"
+                disabled={!canEdit}
+                onClick={() => setEmailSettings(resetEmailDigestSettings())}
+                className="px-3 py-2 rounded-lg text-xs text-[var(--app-muted)] hover:text-red-600 cursor-pointer"
+              >
+                إعادة ضبط البريد
+              </button>
+            </div>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleSaveAlertSettings}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+              >
+                {leadSaved ? <Check className="w-3.5 h-3.5" /> : <BellRing className="w-3.5 h-3.5" />}
+                <span>{leadSaved ? 'تم حفظ الإعدادات' : 'حفظ إعدادات التنبيه'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

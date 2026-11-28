@@ -38,27 +38,27 @@ export interface HandoverChecklistStep {
 export const HANDOVER_PHASES = [
   {
     phase: 'المرحلة الأولى',
-    title: 'نقل الهوية والمصادقة الثنائية 2FA',
+    title: 'تسليم مفاتيح الوصول والمصادقة الثنائية 2FA لـ م/ عماد (تحت إشراف م/ سامح)',
     detail:
-      'إضافة رقم هاتف م/ عماد الشرقاوي وبريده المؤسسي كرقم استرداد ومصادقة ثنائية ثانوية قبل نقل كلمات المرور عبر خزنة مشفرة (Bitwarden / 1Password).',
+      'إضافة رقم هاتف م/ عماد وبريده المؤسسي كصلاحية تشغيل ثانوية وتفعيل 2FA ومشاركة مفاتيح الوصول عبر خزنة مشفرة (Bitwarden / 1Password) مع بقاء الإشراف الأعلى لـ م/ سامح مدير الفرع.',
   },
   {
     phase: 'المرحلة الثانية',
-    title: 'التسليم الفيزيائي والميداني بمقر المعادي',
+    title: 'المراجعة الميدانية وتسليم مفاتيح الغرفة والراك بمقر المعادي',
     detail:
-      'جولة استلام بالعين داخل غرفة السيرفرات، كابينة الراك 27U، مخارج السقف المعلق، السنترال الجراند ستريم، مسجل الكاميرات، وجهاز البصمة وتسليم المفاتيح.',
+      'جولة فحص بالعين داخل غرفة السيرفرات، كابينة الراك 27U، مخارج السقف المعلق، السنترال الجراند ستريم، مسجل الكاميرات، وجهاز البصمة وتسليم نسخة المفاتيح التشغيلية.',
   },
   {
     phase: 'المرحلة الثالثة',
-    title: 'التسليم الشبكي والسحابي مع WE والمزودين',
+    title: 'تسليم صلاحيات الشبكة والسحابة مع WE والمزودين',
     detail:
-      'تفعيل حساب SSL VPN الخاص بـ م/ عماد وتجربة الدخول الفعلي على سيرفرات السحابة وOPNsense وProxmox وiDRAC9 وإبلاغ جهات الاتصال الرسمية.',
+      'تفعيل حساب SSL VPN الخاص بـ م/ عماد وتجربة الدخول الفعلي على سيرفرات السحابة وOPNsense وProxmox وiDRAC9 وإبلاغ جهات الاتصال الرسمية بالتنسيق مع م/ سامح.',
   },
   {
     phase: 'المرحلة الرابعة',
-    title: 'اختبار التشغيل المستقل لمدة 48 ساعة + محضر الاستلام',
+    title: 'اختبار التشغيل لمدة 48 ساعة + محضر استلام مفاتيح الوصول',
     detail:
-      'إدارة المقر والاتصالات والدعم والسنترال لمدة يومين كاملين بشكل مستقل تماماً، وإغلاق أي ثغرة صلاحيات قبل توقيع محضر الاستلام.',
+      'متابعة تشغيل المقر والاتصالات والدعم والسنترال لمدة يومين كاملين تحت إشراف م/ سامح (مدير الفرع)، وإغلاق أي ثغرة صلاحيات قبل توقيع محضر استلام المفاتيح.',
   },
 ];
 
@@ -116,7 +116,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'بوابة الرسائل الاحتياطية والدولية (Twilio)',
     url: 'https://console.twilio.com',
     username: 'الحساب المسجل بشريحة تويليو (لوكالة ودارو)',
-    contact: 'م/ عماد الشرقاوي وم/ سامح يس',
+    contact: 'م/ سامح (مدير الفرع) وم/ عماد',
     handoverDetails: 'البريد والباسورد + تغيير رقم 2FA + Account SID وAuth Token',
   },
   {
@@ -156,15 +156,15 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'مستودعات الأكواد البرمجية والأصول الـ 12 (GitHub & Signing)',
     url: 'https://github.com/mashweer',
     username: 'منظمة mashweer (4B عملاء، كابتن مشاوير، Daro، WeKaLa، Maadi Infra)',
-    contact: 'المطورون وم/ سامح يس',
-    handoverDetails: 'صلاحية Owner للمهندس عماد الشرقاوي + التأكد من استلام الكود الفعلي ومفاتيح Android Keystore وiOS APNs .p8 (ممنوع رفع .p8 على GitHub)',
+    contact: 'المطورون وم/ سامح',
+    handoverDetails: 'صلاحية تشغيل لـ م/ عماد تحت إشراف م/ سامح + التأكد من استلام الكود الفعلي ومفاتيح Android Keystore وiOS APNs .p8 (ممنوع رفع .p8 على GitHub)',
   },
   {
     id: 13,
     service: 'تصاميم واجهات التطبيقات (Figma)',
     url: 'https://figma.com (4B - كابتن مشاوير - Daro - WeKaLa)',
     username: 'حساب المكتب الهندسي (Daro: node-id=3214-2)',
-    contact: 'م/ سامح يس وشركة قيمة تك',
+    contact: 'م/ سامح وشركة قيمة تك',
     handoverDetails: 'صلاحية Edit / Admin على ملفات فيجما؛ مع التمييز الصريح بأن اكتمال Figma لا يعني جاهزية كود الإنتاج الحي',
   },
   {
@@ -172,7 +172,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'الشبكات وخطوط المقر (TP-Link ER8411: Static IP + WireGuard + 604A)',
     url: 'http://192.168.10.1',
     username: 'خط أرضي 1 WE ADSL (Static Public IP) + Vodafone 5G (WAN2) + WireGuard لـ Wave',
-    contact: 'WE / فودافون صقر قريش / م/ عماد الشرقاوي',
+    contact: 'WE / فودافون صقر قريش / م/ سامح وم/ عماد',
     handoverDetails: 'باسورد ER8411 + تفعيل Static Public IP + تهيئة WireGuard VPN لربط 25–30 مستخدم Grandstream Wave على VLAN 30 فقط',
   },
 ];
@@ -224,7 +224,7 @@ export const ZOHO_EMAILS: EmailAccountItem[] = [
 
 export const PBX_EXTENSIONS: PbxExtension[] = [
   { ext: '100', department: 'الاستقبال والفاكس', location: 'خط أنالوج FXS-1', notes: 'يعمل مباشرة حتى عند انقطاع الشبكة' },
-  { ext: '101 - 102', department: 'الإدارة التقنية ومدير الفرع', location: 'مكتب 5 (م/ عماد وم/ سامح)', notes: 'Grandstream GRP2614 PoE' },
+  { ext: '101 - 102', department: 'مكتب 5 — م/ سامح (مدير الفرع وCTO) وم/ عماد', location: 'مكتب 5 (101 عماد · 102 سامح)', notes: 'Grandstream GRP2614 PoE' },
   { ext: '103', department: 'الإدارة المالية', location: 'مكتب 2/3 (أ/ هاني)', notes: 'Grandstream GRP2614 PoE' },
   { ext: '104', department: 'الشؤون القانونية', location: 'مكتب 4/6 (أ/ محمد مصطفى)', notes: 'Grandstream GRP2614 PoE' },
   { ext: '105 - 106', department: 'قيادة عمليات 4B', location: 'مكتب العمليات (م/ موفق وم/ عمرو)', notes: 'Grandstream GRP2614 PoE' },

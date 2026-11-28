@@ -1,6 +1,8 @@
+import { DEFAULT_APP_USERS } from '../lib/authPermissions';
 import { ZOHO_EMAILS } from './handoverData';
 import { JOINT_TASKS_DATA } from './jointTasks';
 import {
+  MARKETING_PENDING_TOPICS_SEED,
   MESHAWIR_CCTV_CAMERAS,
   MESHAWIR_ENTERPRISE,
   MESHAWIR_FACILITY_ZONES,
@@ -126,13 +128,24 @@ export function buildLatestUnifiedSupabaseSql(): string {
       `(${sqlNum(jt.id)}, ${sqlStr(jt.section)}, ${sqlStr(jt.title)}, ${sqlStr(jt.status)}, ${sqlStr(jt.owner)})`
   ).join(',\n');
 
+  const appUserRows = DEFAULT_APP_USERS.map(
+    (u) =>
+      `(${sqlStr(u.id)}, ${sqlStr(u.username)}, ${sqlStr(u.password)}, ${sqlStr(u.displayLabel)}, ${sqlStr(u.adminNote)}, ${sqlStr(u.rolePreset)}, ${sqlBool(u.active)}, ${sqlJson(u.allowedViews)}, ${sqlBool(u.canAdd)}, ${sqlBool(u.canEdit)}, ${sqlBool(u.canExport)}, ${sqlBool(u.canViewCosts)}, ${sqlBool(u.canViewAdminDetails)}, ${sqlJson(u.viewPermissions || {})})`
+  ).join(',\n');
+
+  const marketingTopicRows = MARKETING_PENDING_TOPICS_SEED.map(
+    (t) =>
+      `(${sqlStr(t.id)}, ${sqlNum(t.topicNumber)}, ${sqlStr(t.title)}, ${sqlStr(t.targetApp)}, ${sqlStr(t.rolloutMonth)}, ${sqlStr(t.owner)}, ${sqlStr(t.status)}, ${sqlStr(t.notes)})`
+  ).join(',\n');
+
   return `-- ==============================================================================
 -- NOUB CRM + MESHAWIR DIGITAL PLATFORMS — LATEST UNIFIED IDEMPOTENT SUPABASE SQL
--- Version: 2026-11-25 (Zero-Conflict Upsert for Existing & Fresh Databases)
+-- Version: 2026-11-27 (Zero-Conflict Upsert for Existing & Fresh Databases)
 -- Includes:
---   1. All 10 NOUB CRM tables (UUID safe upsert without duplicate rows or conflicts)
+--   1. All 10 NOUB CRM tables (UUID safe upsert + Marketing 45,000 EGP Contract)
 --   2. View public.v_due (upcoming/overdue financial & domain obligations)
---   3. All 24 Meshawir tables (Projects, 4B/Captain/Daro/WeKaLa, Rack 27U + 58 Ports,
+--   3. RBAC Permissions table (public.app_users: admin + user1..user10) & Marketing Topics
+--   4. All 24 Meshawir tables (Projects, 4B/Captain/Daro/WeKaLa, Rack 27U + 58 Ports,
 --      Leased Lines, 16 CCTV, 12 VoIP, Zoho Emails, 12 ETA Invoices, 10 Facility Zones,
 --      Hardware, 4 Legal Dossiers, Tasks + due_date, Verification 30, Joint Tasks 105)
 -- Run directly in Supabase > SQL Editor > Run
@@ -314,33 +327,32 @@ DECLARE
   r_key record;
   r_site record;
 BEGIN
-  -- 1) Apps (update legacy names if present, otherwise update by latest name or insert)
+  -- 1) Strictly 3 Unified Apps Only (4B unified [Passenger + Captain], WeKaLa, DARO)
   UPDATE public.apps
-  SET name = '4B — تطبيق العملاء (النقل الذكي)',
-      description = 'تطبيق الركاب والأولوية القصوى للإطلاق: فوري ومجدول، مزايدة حية، Add Stop متعدد المحطات، 4 فئات مركبات (النصف نقل للبضائع فقط)، و4B Prepaid Trips B2B',
-      platforms = 'أندرويد · iOS · لوحة إدارة',
+  SET name = '4B — برنامج النقل الذكي الموحد (العملاء + الكابتن)',
+      description = 'البرنامج الرئيسي الموحد (4B / Four Brothers) بشقيه تطبيق العملاء وتطبيق الكابتن + لوحة الإدارة: طلب فوري ومجدول، مزايدة حية، Add Stop متعدد المحطات، 4 فئات مركبات، التحقق الحيوي CompreFace، فحص GPS Integrity، محفظة فوري، وبوابة LTRA',
+      platforms = 'أندرويد · iOS (العملاء + الكابتن) · لوحة إدارة · بوابة LTRA',
       start_date = COALESCE(start_date, '2026-06-01'),
       launch_date = COALESCE(launch_date, '2026-11-30'),
       status = 'في الفترة التجريبية'
-  WHERE name IN ('4B (فوربي)', '4B — تطبيق العملاء (النقل الذكي)');
+  WHERE name IN ('4B (فوربي)', '4B — تطبيق العملاء (النقل الذكي)', '4B — برنامج النقل الذكي الموحد (العملاء + الكابتن)');
   IF NOT FOUND THEN
     INSERT INTO public.apps (name, description, platforms, start_date, launch_date, status)
-    VALUES ('4B — تطبيق العملاء (النقل الذكي)', 'تطبيق الركاب والأولوية القصوى للإطلاق: فوري ومجدول، مزايدة حية، Add Stop متعدد المحطات، 4 فئات مركبات (النصف نقل للبضائع فقط)، و4B Prepaid Trips B2B', 'أندرويد · iOS · لوحة إدارة', '2026-06-01', '2026-11-30', 'في الفترة التجريبية');
+    VALUES ('4B — برنامج النقل الذكي الموحد (العملاء + الكابتن)', 'البرنامج الرئيسي الموحد (4B / Four Brothers) بشقيه تطبيق العملاء وتطبيق الكابتن + لوحة الإدارة: طلب فوري ومجدول، مزايدة حية، Add Stop متعدد المحطات، 4 فئات مركبات، التحقق الحيوي CompreFace، فحص GPS Integrity، محفظة فوري، وبوابة LTRA', 'أندرويد · iOS (العملاء + الكابتن) · لوحة إدارة · بوابة LTRA', '2026-06-01', '2026-11-30', 'في الفترة التجريبية');
   END IF;
-  SELECT id INTO v_app_4b FROM public.apps WHERE name = '4B — تطبيق العملاء (النقل الذكي)' LIMIT 1;
+  SELECT id INTO v_app_4b FROM public.apps WHERE name = '4B — برنامج النقل الذكي الموحد (العملاء + الكابتن)' LIMIT 1;
 
-  UPDATE public.apps
-  SET description = 'تطبيق الكابتن المستقل عن تطبيق العملاء: استقبال الطلبات والمزايدة، التحقق الحيوي CompreFace داخل مصر، فحص GPS Integrity، والمحفظة المالية وربط LTRA',
-      platforms = 'أندرويد · iOS · بوابة LTRA',
-      start_date = COALESCE(start_date, '2026-06-01'),
-      launch_date = COALESCE(launch_date, '2026-11-30'),
-      status = 'قيد التنفيذ'
-  WHERE name = 'كابتن مشاوير (تطبيق السائقين المستقل)';
-  IF NOT FOUND THEN
-    INSERT INTO public.apps (name, description, platforms, start_date, launch_date, status)
-    VALUES ('كابتن مشاوير (تطبيق السائقين المستقل)', 'تطبيق الكابتن المستقل عن تطبيق العملاء: استقبال الطلبات والمزايدة، التحقق الحيوي CompreFace داخل مصر، فحص GPS Integrity، والمحفظة المالية وربط LTRA', 'أندرويد · iOS · بوابة LTRA', '2026-06-01', '2026-11-30', 'قيد التنفيذ');
-  END IF;
+  -- Merge any legacy separate Captain Mashawir row into unified v_app_4b without losing records
   SELECT id INTO v_app_cap FROM public.apps WHERE name = 'كابتن مشاوير (تطبيق السائقين المستقل)' LIMIT 1;
+  IF v_app_cap IS NOT NULL AND v_app_4b IS NOT NULL AND v_app_cap <> v_app_4b THEN
+    UPDATE public.team SET app_id = v_app_4b WHERE app_id = v_app_cap;
+    DELETE FROM public.deliverables d
+    WHERE d.app_id = v_app_cap
+      AND EXISTS (SELECT 1 FROM public.deliverables d2 WHERE d2.app_id = v_app_4b AND d2.item = d.item);
+    UPDATE public.deliverables SET app_id = v_app_4b WHERE app_id = v_app_cap;
+    DELETE FROM public.apps WHERE id = v_app_cap;
+  END IF;
+  v_app_cap := v_app_4b;
 
   UPDATE public.apps
   SET name = 'DARO (دارو سوبر آب للزوار والسياح — مؤجل)',
@@ -431,15 +443,15 @@ BEGIN
   -- 5) Providers (update legacy or matching rows, insert if missing)
   FOR r_prv IN
     SELECT * FROM (VALUES
-      ('المصرية للاتصالات (WE Cloud & WAF)', ARRAY['المصرية للاتصالات (WE)','WE Cloud','WE Cloud & WAF'], 'سحابة / متاجر', '4B', 'https://cloud.te.eg/portal', 'mashweer_telecom_admin', 'برايفت (الماستر)', 'اشتراك ثابت', 201874::numeric, 'ربع سنوي', 'المهندس عماد الشرقاوي + المهندس سامح يس', 'PO #6078933 بإجمالي 807,496 ج.م/سنة'),
-      ('المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', ARRAY['WE Fiber','WE L3VPN'], 'أخرى', 'عدة تطبيقات', 'https://cloud.te.eg/portal', NULL, 'برايفت (الماستر)', 'اشتراك ثابت', 90000::numeric, 'ربع سنوي', 'المهندس عماد الشرقاوي + م/ أحمد محرم', 'PO #6078927 بإجمالي 360,000 ج.م/سنة'),
-      ('Google Cloud & Maps', ARRAY['Google','Google Cloud','Google Maps'], 'خرائط', 'عدة تطبيقات', 'https://console.cloud.google.com', 'admin@mashweer.com.eg', 'جوجل لوجن', 'حسب الاستخدام', NULL::numeric, 'حسب الاستخدام', 'المهندس سامح يس + أ/ هاني', NULL),
-      ('Cloudinary', ARRAY['Cloudinary'], 'وسائط', '4B', 'https://cloudinary.com', 'mashweer-cloud', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'المهندس سامح يس', NULL),
-      ('BroadNet SMS', ARRAY['BroadNet','Broadnet'], 'رسائل / إشعارات', '4B', 'https://broadnetme.com/portal/login', 'mashawer', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'المهندس عماد الشرقاوي + المهندس سامح يس', NULL),
-      ('Twilio', ARRAY['Twilio'], 'رسائل / إشعارات', 'WIKALA', 'https://console.twilio.com', NULL, 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'المهندس عماد الشرقاوي + المهندس سامح يس', NULL),
+      ('المصرية للاتصالات (WE Cloud & WAF)', ARRAY['المصرية للاتصالات (WE)','WE Cloud','WE Cloud & WAF'], 'سحابة / متاجر', '4B', 'https://cloud.te.eg/portal', 'mashweer_telecom_admin', 'برايفت (الماستر)', 'اشتراك ثابت', 201874::numeric, 'ربع سنوي', 'م/ عماد + م/ سامح', 'PO #6078933 بإجمالي 807,496 ج.م/سنة'),
+      ('المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', ARRAY['WE Fiber','WE L3VPN'], 'أخرى', 'عدة تطبيقات', 'https://cloud.te.eg/portal', NULL, 'برايفت (الماستر)', 'اشتراك ثابت', 90000::numeric, 'ربع سنوي', 'م/ عماد + م/ أحمد محرم', 'PO #6078927 بإجمالي 360,000 ج.م/سنة'),
+      ('Google Cloud & Maps', ARRAY['Google','Google Cloud','Google Maps'], 'خرائط', 'عدة تطبيقات', 'https://console.cloud.google.com', 'admin@mashweer.com.eg', 'جوجل لوجن', 'حسب الاستخدام', NULL::numeric, 'حسب الاستخدام', 'م/ سامح + أ/ هاني', NULL),
+      ('Cloudinary', ARRAY['Cloudinary'], 'وسائط', '4B', 'https://cloudinary.com', 'mashweer-cloud', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ سامح', NULL),
+      ('BroadNet SMS', ARRAY['BroadNet','Broadnet'], 'رسائل / إشعارات', '4B', 'https://broadnetme.com/portal/login', 'mashawer', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ عماد + م/ سامح', NULL),
+      ('Twilio', ARRAY['Twilio'], 'رسائل / إشعارات', 'WIKALA', 'https://console.twilio.com', NULL, 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ عماد + م/ سامح', NULL),
       ('Fawry Enterprise', ARRAY['Fawry','فوري'], 'دفع', '4B', 'https://fawry.com', 'FAWRY_MERCHANT_CODE_MASHWEER', 'برايفت (الماستر)', 'حسب الاستخدام', NULL::numeric, NULL, 'أ/ هاني', NULL),
-      ('Supabase Cloud', ARRAY['Supabase'], 'قواعد بيانات', 'عدة تطبيقات', 'https://supabase.com/dashboard', 'salkyuytjvjxspxbawzg', 'برايفت (الماستر)', 'اشتراك ثابت', NULL::numeric, NULL, 'المهندس سامح يس', NULL),
-      ('Zoho Mail Lite (5 حسابات)', ARRAY['Zoho Mail','Zoho'], 'أخرى', 'عدة تطبيقات', 'https://mail.zoho.com', 'admin@mashweer.com.eg', 'برايفت (الماستر)', 'مجاني', NULL::numeric, NULL, 'المهندس عماد الشرقاوي', NULL)
+      ('Supabase Cloud', ARRAY['Supabase'], 'قواعد بيانات', 'عدة تطبيقات', 'https://supabase.com/dashboard', 'salkyuytjvjxspxbawzg', 'برايفت (الماستر)', 'اشتراك ثابت', NULL::numeric, NULL, 'م/ سامح', NULL),
+      ('Zoho Mail Lite (5 حسابات)', ARRAY['Zoho Mail','Zoho'], 'أخرى', 'عدة تطبيقات', 'https://mail.zoho.com', 'admin@mashweer.com.eg', 'برايفت (الماستر)', 'مجاني', NULL::numeric, NULL, 'م/ عماد', NULL)
     ) AS v(name, aliases, category, site, login_url, username, pwd_type, funding, amount, cycle, owner, notes)
   LOOP
     UPDATE public.providers
@@ -483,11 +495,11 @@ BEGIN
   -- 7) Sites (upsert by name)
   FOR r_site IN
     SELECT * FROM (VALUES
-      ('راوتر وفايروول TP-Link ER8411 (رئيسي)', 'https://192.168.10.1', 'إدارة خط WE ADSL + Static Public IP + Vodafone 5G + WireGuard VPN', 'مقر المعادي', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي'),
-      ('سنترال Grandstream UCM6304A (604A)', 'https://192.168.30.1:8089', 'التحويلات 100-116 وWave عن بُعد (25–30 مستخدماً عبر WireGuard VLAN 30)', 'مقر المعادي', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي'),
-      ('بوابة WE Cloud & F5 WAF', 'https://cloud.te.eg/portal', 'إدارة خوادم 4B السحابية وجدار F5 WAF', 'المصرية للاتصالات WE', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي'),
-      ('لوحة EC للنطاقات والاستضافة', 'https://clients.ec.com.eg/clientarea.php', 'إدارة DNS وتجديد mashawer.com.eg', 'EC Egypt', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي'),
-      ('لوحة Proxmox VE 8.x (Z440 #1)', 'https://192.168.10.20:8006', 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', 'مقر المعادي', 'برايفت (الماستر)', 'المهندس عماد الشرقاوي')
+      ('راوتر وفايروول TP-Link ER8411 (رئيسي)', 'https://192.168.10.1', 'إدارة خط WE ADSL + Static Public IP + Vodafone 5G + WireGuard VPN', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
+      ('سنترال Grandstream UCM6304A (604A)', 'https://192.168.30.1:8089', 'التحويلات 100-116 وWave عن بُعد (25–30 مستخدماً عبر WireGuard VLAN 30)', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
+      ('بوابة WE Cloud & F5 WAF', 'https://cloud.te.eg/portal', 'إدارة خوادم 4B السحابية وجدار F5 WAF', 'المصرية للاتصالات WE', 'برايفت (الماستر)', 'م/ عماد'),
+      ('لوحة EC للنطاقات والاستضافة', 'https://clients.ec.com.eg/clientarea.php', 'إدارة DNS وتجديد mashawer.com.eg', 'EC Egypt', 'برايفت (الماستر)', 'م/ عماد'),
+      ('لوحة Proxmox VE 8.x (Z440 #1)', 'https://192.168.10.20:8006', 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد')
     ) AS v(name, url, purpose, providers, pwd_type, it_owner)
   LOOP
     UPDATE public.sites
@@ -499,20 +511,21 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 8) Payments
-  INSERT INTO public.payments (paid_on, item, amount, method, ref)
-  SELECT v.paid_on::date, v.item, v.amount, v.method, v.ref
+  -- 8) Payments (Includes single canonical entry for the 45,000 EGP Annual Marketing Contract)
+  INSERT INTO public.payments (paid_on, item, amount, method, ref, notes)
+  SELECT v.paid_on::date, v.item, v.amount, v.method, v.ref, v.notes
   FROM (VALUES
-    ('2026-09-26', 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', 96295.80::numeric, 'تحويل بنكي', 'ETA #1169'),
-    ('2026-06-09', 'فاتورة تكنو ستورز الدقي (3 أجهزة Dell + 3 شاشات HP)', 39901.14::numeric, 'تحويل بنكي', 'ETA Techno'),
-    ('2026-03-29', 'فاتورة رد لاين البستان (كابينة راك بيرلا 27U وأدوات الشبكة)', 18550.00::numeric, 'نقدي', 'ETA RedLine'),
-    ('2026-09-28', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850 48P)', 11970.00::numeric, 'تحويل بنكي', 'ETA #1172'),
-    ('2026-09-28', 'إذن المنشاوي البستان (هاردات SAS 1.2TB و 2TB) — بانتظار الضريبية', 8510.00::numeric, 'نقدي', 'إذن مؤقت #001096'),
-    ('2026-09-28', 'فاتورة فودافون صقر قريش (راوتر H153-381 والشريحة والباقة)', 3326.46::numeric, 'نقدي', '748994'),
-    ('2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951.00::numeric, 'نقدي', 'ETA Tiba'),
-    ('2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508.00::numeric, 'تحويل بنكي', 'EC #1331'),
-    ('2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254.00::numeric, 'تحويل بنكي', 'EC #1325')
-  ) AS v(paid_on, item, amount, method, ref)
+    ('2026-09-26', 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', 96295.80::numeric, 'تحويل بنكي', 'ETA #1169', NULL),
+    ('2026-06-09', 'فاتورة تكنو ستورز الدقي (3 أجهزة Dell + 3 شاشات HP)', 39901.14::numeric, 'تحويل بنكي', 'ETA Techno', NULL),
+    ('2026-03-29', 'فاتورة رد لاين البستان (كابينة راك بيرلا 27U وأدوات الشبكة)', 18550.00::numeric, 'نقدي', 'ETA RedLine', NULL),
+    ('2026-09-28', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850 48P)', 11970.00::numeric, 'تحويل بنكي', 'ETA #1172', NULL),
+    ('2026-09-28', 'إذن المنشاوي البستان (هاردات SAS 1.2TB و 2TB) — بانتظار الضريبية', 8510.00::numeric, 'نقدي', 'إذن مؤقت #001096', NULL),
+    ('2026-09-28', 'فاتورة فودافون صقر قريش (راوتر H153-381 والشريحة والباقة)', 3326.46::numeric, 'نقدي', '748994', NULL),
+    ('2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951.00::numeric, 'نقدي', 'ETA Tiba', NULL),
+    ('2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508.00::numeric, 'تحويل بنكي', 'EC #1331', NULL),
+    ('2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254.00::numeric, 'تحويل بنكي', 'EC #1325', NULL),
+    ('2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000.00::numeric, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WeKaLa ثم DARO واستدامة عام كامل)')
+  ) AS v(paid_on, item, amount, method, ref, notes)
   WHERE NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.item = v.item AND p.paid_on = v.paid_on::date);
 
   -- 9) Deliverables (add missing template deliverables for any app including Captain Mashawir)
@@ -549,28 +562,32 @@ BEGIN
 
   -- Mark completed Planning/Design stages for 4B & Captain only when still untouched ('لم يبدأ')
   UPDATE public.deliverables
-  SET status = 'تم الاستلام', acceptance = 'اجتاز', owner = COALESCE(owner, 'المهندس سامح يس')
+  SET status = 'تم الاستلام', acceptance = 'اجتاز', owner = COALESCE(owner, 'م/ سامح')
   WHERE app_id IN (v_app_4b, v_app_cap)
     AND stage IN ('التخطيط والمتطلبات', 'التصميم')
     AND status = 'لم يبدأ';
 
-  -- 10) Team (NOUB CRM table)
+  -- 10) Team (NOUB CRM table — Includes 4 Marketing Team Members)
   INSERT INTO public.team (app_id, level, title, person, party, job_status, reports_to, duties)
   SELECT v.app_id, v.level, v.title, v.person, v.party, v.job_status, v.reports_to, v.duties
   FROM (VALUES
-    (v_app_4b, 'الإدارة العليا', 'المستشار التقني الأول ومدير فرع المعادي', 'المهندس عماد الشرقاوي', 'استشاري', 'معيّن', 'أ/ أبو خالد', 'إدارة مقر المعادي، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي'),
-    (v_app_4b, 'الإدارة العليا', 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', 'المهندس سامح يس', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية (مفصول عن الاعتماد المالي)'),
-    (v_app_4b, 'الإدارة العليا', 'المالك والمستثمر الرئيسي', 'أ/ أبو خالد', 'شركتنا', 'معيّن', NULL, 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام'),
-    (v_app_4b, 'الإدارة العليا', 'المدير المالي (CFO)', 'أ/ هاني', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'الإدارة المالية، فوري، الفواتير الضريبية ETA، ومطعم العجوزة'),
-    (v_app_4b, 'إدارة المنتج والمشروع', 'قيادة غرفة عمليات النقل الذكي', 'م/ موفق و م/ عمرو', 'شركتنا', 'معيّن', 'المهندس عماد الشرقاوي', 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير'),
-    (v_app_4b, 'الهندسة والتطوير', 'شركة التطوير البرمجي', 'قيمة تك (ValueTech)', 'مقاول خارجي', 'معيّن', 'المهندس سامح يس', 'تطوير تطبيقات 4B وكابتن مشاوير ووكالة ودارو ولوحات الإدارة'),
-    (v_app_4b, 'الهندسة والتطوير', 'مهندس برمجيات ومساعد تقني', 'م/ أحمد عبيد', 'شركتنا', 'معيّن', 'المهندس عماد الشرقاوي', 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر'),
-    (v_app_4b, 'الجودة', 'مسؤول ضمان الجودة (QA)', 'م/ علي (QA مكتب 7)', 'شركتنا', 'معيّن', 'المهندس سامح يس', 'اختبار التطبيقات ومطابقة فيجما وتقارير الباجز على هواتف حقيقية'),
-    (v_app_4b, 'الأعمال والدعم', 'المستشار القانوني والمحامي', 'أ/ محمد مصطفى', 'استشاري', 'معيّن', 'أ/ أبو خالد', 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية'),
-    (v_app_4b, 'الأعمال والدعم', 'مسؤولة الموارد البشرية (HR)', 'أ/ سارة حسن', 'شركتنا', 'معيّن', 'المهندس عماد الشرقاوي', 'شؤون الموظفين، جهاز البصمة، وعهدة الأجهزة'),
-    (v_app_cap, 'الإدارة العليا', 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', 'المهندس سامح يس', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA'),
-    (v_app_wikala, 'الإدارة العليا', 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', 'المهندس سامح يس', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)'),
-    (v_app_daro, 'الإدارة العليا', 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', 'المهندس سامح يس', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)')
+    (v_app_4b, 'الإدارة العليا', 'مدير فرع المعادي والمسؤول الأول وCTO', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'مدير الفرع والمسؤول الأول، الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية'),
+    (v_app_4b, 'الإدارة العليا', 'مهندس البنية التحتية والشبكات (مستلم مفاتيح الوصول)', 'م/ عماد', 'استشاري', 'معيّن', 'م/ سامح', 'إدارة البنية التحتية بالمقر، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي تحت إشراف م/ سامح'),
+    (v_app_4b, 'الإدارة العليا', 'المالك والمستثمر', 'أ/ أبو خالد', 'شركتنا', 'معيّن', NULL, 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام'),
+    (v_app_4b, 'الإدارة العليا', 'الإدارة المالية', 'أ/ هاني', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'الإدارة المالية، فوري، الفواتير الضريبية ETA، ومطعم العجوزة'),
+    (v_app_4b, 'إدارة المنتج والمشروع', 'غرفة عمليات النقل', 'أ/ موفق و أ/ عمرو', 'شركتنا', 'معيّن', 'م/ سامح', 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير'),
+    (v_app_4b, 'الهندسة والتطوير', 'شركة التطوير البرمجي', 'قيمة تك (ValueTech)', 'مقاول خارجي', 'معيّن', 'م/ سامح', 'تطوير تطبيقات 4B وكابتن مشاوير ووكالة ودارو ولوحات الإدارة'),
+    (v_app_4b, 'الهندسة والتطوير', 'مساعد تقني وبرمجيات', 'م/ أحمد عبيد', 'شركتنا', 'معيّن', 'م/ سامح', 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر تحت إشراف م/ سامح وم/ عماد'),
+    (v_app_4b, 'الجودة', 'ضمان الجودة (QA)', 'م/ علي (QA مكتب 7)', 'شركتنا', 'معيّن', 'م/ سامح', 'اختبار التطبيقات ومطابقة فيجما وتقارير الباجز على هواتف حقيقية'),
+    (v_app_4b, 'الأعمال والدعم', 'المستشار القانوني', 'أ/ محمد مصطفى', 'استشاري', 'معيّن', 'أ/ أبو خالد', 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية'),
+    (v_app_4b, 'الأعمال والدعم', 'الموارد البشرية (HR)', 'أ/ سارة حسن', 'شركتنا', 'معيّن', 'م/ سامح', 'شؤون الموظفين، جهاز البصمة، وعهدة الأجهزة'),
+    (v_app_cap, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA'),
+    (v_app_wikala, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)'),
+    (v_app_daro, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)'),
+    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد محسن', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام'),
+    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد شاكر', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام'),
+    (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق', 'مساعد تسويق 1', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'أ/ محمد محسن', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة'),
+    (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق', 'مساعد تسويق 2', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'أ/ محمد شاكر', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة')
   ) AS v(app_id, level, title, person, party, job_status, reports_to, duties)
   WHERE v.app_id IS NOT NULL
     AND NOT EXISTS (
@@ -580,8 +597,71 @@ BEGIN
 END $$;
 
 -- ==============================================================================
--- PART 2: MESHAWIR FULL SCHEMA (IF NOT EXISTS + SAFE COLUMN MIGRATIONS)
+-- PART 2: MESHAWIR, RBAC & MARKETING SCHEMA (IF NOT EXISTS + SAFE MIGRATIONS)
 -- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.app_users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  password_key TEXT NOT NULL,
+  display_label TEXT NOT NULL,
+  admin_note TEXT DEFAULT '',
+  role_preset TEXT NOT NULL DEFAULT 'custom',
+  active BOOLEAN DEFAULT TRUE,
+  allowed_views JSONB DEFAULT '[]'::jsonb,
+  can_add BOOLEAN DEFAULT TRUE,
+  can_edit BOOLEAN DEFAULT TRUE,
+  can_export BOOLEAN DEFAULT FALSE,
+  can_view_costs BOOLEAN DEFAULT TRUE,
+  can_view_admin_details BOOLEAN DEFAULT FALSE,
+  view_permissions JSONB DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Safe migrations for existing app_users table
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS can_add BOOLEAN DEFAULT TRUE;
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS can_view_costs BOOLEAN DEFAULT TRUE;
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS view_permissions JSONB DEFAULT '{}'::jsonb;
+
+CREATE TABLE IF NOT EXISTS public.task_assignments (
+  id TEXT PRIMARY KEY,
+  source_registry_id INT,
+  task_title TEXT NOT NULL,
+  category TEXT NOT NULL,
+  assignee_user_id TEXT NOT NULL,
+  assignee_name TEXT NOT NULL,
+  assigned_by TEXT DEFAULT 'م/ سامح',
+  priority TEXT NOT NULL DEFAULT 'عالية',
+  status TEXT NOT NULL DEFAULT 'مُرسل',
+  notification_note TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.dashboard_questions (
+  id TEXT PRIMARY KEY,
+  question_number INT NOT NULL,
+  category TEXT NOT NULL,
+  question TEXT NOT NULL,
+  options JSONB DEFAULT '[]'::jsonb,
+  suggested_option TEXT DEFAULT '',
+  selected_option TEXT DEFAULT '',
+  custom_answer TEXT DEFAULT '',
+  answered BOOLEAN DEFAULT FALSE,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.marketing_topics (
+  id TEXT PRIMARY KEY,
+  topic_number INT NOT NULL,
+  title TEXT NOT NULL,
+  target_app TEXT NOT NULL,
+  rollout_month TEXT NOT NULL,
+  owner TEXT,
+  status TEXT NOT NULL DEFAULT 'معلق',
+  notes TEXT DEFAULT '',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS public.meshawir_enterprises (
   id TEXT PRIMARY KEY,
@@ -595,8 +675,8 @@ CREATE TABLE IF NOT EXISTS public.meshawir_enterprises (
   country TEXT DEFAULT 'مصر',
   established_date DATE,
   ceo_name TEXT,
-  branch_manager_name TEXT DEFAULT 'المهندس عماد الشرقاوي',
-  cto_name TEXT DEFAULT 'المهندس سامح يس',
+  branch_manager_name TEXT DEFAULT 'م/ سامح',
+  cto_name TEXT DEFAULT 'م/ سامح',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -882,7 +962,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_subsidiary_proposals (
   id TEXT PRIMARY KEY,
   proposal_title TEXT NOT NULL,
   recipient_investor TEXT DEFAULT 'أ/ أبو خالد',
-  proposed_by TEXT DEFAULT 'المهندس سامح يس',
+  proposed_by TEXT DEFAULT 'م/ سامح',
   strategic_objectives JSONB DEFAULT '[]'::jsonb,
   corporate_structure JSONB DEFAULT '[]'::jsonb,
   status TEXT DEFAULT 'معروض للنقاش'
@@ -905,7 +985,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_kaggle_research (
   paper_title TEXT NOT NULL,
   track_name TEXT DEFAULT 'Kaggle Paper Track ($100,000)',
   deadline_date DATE DEFAULT '2026-10-17',
-  primary_author TEXT DEFAULT 'المهندس سامح يس',
+  primary_author TEXT DEFAULT 'م/ سامح',
   abstract_text TEXT,
   framework_model TEXT DEFAULT 'UCP-LLM (25 Sections) + Gemma 4 LoRA/Unsloth + Eve v1.1.0',
   submission_status TEXT DEFAULT 'جاري التنفيذ حتى 17 أكتوبر'
@@ -991,7 +1071,7 @@ ON CONFLICT (id) DO UPDATE SET
   deliverables_summary = EXCLUDED.deliverables_summary,
   sign_off_by = EXCLUDED.sign_off_by;
 
--- 4. Team Profiles (13 Members — Eng. Emad always listed first)
+-- 4. Team Profiles (14+ Members — Eng. Sameh listed #1 as Branch Manager & CTO, Eng. Emad #2)
 INSERT INTO public.meshawir_team_profiles (id, full_name, short_name, title, category, efficiency_rate, email, phone, role_description, readiness_status, priority_order)
 VALUES
 ${teamProfileRows}
@@ -1004,7 +1084,7 @@ ON CONFLICT (id) DO UPDATE SET
   readiness_status = EXCLUDED.readiness_status,
   priority_order = EXCLUDED.priority_order;
 
--- 5. Service Providers (12 Official Partners)
+-- 5. Service Providers (20 Official Partners & Portals)
 INSERT INTO public.service_providers (id, name, category, portal_url, username, account_manager, contact_phone, contact_email, status, cost_or_plan, official_badge, active_services)
 VALUES
 ${providerRows}
@@ -1217,7 +1297,7 @@ ON CONFLICT (id) DO UPDATE SET
   amount_egp = EXCLUDED.amount_egp,
   status = EXCLUDED.status;
 
--- 17. Strategic Inquiries (5 Key Decisions)
+-- 17. Strategic Inquiries (11 Decisions including Unconfirmed Conflicts & Open Proposals)
 INSERT INTO public.system_inquiries (id, question, context, category, urgency, options, answered, answer)
 VALUES
 ${inquiryRows}
@@ -1239,7 +1319,7 @@ ON CONFLICT (id) DO UPDATE SET
   context_note = EXCLUDED.context_note,
   updated_at = NOW();
 
--- 19. All 105 Joint Work Items (Eng. Emad El-Sharkawy & Eng. Sameh Youss)
+-- 19. All 105 Joint Work Items (Eng. Emad & Eng. Sameh)
 INSERT INTO public.meshawir_joint_tasks (id, section, title, status, owner)
 VALUES
 ${jointTaskRows}
@@ -1250,9 +1330,41 @@ ON CONFLICT (id) DO UPDATE SET
   owner = EXCLUDED.owner,
   updated_at = NOW();
 
--- Disable RLS across all Meshawir tables for seamless passcode-gated direct client access
+-- 20. RBAC Accounts (admin + user1..user10 with granular view/add/edit/cost permissions)
+INSERT INTO public.app_users (id, username, password_key, display_label, admin_note, role_preset, active, allowed_views, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, view_permissions)
+VALUES
+${appUserRows}
+ON CONFLICT (id) DO UPDATE SET
+  username = EXCLUDED.username,
+  display_label = EXCLUDED.display_label,
+  admin_note = EXCLUDED.admin_note,
+  role_preset = EXCLUDED.role_preset,
+  allowed_views = EXCLUDED.allowed_views,
+  can_add = EXCLUDED.can_add,
+  can_edit = EXCLUDED.can_edit,
+  can_export = EXCLUDED.can_export,
+  can_view_costs = EXCLUDED.can_view_costs,
+  can_view_admin_details = EXCLUDED.can_view_admin_details,
+  view_permissions = EXCLUDED.view_permissions,
+  updated_at = NOW();
+
+-- 21. Marketing Pending Topics (4 Phases across 12 Months)
+INSERT INTO public.marketing_topics (id, topic_number, title, target_app, rollout_month, owner, status, notes)
+VALUES
+${marketingTopicRows}
+ON CONFLICT (id) DO UPDATE SET
+  topic_number = EXCLUDED.topic_number,
+  title = EXCLUDED.title,
+  target_app = EXCLUDED.target_app,
+  rollout_month = EXCLUDED.rollout_month,
+  owner = EXCLUDED.owner,
+  notes = EXCLUDED.notes,
+  updated_at = NOW();
+
+-- Disable RLS across all Meshawir, RBAC, Task Assignments, Questions & Marketing tables
 DO $$ DECLARE t TEXT; BEGIN
   FOREACH t IN ARRAY ARRAY[
+    'app_users','marketing_topics','task_assignments','dashboard_questions',
     'meshawir_enterprises','projects','meshawir_project_milestones','meshawir_team_profiles',
     'service_providers','meshawir_quotations','meshawir_server_racks','meshawir_rack_devices',
     'meshawir_rack_ports','meshawir_4b_leased_lines','meshawir_cctv_cameras','meshawir_voip_extensions',

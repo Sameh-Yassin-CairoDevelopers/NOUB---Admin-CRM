@@ -1,5 +1,6 @@
-import { daysLeft, getSupabaseClient } from './supabase';
+import { daysLeft, getSupabaseConfig, getSupabaseClient } from './supabase';
 import {
+  MARKETING_PENDING_TOPICS_SEED,
   MESHAWIR_RACK_DEVICES,
   MESHAWIR_RACK_PORTS,
   MESHAWIR_TASKS,
@@ -12,52 +13,110 @@ import {
   type SystemInquiryItem,
   type VerificationMatrixItem,
 } from '../data/meshawirMasterData';
-import type { AnyRecord, AppRecord, DeliverableRecord, DueRow, TableId } from '../types/crm';
+import { INITIAL_MAADI_FLOORPLAN_STATE } from '../data/maadiFloorPlanData';
+import { QUESTIONS_100_SEED } from '../data/questions100';
+import type {
+  AnyRecord,
+  AppRecord,
+  DeliverableRecord,
+  DueRow,
+  FloorPlanRoom,
+  FloorPlanState,
+  MarketingTopicItem,
+  Question100Item,
+  TableId,
+  TaskAssignmentRecord,
+} from '../types/crm';
 
 export const APP_PASSCODE = '12345678';
-export const SEED_SYNC_VERSION = '2026-11-25-v2';
+export const SEED_SYNC_VERSION = '2026-11-28-v6';
+const FLOORPLAN_CACHE_KEY = 'noub_maadi_floorplan_v1';
+const QUESTIONS_100_CACHE_KEY = 'noub_questions_100_v1';
+const TASK_ASSIGNMENTS_CACHE_KEY = 'noub_task_assignments_v1';
 const PASSCODE_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
 const LOCAL_DB_KEY = 'noub_crm_local_db_v3';
 const SEED_VERSION_KEY = 'noub_crm_seed_sync_version_v1';
 const MESHAWIR_CACHE_PREFIX = 'noub_meshawir_cache_v1_';
+
+let cachedSchemaTables: Set<string> | null = null;
+let schemaProbePromise: Promise<Set<string> | null> | null = null;
+
+export function resetSupabaseSchemaCache(): void {
+  cachedSchemaTables = null;
+  schemaProbePromise = null;
+}
+
+export async function getSupabaseAvailableTables(): Promise<Set<string> | null> {
+  if (cachedSchemaTables) return cachedSchemaTables;
+  if (schemaProbePromise) return schemaProbePromise;
+
+  schemaProbePromise = (async () => {
+    try {
+      const { url, anonKey } = getSupabaseConfig();
+      if (!url || !anonKey) return null;
+      const res = await fetch(`${url.replace(/\/+$/, '')}/rest/v1/`, {
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          Accept: 'application/openapi+json',
+        },
+      });
+      if (!res.ok) return null;
+      const spec = (await res.json()) as { paths?: Record<string, unknown> };
+      if (spec && spec.paths && typeof spec.paths === 'object') {
+        const set = new Set(
+          Object.keys(spec.paths)
+            .map((p) => p.replace(/^\//, '').trim())
+            .filter(Boolean)
+        );
+        cachedSchemaTables = set;
+        return set;
+      }
+    } catch {
+      // Ignore network/CORS errors and use fallback
+    }
+    return null;
+  })();
+
+  const result = await schemaProbePromise;
+  if (!result) schemaProbePromise = null;
+  return result;
+}
+
+async function isSupabaseTableReady(tableName: string): Promise<boolean> {
+  const tables = await getSupabaseAvailableTables();
+  if (tables === null) return true; // If schema discovery isn't available, allow normal attempt
+  return tables.has(tableName);
+}
 
 export type ConnectionStatus = 'supabase-live' | 'hybrid-fallback';
 
 const INITIAL_APPS: AppRecord[] = [
   {
     id: 'app-4b',
-    name: '4B — تطبيق العملاء (النقل الذكي)',
-    description: 'تطبيق الركاب والأولوية القصوى للإطلاق: فوري ومجدول، مزايدة حية، Add Stop متعدد المحطات، 4 فئات مركبات (النصف نقل للبضائع فقط)، و4B Prepaid Trips B2B',
-    platforms: 'أندرويد · iOS · لوحة إدارة',
+    name: '4B — برنامج النقل الذكي الموحد (العملاء + الكابتن)',
+    description: 'البرنامج الرئيسي والأولوية القصوى للإطلاق بشقيه: تطبيق العملاء (فوري ومجدول، مزايدة حية، Add Stop، 4 فئات مركبات، B2B Prepaid) + تطبيق الكابتن (استقبال الطلبات، التحقق الحيوي CompreFace داخل مصر، GPS Integrity، المحفظة وربط LTRA)',
+    platforms: 'أندرويد · iOS · لوحة إدارة (عميل + كابتن)',
     start_date: '2026-06-01',
     launch_date: '2026-11-30',
     status: 'في الفترة التجريبية',
   },
   {
-    id: 'app-captain',
-    name: 'كابتن مشاوير (تطبيق السائقين المستقل)',
-    description: 'تطبيق الكابتن المستقل عن تطبيق العملاء: استقبال الطلبات والمزايدة، التحقق الحيوي CompreFace داخل مصر، فحص GPS Integrity، والمحفظة المالية وربط LTRA',
-    platforms: 'أندرويد · iOS · بوابة LTRA',
-    start_date: '2026-06-01',
-    launch_date: '2026-11-30',
-    status: 'قيد التنفيذ',
-  },
-  {
-    id: 'app-daro',
-    name: 'DARO (دارو سوبر آب للزوار والسياح — مؤجل)',
-    description: 'تطبيق شامل للزوار العرب والسياح بمصر (إقامة، سيارات، طيران داخلي بمصر فقط عبر Amadeus/EgyptAir، مطاعم، طب) — مؤجل لحين تشغيل 4B وحل عيوب Figma الـ 8',
-    platforms: 'أندرويد · iOS · 6 قطاعات و5 أدوار',
-    start_date: '2026-07-01',
-    launch_date: '2027-02-01',
-    status: 'متوقف',
-  },
-  {
     id: 'app-wikala',
-    name: 'WeKaLa (سوق وكالة Marketplace — مؤجل)',
+    name: 'WeKaLa (وكالة — السوق الإلكتروني · مؤجل)',
     description: 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — مؤجل لحين تشغيل 4B وتحديد العمولات والضمان',
     platforms: 'أندرويد · iOS · صفحات تجار',
     start_date: '2026-06-15',
     launch_date: '2027-01-15',
+    status: 'متوقف',
+  },
+  {
+    id: 'app-daro',
+    name: 'DARO (دارو — سوبر آب الزوار والسياح · مؤجل)',
+    description: 'تطبيق شامل للزوار العرب والسياح بمصر (إقامة، سيارات، طيران داخلي بمصر فقط عبر Amadeus/EgyptAir، مطاعم، طب) — مؤجل لحين تشغيل 4B وحل عيوب Figma الـ 8',
+    platforms: 'أندرويد · iOS · 6 قطاعات و5 أدوار',
+    start_date: '2026-07-01',
+    launch_date: '2027-02-01',
     status: 'متوقف',
   },
 ];
@@ -92,21 +151,21 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
   const deliverables: DeliverableRecord[] = [];
   INITIAL_APPS.forEach((app) => {
     DELIVERABLE_TEMPLATE.forEach(([stage, item], idx) => {
-      const done4B = (app.id === 'app-4b' || app.id === 'app-captain') && idx < 8;
-      const inProg4B = (app.id === 'app-4b' || app.id === 'app-captain') && idx >= 8 && idx < 15;
+      const done4B = app.id === 'app-4b' && idx < 8;
+      const inProg4B = app.id === 'app-4b' && idx >= 8 && idx < 15;
       deliverables.push({
         id: `dl-${app.id}-${idx + 1}`,
         created_at: now,
         app_id: app.id,
         stage,
         item,
-        owner: done4B ? 'المهندس سامح يس' : inProg4B ? 'قيمة تك + م/ علي QA' : null,
+        owner: done4B ? 'م/ سامح' : inProg4B ? 'قيمة تك + م/ علي QA' : null,
         start_date: null,
         end_date: null,
         received_on: done4B ? '2026-09-25' : null,
         status: done4B ? 'تم الاستلام' : inProg4B ? 'قيد التنفيذ' : 'لم يبدأ',
         acceptance: done4B ? 'اجتاز' : 'لم يُختبر',
-        notes: null,
+        notes: app.id === 'app-4b' ? 'يشمل شقي 4B (العملاء + الكابتن)' : null,
       });
     });
   });
@@ -129,15 +188,15 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'wd-3', created_at: now, name: 'daro.eg', ext: '.eg', provider: 'المصرية EC', priority: 'عالية', status: 'متاح', project: 'DARO', notes: 'النطاق الرسمي لسوبر آب الزوار العرب والسياح (مؤجل)' },
     ],
     providers: [
-      { id: 'prv-1', created_at: now, name: 'المصرية للاتصالات (WE Cloud & WAF)', category: 'سحابة / متاجر', site: '4B', login_url: 'https://cloud.te.eg/portal', username: 'mashweer_telecom_admin', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 201874, cycle: 'ربع سنوي', owner: 'المهندس عماد الشرقاوي + المهندس سامح يس', notes: 'PO #6078933 بإجمالي 807,496 ج.م/سنة' },
-      { id: 'prv-2', created_at: now, name: 'المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://cloud.te.eg/portal', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 90000, cycle: 'ربع سنوي', owner: 'المهندس عماد الشرقاوي + م/ أحمد محرم', notes: 'PO #6078927 بإجمالي 360,000 ج.م/سنة' },
-      { id: 'prv-3', created_at: now, name: 'Google Cloud & Maps', category: 'خرائط', site: 'عدة تطبيقات', login_url: 'https://console.cloud.google.com', username: 'admin@mashweer.com.eg', pwd_type: 'جوجل لوجن', funding: 'حسب الاستخدام', cycle: 'حسب الاستخدام', owner: 'المهندس سامح يس + أ/ هاني' },
-      { id: 'prv-4', created_at: now, name: 'Cloudinary', category: 'وسائط', site: '4B', login_url: 'https://cloudinary.com', username: 'mashweer-cloud', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'المهندس سامح يس' },
-      { id: 'prv-5', created_at: now, name: 'BroadNet SMS', category: 'رسائل / إشعارات', site: '4B', login_url: 'https://broadnetme.com/portal/login', username: 'mashawer', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'المهندس عماد الشرقاوي + المهندس سامح يس' },
-      { id: 'prv-6', created_at: now, name: 'Twilio', category: 'رسائل / إشعارات', site: 'WIKALA', login_url: 'https://console.twilio.com', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'المهندس عماد الشرقاوي + المهندس سامح يس' },
+      { id: 'prv-1', created_at: now, name: 'المصرية للاتصالات (WE Cloud & WAF)', category: 'سحابة / متاجر', site: '4B', login_url: 'https://cloud.te.eg/portal', username: 'mashweer_telecom_admin', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 201874, cycle: 'ربع سنوي', owner: 'م/ عماد + م/ سامح', notes: 'PO #6078933 بإجمالي 807,496 ج.م/سنة' },
+      { id: 'prv-2', created_at: now, name: 'المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://cloud.te.eg/portal', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 90000, cycle: 'ربع سنوي', owner: 'م/ عماد + م/ أحمد محرم', notes: 'PO #6078927 بإجمالي 360,000 ج.م/سنة' },
+      { id: 'prv-3', created_at: now, name: 'Google Cloud & Maps', category: 'خرائط', site: 'عدة تطبيقات', login_url: 'https://console.cloud.google.com', username: 'admin@mashweer.com.eg', pwd_type: 'جوجل لوجن', funding: 'حسب الاستخدام', cycle: 'حسب الاستخدام', owner: 'م/ سامح + أ/ هاني' },
+      { id: 'prv-4', created_at: now, name: 'Cloudinary', category: 'وسائط', site: '4B', login_url: 'https://cloudinary.com', username: 'mashweer-cloud', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'م/ سامح' },
+      { id: 'prv-5', created_at: now, name: 'BroadNet SMS', category: 'رسائل / إشعارات', site: '4B', login_url: 'https://broadnetme.com/portal/login', username: 'mashawer', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'م/ عماد + م/ سامح' },
+      { id: 'prv-6', created_at: now, name: 'Twilio', category: 'رسائل / إشعارات', site: 'WIKALA', login_url: 'https://console.twilio.com', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'م/ عماد + م/ سامح' },
       { id: 'prv-7', created_at: now, name: 'Fawry Enterprise', category: 'دفع', site: '4B', login_url: 'https://fawry.com', username: 'FAWRY_MERCHANT_CODE_MASHWEER', pwd_type: 'برايفت (الماستر)', funding: 'حسب الاستخدام', owner: 'أ/ هاني' },
-      { id: 'prv-8', created_at: now, name: 'Supabase Cloud', category: 'قواعد بيانات', site: 'عدة تطبيقات', login_url: 'https://supabase.com/dashboard', username: 'salkyuytjvjxspxbawzg', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', owner: 'المهندس سامح يس' },
-      { id: 'prv-9', created_at: now, name: 'Zoho Mail Lite (5 حسابات)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://mail.zoho.com', username: 'admin@mashweer.com.eg', pwd_type: 'برايفت (الماستر)', funding: 'مجاني', owner: 'المهندس عماد الشرقاوي' },
+      { id: 'prv-8', created_at: now, name: 'Supabase Cloud', category: 'قواعد بيانات', site: 'عدة تطبيقات', login_url: 'https://supabase.com/dashboard', username: 'salkyuytjvjxspxbawzg', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', owner: 'م/ سامح' },
+      { id: 'prv-9', created_at: now, name: 'Zoho Mail Lite (5 حسابات)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://mail.zoho.com', username: 'admin@mashweer.com.eg', pwd_type: 'برايفت (الماستر)', funding: 'مجاني', owner: 'م/ عماد' },
     ],
     api_keys: [
       { id: 'api-1', created_at: now, provider: 'Google Maps', service: 'Maps / Places / Directions', site: '4B', env: 'Production', key_label: '4B_SERVER_MAPS_KEY', secret_location: 'خزنة الأسرار الإدارية / .env', billing: 'حسب الاستخدام' },
@@ -146,11 +205,11 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'api-4', created_at: now, provider: 'Fawry', service: 'Payment & Wallet Webhook', site: '4B', env: 'Test', key_label: 'FAWRY_MERCHANT_CODE_MASHWEER', secret_location: 'خزنة الإدارة المالية', billing: 'حسب الاستخدام' },
     ],
     sites: [
-      { id: 'site-1', created_at: now, name: 'راوتر وفايروول TP-Link ER8411 (رئيسي)', url: 'https://192.168.10.1', purpose: 'إدارة خط WE ADSL + Static Public IP + Vodafone 5G + WireGuard VPN', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'المهندس عماد الشرقاوي' },
-      { id: 'site-2', created_at: now, name: 'سنترال Grandstream UCM6304A (604A)', url: 'https://192.168.30.1:8089', purpose: 'التحويلات 100-116 وWave عن بُعد (25–30 مستخدماً عبر WireGuard VLAN 30)', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'المهندس عماد الشرقاوي' },
-      { id: 'site-3', created_at: now, name: 'بوابة WE Cloud & F5 WAF', url: 'https://cloud.te.eg/portal', purpose: 'إدارة خوادم 4B السحابية وجدار F5 WAF', providers: 'المصرية للاتصالات WE', pwd_type: 'برايفت (الماستر)', it_owner: 'المهندس عماد الشرقاوي' },
-      { id: 'site-4', created_at: now, name: 'لوحة EC للنطاقات والاستضافة', url: 'https://clients.ec.com.eg/clientarea.php', purpose: 'إدارة DNS وتجديد mashawer.com.eg', providers: 'EC Egypt', pwd_type: 'برايفت (الماستر)', it_owner: 'المهندس عماد الشرقاوي' },
-      { id: 'site-5', created_at: now, name: 'لوحة Proxmox VE 8.x (Z440 #1)', url: 'https://192.168.10.20:8006', purpose: 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'المهندس عماد الشرقاوي' },
+      { id: 'site-1', created_at: now, name: 'راوتر وفايروول TP-Link ER8411 (رئيسي)', url: 'https://192.168.10.1', purpose: 'إدارة خط WE ADSL + Static Public IP + Vodafone 5G + WireGuard VPN', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
+      { id: 'site-2', created_at: now, name: 'سنترال Grandstream UCM6304A (604A)', url: 'https://192.168.30.1:8089', purpose: 'التحويلات 100-116 وWave عن بُعد (25–30 مستخدماً عبر WireGuard VLAN 30)', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
+      { id: 'site-3', created_at: now, name: 'بوابة WE Cloud & F5 WAF', url: 'https://cloud.te.eg/portal', purpose: 'إدارة خوادم 4B السحابية وجدار F5 WAF', providers: 'المصرية للاتصالات WE', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
+      { id: 'site-4', created_at: now, name: 'لوحة EC للنطاقات والاستضافة', url: 'https://clients.ec.com.eg/clientarea.php', purpose: 'إدارة DNS وتجديد mashawer.com.eg', providers: 'EC Egypt', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
+      { id: 'site-5', created_at: now, name: 'لوحة Proxmox VE 8.x (Z440 #1)', url: 'https://192.168.10.20:8006', purpose: 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
     ],
     payments: [
       { id: 'pay-1', created_at: now, paid_on: '2026-09-26', item: 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', amount: 96295.8, method: 'تحويل بنكي', ref: 'ETA #1169' },
@@ -162,23 +221,28 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'pay-7', created_at: now, paid_on: '2026-03-26', item: 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', amount: 2951, method: 'نقدي', ref: 'ETA Tiba' },
       { id: 'pay-8', created_at: now, paid_on: '2026-08-11', item: 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', amount: 2508, method: 'تحويل بنكي', ref: 'EC #1331' },
       { id: 'pay-9', created_at: now, paid_on: '2026-08-09', item: 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', amount: 1254, method: 'تحويل بنكي', ref: 'EC #1325' },
+      { id: 'pay-10', created_at: now, paid_on: '2026-11-27', item: 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', amount: 45000, method: 'تحويل بنكي', ref: 'عقد دعاية 12 شهر', notes: 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WeKaLa ثم DARO واستدامة عام كامل)' },
     ],
     apps: INITIAL_APPS.map((a) => ({ ...a, created_at: now })),
     deliverables,
     team: [
-      { id: 'tm-1', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'المستشار التقني الأول ومدير فرع المعادي', person: 'المهندس عماد الشرقاوي', party: 'استشاري', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'إدارة مقر المعادي، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي' },
-      { id: 'tm-2', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', person: 'المهندس سامح يس', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية (مفصول عن الاعتماد المالي)' },
-      { id: 'tm-3', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'المالك والمستثمر الرئيسي', person: 'أ/ أبو خالد', party: 'شركتنا', job_status: 'معيّن', duties: 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام' },
-      { id: 'tm-4', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'المدير المالي (CFO)', person: 'أ/ هاني', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'الإدارة المالية، فوري، الفواتير الضريبية ETA، ومطعم العجوزة' },
-      { id: 'tm-5', created_at: now, app_id: 'app-4b', level: 'إدارة المنتج والمشروع', title: 'قيادة غرفة عمليات النقل الذكي', person: 'م/ موفق و م/ عمرو', party: 'شركتنا', job_status: 'معيّن', reports_to: 'المهندس عماد الشرقاوي', duties: 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير' },
-      { id: 'tm-6', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'شركة التطوير البرمجي', person: 'قيمة تك (ValueTech)', party: 'مقاول خارجي', job_status: 'معيّن', reports_to: 'المهندس سامح يس', duties: 'تطوير تطبيقات 4B وكابتن مشاوير ووكالة ودارو ولوحات الإدارة' },
-      { id: 'tm-7', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'مهندس برمجيات ومساعد تقني', person: 'م/ أحمد عبيد', party: 'شركتنا', job_status: 'معيّن', reports_to: 'المهندس عماد الشرقاوي', duties: 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر' },
-      { id: 'tm-8', created_at: now, app_id: 'app-4b', level: 'الجودة', title: 'مسؤول ضمان الجودة (QA)', person: 'م/ علي (QA مكتب 7)', party: 'شركتنا', job_status: 'معيّن', reports_to: 'المهندس سامح يس', duties: 'اختبار التطبيقات ومطابقة فيجما وتقارير الباجز على هواتف حقيقية' },
-      { id: 'tm-9', created_at: now, app_id: 'app-4b', level: 'الأعمال والدعم', title: 'المستشار القانوني والمحامي', person: 'أ/ محمد مصطفى', party: 'استشاري', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية' },
-      { id: 'tm-10', created_at: now, app_id: 'app-4b', level: 'الأعمال والدعم', title: 'مسؤولة الموارد البشرية (HR)', person: 'أ/ سارة حسن', party: 'شركتنا', job_status: 'معيّن', reports_to: 'المهندس عماد الشرقاوي', duties: 'شؤون الموظفين، جهاز البصمة، وعهدة الأجهزة' },
-      { id: 'tm-11', created_at: now, app_id: 'app-captain', level: 'الإدارة العليا', title: 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', person: 'المهندس سامح يس', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA' },
-      { id: 'tm-12', created_at: now, app_id: 'app-wikala', level: 'الإدارة العليا', title: 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', person: 'المهندس سامح يس', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)' },
-      { id: 'tm-13', created_at: now, app_id: 'app-daro', level: 'الإدارة العليا', title: 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية', person: 'المهندس سامح يس', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)' },
+      { id: 'tm-1', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'مدير فرع المعادي والمسؤول الأول وCTO', person: 'م/ سامح', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'مدير الفرع والمسؤول الأول، الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية' },
+      { id: 'tm-2', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'مهندس البنية التحتية والشبكات (مستلم مفاتيح الوصول)', person: 'م/ عماد', party: 'استشاري', job_status: 'معيّن', reports_to: 'م/ سامح', duties: 'إدارة البنية التحتية بالمقر، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي تحت إشراف م/ سامح' },
+      { id: 'tm-3', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'المالك والمستثمر', person: 'أ/ أبو خالد', party: 'شركتنا', job_status: 'معيّن', duties: 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام' },
+      { id: 'tm-4', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'الإدارة المالية', person: 'أ/ هاني', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'الإدارة المالية، فوري، الفواتير الضريبية ETA، ومطعم العجوزة' },
+      { id: 'tm-5', created_at: now, app_id: 'app-4b', level: 'إدارة المنتج والمشروع', title: 'غرفة عمليات النقل', person: 'أ/ موفق و أ/ عمرو', party: 'شركتنا', job_status: 'معيّن', reports_to: 'م/ سامح', duties: 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير' },
+      { id: 'tm-6', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'شركة التطوير البرمجي', person: 'قيمة تك (ValueTech)', party: 'مقاول خارجي', job_status: 'معيّن', reports_to: 'م/ سامح', duties: 'تطوير تطبيقات 4B وكابتن مشاوير ووكالة ودارو ولوحات الإدارة' },
+      { id: 'tm-7', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'مساعد تقني وبرمجيات', person: 'م/ أحمد عبيد', party: 'شركتنا', job_status: 'معيّن', reports_to: 'م/ سامح', duties: 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر تحت إشراف م/ سامح وم/ عماد' },
+      { id: 'tm-8', created_at: now, app_id: 'app-4b', level: 'الجودة', title: 'ضمان الجودة (QA)', person: 'م/ علي (QA مكتب 7)', party: 'شركتنا', job_status: 'معيّن', reports_to: 'م/ سامح', duties: 'اختبار التطبيقات ومطابقة فيجما وتقارير الباجز على هواتف حقيقية' },
+      { id: 'tm-9', created_at: now, app_id: 'app-4b', level: 'الأعمال والدعم', title: 'المستشار القانوني', person: 'أ/ محمد مصطفى', party: 'استشاري', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية' },
+      { id: 'tm-10', created_at: now, app_id: 'app-4b', level: 'الأعمال والدعم', title: 'الموارد البشرية (HR)', person: 'أ/ سارة حسن', party: 'شركتنا', job_status: 'معيّن', reports_to: 'م/ سامح', duties: 'شؤون الموظفين، جهاز البصمة، وعهدة الأجهزة' },
+      { id: 'tm-11', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'قيادة مسار شق الكابتن (CompreFace & GPS LTRA)', person: 'م/ سامح', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA ضمن تطبيق 4B الموحد' },
+      { id: 'tm-12', created_at: now, app_id: 'app-wikala', level: 'الإدارة العليا', title: 'إدارة المشروعات الرقمية', person: 'م/ سامح', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)' },
+      { id: 'tm-13', created_at: now, app_id: 'app-daro', level: 'الإدارة العليا', title: 'إدارة المشروعات الرقمية', person: 'م/ سامح', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)' },
+      { id: 'tm-14', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مسؤول دعاية وتسويق', person: 'أ/ محمد محسن', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'الإدارة', duties: 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام' },
+      { id: 'tm-15', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مسؤول دعاية وتسويق', person: 'أ/ محمد شاكر', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'الإدارة', duties: 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام' },
+      { id: 'tm-16', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مساعد دعاية وتسويق', person: 'مساعد تسويق 1', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'أ/ محمد محسن', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
+      { id: 'tm-17', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مساعد دعاية وتسويق', person: 'مساعد تسويق 2', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'أ/ محمد شاكر', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
     ],
   };
 }
@@ -224,7 +288,15 @@ function ensureLatestSeedSync(): void {
       const parsed = JSON.parse(rawDb) as Partial<Record<TableId, AnyRecord[]>>;
       const synced = {} as Record<TableId, AnyRecord[]>;
       (Object.keys(fresh) as TableId[]).forEach((tableId) => {
-        const currentRows = Array.isArray(parsed[tableId]) ? parsed[tableId]! : [];
+        let currentRows = Array.isArray(parsed[tableId]) ? parsed[tableId]! : [];
+        // Consolidate legacy separate app-captain into unified app-4b (strictly 3 apps)
+        if (tableId === 'apps') {
+          currentRows = currentRows.filter((r) => r.id !== 'app-captain');
+        } else if (tableId === 'deliverables') {
+          currentRows = currentRows.filter((r) => !String(r.id || '').startsWith('dl-app-captain-'));
+        } else if (tableId === 'team') {
+          currentRows = currentRows.map((r) => (r.app_id === 'app-captain' ? { ...r, app_id: 'app-4b' } : r));
+        }
         synced[tableId] = mergeSeedRowsById(currentRows, fresh[tableId]);
       });
       window.localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(synced));
@@ -279,6 +351,7 @@ function ensureLatestSeedSync(): void {
     'status',
     'verificationNote',
   ]);
+  syncById<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED, ['status', 'notes']);
 
   window.localStorage.setItem(SEED_VERSION_KEY, SEED_SYNC_VERSION);
 }
@@ -314,6 +387,7 @@ export function getFullLocalSnapshot(): {
   rackDevices: RackDevice[];
   rackPorts: RackPort[];
   verification30: VerificationMatrixItem[];
+  marketingTopics: MarketingTopicItem[];
 } {
   return {
     crmDb: getLocalDb(),
@@ -321,6 +395,7 @@ export function getFullLocalSnapshot(): {
     rackDevices: readMeshawirCache<RackDevice>('rack_devices', MESHAWIR_RACK_DEVICES),
     rackPorts: readMeshawirCache<RackPort>('rack_ports', MESHAWIR_RACK_PORTS),
     verification30: readMeshawirCache<VerificationMatrixItem>('verification_30', VERIFICATION_MATRIX_30),
+    marketingTopics: readMeshawirCache<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED),
   };
 }
 
@@ -354,15 +429,24 @@ export async function testDirectSupabaseConnection(): Promise<{
   meshawirReady: boolean;
 }> {
   try {
+    const tables = await getSupabaseAvailableTables();
+    if (tables) {
+      const crmNames = ['telecom_lines', 'domains', 'wanted_domains', 'providers', 'api_keys', 'sites', 'payments', 'apps', 'deliverables', 'team'];
+      const liveTablesCount = crmNames.filter((t) => tables.has(t)).length;
+      const meshawirReady = tables.has('meshawir_rack_devices') && tables.has('project_tasks');
+      return {
+        connected: liveTablesCount > 0,
+        liveTablesCount,
+        meshawirReady,
+      };
+    }
+
     const sb = getSupabaseClient();
-    const [{ error: crmErr }, { error: meshErr }] = await Promise.all([
-      sb.from('apps').select('id').limit(1),
-      sb.from('meshawir_rack_devices').select('id').limit(1),
-    ]);
+    const { error: crmErr } = await sb.from('apps').select('id').limit(1);
     return {
       connected: !crmErr,
       liveTablesCount: !crmErr ? 10 : 0,
-      meshawirReady: !meshErr,
+      meshawirReady: false,
     };
   } catch {
     return { connected: false, liveTablesCount: 0, meshawirReady: false };
@@ -372,6 +456,7 @@ export async function testDirectSupabaseConnection(): Promise<{
 export async function listTableRows(tableId: TableId): Promise<AnyRecord[]> {
   const localRows = getLocalDb()[tableId] || [];
   try {
+    if (!(await isSupabaseTableReady(tableId))) return [...localRows];
     const sb = getSupabaseClient();
     const { data, error } = await sb.from(tableId).select('*').order('created_at');
     if (!error && Array.isArray(data) && data.length > 0) {
@@ -393,10 +478,12 @@ export async function listAppsRef(): Promise<Array<{ id: string; name: string }>
 
 export async function listDueRows(): Promise<DueRow[]> {
   try {
-    const sb = getSupabaseClient();
-    const { data, error } = await sb.from('v_due').select('*').order('due_date');
-    if (!error && Array.isArray(data) && data.length > 0) {
-      return data as DueRow[];
+    if (await isSupabaseTableReady('v_due')) {
+      const sb = getSupabaseClient();
+      const { data, error } = await sb.from('v_due').select('*').order('due_date');
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return data as DueRow[];
+      }
     }
   } catch {
     // Fallback to computing due rows from local cache
@@ -497,6 +584,7 @@ function writeMeshawirCache<T>(key: string, rows: T[]) {
 export async function loadRackDevices(): Promise<RackDevice[]> {
   const cached = readMeshawirCache<RackDevice>('rack_devices', MESHAWIR_RACK_DEVICES);
   try {
+    if (!(await isSupabaseTableReady('meshawir_rack_devices'))) return cached;
     const sb = getSupabaseClient();
     const { data, error } = await sb
       .from('meshawir_rack_devices')
@@ -515,6 +603,7 @@ export async function loadRackDevices(): Promise<RackDevice[]> {
 export async function loadRackPorts(): Promise<RackPort[]> {
   const cached = readMeshawirCache<RackPort>('rack_ports', MESHAWIR_RACK_PORTS);
   try {
+    if (!(await isSupabaseTableReady('meshawir_rack_ports'))) return cached;
     const sb = getSupabaseClient();
     const { data, error } = await sb
       .from('meshawir_rack_ports')
@@ -537,8 +626,10 @@ export async function saveRackPortUpdate(port: RackPort): Promise<RackPort[]> {
   writeMeshawirCache('rack_ports', next);
 
   try {
-    const sb = getSupabaseClient();
-    await sb.from('meshawir_rack_ports').upsert(port, { onConflict: 'id' });
+    if (await isSupabaseTableReady('meshawir_rack_ports')) {
+      const sb = getSupabaseClient();
+      await sb.from('meshawir_rack_ports').upsert(port, { onConflict: 'id' });
+    }
   } catch {
     // cached locally
   }
@@ -551,8 +642,10 @@ export async function addRackDeviceItem(device: RackDevice): Promise<RackDevice[
   writeMeshawirCache('rack_devices', next);
 
   try {
-    const sb = getSupabaseClient();
-    await sb.from('meshawir_rack_devices').upsert(device, { onConflict: 'id' });
+    if (await isSupabaseTableReady('meshawir_rack_devices')) {
+      const sb = getSupabaseClient();
+      await sb.from('meshawir_rack_devices').upsert(device, { onConflict: 'id' });
+    }
   } catch {
     // cached locally
   }
@@ -570,6 +663,7 @@ function mergeTaskDueDates(rows: ProjectTaskItem[]): ProjectTaskItem[] {
 export async function loadMeshawirTasks(): Promise<ProjectTaskItem[]> {
   const cached = mergeTaskDueDates(readMeshawirCache<ProjectTaskItem>('project_tasks', MESHAWIR_TASKS));
   try {
+    if (!(await isSupabaseTableReady('project_tasks'))) return cached;
     const sb = getSupabaseClient();
     const { data, error } = await sb
       .from('project_tasks')
@@ -592,8 +686,10 @@ export async function updateMeshawirTaskStatus(id: string, status: string): Prom
   writeMeshawirCache('project_tasks', next);
 
   try {
-    const sb = getSupabaseClient();
-    await sb.from('project_tasks').update({ status }).eq('id', id);
+    if (await isSupabaseTableReady('project_tasks')) {
+      const sb = getSupabaseClient();
+      await sb.from('project_tasks').update({ status }).eq('id', id);
+    }
   } catch {
     // cached locally
   }
@@ -603,6 +699,7 @@ export async function updateMeshawirTaskStatus(id: string, status: string): Prom
 export async function loadSystemInquiries(): Promise<SystemInquiryItem[]> {
   const cached = readMeshawirCache<SystemInquiryItem>('system_inquiries', MESHAWIR_INQUIRIES);
   try {
+    if (!(await isSupabaseTableReady('system_inquiries'))) return cached;
     const sb = getSupabaseClient();
     const { data, error } = await sb.from('system_inquiries').select('*').order('id');
     if (!error && Array.isArray(data) && data.length > 0) {
@@ -621,8 +718,10 @@ export async function answerSystemInquiry(id: string, answer: string): Promise<S
   writeMeshawirCache('system_inquiries', next);
 
   try {
-    const sb = getSupabaseClient();
-    await sb.from('system_inquiries').update({ answered: true, answer }).eq('id', id);
+    if (await isSupabaseTableReady('system_inquiries')) {
+      const sb = getSupabaseClient();
+      await sb.from('system_inquiries').update({ answered: true, answer }).eq('id', id);
+    }
   } catch {
     // cached locally
   }
@@ -632,6 +731,7 @@ export async function answerSystemInquiry(id: string, answer: string): Promise<S
 export async function loadVerificationMatrix(): Promise<VerificationMatrixItem[]> {
   const cached = readMeshawirCache<VerificationMatrixItem>('verification_30', VERIFICATION_MATRIX_30);
   try {
+    if (!(await isSupabaseTableReady('meshawir_verification_checks'))) return cached;
     const sb = getSupabaseClient();
     const { data, error } = await sb
       .from('meshawir_verification_checks')
@@ -676,24 +776,541 @@ export async function updateVerificationItem(
   const target = next.find((v) => v.id === id);
   if (target) {
     try {
-      const sb = getSupabaseClient();
-      await sb.from('meshawir_verification_checks').upsert(
-        {
-          id: target.id,
-          num: target.num,
-          category: target.category,
-          title: target.title,
-          status: target.status,
-          context_note: target.contextNote,
-          verification_note: target.verificationNote,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' }
-      );
+      if (await isSupabaseTableReady('meshawir_verification_checks')) {
+        const sb = getSupabaseClient();
+        await sb.from('meshawir_verification_checks').upsert(
+          {
+            id: target.id,
+            num: target.num,
+            category: target.category,
+            title: target.title,
+            status: target.status,
+            context_note: target.contextNote,
+            verification_note: target.verificationNote,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      }
     } catch {
       // cached locally
     }
   }
   return next;
 }
+
+export async function loadMarketingTopics(): Promise<MarketingTopicItem[]> {
+  const cached = readMeshawirCache<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED);
+  try {
+    if (!(await isSupabaseTableReady('marketing_topics'))) return cached;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('marketing_topics')
+      .select('*')
+      .order('topic_number', { ascending: true });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped: MarketingTopicItem[] = data.map((row: any) => ({
+        id: row.id,
+        topicNumber: Number(row.topic_number),
+        title: row.title,
+        targetApp: row.target_app,
+        rolloutMonth: row.rollout_month,
+        owner: row.owner,
+        status: row.status as MarketingTopicItem['status'],
+        notes: row.notes || '',
+      }));
+      writeMeshawirCache('marketing_topics', mapped);
+      return mapped;
+    }
+  } catch {
+    // fallback cleanly
+  }
+  return cached;
+}
+
+export async function saveMarketingTopic(topic: MarketingTopicItem): Promise<MarketingTopicItem[]> {
+  const current = readMeshawirCache<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED);
+  const exists = current.some((t) => t.id === topic.id);
+  const next = exists ? current.map((t) => (t.id === topic.id ? topic : t)) : [...current, topic];
+  writeMeshawirCache('marketing_topics', next);
+
+  try {
+    if (await isSupabaseTableReady('marketing_topics')) {
+      const sb = getSupabaseClient();
+      await sb.from('marketing_topics').upsert(
+        {
+          id: topic.id,
+          topic_number: topic.topicNumber,
+          title: topic.title,
+          target_app: topic.targetApp,
+          rollout_month: topic.rolloutMonth,
+          owner: topic.owner,
+          status: topic.status,
+          notes: topic.notes,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' }
+      );
+    }
+  } catch {
+    // cached locally
+  }
+  return next;
+}
+
+function mergeRoomDefaults(rooms: FloorPlanRoom[]): FloorPlanRoom[] {
+  const seedById = new Map(INITIAL_MAADI_FLOORPLAN_STATE.rooms.map((r) => [r.id, r]));
+  return rooms.map((room) => {
+    const seed = seedById.get(room.id);
+    return {
+      ...room,
+      occupants: Array.isArray(room.occupants) ? room.occupants : seed?.occupants || [],
+      wallJacks: Array.isArray(room.wallJacks) ? room.wallJacks : seed?.wallJacks || [],
+      deskPhones: Array.isArray(room.deskPhones) ? room.deskPhones : seed?.deskPhones || [],
+    };
+  });
+}
+
+export async function loadFloorPlanState(): Promise<FloorPlanState> {
+  let cached: FloorPlanState = INITIAL_MAADI_FLOORPLAN_STATE;
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(FLOORPLAN_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<FloorPlanState>;
+        if (parsed && Array.isArray(parsed.rooms) && parsed.rooms.length > 0) {
+          cached = {
+            rooms: mergeRoomDefaults(parsed.rooms),
+            cameras: Array.isArray(parsed.cameras) ? parsed.cameras : INITIAL_MAADI_FLOORPLAN_STATE.cameras,
+            voipPoints: Array.isArray(parsed.voipPoints) ? parsed.voipPoints : INITIAL_MAADI_FLOORPLAN_STATE.voipPoints,
+            devices: Array.isArray(parsed.devices) ? parsed.devices : INITIAL_MAADI_FLOORPLAN_STATE.devices,
+          };
+        }
+      }
+    } catch {
+      cached = INITIAL_MAADI_FLOORPLAN_STATE;
+    }
+  }
+
+  try {
+    if (await isSupabaseTableReady('meshawir_floorplan_state')) {
+      const sb = getSupabaseClient();
+      const { data, error } = await sb
+        .from('meshawir_floorplan_state')
+        .select('state_json')
+        .eq('id', 'maadi-hq')
+        .maybeSingle();
+      if (!error && data && (data as any).state_json) {
+        const remote = (data as any).state_json as FloorPlanState;
+        if (remote && Array.isArray(remote.rooms) && remote.rooms.length > 0) {
+          const normalized = { ...remote, rooms: mergeRoomDefaults(remote.rooms) };
+          if (typeof window !== 'undefined') {
+            window.localStorage.setItem(FLOORPLAN_CACHE_KEY, JSON.stringify(normalized));
+          }
+          return normalized;
+        }
+      }
+    }
+  } catch {
+    // Use local cache cleanly when table is absent
+  }
+
+  return cached;
+}
+
+export async function saveFloorPlanState(state: FloorPlanState): Promise<FloorPlanState> {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(FLOORPLAN_CACHE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  try {
+    if (await isSupabaseTableReady('meshawir_floorplan_state')) {
+      const sb = getSupabaseClient();
+      await sb.from('meshawir_floorplan_state').upsert(
+        {
+          id: 'maadi-hq',
+          state_json: state,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' }
+      );
+    }
+  } catch {
+    // Local cache already persisted
+  }
+
+  return state;
+}
+
+export function resetFloorPlanStateLocal(): FloorPlanState {
+  if (typeof window !== 'undefined') {
+    window.localStorage.removeItem(FLOORPLAN_CACHE_KEY);
+  }
+  return INITIAL_MAADI_FLOORPLAN_STATE;
+}
+
+// ---------- 100 Discovery Questions Persistence ----------
+
+function mergeQuestions100(stored: Partial<Question100Item>[]): Question100Item[] {
+  const byId = new Map(stored.map((q) => [q.id, q]));
+  return QUESTIONS_100_SEED.map((seed) => {
+    const saved = byId.get(seed.id);
+    if (!saved) return seed;
+    const selectedOption = typeof saved.selectedOption === 'string' ? saved.selectedOption : '';
+    const customAnswer = typeof saved.customAnswer === 'string' ? saved.customAnswer : '';
+    return {
+      ...seed,
+      number: seed.num,
+      selectedOption,
+      customAnswer,
+      answered: Boolean(selectedOption.trim() || customAnswer.trim()),
+      updated_at: saved.updated_at,
+    };
+  });
+}
+
+export function getQuestions100Local(): Question100Item[] {
+  if (typeof window === 'undefined') return QUESTIONS_100_SEED;
+  try {
+    const raw = window.localStorage.getItem(QUESTIONS_100_CACHE_KEY);
+    if (!raw) return QUESTIONS_100_SEED;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? mergeQuestions100(parsed) : QUESTIONS_100_SEED;
+  } catch {
+    return QUESTIONS_100_SEED;
+  }
+}
+
+export async function loadQuestions100(): Promise<Question100Item[]> {
+  const local = getQuestions100Local();
+  try {
+    if (!(await isSupabaseTableReady('dashboard_questions'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('dashboard_questions')
+      .select('*')
+      .order('question_number', { ascending: true });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map((row: any) => ({
+        id: row.id,
+        selectedOption: row.selected_option || '',
+        customAnswer: row.custom_answer || '',
+        updated_at: row.updated_at,
+      }));
+      const merged = mergeQuestions100(mapped);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(QUESTIONS_100_CACHE_KEY, JSON.stringify(merged));
+      }
+      return merged;
+    }
+  } catch {
+    // Fallback to local
+  }
+  return local;
+}
+
+export async function saveQuestion100Answer(
+  id: string,
+  selectedOption: string,
+  customAnswer: string
+): Promise<Question100Item[]> {
+  const current = getQuestions100Local();
+  const now = new Date().toISOString();
+  const answered = Boolean(selectedOption.trim() || customAnswer.trim());
+  const next = current.map((q) =>
+    q.id === id ? { ...q, selectedOption, customAnswer, answered, updated_at: now } : q
+  );
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(QUESTIONS_100_CACHE_KEY, JSON.stringify(next));
+  }
+  const target = next.find((q) => q.id === id);
+  if (target) {
+    try {
+      if (await isSupabaseTableReady('dashboard_questions')) {
+        const sb = getSupabaseClient();
+        await sb.from('dashboard_questions').upsert(
+          {
+            id: target.id,
+            question_number: target.num,
+            category: target.category,
+            question: target.question,
+            options: target.options,
+            suggested_option: target.suggestedOption,
+            selected_option: target.selectedOption,
+            custom_answer: target.customAnswer,
+            answered: target.answered,
+            updated_at: now,
+          },
+          { onConflict: 'id' }
+        );
+      }
+    } catch {
+      // Saved locally
+    }
+  }
+  return next;
+}
+
+export async function applySuggestedAnswersForUnanswered(): Promise<Question100Item[]> {
+  const current = getQuestions100Local();
+  const now = new Date().toISOString();
+  const next = current.map((q) =>
+    q.selectedOption || q.customAnswer.trim()
+      ? { ...q, answered: true }
+      : { ...q, selectedOption: q.suggestedOption, answered: true, updated_at: now }
+  );
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(QUESTIONS_100_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('dashboard_questions')) {
+      const sb = getSupabaseClient();
+      await sb.from('dashboard_questions').upsert(
+        next.map((q) => ({
+          id: q.id,
+          question_number: q.num,
+          category: q.category,
+          question: q.question,
+          options: q.options,
+          suggested_option: q.suggestedOption,
+          selected_option: q.selectedOption,
+          custom_answer: q.customAnswer,
+          answered: q.answered,
+          updated_at: q.updated_at || now,
+        })),
+        { onConflict: 'id' }
+      );
+    }
+  } catch {
+    // Saved locally
+  }
+  return next;
+}
+
+export async function getQuestionsSyncStatus(): Promise<{
+  tableReady: boolean;
+  remoteCount: number;
+  remoteAnsweredCount: number;
+}> {
+  try {
+    resetSupabaseSchemaCache();
+    const ready = await isSupabaseTableReady('dashboard_questions');
+    if (!ready) {
+      return { tableReady: false, remoteCount: 0, remoteAnsweredCount: 0 };
+    }
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('dashboard_questions')
+      .select('id, answered');
+    if (error || !Array.isArray(data)) {
+      return { tableReady: false, remoteCount: 0, remoteAnsweredCount: 0 };
+    }
+    return {
+      tableReady: true,
+      remoteCount: data.length,
+      remoteAnsweredCount: data.filter((r: any) => Boolean(r.answered)).length,
+    };
+  } catch {
+    return { tableReady: false, remoteCount: 0, remoteAnsweredCount: 0 };
+  }
+}
+
+export async function syncAllQuestionsToSupabase(): Promise<{
+  synced: boolean;
+  remoteCount: number;
+  remoteAnsweredCount: number;
+  message: string;
+}> {
+  const local = getQuestions100Local();
+  try {
+    resetSupabaseSchemaCache();
+    const ready = await isSupabaseTableReady('dashboard_questions');
+    if (!ready) {
+      return {
+        synced: false,
+        remoteCount: 0,
+        remoteAnsweredCount: 0,
+        message:
+          'جدول dashboard_questions غير منشأ في Supabase بعد (HTTP 404). افتح الإعدادات ← انسخ SQL المحدث ونفذه في Supabase SQL Editor ثم أعد المحاولة.',
+      };
+    }
+    const sb = getSupabaseClient();
+    const now = new Date().toISOString();
+    const payload = local.map((q) => ({
+      id: q.id,
+      question_number: q.num,
+      category: q.category,
+      question: q.question,
+      options: q.options,
+      suggested_option: q.suggestedOption,
+      selected_option: q.selectedOption,
+      custom_answer: q.customAnswer,
+      answered: q.answered,
+      updated_at: q.updated_at || now,
+    }));
+    const { error } = await sb
+      .from('dashboard_questions')
+      .upsert(payload, { onConflict: 'id' });
+    if (error) {
+      return {
+        synced: false,
+        remoteCount: 0,
+        remoteAnsweredCount: 0,
+        message: `تعذر الرفع إلى Supabase: ${error.message}`,
+      };
+    }
+    const status = await getQuestionsSyncStatus();
+    return {
+      synced: true,
+      remoteCount: status.remoteCount,
+      remoteAnsweredCount: status.remoteAnsweredCount,
+      message: `تمت مزامنة ${status.remoteAnsweredCount} إجابة من أصل ${status.remoteCount} سؤالاً في Supabase بنجاح.`,
+    };
+  } catch (err: any) {
+    return {
+      synced: false,
+      remoteCount: 0,
+      remoteAnsweredCount: 0,
+      message: err?.message || 'حدث خطأ أثناء الاتصال بـ Supabase.',
+    };
+  }
+}
+
+// ---------- Task Assignment & Notifications Persistence ----------
+
+export function getTaskAssignmentsLocal(): TaskAssignmentRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(TASK_ASSIGNMENTS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TaskAssignmentRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function loadTaskAssignments(): Promise<TaskAssignmentRecord[]> {
+  const local = getTaskAssignmentsLocal();
+  try {
+    if (!(await isSupabaseTableReady('task_assignments'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('task_assignments')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error && Array.isArray(data)) {
+      const mapped: TaskAssignmentRecord[] = data.map((row: any) => ({
+        id: row.id,
+        sourceRegistryId: row.source_registry_id != null ? Number(row.source_registry_id) : undefined,
+        taskTitle: row.task_title,
+        category: row.category || '',
+        assigneeUserId: row.assignee_user_id,
+        assigneeName: row.assignee_name,
+        assignedBy: row.assigned_by || 'م/ سامح',
+        priority: row.priority || 'عالية',
+        status: row.status || 'مُرسل',
+        notificationNote: row.notification_note || '',
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }));
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(TASK_ASSIGNMENTS_CACHE_KEY, JSON.stringify(mapped));
+      }
+      return mapped;
+    }
+  } catch {
+    // Fallback cleanly
+  }
+  return local;
+}
+
+export async function saveTaskAssignmentsBatch(
+  items: TaskAssignmentRecord[]
+): Promise<TaskAssignmentRecord[]> {
+  const current = getTaskAssignmentsLocal();
+  const byId = new Map(current.map((t) => [t.id, t]));
+  items.forEach((item) => byId.set(item.id, item));
+  const next = Array.from(byId.values()).sort((a, b) =>
+    (b.createdAt || '').localeCompare(a.createdAt || '')
+  );
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(TASK_ASSIGNMENTS_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('task_assignments')) {
+      const sb = getSupabaseClient();
+      await sb.from('task_assignments').upsert(
+        items.map((item) => ({
+          id: item.id,
+          source_registry_id: item.sourceRegistryId ?? null,
+          task_title: item.taskTitle,
+          category: item.category,
+          assignee_user_id: item.assigneeUserId,
+          assignee_name: item.assigneeName,
+          assigned_by: item.assignedBy,
+          priority: item.priority,
+          status: item.status,
+          notification_note: item.notificationNote,
+          created_at: item.createdAt,
+          updated_at: item.updatedAt || new Date().toISOString(),
+        })),
+        { onConflict: 'id' }
+      );
+    }
+  } catch {
+    // Saved locally
+  }
+  return next;
+}
+
+export async function updateTaskAssignmentStatus(
+  id: string,
+  status: TaskAssignmentRecord['status']
+): Promise<TaskAssignmentRecord[]> {
+  const current = getTaskAssignmentsLocal();
+  const now = new Date().toISOString();
+  const next = current.map((t) => (t.id === id ? { ...t, status, updatedAt: now } : t));
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(TASK_ASSIGNMENTS_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('task_assignments')) {
+      const sb = getSupabaseClient();
+      await sb
+        .from('task_assignments')
+        .update({
+          status,
+          updated_at: now,
+        })
+        .eq('id', id);
+    }
+  } catch {
+    // Saved locally
+  }
+  return next;
+}
+
+export async function deleteTaskAssignment(id: string): Promise<TaskAssignmentRecord[]> {
+  const next = getTaskAssignmentsLocal().filter((t) => t.id !== id);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(TASK_ASSIGNMENTS_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('task_assignments')) {
+      const sb = getSupabaseClient();
+      await sb.from('task_assignments').delete().eq('id', id);
+    }
+  } catch {
+    // Local delete succeeded
+  }
+  return next;
+}
+
+
+
 

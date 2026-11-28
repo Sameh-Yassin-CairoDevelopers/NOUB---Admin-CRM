@@ -1,4 +1,5 @@
 export type KnowledgeStatus = 'مؤكد' | 'قيد التنفيذ' | 'مؤجل' | 'مقترح' | 'يحتاج تحققاً';
+export * from './meshawirExtendedData';
 
 export interface MeshawirProject {
   id: string;
@@ -244,10 +245,12 @@ export const MESHAWIR_ENTERPRISE = {
   tax_number: '662709268',
   duns_number_status: 'قيد الاستخراج والتحديث (يحتاج تحققاً من الإتمام الفعلي)',
   headquarters_address: 'مدينة المعراج بجوار كارفور المعادي، قسم المعادي، القاهرة (25.91م × 20.94م)',
-  ceo_name: 'أبو خالد',
-  branch_manager_name: 'المهندس عماد الشرقاوي',
-  cto_name: 'المهندس سامح يس',
-  cto_role_title: 'مدير قطاع التكنولوجيا وإدارة المشروعات الرقمية',
+  ceo_name: 'أ/ أبو خالد',
+  branch_manager_name: 'م/ سامح',
+  cto_name: 'م/ سامح',
+  cto_role_title: 'مدير الفرع والمسؤول الأول ومدير قطاع التكنولوجيا وإدارة المشروعات الرقمية',
+  infra_lead_name: 'م/ عماد',
+  infra_lead_role_title: 'مهندس البنية التحتية والشبكات (مستلم مفاتيح الوصول والصلاحيات التشغيلية تحت إشراف م/ سامح)',
   report_reference_date: '2026-11-25',
   active_priority_focus: 'تطبيق 4B (العملاء) + تطبيق كابتن مشاوير هما الأولوية التنفيذية والتشغيلية الأولى حالياً في المعادي؛ أما Daro و WeKaLa فهما مؤجلان مؤقتاً لحين استلام وتشغيل 4B.',
 };
@@ -264,23 +267,24 @@ export const MESHAWIR_PROJECTS: MeshawirProject[] = [
     priority_tier: 'الأولوية #1 (نشط)',
     figma_completion_pct: 95,
     description:
-      'التطبيق التجاري المعتمد (4B / Four Brothers سابقاً GoPlex وGA Ride وVeri). يشمل 4 فئات مركبات بحدود تشغيل صارمة (نصف النقل Pickup للطرود والبضائع فقط لا للركاب)، ميزة Add Stop متعددة المحطات (تغني عن Shared Load)، منظومة 4B Prepaid Trips للشركات (قيد التطوير)، وبنية Node.js/NestJS + Flutter + MongoDB/Prisma + PostgreSQL 16/PostGIS على خوادم WE.',
+      'التطبيق التجاري المعتمد (4B / Four Brothers — الاسم الكودي السابق: GoRide / GoPlex / GA Ride / Veri). يشمل 4 فئات مركبات بحدود تشغيل صارمة (نصف النقل Pickup للطرود والبضائع فقط لا للركاب)، ميزة Add Stop متعددة المحطات، منظومة 4B Prepaid Trips للشركات (قيد التطوير)، وبنية NestJS 10 + Prisma + PostgreSQL 16 + PostGIS 3.4 + Redis 7 (BullMQ 21 queues + Socket.IO) + Next.js Admin + Ubuntu 22.04/24.04 على خوادم WE.',
     repo_url: 'https://github.com/mashweer/4b-passenger-app',
     figma_url: 'https://www.figma.com/design/ulWwUzLnKThS2cfJWDetX6/%D9%85%D8%B4%D8%A7%D9%88%D9%8A%D8%B1---backlog?node-id=221-63531',
     live_url: 'https://admin.4b.com.eg',
     apk_files: [
-      { id: 'apk-4b-1', version: 'v1.4.2-beta', buildNumber: 142, fileName: '4B_Passenger_v1.4.2_release.apk', fileSize: '34.8 MB', status: 'جاهز للاختبار — لا يثبت وحده جاهزية الإنتاج' },
+      { id: 'apk-4b-1', version: 'v1.4.2-beta', buildNumber: 142, fileName: '4B_Passenger_v1.4.2_release.apk', fileSize: '34.8 MB', status: 'جاهز للاختبار — مطلوب فحص MobSF قبل التجارب الحية' },
       { id: 'apk-4b-drv', version: 'v2.4.1-rc', buildNumber: 241, fileName: 'Mashweer_Driver_4B.apk', fileSize: '42.5 MB', status: 'تطبيق كابتن مشاوير المستقل' },
     ],
     context_hints: [
+      'تأكيد مرجعي: GoRide هو الاسم الكودي لتطبيق 4B (Package IDs: com.qeema.go_ride_user & com.qeema.go_ride_captain، شعار #32639e) ويعمل على PostgreSQL 16 + PostGIS + Prisma + NestJS',
       'التمييز الحاسم: تطبيق 4B للعملاء منفصل تماماً عن تطبيق كابتن مشاوير (Captain Mashawir)',
-      'حوكمة التحقق: وجود ميزة في Figma أو المحاكي Android Emulator API 37 لا يثبت تشغيلها الفعلي أو أمان الـ GPS — مطلوب GPS Integrity Test 01 على هاتف حقيقي',
+      'حوكمة التحقق: وجود ميزة في Figma أو المحاكي Android Emulator API 37 لا يثبت تشغيلها الفعلي — مطلوب GPS Integrity Test 01 على هاتف حقيقي وفحص MobSF للـ APK',
+      'شاشات العميل والكابتن المؤكدة: Trip/Reserve/Intercity/Scooter/Comfort/XL + طرود To Building/To Door (Small–XL حتى 20 كجم) + مزايدة السعر ومستوى Bronze؛ وظهر خطأ Google Play Services على شاشة الكابتن أثناء اختبار أغسطس 2026',
       'التوصيل متعدد المحطات موجود فعلياً باسم Add Stop داخل المنظومة؛ لا يُعامل Daro أو Shared Load كأفكار بديلة عنه',
-      '4B Prepaid Trips (المسودة السابقة: 4B Digital Trips) مسار كوبونات شركات B2B وليس وكالة تسويق وإعلانات',
-      'فجوات ما قبل الإطلاق: (1) FCM OAuth2، (2) خريطة الأدمن من Leaflet لـ Google Maps، (3) طوابير BullMQ، (4) NestJS 11، (5) CompreFace داخل مصر وربط LTRA وفصل فوري/الدفع الفعلي',
+      'نتائج تدقيق 5 نوفمبر 2026: (1) 1 من 21 BullMQ queue فقط له processor، (2) CSP تحجب بحث المدن بالإنتاج، (3) Next.js Admin خرائطه ما زالت Leaflet/OSM، (4) NestJS 10 يحتاج ترقية لـ 11، (5) Cloudinary غير مرسل ويوقف الإطلاق، (6) شاشة 802-20710 للمكالمات المقنّعة (Agora vs بدون VoIP) لم تُبنَ بعد، (7) تدوير المفاتيح المرسلة سابقاً بالمحادثات',
     ],
     db_info: {
-      engine: 'PostgreSQL 16 + PostGIS 3.4 + Redis 7 (WE Cloud) + Flutter/Node.js/Prisma/MongoDB (كود التطبيق)',
+      engine: 'PostgreSQL 16 + PostGIS 3.4 + Redis 7 (BullMQ 21 Queues) + NestJS 10/11 + Prisma (WE Cloud)',
       tables: ['trips', 'passengers', 'captains', 'saved_addresses', 'ride_ratings', 'bidding_offers', 'wallets', 'fawry_transactions', 'coupons'],
     },
   },
@@ -329,10 +333,11 @@ export const MESHAWIR_PROJECTS: MeshawirProject[] = [
     live_url: 'https://daro.eg',
     apk_files: [],
     context_hints: [
+      'الهوية والأصول المؤكدة: ألوان دارو #284270 و#f26400، وإعلان VIP بمطار الكويت الدولي (~مايو 2026)؛ وبقرار ما بعد 21 أغسطس 2026 تم رفع دارو مؤقتاً من بوابة mashawer.com.eg لحين الجاهزية',
       'قيد جغرافي صارم: حجز الطيران في دارو يقتصر على الطيران الداخلي داخل مصر فقط (Amadeus / EgyptAir NDC)',
       'توقف التحليل الآلي في قيمة تك بعد ~44 دقيقة بسبب حد الـ Credit/Quota (إعادة الضبط 30 نوفمبر 2026)',
       '8 عيوب موثقة في Figma بتاريخ 24 نوفمبر: تناقض الأرقام (25,000 / 3,200 / 1,000 / 40,000 / 15% / 10%)، تواريخ 2024–2028، 13 شيك، عدم وضوح حجز vs حجز مبدئي، وانقطاع مسار الدفع والتأكيد',
-      'لا يوجد فريق تشغيل مستقل لـ Daro بالمعادي حالياً؛ الأولوية التنفيذية الكاملة لـ 4B',
+      'مجدول للنشر الدعائي التدريجي في شهر 2 (فبراير) بعد إطلاق 4B في ديسمبر ووكالة في يناير',
     ],
     db_info: {
       engine: 'قيد التأجيل حتى استلام وتشغيل 4B',
@@ -359,11 +364,12 @@ export const MESHAWIR_PROJECTS: MeshawirProject[] = [
     ],
     context_hints: [
       'يُكتب بالإنجليزية WeKaLa ويعمل بنموذج Marketplace (بيع، مزاد، مقاىضة) وليس تطبيق إدارة مناديب أو رحلات',
+      'البيئة التقنية المؤكدة من ملف المطور: MongoDB 7 + Redis 7 (نطاقات التطوير wikala.app و wikala-back.nodeteam.site)',
+      'حسابات الخدمات الحالية الحاملة لاسم وكالة (wikala-vision، Wikala OTP، مشروع Agora Wikala) مستخدمة مؤقتاً عبر حسابات مشاوير وتُفصل لاحقاً عند التشغيل',
       'نسب العمولات، رسوم الإعلانات، سياسات الدفع والضمان، وهيكلة فريق التشغيل غير محسومة نهائياً وتحتاج تحققاً بعد إطلاق 4B',
-      'ضرورة استلام السورس كود الكامل ومفاتيح Keystore رسمياً ضمن تسوية قيمة تك',
     ],
     db_info: {
-      engine: 'غير معتمد نهائياً لحين تسليم 4B (متوقع Node.js/MongoDB أو PostgreSQL)',
+      engine: 'MongoDB 7 + Redis 7 (تطوير على wikala-back.nodeteam.site — التشغيل مؤجل لبعد 4B)',
       tables: ['listings', 'buy_now_orders', 'auctions', 'barter_offers', 'verified_merchants', 'escrow_ledger'],
     },
   },
@@ -378,12 +384,14 @@ export const MESHAWIR_PROJECTS: MeshawirProject[] = [
     priority_tier: 'بنية مقر المعادي (مُفعّل)',
     figma_completion_pct: 100,
     description:
-      'المقر الرئيسي بالمعراج المعادي بقيادة المهندس عماد الشرقاوي كمدير للفرع: راك Perla 27U، جدار الحماية والراوتر TP-Link ER8411 (شغال فعلياً يدمج خط أرضي WE ADSL + خط Vodafone 5G + تخطيط WireGuard VPN لـ 25–30 موظفاً عن بُعد)، سنترال Grandstream 604A (شغال فعلياً بالخط الأرضي الثاني)، قرار شراء Static Public IP من مزود الخدمة، سويتش سيسكو 3850 48P، سيرفر Dell R640، محطتي HP Z440، 16 كاميرا 5MP + NVR 4K، و3 أجهزة ديل مكتبية.',
+      'المقر الرئيسي بالمعراج المعادي بقيادة م/ سامح (مدير الفرع والمسؤول الأول وCTO) وتشغيل البنية التحتية لـ م/ عماد (مستلم مفاتيح الوصول تحت إشراف م/ سامح): راك Perla 27U، جدار الحماية والراوتر TP-Link ER8411، سنترال Grandstream 604A، سيسكو 3850 48P، سيرفر Dell R640، محطتي HP Z440، 16 كاميرا 5MP + NVR 4K، و3 أجهزة ديل مكتبية.',
     repo_url: 'https://github.com/mashweer/maadi-infrastructure',
     figma_url: '',
     live_url: 'https://mashawer.com.eg',
     apk_files: [],
     context_hints: [
+      'بوابة mashawer.com.eg (أغسطس 2026): استضافة EC Host1 (cPanel 2083، IP 144.76.103.15، LiteSpeed) + WordPress 7.0.3 + Hello Elementor + Elementor 4.2.2 + ACF 6.8.8 + إضافة Mashawer Content Manager 1.0 (مسار REST: /wp-json/wp/v2/mw_offer) — الاسم الإنجليزي الرسمي Mashawer for digital platforms',
+      'البريدات المؤكدة على البوابة: mashawer.eg@gmail.com (أدمن WP) وsupport@mashawer.com.eg وoperations@mashawer.com.eg (مع ملاحظة خطأ مطبعي opration@ في مسودة V3.5)',
       'القرار الأحدث (مؤكد): شراء Static Public IP من مزود الخدمة (يتجاوز الاعتماد على DDNS القديم)',
       'حالة العمل عن بُعد (قيد التنفيذ/يحتاج تحققاً): دراسة WireGuard VPN على ER8411 لـ 25–30 موظفاً باستخدام Grandstream Wave مع عزل الوصول للسنترال فقط',
       'أصل تاريخي موثق (يحتاج تحققاً من وضعه الحالي): ذكر خادم Dell PowerEdge R730 + Windows Server Standard + 20 CALs في مرحلة سابقة — لا يُخلط مع R640 الجديد',
@@ -426,7 +434,7 @@ export const MESHAWIR_PROJECTS: MeshawirProject[] = [
     priority_tier: 'مسار بحثي مستقل',
     figma_completion_pct: 90,
     description:
-      'مشروع بحثي يقوده المهندس سامح يس في مسار Paper Track ($100,000) على Kaggle بالتنسيق مع معايير Ryan Holbrook، قبل 17 أكتوبر. يقوم على فلسفة الأسد الأبيض وبروتوكول UCP-LLM من 25 قسماً وتدريب Gemma 4 بـ LoRA/Unsloth وأداة Eve v1.1.0.',
+      'مشروع بحثي يقوده م/ سامح في مسار Paper Track ($100,000) على Kaggle بالتنسيق مع معايير Ryan Holbrook، قبل 17 أكتوبر. يقوم على فلسفة الأسد الأبيض وبروتوكول UCP-LLM من 25 قسماً وتدريب Gemma 4 بـ LoRA/Unsloth وأداة Eve v1.1.0.',
     repo_url: 'https://github.com/mashweer/kaggle-gemma-ucp',
     figma_url: '',
     live_url: 'https://kaggle.com',
@@ -475,42 +483,54 @@ export const MESHAWIR_PROJECTS: MeshawirProject[] = [
 ];
 
 export const MESHAWIR_MILESTONES: MeshawirMilestone[] = [
-  { id: 'ms-4b-m1', project_id: 'proj-4b', phase_code: 'M1 (W1-W2)', title: 'المرحلة 1: التشغيل الأساسي وإدارة الكباتن والركاب وفحص الكود وقاعدة البيانات', target_date: '2026-09-25', completion_percentage: 90, status: 'قيد الإغلاق', deliverables_summary: 'استلام المستودع، قاعدة PostGIS، تدفق الرحلة الكامل من السيرفر، ومطابقة فيجما', sign_off_by: 'المهندس سامح يس' },
-  { id: 'ms-4b-m2', project_id: 'proj-4b', phase_code: 'M2 (W3)', title: 'المرحلة 2: التسعير الديناميكي والمزايدة 15ث وإغلاق الثغرات وBroadNet + Maps', target_date: '2026-10-02', completion_percentage: 45, status: 'جاري التنفيذ', deliverables_summary: 'مؤقت 60ث للـ OTP، حماية الأسعار من السيرفر، روابط Cloudinary الموقعة، وتكامل برودنت', sign_off_by: 'المهندس سامح يس وعمرو وموفق' },
-  { id: 'ms-4b-m3', project_id: 'proj-4b', phase_code: 'M3 (W4-W5)', title: 'المرحلة 3: النواة المالية وفوري وكشف حساب المحفظة والاختبارات الميدانية', target_date: '2026-10-09', completion_percentage: 20, status: 'قيد الإعداد', deliverables_summary: 'بوابة فوري وWebhook موثق، تسويات الكباتن والضرائب، والاختبار الميداني بـ 4B', sign_off_by: 'الأستاذ هاني والمطور' },
-  { id: 'ms-4b-m4', project_id: 'proj-4b', phase_code: 'M4 (W6)', title: 'المرحلة 4: الحوكمة وفصل الصلاحيات وتسليم وكالة (WeKaLa) ولوحات المكاتب', target_date: '2026-10-16', completion_percentage: 15, status: 'مخطط', deliverables_summary: 'صلاحيات RBAC، لوحات الوكلاء، وإصلاح ملاحظات الاختبار', sign_off_by: 'المهندس عماد الشرقاوي والمهندس سامح يس' },
-  { id: 'ms-4b-m5', project_id: 'proj-4b', phase_code: 'M5 (W7)', title: 'المرحلة 5: اختبارات القبول النهائية UAT وتطبيق دارو وشهادات المنشأ والإطلاق', target_date: '2026-10-23', completion_percentage: 10, status: 'مخطط', deliverables_summary: 'إطلاق تجاري لـ 4B، استكمال شاشات دارو وماسح الباركود، Keystore، وتسوية قيمة تك', sign_off_by: 'أبو خالد والمحامي والمهندس سامح يس' },
+  { id: 'ms-4b-m1', project_id: 'proj-4b', phase_code: 'M1 (W1-W2)', title: 'المرحلة 1: التشغيل الأساسي وإدارة الكباتن والركاب وفحص الكود وقاعدة البيانات', target_date: '2026-09-25', completion_percentage: 90, status: 'قيد الإغلاق', deliverables_summary: 'استلام المستودع، قاعدة PostGIS، تدفق الرحلة الكامل من السيرفر، ومطابقة فيجما', sign_off_by: 'م/ سامح' },
+  { id: 'ms-4b-m2', project_id: 'proj-4b', phase_code: 'M2 (W3)', title: 'المرحلة 2: التسعير الديناميكي والمزايدة 15ث وإغلاق الثغرات وBroadNet + Maps', target_date: '2026-10-02', completion_percentage: 45, status: 'جاري التنفيذ', deliverables_summary: 'مؤقت 60ث للـ OTP، حماية الأسعار من السيرفر، روابط Cloudinary الموقعة، وتكامل برودنت', sign_off_by: 'م/ سامح وعمرو وموفق' },
+  { id: 'ms-4b-m3', project_id: 'proj-4b', phase_code: 'M3 (W4-W5)', title: 'المرحلة 3: النواة المالية وفوري وكشف حساب المحفظة والاختبارات الميدانية', target_date: '2026-10-09', completion_percentage: 20, status: 'قيد الإعداد', deliverables_summary: 'بوابة فوري وWebhook موثق، تسويات الكباتن والضرائب، والاختبار الميداني بـ 4B', sign_off_by: 'أ/ هاني والمطور' },
+  { id: 'ms-4b-m4', project_id: 'proj-4b', phase_code: 'M4 (W6)', title: 'المرحلة 4: الحوكمة وفصل الصلاحيات وتسليم وكالة (WeKaLa) ولوحات المكاتب', target_date: '2026-10-16', completion_percentage: 15, status: 'مخطط', deliverables_summary: 'صلاحيات RBAC، لوحات الوكلاء، وإصلاح ملاحظات الاختبار', sign_off_by: 'م/ سامح وم/ عماد' },
+  { id: 'ms-4b-m5', project_id: 'proj-4b', phase_code: 'M5 (W7)', title: 'المرحلة 5: اختبارات القبول النهائية UAT وتطبيق دارو وشهادات المنشأ والإطلاق', target_date: '2026-10-23', completion_percentage: 10, status: 'مخطط', deliverables_summary: 'إطلاق تجاري لـ 4B، استكمال شاشات دارو وماسح الباركود، Keystore، وتسوية قيمة تك', sign_off_by: 'أ/ أبو خالد والمحامي وم/ سامح' },
 ];
 
 export const MESHAWIR_TEAM_PROFILES: MeshawirTeamProfile[] = [
-  { id: 'eng-emad', full_name: 'المهندس عماد الشرقاوي', short_name: 'المهندس عماد الشرقاوي', title: 'المستشار التقني الأول ومدير فرع المعادي (استلام كامل الإدارة)', category: 'leadership', efficiency_rate: 98, email: 'admin@mashweer.com.eg', phone: '01000000003', role_description: 'مدير فرع المعادي والمستشار التقني الأول؛ يتسلم إدارة المقر، الاتصالات، السنترال Grandstream 604A، راوتر/فايروول TP-Link ER8411، سيرفرات WE والـ SSL VPN، والتنسيق مع LTRA. يُذكر اسمه دائماً قبل المهندس سامح يس.', readiness_status: 'جاهز وحاضر', priority_order: 1 },
-  { id: 'eng-sameh', full_name: 'المهندس سامح يس', short_name: 'المهندس سامح يس', title: 'رئيس قطاع التكنولوجيا (CTO) وقائد المنظومة البرمجية والذكاء الاصطناعي', category: 'leadership', efficiency_rate: 99, email: 'admin@mashweer.com.eg', phone: '01000000002', role_description: 'رئيس قطاع التكنولوجيا ومسؤول المنظومة البرمجية للتطبيقات الثلاثة (4B، وكالة، دارو)، خطة قيمة تك، سوبابيز، وبحث كاجل والأسد الأبيض.', readiness_status: 'جاهز وحاضر', priority_order: 2 },
-  { id: 'investor-abu-khaled', full_name: 'أبو خالد', short_name: 'أبو خالد', title: 'المالك والمستثمر الرئيسي للشركة كلها', category: 'leadership', efficiency_rate: 95, email: 'ceo@mashawer.com.eg', phone: '01000000001', role_description: 'المالك الاستراتيجي للمجموعة؛ يعتمد الميزانيات الكبرى، الشركة التابعة، التسويق، ومطعم العجوزة.', readiness_status: 'متابعة استراتيجية', priority_order: 3 },
-  { id: 'admin-hany', full_name: 'الأستاذ هاني', short_name: 'أ/ هاني', title: 'المدير المالي (CFO) وقائد مشروع مطعم العجوزة', category: 'finance', efficiency_rate: 90, email: 'finance@mashweer.com.eg', phone: '01000000005', role_description: 'يدير الحسابات والفواتير الضريبية ETA وفيزا الشركة وبوابة فوري وتسويات الكباتن والمتابعة الحصرية لمطعم المشويات بالعجوزة.', readiness_status: 'جاهز وحاضر', priority_order: 4 },
-  { id: 'lawyer-mostafa', full_name: 'الأستاذ محمد مصطفى', short_name: 'أ/ محمد مصطفى (المحامي)', title: 'المستشار القانوني العام للشركة', category: 'legal', efficiency_rate: 95, email: 'legal@mashawer.com.eg', phone: '01000000004', role_description: 'مسؤول الملفات القانونية الأربعة: قيمة تك، تراخيص LTRA، إيداعات ITIDA والشهر العقاري، وعقود الموظفين والخطوط الرسمية.', readiness_status: 'جاهز وحاضر', priority_order: 5 },
-  { id: 'ops-mowaffaq', full_name: 'الأستاذ موفق', short_name: 'م/ موفق', title: 'مدير عمليات المنظومة والجودة والطوارئ (4B)', category: 'operations', efficiency_rate: 99, email: 'operation@mashweer.com.eg', phone: '01000000007', role_description: 'خبرة +10 سنوات أوبر/كريم؛ مسؤول ضبط الجودة والنزاعات وSOS وتدريب الكول سنتر على السنترال.', readiness_status: 'جاهز وحاضر', priority_order: 6 },
-  { id: 'ops-amr', full_name: 'المهندس عمرو', short_name: 'م/ عمرو', title: 'قائد العمليات الميدانية للأسطول والتسويق الفني (4B)', category: 'operations', efficiency_rate: 99, email: 'operation@mashweer.com.eg', phone: '01000000012', role_description: 'خبرة +10 سنوات أوبر/كريم؛ يدير أسطول الكباتن والحوافز والتسعير ومتابعة وكالات الدعاية.', readiness_status: 'جاهز وحاضر', priority_order: 7 },
-  { id: 'eng-obeid', full_name: 'المهندس أحمد عبيد', short_name: 'م/ أحمد عبيد', title: 'مهندس IT ومساعد تقني معتمد (The Assist - خبرة +5 سنوات)', category: 'technical', efficiency_rate: 68, email: 'support@mashweer.com.eg', phone: '01000000013', role_description: 'المساعد التقني المعتمد بالمقر لصيانة الأجهزة والشبكة ودعم الموظفين يومياً.', readiness_status: 'جاهز وحاضر', priority_order: 8 },
-  { id: 'tech-hatem', full_name: 'حاتم الفني', short_name: 'حاتم', title: 'فني تمديدات شبكات وبنية سلكية (بالأجرة)', category: 'technical', efficiency_rate: 85, email: 'hatem@mashweer.com.eg', phone: '01000000014', role_description: 'مسؤول سحب كابلات Cat6 بالسقف المعلق، تأريج الباتش بانل الـ 48 منفذاً، واختبارها بجهاز I-Pook.', readiness_status: 'ميداني بالاستدعاء', priority_order: 9 },
-  { id: 'hr-sara', full_name: 'الأستاذة سارة حسن', short_name: 'أ/ سارة حسن', title: 'مسؤولة الموارد البشرية والشؤون الإدارية', category: 'operations', efficiency_rate: 90, email: 'info@mashweer.com.eg', phone: '01000000016', role_description: 'متابعة جهاز البصمة ZKTeco، عقود الموظفين، وعهدة أجهزة المقر (بعد إلغاء إيميل hr@ لتوفير التكلفة).', readiness_status: 'جاهز وحاضر', priority_order: 10 },
-  { id: 'eng-enad', full_name: 'المهندس عناد', short_name: 'م/ عناد', title: 'استشاري جدوى وتكامل تقني خارجي', category: 'technical', efficiency_rate: 90, email: '', phone: '', role_description: 'استشاري دراسات الجدوى الفنية والتوسعية.', readiness_status: 'استشاري', priority_order: 11 },
-  { id: 'qa-ali-office7', full_name: 'المهندس علي (مكتب 7)', short_name: 'م/ علي QA', title: 'مسؤول ضمان جودة تطبيقات الموبايل', category: 'technical', efficiency_rate: 88, email: '', phone: '', role_description: 'اختبار تطبيقات 4B ووكالة ودارو ومطابقتها لتصاميم فيجما (مكتب 7).', readiness_status: 'نشط', priority_order: 12 },
-  { id: 'support-team-5', full_name: 'فريق خدمة العملاء والكول سنتر (5 موظفين) + محلل بيانات', short_name: 'الكول سنتر والتحليل', title: 'طاقم تشغيل صالة العمليات الكبرى بالمعادي', category: 'operations', efficiency_rate: 92, email: 'support@mashweer.com.eg', phone: '', role_description: 'الرد على الركاب والكباتن عبر تحويلات السنترال 107-111 ومتابعة الخرائط الحرارية.', readiness_status: 'جاري التسكين', priority_order: 13 },
+  { id: 'eng-sameh', full_name: 'م/ سامح', short_name: 'م/ سامح', title: 'مدير فرع المعادي والمسؤول الأول ومدير قطاع التكنولوجيا (CTO)', category: 'leadership', efficiency_rate: 99, email: 'admin@mashweer.com.eg', phone: '01000000002', role_description: 'مدير الفرع والمسؤول الأول، متابعة التطبيقات الثلاثة (4B، وكالة، دارو)، الإشراف المباشر على م/ عماد وم/ أحمد عبيد، Supabase، والمراجعة الفنية.', readiness_status: 'معيّن', priority_order: 1 },
+  { id: 'eng-emad', full_name: 'م/ عماد', short_name: 'م/ عماد', title: 'مهندس البنية التحتية والشبكات (مستلم مفاتيح الوصول)', category: 'leadership', efficiency_rate: 98, email: 'admin@mashweer.com.eg', phone: '01000000003', role_description: 'تحت إشراف م/ سامح: تشغيل وصيانة مقر المعادي، راك 27U، السنترال 604A، راوتر TP-Link ER8411، سيرفرات WE والـ SSL VPN، والتنسيق مع LTRA.', readiness_status: 'معيّن', priority_order: 2 },
+  { id: 'investor-abu-khaled', full_name: 'أ/ أبو خالد', short_name: 'أ/ أبو خالد', title: 'المالك والمستثمر الرئيسي', category: 'leadership', efficiency_rate: 95, email: 'ceo@mashawer.com.eg', phone: '01000000001', role_description: 'الاعتماد التعاقدي والاستثماري العام.', readiness_status: 'معيّن', priority_order: 3 },
+  { id: 'admin-hany', full_name: 'أ/ هاني', short_name: 'أ/ هاني', title: 'المدير المالي (CFO)', category: 'finance', efficiency_rate: 90, email: 'finance@mashweer.com.eg', phone: '01000000005', role_description: 'الحسابات، الفواتير الضريبية ETA، بوابة فوري، ومطعم العجوزة.', readiness_status: 'معيّن', priority_order: 4 },
+  { id: 'lawyer-mostafa', full_name: 'أ/ محمد مصطفى', short_name: 'أ/ محمد مصطفى', title: 'المستشار القانوني', category: 'legal', efficiency_rate: 95, email: 'legal@mashawer.com.eg', phone: '01000000004', role_description: 'ملفات قيمة تك، تراخيص LTRA، إيداعات ITIDA، والعقود.', readiness_status: 'معيّن', priority_order: 5 },
+  { id: 'ops-mowaffaq', full_name: 'أ/ موفق', short_name: 'أ/ موفق', title: 'إدارة العمليات (4B)', category: 'operations', efficiency_rate: 99, email: 'operation@mashweer.com.eg', phone: '01000000007', role_description: 'متابعة التشغيل، الشكاوى، SOS، وتنسيق الكول سنتر على السنترال.', readiness_status: 'معيّن', priority_order: 6 },
+  { id: 'ops-amr', full_name: 'أ/ عمرو', short_name: 'أ/ عمرو', title: 'إدارة الأسطول والمتابعة (4B)', category: 'operations', efficiency_rate: 99, email: 'operation@mashweer.com.eg', phone: '01000000012', role_description: 'إدارة الكباتن والحوافز ومتابعة التنفيذ الميداني وإعلانات 4B.', readiness_status: 'معيّن', priority_order: 7 },
+  { id: 'mkt-mohsen', full_name: 'أ/ محمد محسن', short_name: 'أ/ محمد محسن', title: 'فريق الدعاية والتسويق (عقد سنوي)', category: 'marketing', efficiency_rate: 90, email: '', phone: '', role_description: 'تخطيط وتنفيذ نشر التطبيقات الثلاثة (ديسمبر 4B، يناير WeKaLa، فبراير DARO) واستدامة الدعاية لمدة عام.', readiness_status: 'معيّن ومثبت', priority_order: 8 },
+  { id: 'mkt-shaker', full_name: 'أ/ محمد شاكر', short_name: 'أ/ محمد شاكر', title: 'فريق الدعاية والتسويق (عقد سنوي)', category: 'marketing', efficiency_rate: 90, email: '', phone: '', role_description: 'إدارة الحملات والمنصات واستدامة النشر على مدار 12 شهراً.', readiness_status: 'معيّن ومثبت', priority_order: 9 },
+  { id: 'mkt-asst-1', full_name: 'مساعد تسويق 1', short_name: 'مساعد تسويق 1', title: 'مساعد دعاية وتسويق', category: 'marketing', efficiency_rate: 85, email: '', phone: '', role_description: 'تنفيذ ومتابعة المهام اليومية للحملات والمحتوى ضمن عقد الـ 12 شهراً.', readiness_status: 'معيّن ومثبت', priority_order: 10 },
+  { id: 'mkt-asst-2', full_name: 'مساعد تسويق 2', short_name: 'مساعد تسويق 2', title: 'مساعد دعاية وتسويق', category: 'marketing', efficiency_rate: 85, email: '', phone: '', role_description: 'دعم التشغيل التسويقي وتقارير التفاعل ضمن عقد الـ 12 شهراً.', readiness_status: 'معيّن ومثبت', priority_order: 11 },
+  { id: 'eng-obeid', full_name: 'م/ أحمد عبيد', short_name: 'م/ أحمد عبيد', title: 'مهندس مساعد تقني (+5 سنوات خبرة)', category: 'technical', efficiency_rate: 68, email: 'support@mashweer.com.eg', phone: '01000000013', role_description: 'الدعم التقني السريع، المشتريات الفورية بالبستان، وتجميع أجهزة Dell وشاشات HP تحت إشراف م/ سامح وم/ عماد.', readiness_status: 'معيّن', priority_order: 12 },
+  { id: 'tech-hatem', full_name: 'حاتم الفني', short_name: 'حاتم', title: 'فني شبكات وتمديدات', category: 'technical', efficiency_rate: 85, email: 'hatem@mashweer.com.eg', phone: '01000000014', role_description: 'تمديدات Cat6 وتأريج الباتش بانل واختبارات I-Pook PK65H بتوجيه م/ عماد وم/ سامح.', readiness_status: 'بالاستدعاء', priority_order: 13 },
+  { id: 'hr-sara', full_name: 'أ/ سارة حسن', short_name: 'أ/ سارة حسن', title: 'الموارد البشرية والشؤون الإدارية', category: 'operations', efficiency_rate: 90, email: 'info@mashweer.com.eg', phone: '01000000016', role_description: 'متابعة البصمة ZKTeco والعقود وعهدة الأجهزة بالتنسيق مع م/ سامح.', readiness_status: 'معيّن', priority_order: 14 },
+  { id: 'eng-enad', full_name: 'م/ عناد', short_name: 'م/ عناد', title: 'استشاري جدوى وتكامل', category: 'technical', efficiency_rate: 90, email: '', phone: '', role_description: 'دراسات الجدوى الفنية والتوسعية.', readiness_status: 'استشاري', priority_order: 15 },
+  { id: 'qa-ali-office7', full_name: 'م/ علي QA', short_name: 'م/ علي QA', title: 'ضمان الجودة (مكتب 7)', category: 'technical', efficiency_rate: 88, email: '', phone: '', role_description: 'اختبار التطبيقات ومطابقتها لتصاميم فيجما.', readiness_status: 'معيّن', priority_order: 16 },
+  { id: 'support-team-5', full_name: 'فريق الكول سنتر والتحليل', short_name: 'الكول سنتر والتحليل', title: 'تشغيل خدمة العملاء بالمعادي (5 موظفين)', category: 'operations', efficiency_rate: 92, email: 'support@mashweer.com.eg', phone: '', role_description: 'استقبال مكالمات العملاء والكباتن عبر تحويلات 107-111.', readiness_status: 'جاري التسكين', priority_order: 17 },
 ];
 
 export const MESHAWIR_PROVIDERS: MeshawirServiceProvider[] = [
-  { id: 'prov-we-telecom', name: 'المصرية للاتصالات (WE Telecom Egypt)', category: 'سيرفرات سحابية وفايبر وADSL وخطوط أرضية', portal_url: 'https://cloud.te.eg/portal', username: 'mashweer_telecom_admin', account_manager: 'م/ أحمد محرم وم/ أحمد غريب', contact_phone: '01000000009', contact_email: 'cloud-sales@te.eg', status: 'معتمد وموقع (6078927 و 6078933)', cost_or_plan: '1,167,496 ج.م/سنوياً + WE ADSL + خط أرضي 2', official_badge: 'المشغل الوطني المعتمد', active_services: ['3 خوادم سحابية 4B', 'F5 WAF + 7 SSL VPN', 'فايبر 24Mbps + 6 فروع 4Mbps', 'خط أرضي 1 WE ADSL على ER8411', 'خط أرضي 2 على سنترال Grandstream 604A'] },
-  { id: 'prov-vodafone-5g', name: 'فودافون مصر (صقر قريش - Vodafone 5G/4G)', category: 'إنترنت 5G وخطوط شرائح OTP', portal_url: 'http://192.168.8.1', username: 'vodafone_maadi_hq', account_manager: 'فرع صقر قريش', contact_phone: '', contact_email: '', status: 'نشط وشغال فعلياً بالمقر', cost_or_plan: 'فاتورة #748994 (3,326.46 ج.م) + باقة 5G', official_badge: 'شغال على ER8411 WAN2', active_services: ['خدمة Vodafone 5G متصلة بـ TP-Link ER8411 WAN2', 'راوتر H153-381 وشريحة AT Home', 'خطوط OTP لبرودنت'] },
-  { id: 'prov-ec-egypt', name: 'المصرية لتكنولوجيا المعلومات (EC / eyg.com.eg)', category: 'نطاقات واستضافة وإيميلات Zoho', portal_url: 'https://clients.ec.com.eg/clientarea.php', username: 'mashawer_admin', account_manager: 'م/ محمد الحلو', contact_phone: '01551553434', contact_email: 'info@ec.com.eg', status: 'نشط ومجدد حتى أغسطس 2027', cost_or_plan: '3,762 ج.م/سنة + 5 إيميلات Zoho مجانية', official_badge: 'مزود النطاقات الرسمي', active_services: ['mashawer.com.eg', 'استضافة Host1 cPanel 2083', '5 إيميلات Zoho Lite'] },
-  { id: 'prov-broadnet', name: 'برودنت (BroadNet A2P SMS)', category: 'رسائل OTP المحلية لتطبيق 4B', portal_url: 'https://broadnetme.com/portal/login', username: 'mashawer', account_manager: 'مهندسة الدعم الفني', contact_phone: '', contact_email: '', status: 'نشط (25 رصيد اختبار)', cost_or_plan: 'Sender ID: GoRide / Mashawer', official_badge: 'بوابة OTP مصر', active_services: ['Sender ID معتمد على شبكات مصر', 'API للـ Backend'] },
-  { id: 'prov-twilio', name: 'تويليو (Twilio SMS)', category: 'رسائل OTP لوكالة ودارو + احتياطي', portal_url: 'https://console.twilio.com', username: 'twilio_mashweer_sim', account_manager: 'م/ عماد الشرقاوي وم/ سامح يس', contact_phone: '', contact_email: '', status: 'تم شراء الشريحة وجاري التفعيل', cost_or_plan: 'دفع حسب الاستخدام', official_badge: 'بوابة دولية واحتياطية', active_services: ['Twilio OTP لتطبيقات WeKaLa و Daro'] },
-  { id: 'prov-fawry', name: 'شركة فوري (Fawry Enterprise)', category: 'بوابة الدفع الإلكتروني وصرف الكباتن', portal_url: 'https://fawry.com', username: 'FAWRY_MERCHANT_CODE_MASHWEER', account_manager: 'الأستاذ هاني + مدير حساب فوري', contact_phone: '', contact_email: '', status: 'جاري استكمال التعاقد وSandbox', cost_or_plan: 'عقد تاجر تحصيل وصرف', official_badge: 'بوابة الدفع الرسمية لـ 4B', active_services: ['تحصيل بطاقات وأكواد فوري', 'صرف محافظ الكباتن', 'Webhook الدفع المؤمن'] },
-  { id: 'prov-cloudinary', name: 'كلاوديناري (Cloudinary)', category: 'تخزين الوثائق ورخص الكباتن المشفر', portal_url: 'https://cloudinary.com', username: 'mashweer-cloud', account_manager: 'admin@mashweer.com.eg', contact_phone: '', contact_email: '', status: 'نشط ومطلوب تفعيل الروابط الموقعة', cost_or_plan: 'خطة مدفوعة + SHA-256 HMAC', official_badge: 'خزنة الوثائق السحابية', active_services: ['تخزين رخص القيادة والبطاقات بروابط مؤقتة'] },
-  { id: 'prov-google-maps', name: 'خرائط جوجل (Google Maps Platform)', category: 'الخرائط والتوجيه وحساب المسافات', portal_url: 'https://console.cloud.google.com', username: 'admin@mashweer.com.eg', account_manager: 'القيادة التقنية والمالية', contact_phone: '', contact_email: '', status: 'نشط ومطلوب وضع حدود الميزانية', cost_or_plan: 'فوترة GCP الشهرية', official_badge: 'محرك الخرائط', active_services: ['Server Key مقيد بـ IP', 'Web Key مقيد بالدومين'] },
-  { id: 'prov-friends-cctv', name: 'شركة الأصدقاء للأنظمة الأمنية (بشمهندس علي)', category: 'كاميرات المراقبة (المعادي + العجوزة) وPOS المطعم', portal_url: '', username: 'eng_ali_friends', account_manager: 'بشمهندس علي', contact_phone: '01000000015', contact_email: '', status: 'معتمد للمعادي ومطعم العجوزة', cost_or_plan: 'عرض المعادي 55,050 ج.م + عرض العجوزة', official_badge: 'المورد الموحد للأمن وPOS', active_services: ['16 كاميرا Hikvision 5MP', 'NVR 16ch 4K + 4TB', 'POS وكاميرات مطعم العجوزة'] },
-  { id: 'prov-qeema-tech', name: 'شركة قيمة تك / فاليوتيك (ValueTech / Qeema Tech)', category: 'شريك التطوير البرمجي الخارجي', portal_url: 'https://qeematech.com', username: 'mashweer_corp', account_manager: 'م/ حازم', contact_phone: '01000000008', contact_email: '', status: 'تحت خطة 7 أسابيع والإنذار القانوني', cost_or_plan: 'خطة M1-M5 + 20 مهمة مفتوحة', official_badge: 'مطور خارجي خاضع للحوكمة', active_services: ['تطوير 4B ووكالة ودارو', 'تسليم السورس وKeystore'] },
-  { id: 'prov-qts-servers', name: 'شركة كيو تي إس (QTS Servers)', category: 'توريد الخوادم والسويتش', portal_url: '', username: 'qts_sales_corp', account_manager: 'إدارة مبيعات QTS', contact_phone: '0223967890', contact_email: '', status: 'مسددة بفاتورتين ضريبيتين', cost_or_plan: '108,265.80 ج.م شاملة الضريبة', official_badge: 'مورد ضريبي معتمد', active_services: ['Dell PowerEdge R640', '2x HP Z440', 'Cisco Catalyst 3850-48P'] },
-  { id: 'prov-redline', name: 'شركة رد لاين البستان (RedLine)', category: 'كابينة الراك وأدوات الشبكة', portal_url: 'https://redline-stores.com', username: 'sameh_yassin', account_manager: 'مبيعات البستان', contact_phone: '0223912345', contact_email: '', status: 'مسددة بالكامل', cost_or_plan: '18,550.00 ج.م شاملة الضريبة', official_badge: 'مورد البستان', active_services: ['Perla Rack 27U 1000mm', 'I-Pook PK65H', 'RJ45 + Root Crimper'] },
+  { id: 'prov-we-telecom', name: 'المصرية للاتصالات (WE Cloud & Fiber)', category: 'سيرفرات سحابية وفايبر وADSL', portal_url: 'https://cloud.te.eg/portal', username: 'mashweer_telecom_admin', account_manager: 'م/ أحمد محرم وم/ أحمد غريب', contact_phone: '01000000009', contact_email: 'cloud-sales@te.eg', status: 'معتمد وموقع (6078927 و 6078933)', cost_or_plan: '1,167,496 ج.م/سنوياً + WE ADSL + خط 2', official_badge: 'المشغل الوطني المعتمد', active_services: ['3 خوادم سحابية 4B', 'F5 WAF + 7 SSL VPN', 'فايبر 24Mbps + 6 فروع 4Mbps'] },
+  { id: 'prov-vodafone-5g', name: 'فودافون مصر (صقر قريش - Vodafone 5G)', category: 'إنترنت 5G وراوتر H153-381', portal_url: 'http://192.168.8.1', username: 'vodafone_maadi_hq', account_manager: 'فرع صقر قريش', contact_phone: '', contact_email: '', status: 'نشط وشغال فعلياً بالمقر', cost_or_plan: 'فاتورة #748994 (3,326.46 ج.م) + باقة 5G', official_badge: 'شغال على ER8411 WAN2', active_services: ['Vodafone 5G على ER8411 WAN2', 'راوتر H153-381'] },
+  { id: 'prov-ec-egypt', name: 'المصرية EC (لوحة العملاء والـ DNS)', category: 'نطاقات واستضافة', portal_url: 'https://clients.ec.com.eg/clientarea.php', username: 'mashawer_admin', account_manager: 'م/ محمد الحلو', contact_phone: '01551553434', contact_email: 'info@ec.com.eg', status: 'نشط ومجدد حتى أغسطس 2027', cost_or_plan: '3,762 ج.م/سنة (دومين + Host1)', official_badge: 'مزود النطاقات الرسمي', active_services: ['mashawer.com.eg', 'تجديد DNS / SSL'] },
+  { id: 'prov-cpanel-host1', name: 'استضافة الموقع (cPanel :2083)', category: 'استضافة ولوحة خادم', portal_url: 'https://cpanel.mashawer.com.eg:2083', username: 'mashawer_admin', account_manager: 'م/ محمد الحلو (EC Host1)', contact_phone: '01551553434', contact_email: 'info@ec.com.eg', status: 'نشط حتى 11 أغسطس 2027', cost_or_plan: 'IP: 144.76.103.15 (50GB LiteSpeed)', official_badge: 'cPanel مباشر', active_services: ['WordPress 7.0.3', 'قواعد البيانات والنسخ'] },
+  { id: 'prov-webmail-2096', name: 'بريد الاستضافة (Webmail :2096)', category: 'بريد إلكتروني', portal_url: 'https://mashawer.com.eg:2096', username: 'admin@mashawer.com.eg', account_manager: 'م/ محمد الحلو / م/ سامح', contact_phone: '', contact_email: 'admin@mashawer.com.eg', status: 'مفعل كمسار ويب ميل بديل', cost_or_plan: 'مشمول باستضافة EC Host1', official_badge: 'Webmail مباشر', active_services: ['admin@', 'support@', 'operations@', 'finance@'] },
+  { id: 'prov-zoho-mail', name: 'بريد زوهو (Zoho Mail Admin)', category: 'بريد إلكتروني مؤسسي', portal_url: 'https://mailadmin.zoho.com', username: 'admin@mashweer.com.eg', account_manager: 'م/ عماد وم/ سامح', contact_phone: '', contact_email: 'admin@mashweer.com.eg', status: 'نشط (5 حسابات مجانية)', cost_or_plan: 'Zoho Workplace Lite Free (5GB-10GB)', official_badge: 'Zoho Super Admin', active_services: ['admin@', 'support@', 'info@', 'operation@', 'finance@'] },
+  { id: 'prov-broadnet', name: 'برودنت (BroadNet A2P SMS)', category: 'رسائل OTP المحلية لتطبيق 4B', portal_url: 'https://broadnetme.com/portal/login', username: 'mashawer', account_manager: 'support@broadnetme.com', contact_phone: '', contact_email: 'support@broadnetme.com', status: 'نشط (25 رصيد اختبار)', cost_or_plan: 'Sender ID: GoRide / Mashawer', official_badge: 'بوابة OTP مصر', active_services: ['OTP لـ 4B', 'مقترح WhatsApp Business'] },
+  { id: 'prov-twilio', name: 'تويليو (Twilio Console)', category: 'رسائل OTP لوكالة ودارو + احتياطي', portal_url: 'https://console.twilio.com', username: 'twilio_mashweer_sim', account_manager: 'م/ عماد وم/ سامح', contact_phone: '', contact_email: '', status: 'رصيد Trial $13.17 — جاري الترقية', cost_or_plan: 'رقم +19895850209 (دفع بالاستخدام)', official_badge: 'بوابة دولية واحتياطية', active_services: ['Twilio OTP لتطبيقات WeKaLa و Daro'] },
+  { id: 'prov-fawry', name: 'شركة فوري (Fawry Enterprise)', category: 'بوابة الدفع الإلكتروني وصرف الكباتن', portal_url: 'https://fawry.com', username: 'FAWRY_MERCHANT_CODE_MASHWEER', account_manager: 'أ/ هاني + مدير حساب فوري', contact_phone: '', contact_email: '', status: 'جاري استكمال التعاقد وSandbox', cost_or_plan: 'تحصيل وصرف محافظ الكباتن', official_badge: 'بوابة الدفع الرسمية لـ 4B', active_services: ['Webhook /api/v1/webhooks/fawry', 'صرف الكباتن'] },
+  { id: 'prov-cloudinary', name: 'كلاوديناري (Cloudinary)', category: 'تخزين الوثائق ورخص الكباتن المشفر', portal_url: 'https://cloudinary.com', username: 'mashweer-cloud', account_manager: 'admin@mashweer.com.eg', contact_phone: '', contact_email: '', status: 'نشط — مطلوب خطة Private Delivery', cost_or_plan: 'SHA-256 HMAC (?exp=&sig=)', official_badge: 'خزنة الوثائق السحابية', active_services: ['تخزين رخص القيادة والبطاقات بروابط موقعة'] },
+  { id: 'prov-google-maps', name: 'خرائط جوجل (Google Cloud & Maps)', category: 'الخرائط والتوجيه وحساب المسافات', portal_url: 'https://console.cloud.google.com', username: 'admin@mashweer.com.eg', account_manager: 'م/ سامح وأ/ هاني', contact_phone: '', contact_email: '', status: 'نشط — مطلوب تقييد 4 مفاتيح وميزانية', cost_or_plan: 'فوترة GCP الشهرية', official_badge: 'محرك الخرائط', active_services: ['Routes / Geocoding / Places New'] },
+  { id: 'prov-firebase-4b', name: 'فايربيس (Firebase Console — 4B-App)', category: 'إشعارات الدفع FCM V1 & APNs', portal_url: 'https://console.firebase.google.com', username: '4B-App', account_manager: 'م/ سامح', contact_phone: '', contact_email: '', status: 'يحتاج تصحيح OAuth2 وربط Android/iOS', cost_or_plan: 'Spark / Blaze Plan', official_badge: 'Firebase FCM V1', active_services: ['Android FCM', 'iOS APNs .p8'] },
+  { id: 'prov-github-mashweer', name: 'جيت هب (GitHub — منظمة mashweer)', category: 'مستودعات الأكواد البرمجية', portal_url: 'https://github.com/mashweer', username: 'mashweer', account_manager: 'م/ سامح وم/ عماد', contact_phone: '', contact_email: '', status: 'نشط — استلام سورس 4B ووكالة ودارو', cost_or_plan: 'GitHub Organization', official_badge: 'Code Custody', active_services: ['4b-passenger-app', '4b-captain-app', 'daro-cargo-system'] },
+  { id: 'prov-supabase', name: 'سوبابيز (Supabase Cloud Dashboard)', category: 'قاعدة بيانات نظام المتابعة والتحليل', portal_url: 'https://supabase.com/dashboard', username: 'salkyuytjvjxspxbawzg', account_manager: 'م/ سامح', contact_phone: '', contact_email: '', status: 'نشط ومربوط بـ NOUB CRM', cost_or_plan: 'Supabase Managed Postgres', official_badge: 'CRM Database', active_services: ['26 جدول تشغيلي', 'حفظ الصلاحيات والتسليم'] },
+  { id: 'prov-vercel-wikala', name: 'فيرسل (Vercel — wikala-admin-panel)', category: 'استضافة لوحة تحكم وكالة التجريبية', portal_url: 'https://wikala-admin-panel.vercel.app/login', username: 'wikala-admin-panel', account_manager: 'م/ سامح', contact_phone: '', contact_email: '', status: 'لوحة حية تم فحصها (مؤجل التشغيل)', cost_or_plan: 'Vercel Deployment', official_badge: 'Vercel Admin', active_services: ['WeKaLa Admin Staging'] },
+  { id: 'prov-figma-design', name: 'فيجما (Figma — Backlog / Wikala / Daro)', category: 'نماذج التصميم والشاشات المعتمدة', portal_url: 'https://www.figma.com', username: 'mashawer-design-office', account_manager: 'م/ سامح وقيمة تك', contact_phone: '', contact_email: '', status: '95% لـ 4B · 8 ملاحظات بـ Daro', cost_or_plan: 'Figma Design Workspace', official_badge: 'UI/UX Source', active_services: ['مشاوير backlog (221-63531)', 'Wikala', 'Daro (3214-2)'] },
+  { id: 'prov-stores-play-apple', name: 'متاجر التطبيقات (Google Play & Apple Dev)', category: 'نشر التطبيقات ورقم DUNS', portal_url: 'https://play.google.com/console', username: 'com.qeema.go_ride_user', account_manager: 'م/ سامح وأ/ أبو خالد', contact_phone: '', contact_email: '', status: 'قيد التوثيق واستكمال DUNS', cost_or_plan: '$25 Play + $99/yr Apple', official_badge: 'App Distribution', active_services: ['4B Passenger', 'Captain Mashawir'] },
+  { id: 'prov-er8411-604a-local', name: 'بوابات مقر المعادي (ER8411 & 604A & iDRAC9)', category: 'إدارة الراك والسنترال والشبكة المحلية', portal_url: 'https://192.168.10.1', username: 'admin', account_manager: 'م/ عماد وم/ سامح', contact_phone: '', contact_email: '', status: 'تشغيل حي بمقر المعادي', cost_or_plan: '192.168.10.1 | .10.2 | .10.9 | .30.1:8089', official_badge: 'Maadi HQ Local Ops', active_services: ['ER8411 Multi-WAN', 'Grandstream 604A', 'iDRAC9 / Proxmox'] },
+  { id: 'prov-friends-cctv', name: 'شركة الأصدقاء للأنظمة الأمنية (م/ علي)', category: 'كاميرات المراقبة (المعادي + العجوزة) وPOS', portal_url: 'http://192.168.20.100:8000', username: 'admin', account_manager: 'بشمهندس علي', contact_phone: '01000000015', contact_email: '', status: 'معتمد للمعادي ومطعم العجوزة', cost_or_plan: 'عرض المعادي 55,050 ج.م + العجوزة', official_badge: 'المورد الموحد للأمن وPOS', active_services: ['16 كاميرا Hikvision 5MP', 'NVR 16ch 4K + 4TB'] },
+  { id: 'prov-qeema-qts-redline', name: 'قيمة تك + QTS + رد لاين (شركاء التطوير والعتاد)', category: 'شركاء البرمجة وتوريد السيرفرات', portal_url: 'https://qeematech.com', username: 'mashweer_corp', account_manager: 'م/ حازم (قيمة تك) + مبيعات QTS/RedLine', contact_phone: '01000000008', contact_email: '', status: 'قيمة تك تحت خطة M1–M5 · QTS/RedLine مسددة', cost_or_plan: 'QTS 108,265.80 + RedLine 18,550 ج.م', official_badge: 'التطوير وتوريد العتاد', active_services: ['تطوير 4B/وكالة/دارو', 'Dell R640 / Z440 / Cisco 3850'] },
 ];
 
 export const MESHAWIR_RACK_META = {
@@ -522,7 +542,7 @@ export const MESHAWIR_RACK_META = {
   location: 'مقر المعراج بالمعادي - غرفة IT المصفحة (5.74م × 1.96م)',
   cooling_type: '4x مراوح سقفية + تكييف مخصص 24/7',
   power_backup: 'وحدة PDU 8 منافذ + UPS 1500VA (قيد التوريد)',
-  lock_status: 'باب زجاجي مؤمّن بمفتاح لدى م/ عماد الشرقاوي وم/ سامح يس',
+  lock_status: 'باب زجاجي مؤمّن بمفتاح لدى م/ سامح (مدير الفرع) وم/ عماد',
 };
 
 export const MESHAWIR_RACK_DEVICES: RackDevice[] = [
@@ -552,8 +572,8 @@ const CORE_RACK_PORTS: RackPort[] = [
   { id: 'gs604a-p6', device_id: 'grandstream-pbx-604a', port_number: 6, label: 'FXS-2', status: 'free', connected_device: 'متاح لهاتف طوارئ إضافي', device_type: 'voip_phone', user_endpoint: 'غير مخصص', ip_address: '—', mac_address: 'Analog FXS-2', vlan_name: 'VLAN 30 - VoIP PBX', vlan_id: 30, speed_duplex: 'Analog FXS', poe_watts: 0, cable_color: 'slate', patch_panel_cross_port: null, notes: 'تذكرة MSH-IT-2026-084 لضبط IVR والطابور' },
 
   // Critical Cisco 3850 Ports (1..48 filled programmatically below with real details)
-  { id: 'c3850-p1', device_id: 'cisco-switch-48', port_number: 1, label: 'Gi1/0/1', status: 'active', connected_device: 'محطة عمل المهندس عماد الشرقاوي (مدير الفرع)', device_type: 'workstation', user_endpoint: 'مكتب 5 — الإدارة التقنية (PP1-01)', ip_address: '192.168.10.12', mac_address: 'A4:BB:6D:10:01:01', vlan_name: 'VLAN 10 - إدارة وموظفون', vlan_id: 10, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'blue', patch_panel_cross_port: 1, notes: 'نقطة الإدارة التنفيذية الأولى' },
-  { id: 'c3850-p2', device_id: 'cisco-switch-48', port_number: 2, label: 'Gi1/0/2', status: 'active', connected_device: 'محطة عمل المهندس سامح يس (CTO)', device_type: 'workstation', user_endpoint: 'مكتب 5 — الإدارة التقنية (PP1-02)', ip_address: '192.168.10.11', mac_address: 'A4:BB:6D:10:01:02', vlan_name: 'VLAN 10 - إدارة وموظفون', vlan_id: 10, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'blue', patch_panel_cross_port: 2, notes: 'نقطة رئيس قطاع التكنولوجيا' },
+  { id: 'c3850-p1', device_id: 'cisco-switch-48', port_number: 1, label: 'Gi1/0/1', status: 'active', connected_device: 'محطة عمل م/ عماد (مهندس البنية التحتية والشبكات)', device_type: 'workstation', user_endpoint: 'مكتب 5 — الإدارة التقنية (PP1-01)', ip_address: '192.168.10.12', mac_address: 'A4:BB:6D:10:01:01', vlan_name: 'VLAN 10 - إدارة وموظفون', vlan_id: 10, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'blue', patch_panel_cross_port: 1, notes: 'نقطة مهندس البنية التحتية (تحت إشراف م/ سامح)' },
+  { id: 'c3850-p2', device_id: 'cisco-switch-48', port_number: 2, label: 'Gi1/0/2', status: 'active', connected_device: 'محطة عمل م/ سامح (مدير الفرع والمسؤول الأول وCTO)', device_type: 'workstation', user_endpoint: 'مكتب 5 — الإدارة التقنية (PP1-02)', ip_address: '192.168.10.11', mac_address: 'A4:BB:6D:10:01:02', vlan_name: 'VLAN 10 - إدارة وموظفون', vlan_id: 10, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'blue', patch_panel_cross_port: 2, notes: 'نقطة مدير الفرع والمسؤول الأول ورئيس قطاع التكنولوجيا' },
   { id: 'c3850-p3', device_id: 'cisco-switch-48', port_number: 3, label: 'Gi1/0/3', status: 'active', connected_device: 'جهاز المستشار القانوني أ/ محمد مصطفى', device_type: 'workstation', user_endpoint: 'مكتب 4/6 — الشؤون القانونية (PP1-03)', ip_address: '192.168.10.13', mac_address: 'A4:BB:6D:10:01:03', vlan_name: 'VLAN 10 - إدارة وموظفون', vlan_id: 10, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'blue', patch_panel_cross_port: 3, notes: 'ملفات قيمة تك وLTRA وITIDA' },
   { id: 'c3850-p4', device_id: 'cisco-switch-48', port_number: 4, label: 'Gi1/0/4', status: 'active', connected_device: 'جهاز المدير المالي أ/ هاني', device_type: 'workstation', user_endpoint: 'مكتب 2 — الإدارة المالية CFO (PP1-04)', ip_address: '192.168.10.14', mac_address: 'A4:BB:6D:10:01:04', vlan_name: 'VLAN 10 - إدارة وموظفون', vlan_id: 10, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'blue', patch_panel_cross_port: 4, notes: 'بوابة الضرائب ETA وبوابة فوري' },
   { id: 'c3850-p5', device_id: 'cisco-switch-48', port_number: 5, label: 'Gi1/0/5', status: 'active', connected_device: 'جهاز مدير العمليات م/ موفق', device_type: 'workstation', user_endpoint: 'مكتب 3 — غرفة عمليات 4B (PP1-05)', ip_address: '192.168.10.15', mac_address: 'A4:BB:6D:10:01:05', vlan_name: 'VLAN 10 - إدارة وموظفون', vlan_id: 10, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'blue', patch_panel_cross_port: 5, notes: 'متابعة الرحلات وطوارئ SOS' },
@@ -592,7 +612,7 @@ const CORE_RACK_PORTS: RackPort[] = [
   { id: 'c3850-p38', device_id: 'cisco-switch-48', port_number: 38, label: 'Gi1/0/38', status: 'standby', connected_device: 'أكسس بوينت واي فاي UniFi AP #2 (غرف الإدارة)', device_type: 'access_point', user_endpoint: 'سقف الممر الإداري (PP2-22)', ip_address: '192.168.10.151', mac_address: '—', vlan_name: 'VLAN 40 - واي فاي', vlan_id: 40, speed_duplex: 'PoE+ Ready', poe_watts: 0, cable_color: 'white', patch_panel_cross_port: 22, notes: 'جاهز للتوسع في التغطية اللاسلكية' },
   { id: 'c3850-p45', device_id: 'cisco-switch-48', port_number: 45, label: 'Gi1/0/45', status: 'active', connected_device: 'دائرة 4B المباشرة الأساسية (WE Fiber PRI-4821)', device_type: 'uplink', user_endpoint: 'سنترال المعادي ↔ سحابة 4B', ip_address: '10.10.40.10', mac_address: '00:1A:A1:91:45:01', vlan_name: 'VLAN 90-92 خطوط WE و4B', vlan_id: 91, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'cyan', patch_panel_cross_port: null, notes: 'اختبار زمن التأخير < 5ms' },
   { id: 'c3850-p46', device_id: 'cisco-switch-48', port_number: 46, label: 'Gi1/0/46', status: 'standby', connected_device: 'دائرة طوارئ 4B الاحتياطية (DR-4822)', device_type: 'uplink', user_endpoint: 'مسار التحويل الفوري DR', ip_address: '10.10.40.11', mac_address: '00:1A:A1:92:46:01', vlan_name: 'VLAN 90-92 خطوط WE و4B', vlan_id: 92, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'orange', patch_panel_cross_port: null, notes: 'Failover تلقائي عند انقطاع الخط الأساسي' },
-  { id: 'c3850-p47', device_id: 'cisco-switch-48', port_number: 47, label: 'Gi1/0/47', status: 'active', connected_device: 'إدارة السويتش Console / OOB Port', device_type: 'switch', user_endpoint: 'إدارة شبكة المعادي', ip_address: '192.168.10.2', mac_address: 'F4:0F:1B:7A:48:47', vlan_name: 'VLAN 99 - إدارة معزولة', vlan_id: 99, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'red', patch_panel_cross_port: null, notes: 'SSH Management للمهندس عماد الشرقاوي' },
+  { id: 'c3850-p47', device_id: 'cisco-switch-48', port_number: 47, label: 'Gi1/0/47', status: 'active', connected_device: 'إدارة السويتش Console / OOB Port', device_type: 'switch', user_endpoint: 'إدارة شبكة المعادي', ip_address: '192.168.10.2', mac_address: 'F4:0F:1B:7A:48:47', vlan_name: 'VLAN 99 - إدارة معزولة', vlan_id: 99, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'red', patch_panel_cross_port: null, notes: 'SSH Management لـ م/ سامح وم/ عماد — بانتظار تنظيف وتثبيت جدول 1–48' },
   { id: 'c3850-p48', device_id: 'cisco-switch-48', port_number: 48, label: 'Gi1/0/48', status: 'active', connected_device: 'خط تجميع فايبر WE (24Mbps L3VPN Hub - PO 6078927)', device_type: 'uplink', user_endpoint: 'المعادي ↔ القرية الذكية و6 محافظات', ip_address: '10.50.10.1', mac_address: '00:1A:A1:90:48:01', vlan_name: 'VLAN 90-92 خطوط WE و4B', vlan_id: 90, speed_duplex: '1000 Mbps Full', poe_watts: 0, cable_color: 'cyan', patch_panel_cross_port: null, notes: 'توريد 4–6 أسابيع عبر م/ أحمد محرم' },
 ];
 
@@ -653,8 +673,8 @@ export const MESHAWIR_CCTV_CAMERAS: CctvCameraItem[] = [
 
 export const MESHAWIR_VOIP_EXTENSIONS: VoipExtensionItem[] = [
   { id: 'ext-100', extension_number: '100', user_name: 'الاستقبال والفاكس (الخط الأنالوج المباشر FXS-1)', department: 'الاستقبال', device_model: 'Analog Phone FXS-1', ip_address: 'FXS-1', switch_port: 13, vlan_id: 30, status: 'active' },
-  { id: 'ext-101', extension_number: '101', user_name: 'المهندس عماد الشرقاوي (مدير الفرع)', department: 'الإدارة التقنية (مكتب 5)', device_model: 'Grandstream GRP2614', ip_address: '192.168.30.11', switch_port: 14, vlan_id: 30, status: 'active' },
-  { id: 'ext-102', extension_number: '102', user_name: 'المهندس سامح يس (CTO)', department: 'الإدارة التقنية (مكتب 5)', device_model: 'Grandstream GRP2614', ip_address: '192.168.30.12', switch_port: 14, vlan_id: 30, status: 'active' },
+  { id: 'ext-101', extension_number: '101', user_name: 'م/ عماد (مهندس البنية التحتية والشبكات)', department: 'مكتب 5 (إشراف م/ سامح)', device_model: 'Grandstream GRP2614', ip_address: '192.168.30.11', switch_port: 14, vlan_id: 30, status: 'active' },
+  { id: 'ext-102', extension_number: '102', user_name: 'م/ سامح (مدير الفرع والمسؤول الأول وCTO)', department: 'الإدارة التقنية وفرع المعادي (مكتب 5)', device_model: 'Grandstream GRP2614', ip_address: '192.168.30.12', switch_port: 14, vlan_id: 30, status: 'active' },
   { id: 'ext-103', extension_number: '103', user_name: 'الأستاذ هاني (CFO)', department: 'الإدارة المالية', device_model: 'Grandstream GRP2614', ip_address: '192.168.30.13', switch_port: 15, vlan_id: 30, status: 'active' },
   { id: 'ext-104', extension_number: '104', user_name: 'الأستاذ محمد مصطفى', department: 'الشؤون القانونية', device_model: 'Grandstream GRP2614', ip_address: '192.168.30.14', switch_port: 15, vlan_id: 30, status: 'active' },
   { id: 'ext-105', extension_number: '105', user_name: 'م/ موفق (إدارة العمليات)', department: 'عمليات 4B', device_model: 'Grandstream GRP2614', ip_address: '192.168.30.15', switch_port: 15, vlan_id: 30, status: 'active' },
@@ -683,12 +703,12 @@ export const MESHAWIR_QUOTATIONS: MeshawirQuotationItem[] = [
 
 export const MESHAWIR_FACILITY_ZONES: FacilityZoneItem[] = [
   { id: 'zone-open-hall', zone_name: 'القاعة الكبرى المفتوحة (Open Hall)', allocated_purpose: 'صالة الكول سنتر وخدمة العملاء والعمليات', dimensions_text: '9.60م × 12.28م', capacity_people: 17, workstation_ports_count: 17, cctv_cameras_count: 4, assigned_staff: 'فريق الكول سنتر (5 الآن ← 17 مستقبلاً) + محلل البيانات', notes: 'توصيل سلكي 100% Cat6 بدون الاعتماد على Wi-Fi' },
-  { id: 'zone-server-room', zone_name: 'غرفة السيرفرات المصفحة (Server Room)', allocated_purpose: 'حاضنة راك Perla 27U والاتصالات والسنترال', dimensions_text: '5.74م × 1.96م', capacity_people: 2, workstation_ports_count: 4, cctv_cameras_count: 2, assigned_staff: 'المهندس عماد الشرقاوي والمهندس سامح يس', notes: 'باب مصفح + تكييف 24/7 + كاميرا داخلية وأخرى خارجية' },
+  { id: 'zone-server-room', zone_name: 'غرفة السيرفرات المصفحة (Server Room)', allocated_purpose: 'حاضنة راك Perla 27U والاتصالات والسنترال', dimensions_text: '5.74م × 1.96م', capacity_people: 2, workstation_ports_count: 4, cctv_cameras_count: 2, assigned_staff: 'م/ سامح (مدير الفرع) وم/ عماد (تحت إشرافه)', notes: 'باب مصفح + تكييف 24/7 + كاميرا داخلية وأخرى خارجية' },
   { id: 'zone-room-1', zone_name: 'الغرفة رقم 1', allocated_purpose: 'مكتب إداري مزدوج / قيادة تشغيلية', dimensions_text: 'مكتب قياسي', capacity_people: 2, workstation_ports_count: 2, cctv_cameras_count: 0, assigned_staff: 'قيادة الإدارة / التشغيل', notes: 'مخارج شبكة مزدوجة' },
   { id: 'zone-room-2', zone_name: 'الغرفة رقم 2', allocated_purpose: 'مكتب الإدارة المالية (CFO)', dimensions_text: 'مكتب قياسي', capacity_people: 2, workstation_ports_count: 2, cctv_cameras_count: 1, assigned_staff: 'الأستاذ هاني', notes: 'توصيلات شبكة سلكية مستقلة' },
   { id: 'zone-room-3', zone_name: 'الغرفة رقم 3', allocated_purpose: 'غرفة عمليات 4B والمشرفين', dimensions_text: 'مكتب قياسي', capacity_people: 2, workstation_ports_count: 2, cctv_cameras_count: 1, assigned_staff: 'م/ موفق وم/ عمرو', notes: 'متابعة الأسطول والحملات' },
   { id: 'zone-room-4', zone_name: 'الغرفة رقم 4', allocated_purpose: 'مكتب الشؤون القانونية أو الاجتماعات المغلقة', dimensions_text: 'مكتب قياسي', capacity_people: 4, workstation_ports_count: 2, cctv_cameras_count: 0, assigned_staff: 'أ/ محمد مصطفى / اجتماعات', notes: '' },
-  { id: 'zone-room-5', zone_name: 'الغرفة رقم 5 (مكتب التقنية CTO)', allocated_purpose: 'مكتب المهندس عماد الشرقاوي والمهندس سامح يس + الطابعة M404n + محطة Z440 #2', dimensions_text: 'مكتب قياسي', capacity_people: 2, workstation_ports_count: 4, cctv_cameras_count: 1, assigned_staff: 'المهندس عماد الشرقاوي والمهندس سامح يس', notes: 'مربوطة بطابعة HP M404n على منفذ السيسكو Gi1/0/7' },
+  { id: 'zone-room-5', zone_name: 'الغرفة رقم 5 (مكتب مدير الفرع وCTO)', allocated_purpose: 'مكتب م/ سامح (مدير الفرع والمسؤول الأول) وم/ عماد + الطابعة M404n + محطة Z440 #2', dimensions_text: 'مكتب قياسي', capacity_people: 2, workstation_ports_count: 4, cctv_cameras_count: 1, assigned_staff: 'م/ سامح (مدير الفرع وCTO) وم/ عماد', notes: 'مربوطة بطابعة HP M404n على منفذ السيسكو Gi1/0/7' },
   { id: 'zone-room-6', zone_name: 'الغرفة رقم 6', allocated_purpose: 'مكتب الموارد البشرية والشؤون الإدارية', dimensions_text: 'مكتب قياسي', capacity_people: 2, workstation_ports_count: 2, cctv_cameras_count: 0, assigned_staff: 'أ/ سارة حسن', notes: 'حفظ ملفات الموظفين وعقودهم' },
   { id: 'zone-room-7', zone_name: 'الغرفة رقم 7', allocated_purpose: 'مكتب البرمجة وضمان الجودة (QA)', dimensions_text: 'مكتب قياسي', capacity_people: 3, workstation_ports_count: 3, cctv_cameras_count: 1, assigned_staff: 'م/ علي (QA) وم/ أحمد عبيد ومهندسون جدد', notes: 'اختبار تطبيقات 4B ووكالة ودارو' },
   { id: 'zone-reception-wc', zone_name: 'الاستقبال والمدخل + دورتي المياه 1 و 2', allocated_purpose: 'الاستقبال، جهاز البصمة ZKTeco، وتليفون 100', dimensions_text: 'مدخل رئيسي + حمامان', capacity_people: 4, workstation_ports_count: 2, cctv_cameras_count: 2, assigned_staff: 'الاستقبال والأمن', notes: 'كاميرا صوتية على المدخل والاستقبال' },
@@ -707,7 +727,7 @@ export const MESHAWIR_HARDWARE: HardwareInventoryItem[] = [
 
 export const MESHAWIR_LEGAL_DOSSIERS: LegalDossierItem[] = [
   { id: 'leg-1-valuetech', dossier_title: 'ملف تسوية/إنذار شركة قيمة تك وحماية السورس كود وKeystore', authority_name: 'القضاء المدني / تسوية تعاقدية', case_reference: 'خطة 7 أسابيع أو إنذار على يد محضر', lead_counsel: 'أ/ محمد مصطفى (المحامي)', status: 'عاجل وقيد الحسم', action_required: 'ربط كل دفعة بتسليم السورس كود الفعلي ومفاتيح التوقيع' },
-  { id: 'leg-2-ltra', dossier_title: 'ملف ترخيص النقل الذكي والربط المباشر وفق قانون 87/2018 وقرار 2180/2019', authority_name: 'جهاز تنظيم النقل البري (LTRA)', case_reference: 'خطاب م/ ضياء الدين يوسف (24/05/2026)', lead_counsel: 'أ/ محمد مصطفى (المحامي)', status: 'نشط ومستمر', action_required: 'استكمال الربط الإلكتروني عبر خوادم WE والالتزام بالمعايير' },
+  { id: 'leg-2-ltra', dossier_title: 'ملف ترخيص النقل الذكي والربط المباشر + تسليم 7 شهادات SSL VPN (قانون 87/2018 وقرار 2180/2019)', authority_name: 'جهاز تنظيم النقل البري (LTRA) والمصرية للاتصالات WE', case_reference: 'طلب 12/12/2023 · كتاب #1422 (6/5/2026) · توقيع م/ ضياء الدين يوسف', lead_counsel: 'أ/ محمد مصطفى (المحامي) وم/ سامح', status: 'نشط ومستمر', action_required: 'استكمال الربط الإلكتروني عبر WE (م/ أحمد محرم 01555053555)، وتسليم خطابات SSL VPN المرقمة باليد (IP السيرفر فقط في ظرف مغلق داخل A4)' },
   { id: 'leg-3-ip-itida', dossier_title: 'حماية الملكية الفكرية وإيداع البرمجيات والعلامات التجارية', authority_name: 'هيئة ITIDA والسجل التجاري والشهر العقاري', case_reference: 'حماية تطبيقات 4B ووكالة ودارو', lead_counsel: 'أ/ محمد مصطفى (المحامي)', status: 'قيد التجهيز', action_required: 'استخراج شهادات الإيداع وإثبات التاريخ وإتمام رقم DUNS للمتاجر' },
   { id: 'leg-4-hr-contracts', dossier_title: 'عقود الموظفين وإقرارات السرية NDA وعهدة الأجهزة والخطوط الرسمية', authority_name: 'الشؤون القانونية والاتصالات', case_reference: 'خطوط المحمول والأرضي للمقر', lead_counsel: 'أ/ محمد مصطفى (المحامي)', status: 'جاري التنفيذ', action_required: 'توثيق عقود الكول سنتر وعهدة الأجهزة واستكمال ملفات المحمول والأرضي' },
 ];
@@ -716,7 +736,7 @@ export const MESHAWIR_SUBSIDIARY = {
   id: 'sub-abu-khaled-1',
   proposal_title: 'مقترح تأسيس الشركة التابعة التكنولوجية خارج القاهرة (مملوكة لأبو خالد)',
   recipient_investor: 'أبو خالد',
-  proposed_by: 'المهندس سامح يس',
+  proposed_by: 'م/ سامح',
   status: 'قيد الدراسة مع أبو خالد والمحامي',
   structure: '4 مهندسين أساسيين + 2 استشاريين (بانتظار حسم الاسم التجاري ونسب الشراكة)',
   strategic_objectives: [
@@ -738,7 +758,7 @@ export const MESHAWIR_KAGGLE = {
   paper_title: 'The White Lion & UCP-LLM: Epistemic Engineering Constraints for Local Gemma 4 Agents (Kaggle $100k)',
   track_name: 'Kaggle Paper Track ($100,000)',
   deadline_date: '2026-10-17',
-  primary_author: 'المهندس سامح يس',
+  primary_author: 'م/ سامح',
   framework_model: 'UCP-LLM (25 Sections: 20 Leadership/Equine/Calm/Stage + 5 Tech) + Gemma 4 LoRA/Unsloth + Eve v1.1.0',
   submission_status: 'خطة 17 يوماً حتى 17 أكتوبر',
   abstract_text:
@@ -746,19 +766,19 @@ export const MESHAWIR_KAGGLE = {
 };
 
 export const MESHAWIR_TASKS: ProjectTaskItem[] = [
-  { id: 't-01', task_number: 1, project_id: 'proj-maadi-hq', category: 'تسليم إدارة الفرع للمهندس عماد', title: 'استلام إدارة فرع المعادي كاملة (الصلاحيات، 2FA، الباسوردات عبر الخزنة المشفرة، ومفاتيح الغرفة والراك)', description: 'نقل صلاحيات WE وEC وZoho وGitHub وSupabase وTP-Link ER8411 وGrandstream 604A للمهندس عماد الشرقاوي.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'المهندس عماد الشرقاوي والمهندس سامح يس', due_date: '2026-11-28' },
-  { id: 't-02', task_number: 2, project_id: 'proj-maadi-hq', category: 'الشبكات والفايروول الجديد', title: 'اعتماد توثيق وضبط سياسات TP-Link ER8411 المشتَرى فعلياً (خط أرضي 1 WE ADSL + Vodafone 5G + VLANs)', description: 'تأكيد قواعد التوجيه والـ Failover وتجهيز المنفذ الثالث لوصول خط فايبر WE L3VPN.', priority: 'عاجلة جداً', status: 'completed', assigned_to: 'المهندس عماد الشرقاوي والمهندس سامح يس', due_date: '2026-11-20' },
-  { id: 't-03', task_number: 3, project_id: 'proj-maadi-hq', category: 'السنترال الجراند ستريم 604A', title: 'إتمام إعدادات التحويلات (100-116)، رسالة IVR، طابور الكول سنتر، وتسجيل المكالمات على Grandstream 604A', description: 'السنترال راكب وشغال مع الخط الأرضي الثاني؛ مطلوب إغلاق تذكرة MSH-IT-2026-084 وأخذ نسخة Backup.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'المهندس عماد الشرقاوي وم/ موفق', due_date: '2026-11-29' },
-  { id: 't-04', task_number: 4, project_id: 'proj-maadi-hq', category: 'عتاد واستكمال غرفة السيرفرات', title: 'شراء UPS 1500VA وتكييف 24/7 لغرفة السيرفرات + طفاية حريق غازية + 5 أجهزة Dell إضافية للكول سنتر', description: 'استكمال أمان الغرفة وتشغيل 8 مقاعد فورية في القاعة الكبرى ثم التوسع إلى 17.', priority: 'عاجلة جداً', status: 'pending', assigned_to: 'المهندس عماد الشرقاوي والأستاذ هاني', due_date: '2026-11-18' },
-  { id: 't-05', task_number: 5, project_id: 'proj-maadi-hq', category: 'تمديدات المقر والكاميرات', title: 'إنهاء تأريج نقاط القاعة الـ 17 مع حاتم الفني، وإنهاء تركيب 16 كاميرا 5MP (منها 4 صوتية) مع م/ علي', description: 'ربط الكاميرات على VLAN 20 وتفعيل Hik-Connect للقيادات.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'المهندس عماد الشرقاوي وحاتم وم/ علي', due_date: '2026-12-01' },
-  { id: 't-06', task_number: 6, project_id: 'proj-maadi-hq', category: 'الشؤون المالية والفواتير', title: 'تحويل إذن المنشاوي النقدي المؤقت (8,510 ج.م) لفاتورة ضريبية ETA واستخراج فيزا الشركة الرسمية', description: 'إقفال العهدة ومراجعة فرق البنود وتجديد نطاق mashawer.com.eg لسنتين.', priority: 'عالية', status: 'in_progress', assigned_to: 'الأستاذ هاني والمهندس سامح يس', due_date: '2026-11-27' },
-  { id: 't-07', task_number: 7, project_id: 'proj-4b', category: 'استضافة WE والـ VPN والتراخيص', title: 'استلام الـ 3 خوادم السحابية + F5 WAF + 7 حسابات SSL VPN + فايبر 24Mbps + ربط LTRA وتجربة الفشل DR (< 5ms)', description: 'تنسيق مباشر مع م/ أحمد محرم وم/ أحمد غريب في WE والمحامي أ/ محمد مصطفى.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'المهندس عماد الشرقاوي وم/ أحمد محرم والمحامي', due_date: '2026-11-30' },
-  { id: 't-08', task_number: 8, project_id: 'proj-4b', category: 'إغلاق الثغرات البرمجية لـ 4B', title: 'إلزام قيمة تك بإدارة حالة الرحلة والسعر من السيرفر، مؤقت 60ث للـ OTP، انتهاء المزايدة 15ث، وتأمين Webhook فوري', description: 'وإصلاح FCM OAuth2 وخريطة Google Maps للأدمن وطوابير BullMQ ونشر CompreFace محلياً.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'المهندس سامح يس وم/ علي QA وقيمة تك', due_date: '2026-11-26' },
-  { id: 't-09', task_number: 9, project_id: 'proj-daro', category: 'دارو Daro (مؤجل مؤقتاً بعد 4B)', title: 'معالجة ملاحظات Figma الـ 8 في تطبيق دارو للزوار والسياح وطيران مصر الداخلي بعد استلام وتشغيل 4B', description: 'حل تناقض الأسعار والأدوار الـ 5 وضمان طيران داخلي فقط داخل مصر (Amadeus / EgyptAir NDC) وتفعيل تدقيق قيمة تك بعد إعادة ضبط الـ Quota.', priority: 'عالية', status: 'pending', assigned_to: 'المهندس سامح يس وأبو خالد وقيمة تك', due_date: '2027-01-15' },
-  { id: 't-10', task_number: 10, project_id: 'proj-wekala', category: 'وكالة WeKaLa (مؤجل مؤقتاً بعد 4B)', title: 'استلام السورس كود وKeystore لسوق وكالة الإلكتروني (بيع/مزاد/مقايضة) وحسم العمولات والضمان بعد 4B', description: 'فصل نموذج Marketplace الكامل لـ WeKaLa عن تطبيقات النقل واعتماد العمولات مالياً لاحقاً.', priority: 'عالية', status: 'pending', assigned_to: 'المهندس سامح يس والأستاذ هاني والمحامي', due_date: '2027-01-10' },
-  { id: 't-11', task_number: 11, project_id: 'proj-maadi-hq', category: 'خزنة النسخ الاحتياطي الليلي', title: 'برمجة سحب نسخة ليلية تلقائية الساعة 3:00 ص من سحابة WE وGitHub إلى R640 / Z440 محلياً بالمعادي', description: 'مع نسخة أسبوعية احتياطية إضافية وإلغاء Active Directory المحلي نهائياً.', priority: 'عالية', status: 'pending', assigned_to: 'المهندس عماد الشرقاوي والمهندس سامح يس', due_date: '2026-12-05' },
-  { id: 't-12', task_number: 12, project_id: 'proj-agouza-restaurant', category: 'توريدات مطعم العجوزة', title: 'اعتماد وتركيب نظام POS الكاشير والطابعات و14 كاميرا مراقبة بمطعم العجوزة عبر م/ علي الأصدقاء', description: 'بإشراف الأستاذ هاني وأبو خالد مع فصل الحسابات تماماً عن مشاوير.', priority: 'متوسطة', status: 'in_progress', assigned_to: 'الأستاذ هاني وأبو خالد وم/ علي', due_date: '2026-12-10' },
-  { id: 't-13', task_number: 13, project_id: 'proj-kaggle-ucp', category: 'تسليم مسابقة كاجل ($100k)', title: 'إنهاء تجارب Gemma 4 LoRA/Unsloth والورقة البحثية The White Lion وبروتوكول UCP-LLM قبل 17 أكتوبر', description: 'مع الحفاظ على نسخ محلية منظمة وعدم تداخلها مع بيئة مشاوير.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'المهندس سامح يس', due_date: '2026-10-17' },
+  { id: 't-01', task_number: 1, project_id: 'proj-maadi-hq', category: 'تسليم مفاتيح الوصول لـ م/ عماد', title: 'استلام مفاتيح الوصول والصلاحيات التشغيلية لـ م/ عماد تحت إشراف م/ سامح (2FA، الباسوردات عبر الخزنة، ومفاتيح الغرفة والراك)', description: 'نقل صلاحيات WE وEC وZoho وGitHub وSupabase وTP-Link ER8411 وGrandstream 604A لـ م/ عماد كمهندس تحت إشراف مدير الفرع م/ سامح.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'م/ عماد تحت إشراف م/ سامح (مدير الفرع)', due_date: '2026-11-28' },
+  { id: 't-02', task_number: 2, project_id: 'proj-maadi-hq', category: 'الشبكات والفايروول الجديد', title: 'اعتماد توثيق وضبط سياسات TP-Link ER8411 المشتَرى فعلياً (خط أرضي 1 WE ADSL + Vodafone 5G + VLANs)', description: 'تأكيد قواعد التوجيه والـ Failover وتجهيز المنفذ الثالث لوصول خط فايبر WE L3VPN.', priority: 'عاجلة جداً', status: 'completed', assigned_to: 'م/ سامح وم/ عماد', due_date: '2026-11-20' },
+  { id: 't-03', task_number: 3, project_id: 'proj-maadi-hq', category: 'السنترال الجراند ستريم 604A', title: 'إتمام إعدادات التحويلات (100-116)، رسالة IVR، طابور الكول سنتر، وتسجيل المكالمات على Grandstream 604A', description: 'السنترال راكب وشغال مع الخط الأرضي الثاني؛ مطلوب إغلاق تذكرة MSH-IT-2026-084 وأخذ نسخة Backup.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'م/ عماد وم/ موفق (إشراف م/ سامح)', due_date: '2026-11-29' },
+  { id: 't-04', task_number: 4, project_id: 'proj-maadi-hq', category: 'عتاد واستكمال غرفة السيرفرات', title: 'شراء UPS 1500VA وتكييف 24/7 لغرفة السيرفرات + طفاية حريق غازية + 5 أجهزة Dell إضافية للكول سنتر', description: 'استكمال أمان الغرفة وتشغيل 8 مقاعد فورية في القاعة الكبرى ثم التوسع إلى 17.', priority: 'عاجلة جداً', status: 'pending', assigned_to: 'م/ سامح وم/ عماد وأ/ هاني', due_date: '2026-11-18' },
+  { id: 't-05', task_number: 5, project_id: 'proj-maadi-hq', category: 'تمديدات المقر والكاميرات', title: 'إنهاء تأريج نقاط القاعة الـ 17 مع حاتم الفني، وإنهاء تركيب 16 كاميرا 5MP (منها 4 صوتية) مع م/ علي', description: 'ربط الكاميرات على VLAN 20 وتفعيل Hik-Connect للقيادات.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'م/ عماد وحاتم وم/ علي (إشراف م/ سامح)', due_date: '2026-12-01' },
+  { id: 't-06', task_number: 6, project_id: 'proj-maadi-hq', category: 'الشؤون المالية والفواتير', title: 'تحويل إذن المنشاوي النقدي المؤقت (8,510 ج.م) لفاتورة ضريبية ETA واستخراج فيزا الشركة الرسمية', description: 'إقفال العهدة ومراجعة فرق البنود وتجديد نطاق mashawer.com.eg لسنتين.', priority: 'عالية', status: 'in_progress', assigned_to: 'أ/ هاني وم/ سامح', due_date: '2026-11-27' },
+  { id: 't-07', task_number: 7, project_id: 'proj-4b', category: 'استضافة WE والـ VPN والتراخيص', title: 'استلام الـ 3 خوادم السحابية + F5 WAF + 7 حسابات SSL VPN + فايبر 24Mbps + ربط LTRA وتجربة الفشل DR (< 5ms)', description: 'تنسيق مباشر مع م/ أحمد محرم وم/ أحمد غريب في WE والمحامي أ/ محمد مصطفى.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'م/ سامح وم/ عماد وم/ أحمد محرم والمحامي', due_date: '2026-11-30' },
+  { id: 't-08', task_number: 8, project_id: 'proj-4b', category: 'إغلاق الثغرات البرمجية لـ 4B', title: 'إلزام قيمة تك بإدارة حالة الرحلة والسعر من السيرفر، مؤقت 60ث للـ OTP، انتهاء المزايدة 15ث، وتأمين Webhook فوري', description: 'وإصلاح FCM OAuth2 وخريطة Google Maps للأدمن وطوابير BullMQ ونشر CompreFace محلياً.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'م/ سامح وم/ علي QA وقيمة تك', due_date: '2026-11-26' },
+  { id: 't-09', task_number: 9, project_id: 'proj-daro', category: 'دارو Daro (مؤجل مؤقتاً بعد 4B)', title: 'معالجة ملاحظات Figma الـ 8 في تطبيق دارو للزوار والسياح وطيران مصر الداخلي بعد استلام وتشغيل 4B', description: 'حل تناقض الأسعار والأدوار الـ 5 وضمان طيران داخلي فقط داخل مصر (Amadeus / EgyptAir NDC) وتفعيل تدقيق قيمة تك بعد إعادة ضبط الـ Quota.', priority: 'عالية', status: 'pending', assigned_to: 'م/ سامح وأبو خالد وقيمة تك', due_date: '2027-01-15' },
+  { id: 't-10', task_number: 10, project_id: 'proj-wekala', category: 'وكالة WeKaLa (مؤجل مؤقتاً بعد 4B)', title: 'استلام السورس كود وKeystore لسوق وكالة الإلكتروني (بيع/مزاد/مقايضة) وحسم العمولات والضمان بعد 4B', description: 'فصل نموذج Marketplace الكامل لـ WeKaLa عن تطبيقات النقل واعتماد العمولات مالياً لاحقاً.', priority: 'عالية', status: 'pending', assigned_to: 'م/ سامح وأ/ هاني والمحامي', due_date: '2027-01-10' },
+  { id: 't-11', task_number: 11, project_id: 'proj-maadi-hq', category: 'خزنة النسخ الاحتياطي الليلي', title: 'برمجة سحب نسخة ليلية تلقائية الساعة 3:00 ص من سحابة WE وGitHub إلى R640 / Z440 محلياً بالمعادي', description: 'مع نسخة أسبوعية احتياطية إضافية وإلغاء Active Directory المحلي نهائياً.', priority: 'عالية', status: 'pending', assigned_to: 'م/ سامح وم/ عماد', due_date: '2026-12-05' },
+  { id: 't-12', task_number: 12, project_id: 'proj-agouza-restaurant', category: 'توريدات مطعم العجوزة', title: 'اعتماد وتركيب نظام POS الكاشير والطابعات و14 كاميرا مراقبة بمطعم العجوزة عبر م/ علي الأصدقاء', description: 'بإشراف أ/ هاني وأبو خالد مع فصل الحسابات تماماً عن مشاوير.', priority: 'متوسطة', status: 'in_progress', assigned_to: 'أ/ هاني وأبو خالد وم/ علي', due_date: '2026-12-10' },
+  { id: 't-13', task_number: 13, project_id: 'proj-kaggle-ucp', category: 'تسليم مسابقة كاجل ($100k)', title: 'إنهاء تجارب Gemma 4 LoRA/Unsloth والورقة البحثية The White Lion وبروتوكول UCP-LLM قبل 17 أكتوبر', description: 'مع الحفاظ على نسخ محلية منظمة وعدم تداخلها مع بيئة مشاوير.', priority: 'عاجلة جداً', status: 'in_progress', assigned_to: 'م/ سامح', due_date: '2026-10-17' },
 ];
 
 export const MESHAWIR_INQUIRIES: SystemInquiryItem[] = [
@@ -766,7 +786,13 @@ export const MESHAWIR_INQUIRIES: SystemInquiryItem[] = [
   { id: 'inq-02', question: 'كيف نغلق فجوات 4B قبل الإطلاق التجاري وتنفيذ GPS Integrity Test رقم 01؟', context: 'اختبار 23 نوفمبر تم على محاكي API 37 ولا يثبت أمان GPS الحقيقي ولا يعوّض تجربة كابتن + عميل على هاتف حقيقي', category: 'تطبيق 4B وكابتن مشاوير', urgency: 'critical', options: ['تنفيذ GPS Integrity Test 01 على هاتف حقيقي + اختبار رحلة كاملة + إغلاق FCM/Maps/Fawry/CompreFace', 'الاعتماد على نتائج المحاكي الحالية'], answered: false, answer: null },
   { id: 'inq-03', question: 'نطاق إطلاق دارو (Daro Super App للزوار والسياح) ومشاكل Figma الـ 8', context: 'Daro موجه للزوار العرب والسياح وطيرانه داخلي داخل مصر فقط (Amadeus / EgyptAir NDC)، ومؤجل لحين استلام 4B', category: 'تطبيق دارو (مؤجل)', urgency: 'medium', options: ['إبقاء Daro مؤجلاً حتى تشغيل 4B ثم حل الـ 8 عيوب في Figma', 'تشغيل مسار تطوير موازٍ الآن'], answered: true, answer: 'مؤجل مؤقتاً حتى استلام وتشغيل 4B والتركيز الكامل بالمعادي على 4B' },
   { id: 'inq-04', question: 'تحديد الإجراء القانوني والتقني مع شركة قيمة تك واستلام الأصول الـ 12', context: 'متابعة تسليم السورس كود الفعلي ومفاتيح Keystore وAPNs .p8 وأكواد Daro وWeKaLa', category: 'قانوني وحوكمة الأصول', urgency: 'critical', options: ['ربط أي دفعات بتسليم الأصول الـ 12 والـ Keystore فعلياً أو إنذار محضر', 'ملحق جدولة جديد دون تسليم الكود الآن'], answered: false, answer: null },
-  { id: 'inq-05', question: 'تأكيد نطاق وحجم تمويل 4B Prepaid Trips وعرض لامبادا/Ocean Foods', context: 'السابقة التاريخية (100,000 ج.م / 1,000 كوبون بحد أقصى 90 ج.م) لا يثبت توقيع عقد نهائي حتى الآن', category: 'المسار التجاري B2B', urgency: 'high', options: ['حسم التعاقد الرسمي والفصل المحاسبي السبعـي مع CFO أ/ هاني', 'إبقاؤها قيد التطوير دون طرح تجاري'], answered: false, answer: null },
+  { id: 'inq-05', question: 'تأكيد نطاق وحجم تمويل 4B Prepaid Trips وعرض لامبادا/Ocean Foods', context: 'السابقة التاريخية (100,000 ج.م / 1,000 كوبون بحد أقصى 90 ج.م) لا يثبت توقيع عقد نهائي حتى الآن', category: 'المسار التجاري B2B', urgency: 'high', options: ['حسم التعاقد الرسمي والفصل المحاسبي السبعي مع CFO أ/ هاني', 'إبقاؤها قيد التطوير دون طرح تجاري'], answered: false, answer: null },
+  { id: 'inq-06', question: 'معالجة الفجوات الهندسية السبع بتقرير GoRide/4B (5 نوفمبر) وتثبيت خوادم WE؟', context: '1/21 BullMQ queues فقط، CSP تحجب بحث المدن، خرائط الأدمن Leaflet، NestJS 10→11، تعطل Fawry Staging، نقص Cloudinary، وخلاف تكلفة تجهيز 3 VMs (>350 ألف لدى المطور)', category: 'هندسة 4B وخوادم WE', urgency: 'critical', options: ['تجهيز بيئة Linux/PostGIS/Redis داخلياً وتسليمها للمطور وتدوير كل المفاتيح', 'إسناد التجهيز للمطور مقابل تكلفة إضافية'], answered: false, answer: null },
+  { id: 'inq-07', question: 'حسم تعارض الميزات والحسابات المشتركة بين 4B وWeKaLa (Agora / OpenAI / Vision / Twilio)؟', context: 'تقرير 5 نوفمبر يذكر شاشة 802-20710 بـ Agora وكشف الإساءة بـ OpenAI بينما مستند 2 ينفي VoIP وOpenAI في 4B؛ كما تحمل حسابات Google/Twilio/Agora أسماء Wikala و4B-App فارغ', category: 'توافق المزايا والحسابات', urgency: 'high', options: ['اعتماد حسابات مخصصة لـ 4B وحسم إدراج Agora وOpenAI في النطاق الأول', 'الإبقاء على الحسابات المشتركة وتأجيل Agora/OpenAI لما بعد الإطلاق'], answered: false, answer: null },
+  { id: 'inq-08', question: 'حسم خطة WhatsApp Business API وعدد خطوط الموبايل وبطاقة فيزا الاشتراكات (12–15 موقعاً)؟', context: 'تعارض شراء خط واحد أم 3 خطوط، توقف حساب Meta الثاني (.com.eg) عند تحقق الروبوت، وعرض BroadNet البديل؛ إضافة لاعتماد مواقع الفيزا التلقائية الـ 6–15', category: 'الاتصالات والدفع والاشتراكات', urgency: 'high', options: ['استخدام BroadNet كمسار OTP/WhatsApp رئيسي بمصر واستكمال توثيق Meta لاحقاً', 'اعتماد Meta Cloud API مباشرة أو Twilio بعد الترقية'], answered: false, answer: null },
+  { id: 'inq-09', question: 'اعتماد فحص اختراق APK بأداة MobSF قبل التجارب الحية وتحديد خط السنترال والطاقة؟', context: 'التحقق الأمني للنسختين قبل نزول الكباتن للشارع، وحسم ربط السنترال 604A (SIP Trunk أم خطوط أرضية) + مشتريات Online UPS (APC ~80k) ومولد صامت (~35k) وطفاية بافاريا', category: 'الأمان والطاقة والسنترال', urgency: 'high', options: ['تشغيل MobSF على الـ APKs قبل الميدان + اعتماد SIP Trunk وOnline UPS للمقر', 'الاختبار الميداني بالتوازي مع تجهيز المقر'], answered: false, answer: null },
+  { id: 'inq-10', question: 'حسم البنود السبعة المتضاربة في السجلات (كاميرات 2MP/5MP، خط/3 خطوط، UPS، Cisco PSU، ربط Daro/4B، OpenAI، تكييف 24/7)؟', context: 'الوضع الرسمي: غير مؤكد — برجاء العودة لـ م/ سامح لمطابقة الفواتير الفعلية والمخطط قبل التثبيت النهائي', category: 'تضاربات غير مؤكدة (7 بنود)', urgency: 'critical', options: ['فتح مراجعة ميدانية مع م/ سامح وتثبيت القرار النهائي', 'إبقاء علامة غير مؤكد — برجاء العودة لـ م/ سامح'], answered: false, answer: null },
+  { id: 'inq-11', question: 'حسم المقترحات الثمانية المفتوحة (الاقتراح 1 vs الاقتراح 2 — لم تصلني الإجابة)؟', context: 'تشمل: بورتات السيسكو 1–48، خادم WE WAF vs ER8411، تحويلة 112–116، نوع UPS، مزود OTP، تخزين CompreFace، مزامنة Supabase، وجدولة الدعاية', category: 'مقترحات مفتوحة (8)', urgency: 'high', options: ['اعتماد الاقتراح 1 في اجتماع الإدارة التقنية', 'اعتماد الاقتراح 2 وتحديث خطة التنفيذ'], answered: false, answer: null },
 ];
 
 // ==============================================================================
@@ -1035,13 +1061,13 @@ export const NETWORK_VPN_WAVE_SPEC: NetworkVpnWaveSpec = {
   remoteWorkStatus: 'قيد التنفيذ',
   concurrentUsersTarget: '25 – 30 مستخدماً (موظفي كول سنتر وتشغيل عن بُعد عبر Wave من المنزل أو خارجه)',
   waveSecurityRule: 'عزل تام: الوصول عبر نفق WireGuard إلى خادم السنترال UCM6304A (VLAN 30) فقط — ممنوع فتح منافذ SIP/RTP للإنترنت العام أو الاعتماد على RemoteConnect وحده.',
-  isoSecurityNote: 'حزمة الأهداف الأمنية المستهدفة تشمل: FortiGate، VLAN Segmentation، VPN، Firewall Rules، استهداف تصنيف Grade A، وتوجيه نحو ISO 27001 (مع التنبيه الصريح: الشركة غير حاصلة على شهادة ISO 27001 حتى الآن).',
+  isoSecurityNote: 'القرار المعتمد بالمقر: استبعاد شراء FortiGate بترخيص ~200,000 ج.م والاكتفاء بـ TP-Link ER8411 + VLANs + WireGuard VPN + F5 WAF (على WE). التجهيزات الكهربائية المخططة بالمقر: Online UPS (~80,000 ج.م) + مولد صامت (~35,000 ج.م) + طفاية حريق بافاريا. تنبيه: الشركة غير حاصلة على شهادة ISO 27001 حتى الآن.',
   historicalLegacyServerNote: 'سجل تاريخي قديم يحتاج تحققاً: ورد في نقاشات سابقة وجود/خطط خادم Dell PowerEdge R730 مع Windows Server Standard + 20 CALs؛ يُحفظ كمرجع تاريخي منفصل عن R640 وHP Z440 الموجودين فعلياً في راك Perla 27U.',
   checklistSteps: [
     'تفعيل Static Public IP على خط WAN الأساسي في TP-Link ER8411.',
     'تهيئة WireGuard VPN Server على ER8411 وتوزيع ملفات Config فردية.',
     'توجيه حركة VPN في الـ Firewall إلى IP السنترال (192.168.30.1) فقط مع حظر باقي الـ VLANs.',
-    'ضبط حسابات SIP للمستخدمين عن بُعد (25–30 مستخدماً) على تطبيق Grandstream Wave ومراقبة استهلاك CPU/RAM في 604A.',
+    'ضبط حسابات SIP للمستخدمين عن بُعد (25–30 مستخدماً) على تطبيق Grandstream Wave وحسم SIP Trunk مقابل الخطوط الأرضية في 604A.',
   ],
 };
 
@@ -1054,23 +1080,23 @@ export interface ExternalServiceItem {
 }
 
 export const EXTERNAL_SERVICES_17: ExternalServiceItem[] = [
-  { id: 'ext-1', name: 'Firebase (FCM / Auth / Config)', role: 'إشعارات الدفع Android وiOS عبر FCM OAuth2', knowledgeStatus: 'قيد التنفيذ', notes: 'مطلوب استكمال ملفات Android/iOS ومفتاح APNs .p8' },
-  { id: 'ext-2', name: 'Google Maps Platform', role: 'الخرائط والتوجيه والمسافات في 4B والأدمن', knowledgeStatus: 'مؤكد', notes: 'تقييد Server Key بـ IP وWeb Key بالدومين' },
-  { id: 'ext-3', name: 'Google Play Console', role: 'حساب نشر تطبيقات الأندرويد (4B / كابتن)', knowledgeStatus: 'يحتاج تحققاً', notes: 'التحقق من ملكية الشركة وحالة النشر الفعلية' },
-  { id: 'ext-4', name: 'Apple Developer Account', role: 'حساب نشر تطبيقات iOS وشهادات APNs .p8', knowledgeStatus: 'يحتاج تحققاً', notes: 'التحقق من الدفع السنوي ورقم DUNS وتوليد .p8' },
+  { id: 'ext-1', name: 'Firebase (FCM / مشروع 4B-App)', role: 'إشعارات الدفع Android وiOS عبر FCM OAuth2', knowledgeStatus: 'قيد التنفيذ', notes: 'المشروع 4B-App قائم بـ 0 تطبيقات مسجلة (ملف الخدمة أُرسل خطأً باسم fawry.json)؛ مطلوب تسجيل Android/iOS ورفع .p8 وتصحيح OAuth2 adapter' },
+  { id: 'ext-2', name: 'Google Maps Platform (My Maps Project)', role: 'الخرائط والتوجيه والمسافات في 4B والأدمن', knowledgeStatus: 'مؤكد', notes: 'تعمل Routes (اختبرت 4,976م بالقاهرة) وGeocoding وPlaces (New)؛ المفتاح الحالي بلا قيود ومطلوب 4 مفاتيح مقيدة + تنبيه ميزانية (وبحث بديل GraphHopper)' },
+  { id: 'ext-3', name: 'Google Play Console', role: 'حساب نشر تطبيقات الأندرويد (4B / كابتن)', knowledgeStatus: 'يحتاج تحققاً', notes: 'رسوم مرجعية $25 مرة واحدة؛ جاري التوثيق والتحقق من ملكية الشركة وحالة النشر الفعلية' },
+  { id: 'ext-4', name: 'Apple Developer Account', role: 'حساب نشر تطبيقات iOS وشهادات APNs .p8', knowledgeStatus: 'يحتاج تحققاً', notes: 'رسوم مرجعية $99 سنوياً؛ قيد الفتح والتحقق من رقم DUNS وتوليد مفتاح .p8' },
   { id: 'ext-5', name: 'Amadeus API', role: 'حجز الطيران الداخلي داخل مصر في Daro', knowledgeStatus: 'مؤجل', notes: 'مؤجل مع مشروع Daro — طيران داخلي بمصر فقط' },
   { id: 'ext-6', name: 'EgyptAir NDC / ERS', role: 'ربط طيران مصر الداخلي البديل في Daro', knowledgeStatus: 'يحتاج تحققاً', notes: 'لم يبدأ الربط الفعلي بعد ومؤجل لما بعد 4B' },
-  { id: 'ext-7', name: 'Fawry Enterprise', role: 'الدفع الإلكتروني وصرف الكباتن لـ 4B', knowledgeStatus: 'قيد التنفيذ', notes: 'التعاقد وWebhook والاختبار الحي غير مكتملين بالكامل' },
-  { id: 'ext-8', name: 'Paymob', role: 'بوابة دفع إلكتروني مذكورة بالمنظومة', knowledgeStatus: 'يحتاج تحققاً', notes: 'غير مثبت تشغيلها الحي في الإنتاج حتى الآن' },
-  { id: 'ext-9', name: 'Vodafone Cash (API / Wallet)', role: 'محفظة إلكترونية في قائمة الدفع', knowledgeStatus: 'يحتاج تحققاً', notes: 'مذكورة كوسيلة دفع ولم يثبت تشغيلها الحي' },
-  { id: 'ext-10', name: 'InstaPay', role: 'تحويلات فورية مذكورة بالمتطلبات', knowledgeStatus: 'يحتاج تحققاً', notes: 'غير مثبت تشغيلها في الإنتاج بعد' },
-  { id: 'ext-11', name: 'OTP SMS Gateways (BroadNet / Twilio)', role: 'إرسال رموز التحقق للمستخدمين والكباتن', knowledgeStatus: 'قيد التنفيذ', notes: 'BroadNet وTwilio مسجلان — التحقق من الرصيد والـ Live API' },
-  { id: 'ext-12', name: 'Email Service (Zoho Lite / SMTP)', role: 'البريد الرسمي 5 حسابات وتنبيهات النظام', knowledgeStatus: 'مؤكد', notes: '5 حسابات مجانية فعالة؛ hr@ ملغي لتوفير التكلفة' },
-  { id: 'ext-13', name: 'Cloud / Hosting (WE Cloud / VPS / Docker)', role: 'استضافة خوادم الإنتاج وقاعدة البيانات inside Egypt', knowledgeStatus: 'مؤكد', notes: 'أوامر شراء WE معتمدة — متابعة الاستلام الفعلي' },
-  { id: 'ext-14', name: 'CompreFace (Face Verification + Liveness)', role: 'التحقق من هوية الكباتن على خوادم داخل مصر', knowledgeStatus: 'قيد التنفيذ', notes: 'Isolated VM + Docker + Ubuntu داخل WE/MIST + Internal VPN' },
-  { id: 'ext-15', name: 'WireGuard VPN', role: 'ربط الموظفين عن بُعد بأمان على راوتر ER8411', knowledgeStatus: 'قيد التنفيذ', notes: 'قيد التهيئة لدعم 25–30 مستخدم Wave' },
-  { id: 'ext-16', name: 'Grandstream UCM6304A & Wave', role: 'السنترال الفعلي بالمقر وتطبيق الهواتف عن بُعد', knowledgeStatus: 'مؤكد', notes: 'السنترال شغال بالمقر؛ ربط Wave عن بُعد قيد التنفيذ' },
-  { id: 'ext-17', name: 'TP-Link Omada ER8411', role: 'جدار الحماية والراوتر المركزي Multi-WAN', knowledgeStatus: 'مؤكد', notes: 'شغال بالمقر بـ WE ADSL + VF 5G ويهيأ لـ Static IP وWireGuard' },
+  { id: 'ext-7', name: 'Fawry Enterprise', role: 'الدفع الإلكتروني وصرف الكباتن لـ 4B', knowledgeStatus: 'قيد التنفيذ', notes: 'بوابة Portal مستلمة؛ سيرفر Staging (atfawry.fawrystaging.com) لا يستجيب على 443/80/8443، ومطلوب تأكيد شمول العقد لصرف الكباتن لا التحصيل فقط' },
+  { id: 'ext-8', name: 'Paymob / Cloudinary (وسائط 4B)', role: 'تخزين وثائق الكباتن الخاصة + بوابة دفع إضافية', knowledgeStatus: 'يحتاج تحققاً', notes: 'Cloudinary مطلوب لـ 4B ويوقف الإطلاق بخطة مدفوعة تدعم الملفات الخاصة؛ Paymob غير مثبت تشغيلها الحي' },
+  { id: 'ext-9', name: 'Agora (مشروع Mashawer / Wikala) + OpenAI', role: 'المكالمة المقنّعة 802-20710 ومراجعة الإعلانات/كشف إساءة الرحلات', knowledgeStatus: 'يحتاج تحققاً', notes: 'Agora على الخطة المجانية بدون اختيار Data Center (ألمانيا موصى بها) وسط تعارض حول VoIP في 4B؛ مفتاح OpenAI فعال (96 نموذجاً) لـ WeKaLa ومقترح كشف إساءة 4B' },
+  { id: 'ext-10', name: 'InstaPay / Vodafone Cash', role: 'تحويلات فورية ومحافظ إلكترونية', knowledgeStatus: 'يحتاج تحققاً', notes: 'مذكورة بالمتطلبات ولم يثبت تشغيلها الحي في الإنتاج بعد' },
+  { id: 'ext-11', name: 'OTP SMS & WhatsApp (BroadNet / Twilio / Meta)', role: 'إرسال رموز التحقق للمستخدمين والكباتن', knowledgeStatus: 'قيد التنفيذ', notes: 'حساب Twilio (Trial $13.17، رقم +19895850209، Wikala OTP) يحتاج ترقية وSender ID مصري؛ حساب Meta الأول (Gmail) أُغلق والثاني (بريد مشاوير) معلق بالتحقق؛ تضارب 1 أم 3 خطوط؛ BroadNet عرضت تغطية SMS/WhatsApp' },
+  { id: 'ext-12', name: 'Email Service (Zoho Lite / SMTP)', role: 'البريد الرسمي 5 حسابات وتنبيهات النظام', knowledgeStatus: 'مؤكد', notes: 'admin@mashawer.com.eg معتمد بالخطابات الرسمية + 5 حسابات Zoho فعالة؛ hr@ ملغي لتوفير التكلفة' },
+  { id: 'ext-13', name: 'Cloud / Hosting (WE Cloud #6078933 + Vercel Staging)', role: 'استضافة خوادم الإنتاج وقاعدة البيانات inside Egypt', knowledgeStatus: 'مؤكد', notes: 'WE Cloud (807,496 ج.م/سنة: App 93,208 + DB 93,208 + Cache 46,604 + PVC 136k + WAF 220k + 7 SSL VPN 62,706 + Backup 155,770)؛ نسخة داشبورد تجريبية كانت على Vercel' },
+  { id: 'ext-14', name: 'CompreFace / Google Cloud Vision (wikala-vision)', role: 'التحقق من هوية الكباتن محلياً داخل مصر + تحليل صور WeKaLa', knowledgeStatus: 'قيد التنفيذ', notes: 'CompreFace داخل WE/MIST لـ 4B (غير مختار نهائياً بعد مقابل Face++/Luxand)؛ مشروع GCP disco-vista-504123-r2 يضم wikala-vision غير المستخدم في 4B' },
+  { id: 'ext-15', name: 'WireGuard VPN & 7 SSL VPN Accounts', role: 'ربط الموظفين عن بُعد (ER8411) + تسليم شهادات الجهات (WE LTRA)', knowledgeStatus: 'قيد التنفيذ', notes: '7 حسابات WE SSL VPN (5 للجهات الرقابية مرقمة في ظرف مغلق داخل A4 بعرض IP السيرفر فقط، 1 لـ م/ سامح، 1 للمطور) + WireGuard لـ 25-30 مستخدم Wave' },
+  { id: 'ext-16', name: 'Grandstream UCM6304A & Wave', role: 'السنترال الفعلي بالمقر وتطبيق الهواتف عن بُعد', knowledgeStatus: 'مؤكد', notes: 'السنترال شغال بالمقر؛ حسم ربطه الخارجي عبر SIP Trunk أو خطوط أرضية إضافية وتوصيل Wave عن بُعد' },
+  { id: 'ext-17', name: 'TP-Link Omada ER8411 (بديل FortiGate)', role: 'جدار الحماية والراوتر المركزي Multi-WAN', knowledgeStatus: 'مؤكد', notes: 'قرار معتمد بالاكتفاء بـ ER8411 واستبعاد FortiGate (~200k ج.م)؛ شغال بـ WE ADSL + VF 5G ويهيأ لـ Static IP وWireGuard' },
 ];
 
 export const FIREBASE_IOS_CHECKLIST = {
@@ -1123,6 +1149,7 @@ export const PROPOSED_IDEAS_REGISTRY: ProposedIdeaItem[] = [
   { id: 'prop-5', name: '4B Shared Load (لا يُطرح كميزة جديدة)', category: 'مستبعد / مُغطى بـ Add Stop', status: 'مؤجل', summary: 'تمت تغطية منطق التوصيل متعدد التوقفات في رحلة واحدة فعلياً عبر ميزة Add Stop الموجودة.', governanceNote: 'قيد التقرير المرجعي: لا تقترح 4B Shared Load كميزة جديدة ما دام Add Stop يؤدي نفس المنطق.' },
   { id: 'prop-6', name: 'الشركة المصرية الكويتية لتوطين التكنولوجيا + الشركة التابعة خارج القاهرة', category: 'مقترح هيكلي غير معتمد', status: 'مقترح', summary: 'تصور تأسيس كيان تكنولوجي موازٍ / شريك استثماري خارج القاهرة.', governanceNote: 'قيد الدراسة فقط مع المالك والمستشار القانوني.' },
   { id: 'prop-7', name: 'الميزانيات الترويجية السابقة (45 ألف / 70 ألف / 25 ألف ج.م) ومسودات العقود الاسترشادية', category: 'بيانات تاريخية ومواد مؤقتة', status: 'يحتاج تحققاً', summary: 'أرقام حملات وتسويق جزئي ومسودات عقود مبدئية أُعدت للتحضير الداخلي فقط.', governanceNote: 'المسودات القانونية مؤقتة ولا تحل محل المراجعة القانونية؛ والميزانيات تحتاج اعتماداً محدثاً من CFO.' },
+  { id: 'prop-8', name: 'كشف إساءة الرحلات بـ OpenAI وبديل الخرائط GraphHopper وفحص APK بأداة MobSF', category: 'أفكار وثغرات مستخلصة من أرشيف 4B', status: 'مقترح', summary: 'رصد الحجز والإلغاء الوهمي بـ OpenAI (خارج PRD الحالي)، دراسة GraphHopper لتخفيف تكلفة الخرائط، وفحص أمني لنسختي الـ APK عبر MobSF قبل التجارب الميدانية.', governanceNote: 'يحتاج حسم الإدراج في خطة الإطلاق أو تأجيله لما بعد التشغيل المستقر لـ 4B.' },
 ];
 
 export interface VerificationMatrixItem {
@@ -1152,13 +1179,13 @@ export const VERIFICATION_MATRIX_30: VerificationMatrixItem[] = [
   { id: 'v-14', num: 14, category: 'سابقة لامبادا / Ocean Foods', title: 'التحقق من موقف التعاقد النهائي مع لامبادا / أوشن فودز (100 ألف / 1,000 كوبون)', status: 'يحتاج تحققاً', contextNote: 'لا يوجد حتى الآن إثبات لتوقيع عقد نهائي مكتمل', verificationNote: '' },
   { id: 'v-15', num: 15, category: 'الفصل المحاسبي للكوبونات', title: 'تطبيق البنود المحاسبية السبعة في تقارير 4B Prepaid Trips بمراجعة المدير المالي', status: 'قيد التنفيذ', contextNote: 'فصل Sold / خصم 4B / خصم المشتري / الكباتن / الإصدار / الإيراد / غير المستخدم', verificationNote: '' },
   { id: 'v-16', num: 16, category: 'تغطية Add Stop vs Shared Load', title: 'مراجعة تغطية Add Stop لكل سيناريوهات التوصيل متعدد المحطات دون ازدواج', status: 'مؤكد', contextNote: 'Add Stop قائمة فعلاً؛ Shared Load لا تُقترح كفكرة جديدة', verificationNote: '' },
-  { id: 'v-17', num: 17, category: 'وضع تشغيل المعادي وفريق التسويق', title: 'تحقق التعاقد الفعلي مع الـ 4 مسوقين (Freelance/Part-time) وحسم الميزانيات 45k/70k/25k', status: 'يحتاج تحققاً', contextNote: 'تضارب ميزانيات تاريخية يحتاج اعتماد CFO', verificationNote: '' },
+  { id: 'v-17', num: 17, category: 'فريق الدعاية والتسويق الرسمي', title: 'فريق الدعاية المعيّن (أ/ محمد محسن، أ/ محمد شاكر، مساعد 1، مساعد 2) وخطة الـ 12 شهراً (ديسمبر 4B، يناير WeKaLa، فبراير DARO)', status: 'مؤكد', contextNote: 'تم تثبيت الفريق رسمياً بعقد لمدة عام مع رصد قيمة التعاقد في سجل السداد المالي', verificationNote: '' },
   { id: 'v-18', num: 18, category: 'قرار Static Public IP', title: 'تنفيذ شراء Static Public IP من مزود الخدمة وتفعيله على WAN1 في TP-Link ER8411', status: 'مؤكد', contextNote: 'القرار الأحدث يغني عن الاعتماد الأساسي على DDNS', verificationNote: '' },
   { id: 'v-19', num: 19, category: 'WireGuard + Grandstream Wave', title: 'اختبار ربط 25–30 مستخدماً عن بُعد عبر WireGuard على ER8411 نحو Grandstream 604A فقط', status: 'قيد التنفيذ', contextNote: 'عزل VLAN 30 ومنع فتح SIP/RTP للإنترنت العام', verificationNote: '' },
   { id: 'v-20', num: 20, category: 'جرد السيرفرات التاريخي Dell R730', title: 'التحقق من مصير ومكان Dell PowerEdge R730 + Windows Server + 20 CALs مقارنةً بـ R640', status: 'يحتاج تحققاً', contextNote: 'مرجع قديم بالملف لا يُفترض دمجه بالراك دون فحص ميداني', verificationNote: '' },
   { id: 'v-21', num: 21, category: 'الشبكة والـ FortiGate و ISO 27001', title: 'حسم خطة FortiGate / Grade A وتوضيح عدم حصول الشركة على ISO 27001 حتى الآن', status: 'يحتاج تحققاً', contextNote: 'ISO 27001 هدف مستقبلي وليست شهادة قائمة', verificationNote: '' },
   { id: 'v-22', num: 22, category: 'تجهيزات غرفة السيرفرات', title: 'إغلاق نواقص الغرفة: UPS 1500VA، تكييف 24/7، وطفاية الحريق الغازية', status: 'قيد التنفيذ', contextNote: 'مؤمن بالكابينة بانتظار التوريد النهائي للـ UPS', verificationNote: '' },
-  { id: 'v-23', num: 23, category: 'فواتير إذن المنشاوي والأصدقاء', title: 'تحويل إذن المنشاوي (8,510 ج.م) لفاتورة ضريبية ETA وحسم فرق كاميرات 2MP/5MP', status: 'يحتاج تحققاً', contextNote: 'متابعة المدير المالي أ/ هاني والمهندس عماد الشرقاوي', verificationNote: '' },
+  { id: 'v-23', num: 23, category: 'فواتير إذن المنشاوي والأصدقاء', title: 'تحويل إذن المنشاوي (8,510 ج.م) لفاتورة ضريبية ETA وحسم فرق كاميرات 2MP/5MP', status: 'يحتاج تحققاً', contextNote: 'متابعة المدير المالي أ/ هاني وم/ سامح وم/ عماد', verificationNote: '' },
   { id: 'v-24', num: 24, category: 'استعادة تحليل Daro من قيمة تك', title: 'متابعة استئناف مراجعة Daro Figma (المتوقف عند 44 دقيقة) بعد تجديد Quota في 30 نوفمبر', status: 'مؤجل', contextNote: 'مؤجل لما بعد تشغيل واستقرار 4B', verificationNote: '' },
   { id: 'v-25', num: 25, category: 'عيوب Daro الثمانية والطيران الداخلي', title: 'تصحيح تناقض الأرقام الـ 8 في Figma وحصر تكامل Amadeus/EgyptAir على مصر داخلياً فقط', status: 'مؤجل', contextNote: 'يستهدف الزوار العرب والسياح بمصر فقط', verificationNote: '' },
   { id: 'v-26', num: 26, category: 'نموذج عمولات WeKaLa', title: 'تحديد رسوم الإعلانات والمزادات والضمان والبيع والشراء في منصة وكالة Marketplace', status: 'مؤجل', contextNote: 'مؤجل لما بعد تشغيل 4B بدون تشغيل فريق مستقل الآن', verificationNote: '' },
@@ -1251,8 +1278,8 @@ CREATE TABLE IF NOT EXISTS public.meshawir_enterprises (
     country TEXT DEFAULT 'مصر',
     established_date DATE,
     ceo_name TEXT,
-    branch_manager_name TEXT DEFAULT 'المهندس عماد الشرقاوي',
-    cto_name TEXT DEFAULT 'المهندس سامح يس',
+    branch_manager_name TEXT DEFAULT 'م/ سامح',
+    cto_name TEXT DEFAULT 'م/ سامح',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -1531,7 +1558,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_subsidiary_proposals (
     id TEXT PRIMARY KEY,
     proposal_title TEXT NOT NULL,
     recipient_investor TEXT DEFAULT 'أ/ أبو خالد',
-    proposed_by TEXT DEFAULT 'المهندس سامح يس',
+    proposed_by TEXT DEFAULT 'م/ سامح',
     strategic_objectives JSONB DEFAULT '[]'::jsonb,
     corporate_structure JSONB DEFAULT '[]'::jsonb,
     status TEXT DEFAULT 'معروض للنقاش'
@@ -1554,7 +1581,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_kaggle_research (
     paper_title TEXT NOT NULL,
     track_name TEXT DEFAULT 'Kaggle Paper Track ($100,000)',
     deadline_date DATE DEFAULT '2026-10-17',
-    primary_author TEXT DEFAULT 'المهندس سامح يس',
+    primary_author TEXT DEFAULT 'م/ سامح',
     abstract_text TEXT,
     framework_model TEXT DEFAULT 'UCP-LLM (25 Sections) + Gemma 4 LoRA/Unsloth + Eve v1.1.0',
     submission_status TEXT DEFAULT 'جاري التنفيذ حتى 17 أكتوبر'
@@ -1587,3 +1614,110 @@ DO $$ DECLARE t TEXT; BEGIN
   END LOOP;
 END $$;
 `;
+
+export interface MarketingTeamMember {
+  id: string;
+  name: string;
+  role: string;
+  status: string;
+  accountUsername: string;
+}
+
+export const MARKETING_TEAM_MEMBERS: MarketingTeamMember[] = [
+  { id: 'mkt-1', name: 'أ/ محمد محسن', role: 'دعاية وتسويق', status: 'معيّن ومثبت (عقد سنوي)', accountUsername: 'user1' },
+  { id: 'mkt-2', name: 'أ/ محمد شاكر', role: 'دعاية وتسويق', status: 'معيّن ومثبت (عقد سنوي)', accountUsername: 'user2' },
+  { id: 'mkt-3', name: 'مساعد تسويق 1', role: 'مساعد دعاية وتسويق', status: 'معيّن ومثبت (عقد سنوي)', accountUsername: 'user3' },
+  { id: 'mkt-4', name: 'مساعد تسويق 2', role: 'مساعد دعاية وتسويق', status: 'معيّن ومثبت (عقد سنوي)', accountUsername: 'user4' },
+];
+
+export interface MarketingRolloutPhase {
+  id: string;
+  monthLabel: string;
+  primaryLaunch: string;
+  sustainability: string;
+  summary: string;
+}
+
+export const MARKETING_ROLLOUT_SCHEDULE: MarketingRolloutPhase[] = [
+  {
+    id: 'phase-dec',
+    monthLabel: 'الشهر 12 (ديسمبر)',
+    primaryLaunch: '4B (تطبيق الركاب والكباتن)',
+    sustainability: 'تدشين الحملة الأولى',
+    summary: 'نشر اسم وتطبيق 4B بالكامل وتغطية الإطلاق الأول.',
+  },
+  {
+    id: 'phase-jan',
+    monthLabel: 'الشهر 1 (يناير)',
+    primaryLaunch: 'WeKaLa (وكالة)',
+    sustainability: 'استدامة دعاية 4B',
+    summary: 'نشر اسم وتطبيق WeKaLa بالتوازي مع استمرار دعاية 4B.',
+  },
+  {
+    id: 'phase-feb',
+    monthLabel: 'الشهر 2 (فبراير)',
+    primaryLaunch: 'DARO (دارو)',
+    sustainability: 'استدامة دعاية 4B وWeKaLa',
+    summary: 'نشر اسم وتطبيق DARO بالتوازي مع استمرار دعاية 4B وWeKaLa.',
+  },
+  {
+    id: 'phase-year',
+    monthLabel: 'مارس – نوفمبر (باقي العام)',
+    primaryLaunch: 'التطبيقات الثلاثة معاً',
+    sustainability: 'استدامة الدعاية السنوية (12 شهراً)',
+    summary: 'الحفاظ على استمرارية الدعاية والانتشار للتطبيقات الثلاثة حتى نهاية مدة العقد.',
+  },
+];
+
+export const MARKETING_PENDING_TOPICS_SEED: Array<{
+  id: string;
+  topicNumber: number;
+  title: string;
+  targetApp: string;
+  rolloutMonth: string;
+  owner: string;
+  status: 'معلق' | 'جاري التجهيز' | 'معتمد للنشر' | 'تم النشر';
+  notes: string;
+}> = [
+  {
+    id: 'mkt-topic-1',
+    topicNumber: 1,
+    title: 'الموضوع 1: خطة تدشين ونشر تطبيق 4B بالكامل في شهر ديسمبر',
+    targetApp: '4B',
+    rolloutMonth: 'ديسمبر (شهر 12)',
+    owner: 'أ/ محمد محسن + أ/ محمد شاكر',
+    status: 'معلق',
+    notes: 'تجهيز الرسائل والمواد البصرية وخطة النشر الميداني والرقمي لإطلاق 4B.',
+  },
+  {
+    id: 'mkt-topic-2',
+    topicNumber: 2,
+    title: 'الموضوع 2: خطة نشر تطبيق WeKaLa بالكامل في شهر يناير واستدامة 4B',
+    targetApp: 'WeKaLa',
+    rolloutMonth: 'يناير (شهر 1)',
+    owner: 'أ/ محمد محسن + أ/ محمد شاكر',
+    status: 'معلق',
+    notes: 'تقديم منصة WeKaLa بالتوازي مع استمرار الحملات الداعمة لتطبيق 4B.',
+  },
+  {
+    id: 'mkt-topic-3',
+    topicNumber: 3,
+    title: 'الموضوع 3: خطة نشر تطبيق DARO بالكامل في شهر فبراير واستدامة 4B وWeKaLa',
+    targetApp: 'DARO',
+    rolloutMonth: 'فبراير (شهر 2)',
+    owner: 'أ/ محمد محسن + أ/ محمد شاكر',
+    status: 'معلق',
+    notes: 'استكمال نشر التطبيق الثالث مع استمرار التغطية الدعائية للتطبيقات السابقة.',
+  },
+  {
+    id: 'mkt-topic-4',
+    topicNumber: 4,
+    title: 'الموضوع 4: جدول استدامة الدعاية السنوية لمدة عام كامل (12 شهراً) ومتابعة المساعدين',
+    targetApp: 'التطبيقات الثلاثة (4B + WeKaLa + DARO)',
+    rolloutMonth: 'مارس – نوفمبر (باقي السنة)',
+    owner: 'الفريق الكامل (4 أفراد)',
+    status: 'معلق',
+    notes: 'تثبيت وتيرة النشر الشهري وتقارير الأداء الدورية طوال فترة التعاقد السنوي.',
+  },
+];
+

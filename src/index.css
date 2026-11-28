@@ -15,9 +15,10 @@
   --app-border-strong: #cbd5e1;
   --app-text: #0f172a;
   --app-muted: #64748b;
-  --app-sidebar: #1e3a5f;
+  --app-sidebar: #162a45;
   --app-sidebar-active: #2563eb;
   --app-accent: #1d4ed8;
+  --app-glow: rgba(37, 99, 235, 0.06);
   --scroll-track: rgba(148, 163, 184, 0.14);
   --scroll-thumb: rgba(100, 116, 139, 0.42);
   --scroll-thumb-hover: rgba(30, 58, 95, 0.72);
@@ -25,16 +26,17 @@
 }
 
 [data-theme="dark"] {
-  --app-bg: #0b1120;
-  --app-surface: #111827;
-  --app-surface-2: #1e293b;
-  --app-border: #1f2937;
+  --app-bg: #080d1a;
+  --app-surface: #0f172a;
+  --app-surface-2: #182338;
+  --app-border: #1e293b;
   --app-border-strong: #334155;
   --app-text: #f1f5f9;
   --app-muted: #94a3b8;
-  --app-sidebar: #0f172a;
+  --app-sidebar: #0b1222;
   --app-sidebar-active: #2563eb;
   --app-accent: #60a5fa;
+  --app-glow: rgba(96, 165, 250, 0.08);
   --scroll-track: rgba(15, 23, 42, 0.65);
   --scroll-thumb: rgba(100, 116, 139, 0.55);
   --scroll-thumb-hover: rgba(148, 163, 184, 0.85);
@@ -52,6 +54,7 @@
   --app-sidebar: #0f294a;
   --app-sidebar-active: #0284c7;
   --app-accent: #0284c7;
+  --app-glow: rgba(2, 132, 199, 0.07);
   --scroll-track: rgba(14, 165, 233, 0.12);
   --scroll-thumb: rgba(2, 132, 199, 0.42);
   --scroll-thumb-hover: rgba(2, 132, 199, 0.72);
@@ -69,6 +72,7 @@
   --app-sidebar: #0b3b32;
   --app-sidebar-active: #059669;
   --app-accent: #059669;
+  --app-glow: rgba(5, 150, 105, 0.06);
   --scroll-track: rgba(16, 185, 129, 0.12);
   --scroll-thumb: rgba(5, 150, 105, 0.42);
   --scroll-thumb-hover: rgba(5, 150, 105, 0.72);
@@ -86,6 +90,7 @@
   --app-sidebar: #292524;
   --app-sidebar-active: #b45309;
   --app-accent: #b45309;
+  --app-glow: rgba(180, 83, 9, 0.06);
   --scroll-track: rgba(180, 83, 9, 0.1);
   --scroll-thumb: rgba(168, 162, 158, 0.65);
   --scroll-thumb-hover: rgba(180, 83, 9, 0.72);
@@ -101,12 +106,37 @@
 
   body {
     background-color: var(--app-bg);
+    background-image: radial-gradient(circle at 12% 8%, var(--app-glow), transparent 42%);
     color: var(--app-text);
     transition: background-color 180ms ease, color 180ms ease;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  .card-2027 {
+    background-color: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: 14px;
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+
+  .card-2027-interactive:hover {
+    border-color: var(--app-border-strong);
+    box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.14);
+    transform: translateY(-1px);
+  }
+
+  .floorplan-3d-stage {
+    perspective: 1400px;
+  }
+
+  .floorplan-3d-surface {
+    transform: rotateX(46deg) rotateZ(-22deg) scale(0.92);
+    transform-style: preserve-3d;
+    box-shadow: 0 28px 50px -18px rgba(15, 23, 42, 0.55);
+    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* Refined custom horizontal & vertical scrollbars */

@@ -1,41 +1,48 @@
 import React, { useEffect, useState } from 'react';
 import {
   Lock,
+  User,
   Settings2,
   CheckCircle2,
   AlertCircle,
-  KeyRound,
   Database,
   ShieldCheck,
   Palette,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
-  APP_PASSCODE,
+  resetSupabaseSchemaCache,
   testDirectSupabaseConnection,
-  unlockWithPasscode,
 } from '../lib/dataService';
+import {
+  authenticateUser,
+  loadAppUsersFromSupabase,
+} from '../lib/authPermissions';
 import {
   getSupabaseConfig,
   resetSupabaseConfig,
   saveSupabaseConfig,
 } from '../lib/supabase';
 import { THEME_OPTIONS, type ThemeId } from '../lib/theme';
+import type { AppUserAccount } from '../types/crm';
+import { NoubBrandLogo } from './NoubBrandLogo';
 
 interface LoginViewProps {
-  onSuccess: () => void;
-  onOpenDataExport: () => void;
+  onSuccess: (user: AppUserAccount) => void;
   theme: ThemeId;
   onChangeTheme: (theme: ThemeId) => void;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
   onSuccess,
-  onOpenDataExport,
   theme,
   onChangeTheme,
 }) => {
   const initialCfg = getSupabaseConfig();
-  const [password, setPassword] = useState(APP_PASSCODE);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(false);
   const [sbUrl, setSbUrl] = useState(initialCfg.url);
@@ -49,7 +56,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   useEffect(() => {
     let mounted = true;
-    testDirectSupabaseConnection().then((res) => {
+    Promise.all([testDirectSupabaseConnection(), loadAppUsersFromSupabase()]).then(([res]) => {
       if (mounted) {
         setSbState({
           checked: true,
@@ -66,29 +73,25 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (unlockWithPasscode(password)) {
-      onSuccess();
+    const result = authenticateUser(username, password);
+    if (result.ok) {
+      onSuccess(result.user);
     } else {
-      setError('كلمة المرور غير صحيحة. كلمة المرور الثابتة للدخول هي: 12345678');
+      setError(result.error);
     }
-  };
-
-  const handleQuickEnter = () => {
-    setError(null);
-    setPassword(APP_PASSCODE);
-    unlockWithPasscode(APP_PASSCODE);
-    onSuccess();
   };
 
   const handleSaveConfig = (e: React.FormEvent) => {
     e.preventDefault();
     saveSupabaseConfig(sbUrl, sbKey);
+    resetSupabaseSchemaCache();
     setCfgSaved(true);
     setTimeout(() => setCfgSaved(false), 2500);
   };
 
   const handleResetConfig = () => {
     resetSupabaseConfig();
+    resetSupabaseSchemaCache();
     const def = getSupabaseConfig();
     setSbUrl(def.url);
     setSbKey(def.anonKey);
@@ -98,26 +101,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   return (
     <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)] flex flex-col items-center justify-center p-6">
-      <div className="w-full max-w-md bg-[var(--app-surface)] border border-[var(--app-border)] rounded-xl p-8">
+      <div className="w-full max-w-md card-2027 p-8">
         <div className="mb-5 pb-4 border-b border-[var(--app-border)]">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-bold text-[var(--app-accent)] tracking-tight">NOUB CRM</h1>
-              <p className="text-[11px] font-semibold text-[var(--app-muted)] mt-0.5">
-                منظومة مشاوير للمنصات الرقمية ومقر المعادي
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenDataExport}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-accent)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>تصدير SQL و Excel</span>
-            </button>
-          </div>
-          <p className="mt-2.5 text-xs text-[var(--app-muted)] leading-relaxed">
-            ربط مباشر بقاعدة بيانات Supabase بدون الحاجة لبريد إلكتروني أو إنشاء حساب — أدخل كلمة المرور المشتركة فقط.
+          <NoubBrandLogo
+            inverted={theme === 'dark'}
+            subtitle="منظومة مشاوير للمنصات الرقمية ومقر المعادي"
+          />
+          <p className="mt-3 text-xs text-[var(--app-muted)] leading-relaxed">
+            أدخل مفتاح الدخول الخاص بك (كلمة المرور وحدها، أو اسم المستخدم مع كلمة المرور) لفتح الصلاحيات المخصصة لك.
           </p>
         </div>
 
@@ -178,27 +169,51 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="login-password" className="block text-sm font-semibold">
-                كلمة مرور النظام
-              </label>
-              <span className="text-xs text-[var(--app-accent)] font-mono font-bold" dir="ltr">
-                12345678
-              </span>
+            <label htmlFor="login-username" className="block text-xs font-semibold text-[var(--app-muted)] mb-1.5">
+              اسم المستخدم (اختياري عند استخدام المفتاح الفريد)
+            </label>
+            <div className="relative">
+              <User className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="login-username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                dir="ltr"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="admin / user1 .. user10"
+                className="w-full pr-9 pl-3 py-2 text-sm font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] text-left"
+              />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="login-password" className="block text-sm font-semibold mb-1.5">
+              كلمة المرور / مفتاح الدخول
+            </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="login-password"
-                type="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
                 required
                 autoComplete="current-password"
                 dir="ltr"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="12345678"
-                className="w-full pr-9 pl-3 py-2.5 text-sm font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] text-left"
+                placeholder="أدخل مفتاح الدخول"
+                className="w-full pr-9 pl-9 py-2.5 text-sm font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] text-left"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
@@ -217,20 +232,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
             className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[var(--app-sidebar)] hover:opacity-95 text-white text-sm font-semibold rounded-lg transition-opacity cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>دخول مباشر إلى لوحة التحكم</span>
+            <span>دخول إلى لوحة التحكم</span>
           </button>
         </form>
-
-        <div className="mt-3">
-          <button
-            type="button"
-            onClick={handleQuickEnter}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-500/10 hover:bg-blue-500/15 border border-blue-500/30 text-[var(--app-accent)] text-xs font-bold rounded-lg transition-colors cursor-pointer"
-          >
-            <KeyRound className="w-4 h-4 shrink-0" />
-            <span>دخول فوري بضغطة واحدة (12345678)</span>
-          </button>
-        </div>
 
         <div className="mt-5 pt-4 border-t border-[var(--app-border)]">
           <button
@@ -245,8 +249,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
           {showConfig && (
             <form onSubmit={handleSaveConfig} className="mt-3 space-y-3 pt-3 border-t border-[var(--app-border)]">
               <div>
-                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">SUPABASE_URL</label>
+                <label htmlFor="login-sb-url" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                  SUPABASE_URL
+                </label>
                 <input
+                  id="login-sb-url"
                   type="url"
                   required
                   dir="ltr"
@@ -256,10 +263,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                <label htmlFor="login-sb-key" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
                   SUPABASE_PUBLISHABLE_KEY
                 </label>
                 <input
+                  id="login-sb-key"
                   type="text"
                   required
                   dir="ltr"

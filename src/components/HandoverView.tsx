@@ -115,7 +115,7 @@ export const HandoverView: React.FC = () => {
                     قائمة التحقق السريعة لجلسة التسليم المباشرة (محضر اليوم الأول)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    انتقال الإدارة الكاملة لمقر المعادي إلى المهندس عماد الشرقاوي
+                    تسليم مفاتيح الوصول والصلاحيات التشغيلية لـ م/ عماد تحت إشراف م/ سامح (مدير الفرع)
                   </p>
                 </div>
               </div>
@@ -166,13 +166,14 @@ export const HandoverView: React.FC = () => {
                   المواقع والحسابات السحابية وبوابات الاتصالات (14 بوابة)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  تنقل كلمات المرور الفعلية عبر الخزنة المشفرة مع تفعيل 2FA على رقم م/ عماد الشرقاوي
+                  تنقل كلمات المرور ومفاتيح الوصول عبر الخزنة المشفرة مع تفعيل 2FA بإشراف م/ سامح على حساب م/ عماد
                 </p>
               </div>
               <div className="relative w-full sm:w-72">
                 <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
+                  aria-label="بحث في البوابات أو جهات الاتصال"
                   value={portalQuery}
                   onChange={(e) => setPortalQuery(e.target.value)}
                   placeholder="بحث في البوابات أو جهات الاتصال..."

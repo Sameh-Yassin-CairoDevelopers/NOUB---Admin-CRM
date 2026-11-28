@@ -21,10 +21,20 @@ import {
   Thermometer,
   Zap,
   Lock,
+  ExternalLink,
+  Copy,
+  Maximize2,
+  Minimize2,
+  ArrowUpDown,
+  Eye,
+  PanelLeftClose,
+  PanelLeftOpen,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   MESHAWIR_RACK_META,
   NETWORK_VPN_WAVE_SPEC,
+  RACK_EXTRA_SPECS,
   VLAN_DEFINITIONS,
   type RackDevice,
   type RackPort,
@@ -42,7 +52,32 @@ const getVlanColorHex = (vlanId: number): string => {
   return found ? found.colorHex : '#64748b';
 };
 
-export const InteractiveRackView: React.FC = () => {
+export interface InteractiveRackViewProps {
+  canEdit?: boolean;
+  onOpenFloorPlan?: () => void;
+}
+
+interface ExtraInspectorInfo {
+  title: string;
+  subtitle: string;
+  detail: string;
+  statusNote?: string;
+}
+
+const PATCH_CORD_DEFS = [
+  { id: 'cord-pp1-sw1', label: 'PP1-01..06 → Gi1/0/1..6 (إدارة ومكاتب)', d: 'M 140 52 C 120 82, 120 100, 145 122', stroke: '#3b82f6', width: 2.5 },
+  { id: 'cord-pp1-m404n', label: 'PP1-07 → Gi1/0/7 (طابعة HP M404n · 192.168.10.45)', d: 'M 210 52 C 195 82, 195 100, 215 122', stroke: '#f97316', width: 2.8 },
+  { id: 'cord-pp1-cc', label: 'PP1-13..16 → Gi1/0/13..16 (كول سنتر & VoIP)', d: 'M 320 52 C 305 82, 305 100, 325 122', stroke: '#6366f1', width: 2.5 },
+  { id: 'cord-sw-pp2-cam', label: 'Gi1/0/17..24 → PP2-01..08 (كاميرات Hikvision PoE)', d: 'M 480 158 C 495 182, 495 202, 480 226', stroke: '#a855f7', width: 2.5 },
+  { id: 'cord-sw-pp2-srv', label: 'Gi1/0/25..30 → PP2-09..14 (R640 4×LACP + iDRAC9 + Z440)', d: 'M 600 158 C 618 182, 618 202, 600 226', stroke: '#06b6d4', width: 2.5 },
+  { id: 'cord-er-trunk', label: 'ER8411 LAN SFP+ → Cisco Te1/1/1 (10G Trunk Uplink)', d: 'M 730 612 C 778 475, 778 275, 725 148', stroke: '#f59e0b', width: 3.2, dashed: '6 3' },
+  { id: 'cord-pbx-lan', label: 'Grandstream 604A LAN → Gi1/0/13 (VLAN 30 VoIP)', d: 'M 695 530 C 745 405, 745 255, 680 154', stroke: '#22c55e', width: 2.5 },
+];
+
+export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
+  canEdit = true,
+  onOpenFloorPlan,
+}) => {
   const [devices, setDevices] = useState<RackDevice[]>([]);
   const [ports, setPorts] = useState<RackPort[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,6 +95,14 @@ export const InteractiveRackView: React.FC = () => {
   const [showPatchCables, setShowPatchCables] = useState(true);
   const [ledBlink, setLedBlink] = useState(true);
 
+  // Extended Perla 27U Fidelity Controls
+  const [selectedExtraInfo, setSelectedExtraInfo] = useState<ExtraInspectorInfo | null>(null);
+  const [r640SlidOut, setR640SlidOut] = useState(false);
+  const [rearView, setRearView] = useState(false);
+  const [activeCableId, setActiveCableId] = useState<string | null>(null);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [copiedUser, setCopiedUser] = useState<string | null>(null);
+
   // Filters & selection
   const [searchQuery, setSearchQuery] = useState('');
   const [activeVlanFilter, setActiveVlanFilter] = useState<string>('all');
@@ -68,6 +111,8 @@ export const InteractiveRackView: React.FC = () => {
 
   // Edit port & add device state
   const [editingPort, setEditingPort] = useState<RackPort | null>(null);
+  const [doubleClickMode, setDoubleClickMode] = useState<'toggle' | 'quickedit'>('toggle');
+  const [quickFlashMsg, setQuickFlashMsg] = useState<string | null>(null);
   const [addingDevice, setAddingDevice] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newDev, setNewDev] = useState({
@@ -194,19 +239,38 @@ export const InteractiveRackView: React.FC = () => {
     };
   }, [ciscoPorts, devices]);
 
+  const handleCopyUsername = (deviceId: string, username: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(username).catch(() => {});
+    }
+    setCopiedUser(deviceId);
+    window.setTimeout(() => {
+      setCopiedUser((cur) => (cur === deviceId ? null : cur));
+    }, 1800);
+  };
+
+  const inspectExtra = (info: ExtraInspectorInfo) => {
+    setSelectedExtraInfo(info);
+    setInspectorCollapsed(false);
+  };
+
   const selectPortItem = (port: RackPort) => {
     setSelectedPort(port);
+    setSelectedExtraInfo(null);
     const parent = devices.find((d) => d.id === port.device_id) || null;
     if (parent) setSelectedDevice(parent);
     setEditingPort(null);
+    setInspectorCollapsed(false);
   };
 
   const selectDeviceOnly = (deviceId: string) => {
     const dev = devices.find((d) => d.id === deviceId) || null;
     setSelectedDevice(dev);
+    setSelectedExtraInfo(null);
     const devFirstPort = ports.find((p) => p.device_id === deviceId) || null;
     if (devFirstPort) setSelectedPort(devFirstPort);
     setEditingPort(null);
+    setInspectorCollapsed(false);
   };
 
   const handleSavePortEdit = async (e: React.FormEvent) => {
@@ -221,6 +285,38 @@ export const InteractiveRackView: React.FC = () => {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleQuickPortPatch = async (patchPort: RackPort, msg?: string) => {
+    if (!canEdit) return;
+    setSaving(true);
+    try {
+      const updated = await saveRackPortUpdate(patchPort);
+      setPorts(updated);
+      setSelectedPort(patchPort);
+      if (msg) {
+        setQuickFlashMsg(msg);
+        window.setTimeout(() => setQuickFlashMsg(null), 2200);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePortDoubleClick = async (port: RackPort) => {
+    selectPortItem(port);
+    if (!canEdit) return;
+    if (doubleClickMode === 'quickedit') {
+      setEditingPort({ ...port });
+      return;
+    }
+    const nextStatus: RackPort['status'] =
+      port.status === 'active' ? 'free' : port.status === 'free' ? 'active' : 'active';
+    const nextPort: RackPort = { ...port, status: nextStatus };
+    await handleQuickPortPatch(
+      nextPort,
+      `تم تبديل ${port.label} إلى ${nextStatus === 'active' ? 'نشط' : 'متاح'}`
+    );
   };
 
   const handleCreateDevice = async (e: React.FormEvent) => {
@@ -312,14 +408,25 @@ export const InteractiveRackView: React.FC = () => {
               <Thermometer className="w-3.5 h-3.5 text-cyan-400" />
               <span className="font-mono font-bold text-cyan-300">{stats.avgTemp}°C</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setAddingDevice(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>إضافة جهاز للراك</span>
-            </button>
+            {onOpenFloorPlan && (
+              <button
+                type="button"
+                onClick={onOpenFloorPlan}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <span>مخطط المعادي</span>
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setAddingDevice(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>إضافة جهاز للراك</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -420,6 +527,64 @@ export const InteractiveRackView: React.FC = () => {
               <Activity className="w-3.5 h-3.5" />
               <span>نبض LED</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setRearView((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                rearView
+                  ? 'bg-orange-500/25 border-orange-400 text-orange-200'
+                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>{rearView ? 'المنظور الأمامي' : 'المنظور الخلفي'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setInspectorCollapsed((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-700 bg-slate-900 hover:bg-slate-800 rounded-md text-xs font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
+            >
+              {inspectorCollapsed ? (
+                <>
+                  <PanelLeftOpen className="w-3.5 h-3.5" />
+                  <span>إظهار الفاحص</span>
+                </>
+              ) : (
+                <>
+                  <PanelLeftClose className="w-3.5 h-3.5" />
+                  <span>توسيع الراك</span>
+                </>
+              )}
+            </button>
+
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() =>
+                  setDoubleClickMode((m) => (m === 'toggle' ? 'quickedit' : 'toggle'))
+                }
+                title="تحديد سلوك الضغط المزدوج (Double Click) على أي منفذ بالراك"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  doubleClickMode === 'toggle'
+                    ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
+                    : 'bg-cyan-600/20 border-cyan-500 text-cyan-300'
+                }`}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>
+                  {doubleClickMode === 'toggle'
+                    ? 'دبل كليك: تبديل ON/OFF فوري'
+                    : 'دبل كليك: فتح تعبئة سريعة'}
+                </span>
+              </button>
+            )}
+            {quickFlashMsg && (
+              <span className="text-[11px] font-semibold text-emerald-300 px-2">
+                {quickFlashMsg}
+              </span>
+            )}
           </div>
 
           {/* Search */}
@@ -427,6 +592,7 @@ export const InteractiveRackView: React.FC = () => {
             <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
+              aria-label="بحث في منافذ وأجهزة الراك"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ابحث بمنفذ، IP، أو جهاز (مثال M404n)..."
@@ -467,6 +633,37 @@ export const InteractiveRackView: React.FC = () => {
             </button>
           ))}
         </div>
+
+        {/* Direct Admin Portals Quick-Jump Bar */}
+        <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold text-slate-400">دخول مباشر للإدارة:</span>
+          {RACK_EXTRA_SPECS.directAdminLinks.map((lnk) => (
+            <div
+              key={lnk.deviceId}
+              className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900 overflow-hidden text-[11px]"
+            >
+              <a
+                href={lnk.url}
+                target="_blank"
+                rel="noreferrer"
+                title={`${lnk.protocolNote} (${lnk.url})`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-cyan-300 hover:bg-slate-800 font-semibold whitespace-nowrap"
+              >
+                <span>{lnk.label}</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </a>
+              <button
+                type="button"
+                onClick={() => handleCopyUsername(lnk.deviceId, lnk.username)}
+                title={`نسخ اسم المستخدم: ${lnk.username}`}
+                className="px-2 py-1.5 border-r border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer inline-flex items-center gap-1 font-mono"
+              >
+                <Copy className="w-3 h-3 shrink-0" />
+                <span>{copiedUser === lnk.deviceId ? 'تم النسخ' : lnk.username}</span>
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* ER8411 Network Policy, Static Public IP, WireGuard VPN + Grandstream Wave Banner */}
@@ -502,11 +699,13 @@ export const InteractiveRackView: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Split View: Graphic Interactive 27U Rack + Port Inspector Drawer */}
+      {/* Main Split View: Graphic Interactive 27U Rack + Collapsible Port Inspector Drawer */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT: Interactive 27U Graphic Rack Cabinet */}
         <div
-          className="xl:col-span-8 bg-slate-950 border border-slate-800 rounded-xl overflow-hidden relative select-none"
+          className={`${
+            inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
+          } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden relative select-none`}
           style={{ minHeight: '780px', cursor: dragging ? 'grabbing' : 'grab' }}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
@@ -534,90 +733,142 @@ export const InteractiveRackView: React.FC = () => {
           >
             {/* Steel Enclosure Frame */}
             <div className="max-w-3xl mx-auto rounded-xl border-4 border-slate-700 bg-slate-900 shadow-2xl overflow-hidden relative">
-              {/* Top Roof Fan Bar */}
-              <div className="bg-slate-800 px-4 py-2 border-b border-slate-700 flex items-center justify-between text-[11px] text-slate-300">
+              {/* Top Roof Fan Bar (Clickable F1..F4) */}
+              <div className="bg-slate-800 px-4 py-2 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-bold text-white tracking-wider">PERLA 27U</span>
                   <span className="text-slate-400">1000mm Deep · Room 5.74×1.96m</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  {[1, 2, 3, 4].map((f) => (
-                    <span key={f} className="inline-flex items-center gap-1 text-cyan-300 font-mono">
-                      <Fan className={`w-3.5 h-3.5 ${ledBlink ? 'animate-spin' : ''}`} style={{ animationDuration: '3s' }} />
-                      F{f}
-                    </span>
+                <div className="flex items-center gap-2">
+                  {RACK_EXTRA_SPECS.roofFans.map((fan, idx) => (
+                    <button
+                      key={fan.id}
+                      type="button"
+                      onClick={() =>
+                        inspectExtra({
+                          title: fan.label,
+                          subtitle: `${fan.rpm} RPM · ${fan.airflowCfm} CFM`,
+                          detail: fan.notes,
+                          statusNote: 'مروحة سقفية نشطة على PDU الكابينة',
+                        })
+                      }
+                      title={`${fan.label} — ${fan.rpm} RPM`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 font-mono cursor-pointer"
+                    >
+                      <Fan
+                        className={`w-3.5 h-3.5 ${ledBlink ? 'animate-spin' : ''}`}
+                        style={{ animationDuration: '3s' }}
+                      />
+                      <span>F{idx + 1}</span>
+                    </button>
                   ))}
                 </div>
               </div>
 
-              {/* Rack Inner Body with Optional Patch Cables SVG Overlay */}
+              {/* Rack Inner Body with Clickable Patch Cables SVG Overlay */}
               <div className="p-3 space-y-2 relative">
                 {showPatchCables && (
                   <svg
-                    className="pointer-events-none absolute inset-0 w-full h-full z-10 opacity-45"
-                    viewBox="0 0 800 720"
+                    className="pointer-events-none absolute inset-0 w-full h-full z-10"
+                    viewBox="0 0 800 740"
                     preserveAspectRatio="none"
                   >
-                    {/* PP1 to Cisco upper bank */}
-                    <path d="M 140 38 C 120 70, 120 90, 145 112" stroke="#3b82f6" strokeWidth="2.5" fill="none" />
-                    <path d="M 210 38 C 195 72, 195 92, 215 112" stroke="#f97316" strokeWidth="2.5" fill="none" />
-                    <path d="M 320 38 C 305 72, 305 92, 325 112" stroke="#6366f1" strokeWidth="2.5" fill="none" />
-                    {/* Cisco to PP2 */}
-                    <path d="M 480 148 C 495 170, 495 190, 480 212" stroke="#a855f7" strokeWidth="2.5" fill="none" />
-                    <path d="M 600 148 C 618 170, 618 190, 600 212" stroke="#06b6d4" strokeWidth="2.5" fill="none" />
-                    {/* ER8411 Trunk to Cisco */}
-                    <path d="M 730 595 C 778 460, 778 260, 725 135" stroke="#f59e0b" strokeWidth="3" strokeDasharray="6 3" fill="none" />
-                    {/* Grandstream LAN to Cisco */}
-                    <path d="M 695 515 C 745 390, 745 240, 680 142" stroke="#22c55e" strokeWidth="2.5" fill="none" />
+                    {PATCH_CORD_DEFS.map((cord) => {
+                      const isActive = activeCableId === cord.id;
+                      return (
+                        <path
+                          key={cord.id}
+                          d={cord.d}
+                          stroke={cord.stroke}
+                          strokeWidth={isActive ? cord.width + 2 : cord.width}
+                          strokeDasharray={cord.dashed}
+                          strokeOpacity={isActive ? 1 : 0.5}
+                          fill="none"
+                          className="pointer-events-auto cursor-pointer transition-opacity hover:opacity-100"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveCableId(cord.id);
+                            inspectExtra({
+                              title: 'تتبع كابل الباتش الفيزيائي',
+                              subtitle: cord.id.toUpperCase(),
+                              detail: cord.label,
+                              statusNote: 'Cat6 / 10G Twinax Patch Cord موثق على المخطط',
+                            });
+                          }}
+                        />
+                      );
+                    })}
                   </svg>
                 )}
 
-                {/* U27: Patch Panel 1 */}
+                {/* U27: Patch Panel 1 (6-6-6-6 Grouped Banks) */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="U27 Patch Panel 1"
                   onClick={() => selectDeviceOnly('patch-panel-1')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectDeviceOnly('patch-panel-1');
+                    }
+                  }}
                   className={`rounded-lg border p-2.5 bg-slate-950/90 cursor-pointer transition-colors ${
                     selectedDevice?.id === 'patch-panel-1' ? 'border-cyan-400' : 'border-slate-700 hover:border-slate-500'
                   }`}
                 >
                   <div className="flex items-center justify-between text-[11px] mb-2">
-                    <span className="font-mono font-bold text-slate-300">U27 · PATCH PANEL #1 (24-PORT CAT6)</span>
+                    <span className="font-mono font-bold text-slate-300">U27 · PATCH PANEL #1 (24-PORT CAT6 · 6-6-6-6)</span>
                     <span className="text-slate-400">المكاتب 1–7 · الكول سنتر · PP1-07 طابعة M404n</span>
                   </div>
-                  <div className="grid grid-cols-12 sm:grid-cols-24 gap-1">
-                    {Array.from({ length: 24 }, (_, idx) => {
-                      const pNum = idx + 1;
-                      const linked = ciscoPorts.find((p) => p.port_number === pNum);
-                      const isPrinter = pNum === 7;
-                      const active = linked?.status === 'active';
-                      return (
-                        <button
-                          key={pNum}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (linked) selectPortItem(linked);
-                          }}
-                          title={`PP1-${String(pNum).padStart(2, '0')} → ${linked?.connected_device || ''}`}
-                          className={`h-5 rounded-[3px] border text-[9px] font-mono flex items-center justify-center cursor-pointer ${
-                            selectedPort?.port_number === pNum && selectedPort.device_id === 'cisco-switch-48'
-                              ? 'ring-2 ring-white border-white bg-amber-500 text-slate-950 font-bold'
-                              : isPrinter
-                                ? 'bg-orange-500/30 border-orange-400 text-orange-200 font-bold'
-                                : active
-                                  ? 'bg-slate-800 border-blue-500/60 text-blue-300'
-                                  : 'bg-slate-900 border-slate-700 text-slate-500'
-                          }`}
-                        >
-                          {pNum}
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir="ltr">
+                    {[0, 6, 12, 18].map((start) => (
+                      <div key={start} className="grid grid-cols-6 gap-1 bg-slate-900/70 p-1 rounded border border-slate-800">
+                        {Array.from({ length: 6 }, (_, offset) => {
+                          const pNum = start + offset + 1;
+                          const linked = ciscoPorts.find((p) => p.port_number === pNum);
+                          const isPrinter = pNum === 7;
+                          const active = linked?.status === 'active';
+                          return (
+                            <button
+                              key={pNum}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (linked) selectPortItem(linked);
+                              }}
+                              title={`PP1-${String(pNum).padStart(2, '0')} → ${linked?.connected_device || ''}`}
+                              className={`h-5 rounded-[3px] border text-[9px] font-mono flex items-center justify-center cursor-pointer ${
+                                selectedPort?.port_number === pNum && selectedPort.device_id === 'cisco-switch-48'
+                                  ? 'ring-2 ring-white border-white bg-amber-500 text-slate-950 font-bold'
+                                  : isPrinter
+                                    ? 'bg-orange-500/30 border-orange-400 text-orange-200 font-bold'
+                                    : active
+                                      ? 'bg-slate-800 border-blue-500/60 text-blue-300'
+                                      : 'bg-slate-900 border-slate-700 text-slate-500'
+                              }`}
+                            >
+                              {pNum}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* U26: Cisco Catalyst 3850-48P PoE+ */}
+                {/* U26: Cisco Catalyst 3850-48P PoE+ (Staggered Odd Top / Even Bottom + SFP+ + Clickable PSUs) */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="U26 Cisco Catalyst 3850-48P"
                   onClick={() => selectDeviceOnly('cisco-switch-48')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectDeviceOnly('cisco-switch-48');
+                    }
+                  }}
                   className={`rounded-lg border p-3 bg-gradient-to-b from-slate-800 to-slate-900 cursor-pointer transition-colors ${
                     selectedDevice?.id === 'cisco-switch-48' ? 'border-cyan-400' : 'border-slate-600'
                   }`}
@@ -630,175 +881,237 @@ export const InteractiveRackView: React.FC = () => {
                         192.168.10.2
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 text-[10px] font-mono">
-                      <span className="inline-flex items-center gap-1 text-emerald-300">
-                        <span className={`w-2 h-2 rounded-full bg-emerald-400 ${ledBlink ? 'animate-pulse' : ''}`} />
-                        PSU1 715W
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-emerald-300">
-                        <span className={`w-2 h-2 rounded-full bg-emerald-400 ${ledBlink ? 'animate-pulse' : ''}`} />
-                        PSU2 715W
-                      </span>
+                    <div className="flex items-center gap-1.5 text-[10px] font-mono">
+                      {RACK_EXTRA_SPECS.ciscoPsus.map((psu) => (
+                        <button
+                          key={psu.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            inspectExtra({
+                              title: psu.label,
+                              subtitle: `Cisco Catalyst 3850 · ${psu.watts}W`,
+                              detail: psu.conflictNote,
+                              statusNote: 'غير مؤكد — برجاء العودة لـ م/ سامح (-48P-S vs -48P-L)',
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/40 hover:border-amber-400 text-emerald-300 cursor-pointer"
+                        >
+                          <span className={`w-2 h-2 rounded-full bg-emerald-400 ${ledBlink ? 'animate-pulse' : ''}`} />
+                          <span>{psu.id === 'psu-1' ? 'PSU1 715W' : 'PSU2 715W'}</span>
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {/* 48 Copper Ports (24 top row odd + 24 bottom row even or 1-24 / 25-48) + 4 SFP+ */}
-                  <div className="flex flex-col lg:flex-row gap-2.5 items-stretch">
+                  {/* 48 Copper Ports (Physical Staggered Odd Top 1,3..47 / Even Bottom 2,4..48) + 4 SFP+ */}
+                  <div className="flex flex-col lg:flex-row gap-2.5 items-stretch" dir="ltr">
                     <div className="flex-1 space-y-1.5 bg-slate-950/90 p-2 rounded border border-slate-700">
-                      {/* Row 1: Ports 1..24 */}
+                      {/* Row 1: Odd Ports 1, 3, ..., 47 */}
                       <div className="grid grid-cols-12 sm:grid-cols-24 gap-1">
-                        {ciscoPorts.slice(0, 24).map((port) => {
-                          const visible = matchesFilter(port);
-                          const isSelected = selectedPort?.id === port.id;
-                          const color = getVlanColorHex(port.vlan_id);
-                          return (
-                            <button
-                              key={port.id}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                selectPortItem(port);
-                              }}
-                              title={`${port.label} — ${port.connected_device} (${port.ip_address})`}
-                              className={`relative h-7 rounded-[3px] border flex flex-col items-center justify-center text-[9px] font-mono transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'ring-2 ring-white border-white scale-110 z-20 bg-slate-800'
-                                  : visible
-                                    ? 'bg-slate-900 border-slate-700 hover:border-slate-400'
-                                    : 'opacity-20 bg-slate-950 border-slate-800'
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full mb-0.5 ${
-                                  port.status === 'active' && ledBlink ? 'animate-pulse' : ''
-                                }`}
-                                style={{
-                                  backgroundColor:
-                                    port.status === 'active'
-                                      ? color
-                                      : port.status === 'standby'
-                                        ? '#f59e0b'
-                                        : '#334155',
+                        {ciscoPorts
+                          .filter((p) => p.port_number % 2 === 1)
+                          .map((port) => {
+                            const visible = matchesFilter(port);
+                            const isSelected = selectedPort?.id === port.id;
+                            const color = getVlanColorHex(port.vlan_id);
+                            return (
+                              <button
+                                key={port.id}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectPortItem(port);
                                 }}
-                              />
-                              <span className="text-slate-200 leading-none">{port.port_number}</span>
-                            </button>
-                          );
-                        })}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePortDoubleClick(port);
+                                }}
+                                title={`${port.label} — ${port.connected_device} (${port.ip_address}) · دبل كليك لتعديل سريع`}
+                                className={`relative h-7 rounded-[3px] border flex flex-col items-center justify-center text-[9px] font-mono transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'ring-2 ring-white border-white scale-110 z-20 bg-slate-800'
+                                    : visible
+                                      ? 'bg-slate-900 border-slate-700 hover:border-slate-400'
+                                      : 'opacity-20 bg-slate-950 border-slate-800'
+                                }`}
+                              >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full mb-0.5"
+                                  style={{
+                                    backgroundColor:
+                                      port.status === 'active'
+                                        ? color
+                                        : port.status === 'standby'
+                                          ? '#f59e0b'
+                                          : '#334155',
+                                    boxShadow:
+                                      port.status === 'active' && ledBlink
+                                        ? `0 0 6px ${color}`
+                                        : undefined,
+                                  }}
+                                />
+                                <span className="text-slate-200 leading-none">{port.port_number}</span>
+                              </button>
+                            );
+                          })}
                       </div>
 
-                      {/* Row 2: Ports 25..48 */}
+                      {/* Row 2: Even Ports 2, 4, ..., 48 */}
                       <div className="grid grid-cols-12 sm:grid-cols-24 gap-1">
-                        {ciscoPorts.slice(24, 48).map((port) => {
-                          const visible = matchesFilter(port);
-                          const isSelected = selectedPort?.id === port.id;
-                          const color = getVlanColorHex(port.vlan_id);
-                          return (
-                            <button
-                              key={port.id}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                selectPortItem(port);
-                              }}
-                              title={`${port.label} — ${port.connected_device} (${port.ip_address})`}
-                              className={`relative h-7 rounded-[3px] border flex flex-col items-center justify-center text-[9px] font-mono transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'ring-2 ring-white border-white scale-110 z-20 bg-slate-800'
-                                  : visible
-                                    ? 'bg-slate-900 border-slate-700 hover:border-slate-400'
-                                    : 'opacity-20 bg-slate-950 border-slate-800'
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full mb-0.5 ${
-                                  port.status === 'active' && ledBlink ? 'animate-pulse' : ''
-                                }`}
-                                style={{
-                                  backgroundColor:
-                                    port.status === 'active'
-                                      ? color
-                                      : port.status === 'standby'
-                                        ? '#f59e0b'
-                                        : '#334155',
+                        {ciscoPorts
+                          .filter((p) => p.port_number % 2 === 0)
+                          .map((port) => {
+                            const visible = matchesFilter(port);
+                            const isSelected = selectedPort?.id === port.id;
+                            const color = getVlanColorHex(port.vlan_id);
+                            return (
+                              <button
+                                key={port.id}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectPortItem(port);
                                 }}
-                              />
-                              <span className="text-slate-200 leading-none">{port.port_number}</span>
-                            </button>
-                          );
-                        })}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePortDoubleClick(port);
+                                }}
+                                title={`${port.label} — ${port.connected_device} (${port.ip_address}) · دبل كليك لتعديل سريع`}
+                                className={`relative h-7 rounded-[3px] border flex flex-col items-center justify-center text-[9px] font-mono transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'ring-2 ring-white border-white scale-110 z-20 bg-slate-800'
+                                    : visible
+                                      ? 'bg-slate-900 border-slate-700 hover:border-slate-400'
+                                      : 'opacity-20 bg-slate-950 border-slate-800'
+                                }`}
+                              >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full mb-0.5"
+                                  style={{
+                                    backgroundColor:
+                                      port.status === 'active'
+                                        ? color
+                                        : port.status === 'standby'
+                                          ? '#f59e0b'
+                                          : '#334155',
+                                    boxShadow:
+                                      port.status === 'active' && ledBlink
+                                        ? `0 0 6px ${color}`
+                                        : undefined,
+                                  }}
+                                />
+                                <span className="text-slate-200 leading-none">{port.port_number}</span>
+                              </button>
+                            );
+                          })}
                       </div>
                     </div>
 
-                    {/* 4x 10G SFP+ Module */}
+                    {/* 4x 10G SFP+ Module (Clickable Uplinks) */}
                     <div className="bg-slate-950/90 p-2 rounded border border-slate-700 flex lg:flex-col justify-center gap-1.5 shrink-0">
                       <span className="text-[9px] font-mono text-slate-400 text-center">4× 10G SFP+</span>
                       <div className="grid grid-cols-4 lg:grid-cols-2 gap-1">
-                        {[1, 2, 3, 4].map((sfp) => (
-                          <div
-                            key={sfp}
-                            className={`w-7 h-5 rounded border flex items-center justify-center text-[9px] font-mono ${
-                              sfp === 1
+                        {RACK_EXTRA_SPECS.sfpUplinks.map((sfp, idx) => (
+                          <button
+                            key={sfp.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              inspectExtra({
+                                title: sfp.portLabel,
+                                subtitle: `${sfp.transceiver} · ${sfp.speed}`,
+                                detail: `${sfp.destination} — ${sfp.notes}`,
+                                statusNote: sfp.status === 'active' ? 'وصلة 10G نشطة' : 'منفذ جاهز للتوسع',
+                              });
+                            }}
+                            className={`w-7 h-5 rounded border flex items-center justify-center text-[9px] font-mono cursor-pointer ${
+                              sfp.status === 'active'
                                 ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                                : 'border-slate-700 bg-slate-900 text-slate-500'
+                                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500'
                             }`}
-                            title={sfp === 1 ? '10G Trunk ↔ TP-Link ER8411' : `SFP+ #${sfp}`}
+                            title={`${sfp.portLabel}: ${sfp.destination}`}
                           >
-                            S{sfp}
-                          </div>
+                            S{idx + 1}
+                          </button>
                         ))}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* U25: Patch Panel 2 */}
+                {/* U25: Patch Panel 2 (6-6-6-6 Grouped Banks) */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="U25 Patch Panel 2"
                   onClick={() => selectDeviceOnly('patch-panel-2')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectDeviceOnly('patch-panel-2');
+                    }
+                  }}
                   className={`rounded-lg border p-2.5 bg-slate-950/90 cursor-pointer transition-colors ${
                     selectedDevice?.id === 'patch-panel-2' ? 'border-cyan-400' : 'border-slate-700 hover:border-slate-500'
                   }`}
                 >
                   <div className="flex items-center justify-between text-[11px] mb-2">
-                    <span className="font-mono font-bold text-slate-300">U25 · PATCH PANEL #2 (24-PORT CAT6)</span>
+                    <span className="font-mono font-bold text-slate-300">U25 · PATCH PANEL #2 (24-PORT CAT6 · 6-6-6-6)</span>
                     <span className="text-slate-400">16 كاميرا Hikvision · ZKTeco البصمة · UniFi Wi-Fi · السيرفرات</span>
                   </div>
-                  <div className="grid grid-cols-12 sm:grid-cols-24 gap-1">
-                    {Array.from({ length: 24 }, (_, idx) => {
-                      const swPortNum = 17 + idx; // maps 1..24 on PP2 to switch ports 17..40
-                      const linked = ciscoPorts.find((p) => p.port_number === swPortNum);
-                      const isCam = linked?.vlan_id === 20;
-                      const isServer = linked?.vlan_id === 50;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (linked) selectPortItem(linked);
-                          }}
-                          title={`PP2-${String(idx + 1).padStart(2, '0')} → ${linked?.connected_device || ''}`}
-                          className={`h-5 rounded-[3px] border text-[9px] font-mono flex items-center justify-center cursor-pointer ${
-                            isCam
-                              ? 'bg-purple-500/20 border-purple-500/60 text-purple-200'
-                              : isServer
-                                ? 'bg-cyan-500/20 border-cyan-500/60 text-cyan-200'
-                                : 'bg-slate-900 border-slate-700 text-slate-500'
-                          }`}
-                        >
-                          {idx + 1}
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir="ltr">
+                    {[0, 6, 12, 18].map((start) => (
+                      <div key={start} className="grid grid-cols-6 gap-1 bg-slate-900/70 p-1 rounded border border-slate-800">
+                        {Array.from({ length: 6 }, (_, offset) => {
+                          const idx = start + offset;
+                          const swPortNum = 17 + idx; // maps 1..24 on PP2 to switch ports 17..40
+                          const linked = ciscoPorts.find((p) => p.port_number === swPortNum);
+                          const isCam = linked?.vlan_id === 20;
+                          const isServer = linked?.vlan_id === 50;
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (linked) selectPortItem(linked);
+                              }}
+                              title={`PP2-${String(idx + 1).padStart(2, '0')} → ${linked?.connected_device || ''}`}
+                              className={`h-5 rounded-[3px] border text-[9px] font-mono flex items-center justify-center cursor-pointer ${
+                                selectedPort?.port_number === swPortNum && selectedPort.device_id === 'cisco-switch-48'
+                                  ? 'ring-2 ring-white border-white bg-amber-500 text-slate-950 font-bold'
+                                  : isCam
+                                    ? 'bg-purple-500/20 border-purple-500/60 text-purple-200'
+                                    : isServer
+                                      ? 'bg-cyan-500/20 border-cyan-500/60 text-cyan-200'
+                                      : 'bg-slate-900 border-slate-700 text-slate-500'
+                              }`}
+                            >
+                              {idx + 1}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* U24: Dell PowerEdge R640 + HP Z440 */}
+                {/* U24: Dell PowerEdge R640 + HP Z440 (D0-D7 Clickable Bays + Slide-Out + Rear View) */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="U24 Dell PowerEdge R640 & HP Z440"
                   onClick={() => selectDeviceOnly('dell-r640')}
-                  className={`rounded-lg border p-3 bg-slate-900 cursor-pointer transition-colors ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectDeviceOnly('dell-r640');
+                    }
+                  }}
+                  className={`rounded-lg border p-3 bg-slate-900 cursor-pointer transition-all ${
                     selectedDevice?.id === 'dell-r640' ? 'border-cyan-400' : 'border-slate-700 hover:border-slate-500'
-                  }`}
+                  } ${r640SlidOut ? 'ring-2 ring-cyan-500/60 translate-x-1 shadow-xl' : ''}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2">
@@ -808,7 +1121,22 @@ export const InteractiveRackView: React.FC = () => {
                         Dell PowerEdge R640 Platinum + HP Z440 #1 (Proxmox VE)
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setR640SlidOut((v) => !v);
+                        }}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border cursor-pointer ${
+                          r640SlidOut
+                            ? 'bg-cyan-600 text-white border-cyan-400'
+                            : 'bg-slate-950 border-slate-600 text-slate-200 hover:border-cyan-400'
+                        }`}
+                      >
+                        {r640SlidOut ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+                        <span>{r640SlidOut ? 'إدخال السيرفر' : 'سحب السيرفر للخارج'}</span>
+                      </button>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -844,41 +1172,125 @@ export const InteractiveRackView: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
-                    {Array.from({ length: 8 }, (_, bay) => (
-                      <div
-                        key={bay}
-                        className="h-7 bg-slate-950 border border-slate-700 rounded px-1.5 flex items-center justify-between text-[9px] font-mono text-slate-300"
-                      >
-                        <span>BAY {bay + 1}</span>
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            bay < 5 ? 'bg-emerald-400' : 'bg-cyan-400'
-                          } ${ledBlink ? 'animate-pulse' : ''}`}
-                        />
+
+                  {rearView ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono bg-slate-950 border border-slate-700 rounded p-2">
+                      <div className="p-1.5 rounded bg-emerald-950/60 border border-emerald-600/50 text-emerald-200">
+                        PSU-1 &amp; PSU-2: Dual 750W Platinum
                       </div>
-                    ))}
-                  </div>
+                      <div className="p-1.5 rounded bg-red-950/60 border border-red-600/50 text-red-200">
+                        iDRAC9 Dedicated: 192.168.10.9
+                      </div>
+                      <div className="p-1.5 rounded bg-cyan-950/60 border border-cyan-600/50 text-cyan-200">
+                        4× 1GbE LACP: Gi1/0/25–28
+                      </div>
+                      <div className="p-1.5 rounded bg-slate-900 border border-slate-700 text-slate-300">
+                        Rear Exhaust: 34°C Nominal
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5" dir="ltr">
+                      {RACK_EXTRA_SPECS.r640DriveBays.map((drive) => (
+                        <button
+                          key={drive.bay}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            inspectExtra({
+                              title: drive.label,
+                              subtitle: `${drive.capacity} · ${drive.raidRole}`,
+                              detail: `${drive.interfaceType} · Temp ${drive.tempC}°C — ${drive.notes}`,
+                              statusNote: drive.status === 'hot_spare' ? 'Hot Spare جاهز للتعويض الفوري' : 'قرص نشط بالمصفوفة',
+                            });
+                          }}
+                          title={`${drive.bay}: ${drive.capacity} (${drive.raidRole})`}
+                          className="h-8 bg-slate-950 border border-slate-700 hover:border-cyan-400 rounded px-1.5 flex flex-col justify-center text-[9px] font-mono text-slate-300 cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <span className="font-bold text-white">{drive.bay}</span>
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                drive.status === 'hot_spare' ? 'bg-amber-400' : 'bg-emerald-400'
+                              } ${ledBlink ? 'animate-pulse' : ''}`}
+                            />
+                          </div>
+                          <span className="text-[8px] text-slate-400 truncate w-full text-left">
+                            {drive.capacity.replace(' Enterprise SSD', '').replace(' 10K SAS', '').replace(' HP SAS', '').replace(' SAS Spare', '')}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {r640SlidOut && (
+                    <div className="mt-2.5 pt-2.5 border-t border-cyan-500/30 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] bg-slate-950/90 p-2.5 rounded border border-slate-700">
+                      <div>
+                        <span className="text-slate-400 block">المعالجات والذاكرة:</span>
+                        <strong className="font-mono text-cyan-200">2× Xeon Gold 8160 (48T) · 64GB ECC</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">متحكم RAID والـ Hypervisor:</span>
+                        <strong className="font-mono text-emerald-300">PERC H730P · Proxmox / Ubuntu</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">ملاحظة حوكمة غير مؤكدة:</span>
+                        <strong className="text-amber-300">تأكيد بقاء 64GB أم ترقية 128GB مع م/ سامح</strong>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* U23–U21: Explicit 3U Airflow Bay */}
+                {/* U23–U21: Explicit 3U Airflow Bay with Side Rail Cage Nuts */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="U23-U21 3U Airflow Bay"
                   onClick={() => selectDeviceOnly('rack-spacer-empty')}
-                  className={`rounded-lg border border-dashed px-4 py-5 bg-slate-950/60 cursor-pointer transition-colors ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectDeviceOnly('rack-spacer-empty');
+                    }
+                  }}
+                  className={`rounded-lg border border-dashed px-3 py-4 bg-slate-950/60 cursor-pointer transition-colors flex items-center justify-between gap-3 ${
                     selectedDevice?.id === 'rack-spacer-empty'
                       ? 'border-cyan-400'
                       : 'border-slate-700 hover:border-slate-500'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span className="font-mono font-bold text-slate-300">U23 – U21 (3U AIRFLOW BAY)</span>
+                  {/* Right Rack Rail Mounting Holes */}
+                  <div className="flex flex-col gap-1.5 shrink-0" aria-hidden="true">
+                    {[1, 2, 3].map((u) => (
+                      <span key={u} className="w-2.5 h-2.5 rounded-[2px] border border-slate-600 bg-slate-900" />
+                    ))}
+                  </div>
+                  <div className="flex-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                    <span className="font-mono font-bold text-slate-300 inline-flex items-center gap-1.5">
+                      <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400" />
+                      U23 – U21 (3U AIRFLOW BAY &amp; CAGE RAILS)
+                    </span>
                     <span>فراغ عزل حراري وتهوية سحب الهواء بين السيرفرات ومنظومة المراقبة والسنترال</span>
+                  </div>
+                  {/* Left Rack Rail Mounting Holes */}
+                  <div className="flex flex-col gap-1.5 shrink-0" aria-hidden="true">
+                    {[1, 2, 3].map((u) => (
+                      <span key={u} className="w-2.5 h-2.5 rounded-[2px] border border-slate-600 bg-slate-900" />
+                    ))}
                   </div>
                 </div>
 
                 {/* U20: Hikvision 16ch 4K NVR */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="U20 Hikvision 16ch 4K NVR"
                   onClick={() => selectDeviceOnly('nvr-16-ch')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectDeviceOnly('nvr-16-ch');
+                    }
+                  }}
                   className={`rounded-lg border p-3 bg-slate-900 cursor-pointer transition-colors ${
                     selectedDevice?.id === 'nvr-16-ch' ? 'border-purple-400' : 'border-slate-700 hover:border-slate-500'
                   }`}
@@ -895,14 +1307,23 @@ export const InteractiveRackView: React.FC = () => {
                       <span className="text-[10px] font-mono text-purple-300 bg-purple-500/15 border border-purple-500/40 px-2 py-0.5 rounded">
                         VLAN 20 · 192.168.20.100
                       </span>
-                      <span className="text-[10px] font-mono text-emerald-300">16/16 CAM 5MP (4 Audio)</span>
+                      <span className="text-[10px] font-mono text-emerald-300">16/16 CAM 5MP (4/5 Audio؟)</span>
                     </div>
                   </div>
                 </div>
 
-                {/* U19: Grandstream UCM6304A ("604A") IP PBX */}
+                {/* U19: Grandstream UCM6304A ("604A") IP PBX with Clickable 128x32 Monochrome LCD */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="U19 Grandstream UCM6304A IP PBX"
                   onClick={() => selectDeviceOnly('grandstream-pbx-604a')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectDeviceOnly('grandstream-pbx-604a');
+                    }
+                  }}
                   className={`rounded-lg border p-3 bg-slate-900 cursor-pointer transition-colors ${
                     selectedDevice?.id === 'grandstream-pbx-604a'
                       ? 'border-emerald-400'
@@ -917,10 +1338,29 @@ export const InteractiveRackView: React.FC = () => {
                         Grandstream UCM6304A (&quot;604A&quot;) IP PBX [شغال فعلياً]
                       </span>
                     </div>
-                    {/* Glowing Mini LCD */}
-                    <div className="px-2.5 py-1 rounded bg-sky-950 border border-sky-500/50 text-[10px] font-mono text-sky-200">
-                      LCD: 192.168.30.1 | FXO-1: LINE2 UP | EXT 100-116
-                    </div>
+                    {/* Clickable 128x32 Monochrome Backlit LCD */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        inspectExtra({
+                          title: 'شاشة Grandstream 604A LCD (128×32)',
+                          subtitle: RACK_EXTRA_SPECS.grandstreamLcd.displayLine1,
+                          detail: RACK_EXTRA_SPECS.grandstreamLcd.displayLine2,
+                          statusNote: RACK_EXTRA_SPECS.grandstreamLcd.conflictNote,
+                        });
+                      }}
+                      title="انقر لفحص تفاصيل شاشة 128×32 وتنبيه عنوان IP"
+                      className="px-3 py-1 rounded bg-sky-950 border border-sky-400/70 hover:border-white text-left font-mono text-sky-200 cursor-pointer shadow-inner"
+                      dir="ltr"
+                    >
+                      <span className="block text-[9px] leading-tight text-sky-300">
+                        {RACK_EXTRA_SPECS.grandstreamLcd.displayLine1}
+                      </span>
+                      <span className="block text-[8.5px] leading-tight text-sky-100">
+                        {RACK_EXTRA_SPECS.grandstreamLcd.displayLine2}
+                      </span>
+                    </button>
                   </div>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {pbxPorts.map((port) => {
@@ -933,6 +1373,10 @@ export const InteractiveRackView: React.FC = () => {
                           onClick={(e) => {
                             e.stopPropagation();
                             selectPortItem(port);
+                          }}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            handlePortDoubleClick(port);
                           }}
                           className={`px-2 py-1 rounded text-[10px] font-mono border cursor-pointer transition-all ${
                             isSelected
@@ -953,7 +1397,16 @@ export const InteractiveRackView: React.FC = () => {
 
                 {/* U18: TP-Link ER8411 Enterprise Router & Firewall */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="U18 TP-Link ER8411 Router"
                   onClick={() => selectDeviceOnly('tplink-er8411-fw')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectDeviceOnly('tplink-er8411-fw');
+                    }
+                  }}
                   className={`rounded-lg border p-3 bg-slate-900 cursor-pointer transition-colors ${
                     selectedDevice?.id === 'tplink-er8411-fw'
                       ? 'border-amber-400'
@@ -984,6 +1437,10 @@ export const InteractiveRackView: React.FC = () => {
                             e.stopPropagation();
                             selectPortItem(port);
                           }}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            handlePortDoubleClick(port);
+                          }}
                           className={`px-2.5 py-1 rounded text-[10px] font-mono border cursor-pointer transition-all ${
                             isSelected
                               ? 'ring-2 ring-white bg-amber-500 text-slate-950 border-white font-bold'
@@ -1005,7 +1462,16 @@ export const InteractiveRackView: React.FC = () => {
                 {customExtraDevices.map((dev) => (
                   <div
                     key={dev.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={dev.arabic_name}
                     onClick={() => selectDeviceOnly(dev.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectDeviceOnly(dev.id);
+                      }
+                    }}
                     className={`rounded-lg border p-2.5 bg-slate-900 cursor-pointer flex items-center justify-between ${
                       selectedDevice?.id === dev.id ? 'border-cyan-400' : 'border-slate-700'
                     }`}
@@ -1059,11 +1525,43 @@ export const InteractiveRackView: React.FC = () => {
           </div>
         </div>
 
-        {/* RIGHT: Live Port & Device Inspector Drawer */}
-        <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4 sticky top-4">
-          {selectedPort && !editingPort && (
-            <>
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200">
+        {/* RIGHT: Collapsible Live Port & Device Inspector Drawer */}
+        {!inspectorCollapsed && (
+          <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4 sticky top-4">
+            {selectedExtraInfo && (
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-300 space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-mono font-bold text-orange-600">
+                      HARDWARE COMPONENT INSPECTOR
+                    </span>
+                    <h4 className="text-sm font-bold text-slate-900 mt-0.5">{selectedExtraInfo.title}</h4>
+                    <p className="font-mono text-slate-600 mt-0.5" dir="ltr">
+                      {selectedExtraInfo.subtitle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExtraInfo(null)}
+                    aria-label="إغلاق تفاصيل العنصر"
+                    className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <p className="text-slate-700 leading-relaxed">{selectedExtraInfo.detail}</p>
+                {selectedExtraInfo.statusNote && (
+                  <div className="p-2 rounded bg-amber-50 border border-amber-300 text-amber-900 flex items-start gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                    <span>{selectedExtraInfo.statusNote}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {selectedPort && !editingPort && (
+              <>
+                <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200">
                 <div>
                   <span className="text-[11px] font-mono font-bold text-blue-700">
                     PORT INSPECTOR · {selectedPort.label}
@@ -1073,14 +1571,16 @@ export const InteractiveRackView: React.FC = () => {
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">{selectedPort.user_endpoint}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setEditingPort({ ...selectedPort })}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>تعديل المنفذ</span>
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingPort({ ...selectedPort })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>تعديل المنفذ</span>
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">
@@ -1141,6 +1641,34 @@ export const InteractiveRackView: React.FC = () => {
                   {selectedPort.notes}
                 </div>
               )}
+
+              {canEdit && (
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                  <p className="font-bold text-slate-900">ضبط سريع بضغطة واحدة (أو دبل كليك على المنفذ):</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['active', 'standby', 'free'] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={saving}
+                        onClick={() =>
+                          handleQuickPortPatch(
+                            { ...selectedPort, status: st },
+                            `تم تغيير حالة ${selectedPort.label}`
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
+                          selectedPort.status === st
+                            ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {st === 'active' ? 'نشط' : st === 'standby' ? 'احتياطي' : 'متاح'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
 
@@ -1153,6 +1681,7 @@ export const InteractiveRackView: React.FC = () => {
                 </h3>
                 <button
                   type="button"
+                  aria-label="إغلاق تعديل المنفذ"
                   onClick={() => setEditingPort(null)}
                   className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
                 >
@@ -1160,8 +1689,9 @@ export const InteractiveRackView: React.FC = () => {
                 </button>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">الجهاز المتصل</label>
+                <label htmlFor="port-connected-device" className="block text-xs font-semibold text-slate-700 mb-1">الجهاز المتصل</label>
                 <input
+                  id="port-connected-device"
                   type="text"
                   required
                   value={editingPort.connected_device}
@@ -1173,8 +1703,9 @@ export const InteractiveRackView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">الحالة</label>
+                  <label htmlFor="port-status" className="block text-xs font-semibold text-slate-700 mb-1">الحالة</label>
                   <select
+                    id="port-status"
                     value={editingPort.status}
                     onChange={(e) =>
                       setEditingPort({
@@ -1190,8 +1721,9 @@ export const InteractiveRackView: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">IP Address</label>
+                  <label htmlFor="port-ip" className="block text-xs font-semibold text-slate-700 mb-1">IP Address</label>
                   <input
+                    id="port-ip"
                     type="text"
                     dir="ltr"
                     value={editingPort.ip_address}
@@ -1201,8 +1733,9 @@ export const InteractiveRackView: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">الموقع / المستخدم</label>
+                <label htmlFor="port-endpoint" className="block text-xs font-semibold text-slate-700 mb-1">الموقع / المستخدم</label>
                 <input
+                  id="port-endpoint"
                   type="text"
                   value={editingPort.user_endpoint}
                   onChange={(e) => setEditingPort({ ...editingPort, user_endpoint: e.target.value })}
@@ -1210,8 +1743,9 @@ export const InteractiveRackView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">ملاحظات</label>
+                <label htmlFor="port-notes" className="block text-xs font-semibold text-slate-700 mb-1">ملاحظات</label>
                 <input
+                  id="port-notes"
                   type="text"
                   value={editingPort.notes}
                   onChange={(e) => setEditingPort({ ...editingPort, notes: e.target.value })}
@@ -1282,6 +1816,7 @@ export const InteractiveRackView: React.FC = () => {
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Add Device Modal */}
@@ -1299,6 +1834,7 @@ export const InteractiveRackView: React.FC = () => {
               <h3 className="text-base font-bold text-slate-900">إضافة جهاز جديد لكابينة Perla 27U</h3>
               <button
                 type="button"
+                aria-label="إغلاق نافذة إضافة جهاز"
                 onClick={() => setAddingDevice(false)}
                 className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
               >
@@ -1306,8 +1842,9 @@ export const InteractiveRackView: React.FC = () => {
               </button>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">اسم الجهاز (عربي)</label>
+              <label htmlFor="rack-new-name" className="block text-xs font-semibold text-slate-700 mb-1">اسم الجهاز (عربي)</label>
               <input
+                id="rack-new-name"
                 type="text"
                 required
                 value={newDev.arabic_name}
@@ -1318,8 +1855,9 @@ export const InteractiveRackView: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">الموديل</label>
+                <label htmlFor="rack-new-model" className="block text-xs font-semibold text-slate-700 mb-1">الموديل</label>
                 <input
+                  id="rack-new-model"
                   type="text"
                   dir="ltr"
                   value={newDev.model}
@@ -1329,8 +1867,9 @@ export const InteractiveRackView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">موقع الـ U (من 3 إلى 17)</label>
+                <label htmlFor="rack-new-u" className="block text-xs font-semibold text-slate-700 mb-1">موقع الـ U (من 3 إلى 17)</label>
                 <input
+                  id="rack-new-u"
                   type="number"
                   min={1}
                   max={27}
@@ -1342,8 +1881,9 @@ export const InteractiveRackView: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">IP الإدارة</label>
+                <label htmlFor="rack-new-ip" className="block text-xs font-semibold text-slate-700 mb-1">IP الإدارة</label>
                 <input
+                  id="rack-new-ip"
                   type="text"
                   dir="ltr"
                   value={newDev.ip_management}
@@ -1352,8 +1892,9 @@ export const InteractiveRackView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">القدرة (Watts)</label>
+                <label htmlFor="rack-new-watts" className="block text-xs font-semibold text-slate-700 mb-1">القدرة (Watts)</label>
                 <input
+                  id="rack-new-watts"
                   type="number"
                   value={newDev.power_watts}
                   onChange={(e) => setNewDev({ ...newDev, power_watts: Number(e.target.value) })}
@@ -1362,8 +1903,9 @@ export const InteractiveRackView: React.FC = () => {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">ملاحظات</label>
+              <label htmlFor="rack-new-notes" className="block text-xs font-semibold text-slate-700 mb-1">ملاحظات</label>
               <input
+                id="rack-new-notes"
                 type="text"
                 value={newDev.notes}
                 onChange={(e) => setNewDev({ ...newDev, notes: e.target.value })}

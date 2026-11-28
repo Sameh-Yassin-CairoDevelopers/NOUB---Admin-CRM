@@ -1,21 +1,41 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2, Users, CheckSquare, RefreshCw, AlertTriangle } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Users,
+  CheckSquare,
+  RefreshCw,
+  AlertTriangle,
+  LayoutGrid,
+  List,
+} from 'lucide-react';
 import { DELIVERABLE_STATUSES, STAGES, TABLES, TEAM_LEVELS } from '../data/tables';
 import { deleteTableRow, insertTableRow, listTableRows, updateTableRow } from '../lib/dataService';
 import type { AnyRecord, AppRecord, DeliverableRecord, TableId, TeamRecord } from '../types/crm';
 import { RecordModal } from './RecordModal';
+import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 
 interface AppWorkspaceViewProps {
   initialAppId: string | null;
+  canAdd?: boolean;
+  canEdit?: boolean;
+  canViewAdminDetails?: boolean;
 }
 
-export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId }) => {
+export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
+  initialAppId,
+  canAdd = true,
+  canEdit = true,
+  canViewAdminDetails = false,
+}) => {
   const [apps, setApps] = useState<AppRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
   const [team, setTeam] = useState<TeamRecord[]>([]);
   const [selectedAppId, setSelectedAppId] = useState<string>(initialAppId || '');
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [viewLayout, setViewLayout] = useState<'cards' | 'table'>('cards');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,7 +46,16 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
     prefill?: Partial<AnyRecord>;
   }>({ open: false, tableId: 'deliverables', record: null });
 
-  const fetchAll = async () => {
+  const [inspected, setInspected] = useState<{
+    title: string;
+    subtitle?: string;
+    statusLabel?: string;
+    statusTone?: 'ok' | 'warn' | 'bad' | 'neutral';
+    fields: InspectorField[];
+    onEdit?: () => void;
+  } | null>(null);
+
+  const fetchAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -51,11 +80,11 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
     } finally {
       setLoading(false);
     }
-  };
+  }, [initialAppId]);
 
   useEffect(() => {
     fetchAll();
-  }, []);
+  }, [fetchAll]);
 
   useEffect(() => {
     if (initialAppId && apps.some((a) => a.id === initialAppId)) {
@@ -136,6 +165,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
   }, [appTeam]);
 
   const handleQuickStatusChange = async (deliverableId: string, newStatus: string) => {
+    if (!canEdit) return;
     try {
       const receivedOn = newStatus === 'تم الاستلام' ? new Date().toISOString().slice(0, 10) : null;
       await updateTableRow('deliverables', deliverableId, {
@@ -165,6 +195,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
   };
 
   const handleDeleteRecord = async (tableId: TableId, id: string) => {
+    if (!canEdit) return;
     try {
       await deleteTableRow(tableId, id);
       await fetchAll();
@@ -173,12 +204,42 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
     }
   };
 
+  const openDeliverableInspector = (d: DeliverableRecord) => {
+    const tone: 'ok' | 'warn' | 'bad' | 'neutral' =
+      d.status === 'تم الاستلام'
+        ? 'ok'
+        : d.status === 'يحتاج تعديل'
+          ? 'bad'
+          : d.status === 'قيد التنفيذ'
+            ? 'warn'
+            : 'neutral';
+    setInspected({
+      title: d.item,
+      subtitle: `${currentApp?.name || ''} · ${d.stage || 'مرحلة غير محددة'}`,
+      statusLabel: d.status || 'لم يبدأ',
+      statusTone: tone,
+      fields: [
+        { label: 'التطبيق', value: currentApp?.name || '—' },
+        { label: 'المرحلة', value: d.stage || '—' },
+        { label: 'المسؤول', value: d.owner || '—' },
+        { label: 'القبول', value: d.acceptance || 'لم يُختبر' },
+        { label: 'بداية متوقعة', value: d.start_date || '—', dir: 'ltr' },
+        { label: 'الموعد المستهدف', value: d.end_date || '—', dir: 'ltr' },
+        { label: 'تاريخ الاستلام الفعلي', value: d.received_on || '—', dir: 'ltr' },
+        { label: 'ملاحظات', value: d.notes || 'لا توجد ملاحظات', fullWidth: true },
+      ],
+      onEdit: canEdit
+        ? () => setModalState({ open: true, tableId: 'deliverables', record: d })
+        : undefined,
+    });
+  };
+
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-14 bg-white border border-slate-200 rounded-xl animate-pulse" />
-        <div className="h-56 bg-white border border-slate-200 rounded-xl animate-pulse" />
-        <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
+        <div className="h-14 card-2027" />
+        <div className="h-56 card-2027" />
+        <div className="h-64 card-2027" />
       </div>
     );
   }
@@ -205,16 +266,18 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
 
   if (!currentApp) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-        <p className="text-slate-600 font-medium">لا توجد تطبيقات مسجلة بعد.</p>
-        <button
-          type="button"
-          onClick={() => setModalState({ open: true, tableId: 'apps', record: null })}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>إضافة أول تطبيق</span>
-        </button>
+      <div className="card-2027 p-10 text-center space-y-3">
+        <p className="text-[var(--app-muted)] font-medium">لا توجد تطبيقات مسجلة بعد.</p>
+        {canAdd && (
+          <button
+            type="button"
+            onClick={() => setModalState({ open: true, tableId: 'apps', record: null })}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--app-accent)] text-white text-sm font-semibold rounded-lg cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>إضافة أول تطبيق</span>
+          </button>
+        )}
       </div>
     );
   }
@@ -231,18 +294,18 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
 
   return (
     <div className="space-y-6">
-      {/* App Selector Tabs */}
+      {/* Strictly 3 Apps Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
           {apps.map((app) => (
             <button
               key={app.id}
               type="button"
               onClick={() => setSelectedAppId(app.id)}
-              className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 app.id === currentApp.id
-                  ? 'bg-[#1E3A5F] text-white'
-                  : 'text-slate-700 hover:text-slate-900'
+                  ? 'bg-[var(--app-accent)] text-white'
+                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
               }`}
             >
               {app.name}
@@ -250,57 +313,61 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalState({ open: true, tableId: 'apps', record: null })}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>تطبيق جديد</span>
-        </button>
+        {canAdd && (
+          <button
+            type="button"
+            onClick={() => setModalState({ open: true, tableId: 'apps', record: null })}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[var(--app-surface)] border border-[var(--app-border)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>تطبيق جديد</span>
+          </button>
+        )}
       </div>
 
       {/* App Overview Header + Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-          <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
+        <section className="lg:col-span-7 card-2027 p-6 space-y-5">
+          <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--app-border)]">
             <div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
+              <div className="flex items-center gap-2 text-xs text-[var(--app-muted)] mb-1">
                 <span>{currentApp.status || 'لم يبدأ'}</span>
                 <span aria-hidden="true">·</span>
                 <span>{currentApp.platforms || 'المنصات غير محددة'}</span>
               </div>
-              <h2 className="text-xl font-bold text-slate-900">{currentApp.name}</h2>
-              <p className="text-sm text-slate-600 mt-1">
+              <h2 className="text-xl font-bold">{currentApp.name}</h2>
+              <p className="text-sm text-[var(--app-muted)] mt-1">
                 {currentApp.description || 'لا يوجد وصف مسجل لهذا التطبيق بعد.'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setModalState({ open: true, tableId: 'apps', record: currentApp })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>تعديل البيانات</span>
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setModalState({ open: true, tableId: 'apps', record: currentApp })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>تعديل البيانات</span>
+              </button>
+            )}
           </div>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+            <div className="flex items-center justify-between text-xs font-bold">
               <span>تقدم مراحل الاستلام الخمس</span>
-              <span className="font-mono tabular-nums text-[#1E3A5F]">{overallPct}% مكتمل</span>
+              <span className="font-mono tabular-nums text-[var(--app-accent)]">{overallPct}% مكتمل</span>
             </div>
             {stageProgress.map((sp) => (
               <div key={sp.stage} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-800">{sp.stage}</span>
-                  <span className="font-mono tabular-nums text-slate-600">
+                  <span className="font-medium">{sp.stage}</span>
+                  <span className="font-mono tabular-nums text-[var(--app-muted)]">
                     {sp.done}/{sp.total} ({sp.pct}%)
                   </span>
                 </div>
-                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-2 bg-[var(--app-surface-2)] rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#1E3A5F] rounded-full transition-all"
+                    className="h-full bg-[var(--app-accent)] rounded-full transition-all"
                     style={{ width: `${sp.pct}%` }}
                   />
                 </div>
@@ -309,10 +376,10 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
+        <section className="lg:col-span-5 card-2027 p-6 flex flex-col justify-between">
           <div>
-            <h3 className="text-base font-bold text-slate-900">توزيع حالات الاستلام</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="text-base font-bold">توزيع حالات الاستلام</h3>
+            <p className="text-xs text-[var(--app-muted)] mt-0.5">
               متابعة فورية لوضع بنود {currentApp.name}
             </p>
           </div>
@@ -320,7 +387,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
           <div className="my-5 flex flex-col sm:flex-row items-center gap-6">
             <div className="relative w-32 h-32 shrink-0">
               <svg viewBox="0 0 130 130" className="w-full h-full -rotate-90">
-                <circle cx="65" cy="65" r={ringR} fill="none" stroke="#F1F5F9" strokeWidth="14" />
+                <circle cx="65" cy="65" r={ringR} fill="none" stroke="rgba(148,163,184,0.2)" strokeWidth="14" />
                 {statusBreakdown.total > 0 &&
                   statusBreakdown.counts.map((c) => {
                     const pct = (c.count / statusBreakdown.total) * 100;
@@ -343,41 +410,38 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
                   })}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-bold font-mono tabular-nums text-slate-900">
-                  {overallPct}%
-                </span>
-                <span className="text-[11px] text-slate-500">جاهزية</span>
+                <span className="text-xl font-bold font-mono tabular-nums">{overallPct}%</span>
+                <span className="text-[11px] text-[var(--app-muted)]">جاهزية</span>
               </div>
             </div>
 
             <div className="flex-1 w-full space-y-2.5">
               {statusBreakdown.counts.map((item) => (
                 <div key={item.label} className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 font-medium text-slate-700">
-                    <i
+                  <span className="flex items-center gap-2 font-medium">
+                    <span
+                      aria-hidden="true"
                       className="w-2.5 h-2.5 rounded-xs inline-block"
                       style={{ backgroundColor: item.color }}
                     />
                     {item.label}
                   </span>
-                  <span className="font-mono tabular-nums font-bold text-slate-900">
-                    {item.count}
-                  </span>
+                  <span className="font-mono tabular-nums font-bold">{item.count}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs">
+          <div className="pt-3 border-t border-[var(--app-border)] grid grid-cols-2 gap-3 text-xs">
             <div>
-              <span className="text-slate-500 block">بداية المشروع</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-800">
+              <span className="text-[var(--app-muted)] block">بداية المشروع</span>
+              <span className="font-mono tabular-nums font-semibold">
                 {currentApp.start_date || '—'}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block">الإطلاق المستهدف</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-800">
+              <span className="text-[var(--app-muted)] block">الإطلاق المستهدف</span>
+              <span className="font-mono tabular-nums font-semibold">
                 {currentApp.launch_date || '—'}
               </span>
             </div>
@@ -386,25 +450,49 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
       </div>
 
       {/* Deliverables Timeline Section */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <section className="card-2027 overflow-hidden">
+        <div className="p-5 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <CheckSquare className="w-4 h-4 text-[#1E3A5F]" />
+            <CheckSquare className="w-4 h-4 text-[var(--app-accent)]" />
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold">
                 مسار الاستلام — {currentApp.name} ({appDeliverables.length})
               </h3>
-              <p className="text-xs text-slate-500">
-                يمكنك تحديث حالة أي بند مباشرة من القائمة أو تعديل تفاصيله
+              <p className="text-xs text-[var(--app-muted)]">
+                اضغط على أي كارت أو صف لاستعراض كامل تفاصيل التسليم
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewLayout('cards')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                  viewLayout === 'cards' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>عرض بطاقات</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewLayout('table')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                  viewLayout === 'table' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>جدول منسق</span>
+              </button>
+            </div>
+
             <select
+              aria-label="تصفية حسب المرحلة"
               value={stageFilter}
               onChange={(e) => setStageFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800"
+              className="px-3 py-1.5 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
             >
               <option value="all">كل المراحل</option>
               {STAGES.map((st) => (
@@ -415,9 +503,10 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
             </select>
 
             <select
+              aria-label="تصفية حسب الحالة"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800"
+              className="px-3 py-1.5 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
             >
               <option value="all">كل الحالات</option>
               {DELIVERABLE_STATUSES.map((st) => (
@@ -427,87 +516,83 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
               ))}
             </select>
 
-            <button
-              type="button"
-              onClick={() =>
-                setModalState({
-                  open: true,
-                  tableId: 'deliverables',
-                  record: null,
-                  prefill: { app_id: currentApp.id, status: 'لم يبدأ', acceptance: 'لم يُختبر' },
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>إضافة بند تسليم</span>
-            </button>
+            {canAdd && (
+              <button
+                type="button"
+                onClick={() =>
+                  setModalState({
+                    open: true,
+                    tableId: 'deliverables',
+                    record: null,
+                    prefill: { app_id: currentApp.id, status: 'لم يبدأ', acceptance: 'لم يُختبر' },
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[var(--app-accent)] hover:opacity-90 text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>إضافة بند تسليم</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 text-xs">
-                <th className="py-3 px-4 text-right font-bold">المرحلة</th>
-                <th className="py-3 px-4 text-right font-bold">بند التسليم</th>
-                <th className="py-3 px-4 text-right font-bold">المسؤول</th>
-                <th className="py-3 px-4 text-right font-bold">الموعد المستهدف</th>
-                <th className="py-3 px-4 text-right font-bold">الحالة</th>
-                <th className="py-3 px-4 text-right font-bold">القبول</th>
-                <th className="py-3 px-4 text-right font-bold">إجراءات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredDeliverables.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-sm text-slate-500">
-                    لا توجد بنود مطابقة في مسار الاستلام.
-                  </td>
-                </tr>
-              ) : (
-                filteredDeliverables.map((d) => (
-                  <tr key={d.id} className="hover:bg-slate-50/80">
-                    <td className="py-2.5 px-4 text-xs text-slate-600 whitespace-nowrap">
-                      {d.stage || '—'}
-                    </td>
-                    <td className="py-2.5 px-4 font-bold text-slate-900">{d.item}</td>
-                    <td className="py-2.5 px-4 text-slate-700">{d.owner || '—'}</td>
-                    <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-600" dir="ltr">
-                      {d.end_date || '—'}
-                    </td>
-                    <td className="py-2.5 px-4">
-                      <select
-                        value={d.status || 'لم يبدأ'}
-                        onChange={(e) => handleQuickStatusChange(d.id, e.target.value)}
-                        className={`px-2 py-1 text-xs font-bold border border-slate-200 rounded-md bg-white cursor-pointer ${
-                          d.status === 'تم الاستلام'
-                            ? 'text-emerald-700'
-                            : d.status === 'يحتاج تعديل'
-                              ? 'text-red-700'
-                              : d.status === 'قيد التنفيذ'
-                                ? 'text-amber-700'
-                                : 'text-slate-700'
-                        }`}
-                      >
-                        {DELIVERABLE_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="py-2.5 px-4 text-xs text-slate-700 whitespace-nowrap">
-                      {d.acceptance || 'لم يُختبر'}
-                    </td>
-                    <td className="py-2.5 px-4 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
+        {viewLayout === 'cards' ? (
+          <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredDeliverables.length === 0 ? (
+              <p className="col-span-full py-8 text-center text-sm text-[var(--app-muted)]">
+                لا توجد بنود مطابقة في مسار الاستلام.
+              </p>
+            ) : (
+              filteredDeliverables.map((d) => (
+                <div
+                  key={d.id}
+                  onClick={() => openDeliverableInspector(d)}
+                  className="card-2027 card-2027-interactive p-4 flex flex-col justify-between gap-3 cursor-pointer"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--app-muted)]">
+                      <span>{d.stage || '—'}</span>
+                      <span className="font-mono tabular-nums" dir="ltr">
+                        {d.end_date || '—'}
+                      </span>
+                    </div>
+                    <h4 className="text-sm font-bold leading-snug">{d.item}</h4>
+                    <p className="text-xs text-[var(--app-muted)]">
+                      المسؤول: {d.owner || '—'} · القبول: {d.acceptance || 'لم يُختبر'}
+                    </p>
+                  </div>
+
+                  <div
+                    className="pt-2.5 border-t border-[var(--app-border)] flex items-center justify-between gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <select
+                      aria-label={`حالة ${d.item}`}
+                      disabled={!canEdit}
+                      value={d.status || 'لم يبدأ'}
+                      onChange={(e) => handleQuickStatusChange(d.id, e.target.value)}
+                      className={`px-2 py-1 text-xs font-bold border border-[var(--app-border)] rounded-md bg-[var(--app-surface)] cursor-pointer disabled:cursor-default ${
+                        d.status === 'تم الاستلام'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : d.status === 'يحتاج تعديل'
+                            ? 'text-red-600 dark:text-red-400'
+                            : d.status === 'قيد التنفيذ'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : ''
+                      }`}
+                    >
+                      {DELIVERABLE_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                    {canEdit && (
+                      <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() =>
-                            setModalState({ open: true, tableId: 'deliverables', record: d })
-                          }
-                          className="p-1.5 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded cursor-pointer"
+                          onClick={() => setModalState({ open: true, tableId: 'deliverables', record: d })}
+                          className="p-1.5 text-[var(--app-muted)] hover:text-blue-600 rounded cursor-pointer"
                           title="تعديل"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -515,123 +600,246 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
                         <button
                           type="button"
                           onClick={() => handleDeleteRecord('deliverables', d.id)}
-                          className="p-1.5 text-slate-600 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                          className="p-1.5 text-[var(--app-muted)] hover:text-red-600 rounded cursor-pointer"
                           title="حذف"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                  <th className="py-3 px-4 text-right font-bold">المرحلة</th>
+                  <th className="py-3 px-4 text-right font-bold">بند التسليم</th>
+                  <th className="py-3 px-4 text-right font-bold">المسؤول</th>
+                  <th className="py-3 px-4 text-right font-bold">الموعد المستهدف</th>
+                  <th className="py-3 px-4 text-right font-bold">الحالة</th>
+                  <th className="py-3 px-4 text-right font-bold">القبول</th>
+                  <th className="py-3 px-4 text-right font-bold">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--app-border)]">
+                {filteredDeliverables.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-sm text-[var(--app-muted)]">
+                      لا توجد بنود مطابقة في مسار الاستلام.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  filteredDeliverables.map((d) => (
+                    <tr
+                      key={d.id}
+                      onClick={() => openDeliverableInspector(d)}
+                      className="hover:bg-[var(--app-surface-2)]/60 cursor-pointer"
+                    >
+                      <td className="py-2.5 px-4 text-xs text-[var(--app-muted)] whitespace-nowrap">
+                        {d.stage || '—'}
+                      </td>
+                      <td className="py-2.5 px-4 font-bold">{d.item}</td>
+                      <td className="py-2.5 px-4">{d.owner || '—'}</td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-[var(--app-muted)]" dir="ltr">
+                        {d.end_date || '—'}
+                      </td>
+                      <td className="py-2.5 px-4" onClick={(e) => e.stopPropagation()}>
+                        <select
+                          aria-label={`حالة ${d.item}`}
+                          disabled={!canEdit}
+                          value={d.status || 'لم يبدأ'}
+                          onChange={(e) => handleQuickStatusChange(d.id, e.target.value)}
+                          className={`px-2 py-1 text-xs font-bold border border-[var(--app-border)] rounded-md bg-[var(--app-surface)] cursor-pointer disabled:cursor-default ${
+                            d.status === 'تم الاستلام'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : d.status === 'يحتاج تعديل'
+                                ? 'text-red-600 dark:text-red-400'
+                                : d.status === 'قيد التنفيذ'
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : ''
+                          }`}
+                        >
+                          {DELIVERABLE_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-[var(--app-muted)] whitespace-nowrap">
+                        {d.acceptance || 'لم يُختبر'}
+                      </td>
+                      <td className="py-2.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        {canEdit ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModalState({ open: true, tableId: 'deliverables', record: d })
+                              }
+                              className="p-1.5 text-[var(--app-muted)] hover:text-blue-600 rounded cursor-pointer"
+                              title="تعديل"
+                              aria-label="تعديل"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRecord('deliverables', d.id)}
+                              className="p-1.5 text-[var(--app-muted)] hover:text-red-600 rounded cursor-pointer"
+                              title="حذف"
+                              aria-label="حذف"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-[var(--app-muted)]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Team & Org Structure Section */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+      <section className="card-2027 p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--app-border)]">
           <div className="flex items-center gap-2.5">
-            <Users className="w-4 h-4 text-[#1E3A5F]" />
+            <Users className="w-4 h-4 text-[var(--app-accent)]" />
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold">
                 الهيكل الوظيفي وفريق العمل — {currentApp.name} ({appTeam.length})
               </h3>
-              <p className="text-xs text-slate-500">
-                توضيح الإدارة العليا، مدراء التطبيق، وفرق التصميم والبرمجة والجودة
+              <p className="text-xs text-[var(--app-muted)]">
+                توضيح الإدارة العليا، مدراء التطبيق، وفرق التصميم والبرمجة والجودة والدعاية
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setModalState({
-                open: true,
-                tableId: 'team',
-                record: null,
-                prefill: { app_id: currentApp.id, job_status: 'معيّن', party: 'شركتنا' },
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[#1E3A5F] hover:bg-[#162d4a] text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>إضافة دور وظيفي</span>
-          </button>
+          {canAdd && (
+            <button
+              type="button"
+              onClick={() =>
+                setModalState({
+                  open: true,
+                  tableId: 'team',
+                  record: null,
+                  prefill: { app_id: currentApp.id, job_status: 'معيّن', party: 'شركتنا' },
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[var(--app-accent)] hover:opacity-90 text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>إضافة دور وظيفي</span>
+            </button>
+          )}
         </div>
 
         {teamGrouped.length === 0 ? (
           <div className="py-8 text-center space-y-2">
-            <p className="text-sm text-slate-500">
-              لم يُضف الهيكل الوظيفي لهذا التطبيق بعد. أضف الأدوار القيادية والفنية لتوضيح المسؤوليات.
-            </p>
+            <p className="text-sm text-[var(--app-muted)]">لم يُضف الهيكل الوظيفي لهذا التطبيق بعد.</p>
           </div>
         ) : (
           <div className="space-y-6">
             {teamGrouped.map((grp) => (
               <div key={grp.level} className="space-y-3">
-                <h4 className="text-xs font-bold text-slate-500 border-b border-slate-100 pb-1.5">
+                <h4 className="text-xs font-bold text-[var(--app-muted)] border-b border-[var(--app-border)] pb-1.5">
                   {grp.level}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   {grp.members.map((m) => (
                     <div
                       key={m.id}
-                      className="border border-slate-200 rounded-lg p-4 bg-slate-50/40 flex flex-col justify-between gap-3"
+                      onClick={() =>
+                        setInspected({
+                          title: m.title,
+                          subtitle: m.person || 'وظيفة شاغرة',
+                          statusLabel: m.job_status || 'شاغر',
+                          statusTone: m.job_status === 'معيّن' ? 'ok' : m.job_status === 'شاغر' ? 'bad' : 'warn',
+                          fields: [
+                            { label: 'المسمى الوظيفي', value: m.title },
+                            { label: 'الشخص المسؤول', value: m.person || 'وظيفة شاغرة' },
+                            { label: 'الجهة / التبعية', value: `${m.party || 'شركتنا'}${m.reports_to ? ` · يتبع: ${m.reports_to}` : ''}` },
+                            { label: 'التواصل', value: m.contact || '—', dir: 'ltr' },
+                            ...(canViewAdminDetails
+                              ? [{ label: 'المهام والمسؤوليات', value: m.duties || '—', fullWidth: true }]
+                              : []),
+                          ],
+                          onEdit: canEdit
+                            ? () => setModalState({ open: true, tableId: 'team', record: m })
+                            : undefined,
+                        })
+                      }
+                      className="card-2027 card-2027-interactive p-4 flex flex-col justify-between gap-3 cursor-pointer"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <p className="text-sm font-bold text-slate-900">{m.title}</p>
-                            <p className="text-sm font-semibold text-[#1E3A5F] mt-0.5">
+                            <p className="text-sm font-bold">{m.title}</p>
+                            <p className="text-sm font-semibold text-[var(--app-accent)] mt-0.5">
                               {m.person || 'وظيفة شاغرة'}
                             </p>
                           </div>
                           <span
                             className={`text-xs font-bold whitespace-nowrap ${
                               m.job_status === 'معيّن'
-                                ? 'text-emerald-700'
+                                ? 'text-emerald-600 dark:text-emerald-400'
                                 : m.job_status === 'شاغر'
-                                  ? 'text-red-700'
-                                  : 'text-amber-700'
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : 'text-amber-600 dark:text-amber-400'
                             }`}
                           >
                             {m.job_status || 'شاغر'}
                           </span>
                         </div>
 
-                        <div className="mt-2.5 text-xs text-slate-600 space-y-1">
+                        <div className="mt-2.5 text-xs text-[var(--app-muted)] space-y-1">
                           <p>
                             {m.party || 'شركتنا'}
                             {m.reports_to ? ` · يتبع: ${m.reports_to}` : ''}
                           </p>
-                          {m.duties && <p className="text-slate-500 line-clamp-2">{m.duties}</p>}
+                          {canViewAdminDetails && m.duties && (
+                            <p className="line-clamp-2">{m.duties}</p>
+                          )}
                           {m.contact && (
-                            <p className="font-mono text-[11px] text-slate-500" dir="ltr">
+                            <p className="font-mono text-[11px]" dir="ltr">
                               {m.contact}
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-200/70 flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setModalState({ open: true, tableId: 'team', record: m })}
-                          className="text-xs font-medium text-slate-600 hover:text-blue-700 cursor-pointer"
+                      {canEdit && (
+                        <div
+                          className="pt-2 border-t border-[var(--app-border)] flex items-center justify-end gap-2"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          تعديل
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRecord('team', m.id)}
-                          className="text-xs font-medium text-slate-600 hover:text-red-700 cursor-pointer"
-                        >
-                          حذف
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            onClick={() => setModalState({ open: true, tableId: 'team', record: m })}
+                            className="text-xs font-medium text-[var(--app-muted)] hover:text-blue-600 cursor-pointer"
+                          >
+                            تعديل
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRecord('team', m.id)}
+                            className="text-xs font-medium text-[var(--app-muted)] hover:text-red-600 cursor-pointer"
+                          >
+                            حذف
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -649,6 +857,17 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({ initialAppId
         appsRef={apps.map((a) => ({ id: a.id, name: a.name }))}
         onClose={() => setModalState((s) => ({ ...s, open: false }))}
         onSave={handleSaveRecord}
+      />
+
+      <RowInspectorModal
+        open={Boolean(inspected)}
+        onClose={() => setInspected(null)}
+        title={inspected?.title || ''}
+        subtitle={inspected?.subtitle}
+        statusLabel={inspected?.statusLabel}
+        statusTone={inspected?.statusTone}
+        fields={inspected?.fields || []}
+        onEdit={inspected?.onEdit}
       />
     </div>
   );
