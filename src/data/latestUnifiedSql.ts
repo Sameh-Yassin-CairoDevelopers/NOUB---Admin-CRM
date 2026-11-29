@@ -130,7 +130,7 @@ export function buildLatestUnifiedSupabaseSql(): string {
 
   const appUserRows = DEFAULT_APP_USERS.map(
     (u) =>
-      `(${sqlStr(u.id)}, ${sqlStr(u.username)}, ${sqlStr(u.password)}, ${sqlStr(u.displayLabel)}, ${sqlStr(u.adminNote)}, ${sqlStr(u.rolePreset)}, ${sqlBool(u.active)}, ${sqlJson(u.allowedViews)}, ${sqlBool(u.canAdd)}, ${sqlBool(u.canEdit)}, ${sqlBool(u.canExport)}, ${sqlBool(u.canViewCosts)}, ${sqlBool(u.canViewAdminDetails)}, ${sqlJson(u.viewPermissions || {})})`
+      `(${sqlStr(u.id)}, ${sqlStr(u.username)}, ${sqlStr(u.password)}, ${sqlStr(u.displayLabel)}, ${sqlStr(u.adminNote)}, ${sqlStr(u.jobTitle || '')}, ${sqlStr(u.department || '')}, ${sqlStr(u.zohoEmail || '')}, ${sqlStr(u.phone || '')}, ${sqlStr(u.voipExt || '')}, ${sqlStr(u.assignedDevice || '')}, ${sqlStr(u.rolePreset)}, ${sqlBool(u.active)}, ${sqlJson(u.allowedViews)}, ${sqlJson(u.exportableViews || [])}, ${sqlBool(u.canAdd)}, ${sqlBool(u.canEdit)}, ${sqlBool(u.canExport)}, ${sqlBool(u.canViewCosts)}, ${sqlBool(u.canViewAdminDetails)}, ${sqlJson(u.viewPermissions || {})})`
   ).join(',\n');
 
   const marketingTopicRows = MARKETING_PENDING_TOPICS_SEED.map(
@@ -145,7 +145,7 @@ export function buildLatestUnifiedSupabaseSql(): string {
 --   1. All 10 NOUB CRM tables (UUID safe upsert + Marketing 45,000 EGP Contract)
 --   2. View public.v_due (upcoming/overdue financial & domain obligations)
 --   3. RBAC Permissions table (public.app_users: admin + user1..user10) & Marketing Topics
---   4. All 24 Meshawir tables (Projects, 4B/Captain/Daro/WeKaLa, Rack 27U + 58 Ports,
+--   4. All 24 Meshawir tables (Projects, 4B/Captain/Daro/WIKALA, Rack 27U + 58 Ports,
 --      Leased Lines, 16 CCTV, 12 VoIP, Zoho Emails, 12 ETA Invoices, 10 Facility Zones,
 --      Hardware, 4 Legal Dossiers, Tasks + due_date, Verification 30, Joint Tasks 105)
 -- Run directly in Supabase > SQL Editor > Run
@@ -295,12 +295,37 @@ CREATE TABLE IF NOT EXISTS public.team (
   job_status text DEFAULT 'شاغر',
   reports_to text,
   contact text,
+  zoho_email text,
+  assigned_device text,
   duties text
 );
+ALTER TABLE public.team ADD COLUMN IF NOT EXISTS zoho_email text;
+ALTER TABLE public.team ADD COLUMN IF NOT EXISTS assigned_device text;
 
--- Disable RLS & remove old restrictive policy on 10 CRM tables (Passcode gated in app)
+CREATE TABLE IF NOT EXISTS public.hardware_assets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at timestamptz DEFAULT now(),
+  asset_code text NOT NULL,
+  name text NOT NULL,
+  category text,
+  serial_number text,
+  specs text,
+  ip_address text,
+  mac_address text,
+  location_room text,
+  assigned_to text,
+  assigned_email text,
+  custody_date date,
+  warranty_until date,
+  purchase_cost numeric CHECK (purchase_cost >= 0),
+  invoice_ref text,
+  status text DEFAULT 'يعمل بالموقع',
+  notes text
+);
+
+-- Disable RLS & remove old restrictive policy on CRM tables (Passcode gated in app)
 DO $$ DECLARE t TEXT; BEGIN
-  FOREACH t IN ARRAY ARRAY['telecom_lines','domains','wanted_domains','providers','api_keys','sites','payments','apps','deliverables','team'] LOOP
+  FOREACH t IN ARRAY ARRAY['hardware_assets','telecom_lines','domains','wanted_domains','providers','api_keys','sites','payments','apps','deliverables','team'] LOOP
     EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS "auth_all" ON public.%I', t);
   END LOOP;
@@ -327,7 +352,7 @@ DECLARE
   r_key record;
   r_site record;
 BEGIN
-  -- 1) Strictly 3 Unified Apps Only (4B unified [Passenger + Captain], WeKaLa, DARO)
+  -- 1) Strictly 3 Unified Apps Only (4B unified [Passenger + Captain], WIKALA, DARO)
   UPDATE public.apps
   SET name = '4B — برنامج النقل الذكي الموحد (العملاء + الكابتن)',
       description = 'البرنامج الرئيسي الموحد (4B / Four Brothers) بشقيه تطبيق العملاء وتطبيق الكابتن + لوحة الإدارة: طلب فوري ومجدول، مزايدة حية، Add Stop متعدد المحطات، 4 فئات مركبات، التحقق الحيوي CompreFace، فحص GPS Integrity، محفظة فوري، وبوابة LTRA',
@@ -369,18 +394,18 @@ BEGIN
   SELECT id INTO v_app_daro FROM public.apps WHERE name = 'DARO (دارو سوبر آب للزوار والسياح — مؤجل)' LIMIT 1;
 
   UPDATE public.apps
-  SET name = 'WeKaLa (سوق وكالة Marketplace — مؤجل)',
+  SET name = 'WIKALA (سوق وكالة Marketplace — مؤجل)',
       description = 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — مؤجل لحين تشغيل 4B وتحديد العمولات والضمان',
       platforms = 'أندرويد · iOS · صفحات تجار',
       start_date = COALESCE(start_date, '2026-06-15'),
       launch_date = COALESCE(launch_date, '2027-01-15'),
       status = 'متوقف'
-  WHERE name IN ('WIKALA (وكالة)', 'WeKaLa (سوق وكالة Marketplace — مؤجل)');
+  WHERE name IN ('WIKALA (وكالة)', 'WIKALA (سوق وكالة Marketplace — مؤجل)');
   IF NOT FOUND THEN
     INSERT INTO public.apps (name, description, platforms, start_date, launch_date, status)
-    VALUES ('WeKaLa (سوق وكالة Marketplace — مؤجل)', 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — مؤجل لحين تشغيل 4B وتحديد العمولات والضمان', 'أندرويد · iOS · صفحات تجار', '2026-06-15', '2027-01-15', 'متوقف');
+    VALUES ('WIKALA (سوق وكالة Marketplace — مؤجل)', 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — مؤجل لحين تشغيل 4B وتحديد العمولات والضمان', 'أندرويد · iOS · صفحات تجار', '2026-06-15', '2027-01-15', 'متوقف');
   END IF;
-  SELECT id INTO v_app_wikala FROM public.apps WHERE name = 'WeKaLa (سوق وكالة Marketplace — مؤجل)' LIMIT 1;
+  SELECT id INTO v_app_wikala FROM public.apps WHERE name = 'WIKALA (سوق وكالة Marketplace — مؤجل)' LIMIT 1;
 
   -- 2) Telecom Lines (update legacy names or insert missing)
   UPDATE public.telecom_lines
@@ -524,7 +549,7 @@ BEGIN
     ('2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951.00::numeric, 'نقدي', 'ETA Tiba', NULL),
     ('2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508.00::numeric, 'تحويل بنكي', 'EC #1331', NULL),
     ('2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254.00::numeric, 'تحويل بنكي', 'EC #1325', NULL),
-    ('2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000.00::numeric, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WeKaLa ثم DARO واستدامة عام كامل)')
+    ('2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000.00::numeric, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WIKALA ثم DARO واستدامة عام كامل)')
   ) AS v(paid_on, item, amount, method, ref, notes)
   WHERE NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.item = v.item AND p.paid_on = v.paid_on::date);
 
@@ -584,8 +609,8 @@ BEGIN
     (v_app_cap, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA'),
     (v_app_wikala, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)'),
     (v_app_daro, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)'),
-    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد محسن', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام'),
-    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد شاكر', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام'),
+    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد محسن', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام'),
+    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد شاكر', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام'),
     (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق', 'مساعد تسويق 1', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'أ/ محمد محسن', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة'),
     (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق', 'مساعد تسويق 2', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'أ/ محمد شاكر', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة')
   ) AS v(app_id, level, title, person, party, job_status, reports_to, duties)
@@ -606,9 +631,16 @@ CREATE TABLE IF NOT EXISTS public.app_users (
   password_key TEXT NOT NULL,
   display_label TEXT NOT NULL,
   admin_note TEXT DEFAULT '',
+  job_title TEXT DEFAULT '',
+  department TEXT DEFAULT '',
+  zoho_email TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  voip_ext TEXT DEFAULT '',
+  assigned_device TEXT DEFAULT '',
   role_preset TEXT NOT NULL DEFAULT 'custom',
   active BOOLEAN DEFAULT TRUE,
   allowed_views JSONB DEFAULT '[]'::jsonb,
+  exportable_views JSONB DEFAULT '[]'::jsonb,
   can_add BOOLEAN DEFAULT TRUE,
   can_edit BOOLEAN DEFAULT TRUE,
   can_export BOOLEAN DEFAULT FALSE,
@@ -622,6 +654,13 @@ CREATE TABLE IF NOT EXISTS public.app_users (
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS can_add BOOLEAN DEFAULT TRUE;
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS can_view_costs BOOLEAN DEFAULT TRUE;
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS view_permissions JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS job_title TEXT DEFAULT '';
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS department TEXT DEFAULT '';
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS zoho_email TEXT DEFAULT '';
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS phone TEXT DEFAULT '';
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS voip_ext TEXT DEFAULT '';
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS assigned_device TEXT DEFAULT '';
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS exportable_views JSONB DEFAULT '[]'::jsonb;
 
 CREATE TABLE IF NOT EXISTS public.task_assignments (
   id TEXT PRIMARY KEY,
@@ -634,6 +673,26 @@ CREATE TABLE IF NOT EXISTS public.task_assignments (
   priority TEXT NOT NULL DEFAULT 'عالية',
   status TEXT NOT NULL DEFAULT 'مُرسل',
   notification_note TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.approval_requests (
+  id TEXT PRIMARY KEY,
+  request_code TEXT NOT NULL,
+  business_unit TEXT NOT NULL,
+  request_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  amount_egp NUMERIC(12,2) DEFAULT 0,
+  requester_user_id TEXT NOT NULL,
+  requester_name TEXT NOT NULL,
+  requester_department TEXT DEFAULT '',
+  target_approver_role TEXT NOT NULL DEFAULT 'cfo',
+  status TEXT NOT NULL DEFAULT 'في انتظار الموافقة',
+  decision_note TEXT DEFAULT '',
+  decided_by TEXT DEFAULT '',
+  decided_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -1038,7 +1097,7 @@ ON CONFLICT (id) DO UPDATE SET
   cto_name = EXCLUDED.cto_name,
   updated_at = NOW();
 
--- 2. All 9 Projects (Including 4B, Captain Mashawir, Deferred Daro & WeKaLa, Maadi HQ, NOC, Kaggle, Agouza, Subsidiary)
+-- 2. All 9 Projects (Including 4B, Captain Mashawir, Deferred Daro & WIKALA, Maadi HQ, NOC, Kaggle, Agouza, Subsidiary)
 INSERT INTO public.projects (id, enterprise_id, name, code, category, status, knowledge_status, priority_tier, figma_completion_pct, description, repo_url, figma_url, live_url, apk_files, context_hints, db_info)
 VALUES
 ${projectRows}
@@ -1330,16 +1389,23 @@ ON CONFLICT (id) DO UPDATE SET
   owner = EXCLUDED.owner,
   updated_at = NOW();
 
--- 20. RBAC Accounts (admin + user1..user10 with granular view/add/edit/cost permissions)
-INSERT INTO public.app_users (id, username, password_key, display_label, admin_note, role_preset, active, allowed_views, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, view_permissions)
+-- 20. RBAC Accounts (admin + C-Level + user1..user10 with Zoho Mail, granular view/add/edit/export/cost permissions)
+INSERT INTO public.app_users (id, username, password_key, display_label, admin_note, job_title, department, zoho_email, phone, voip_ext, assigned_device, role_preset, active, allowed_views, exportable_views, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, view_permissions)
 VALUES
 ${appUserRows}
 ON CONFLICT (id) DO UPDATE SET
   username = EXCLUDED.username,
   display_label = EXCLUDED.display_label,
   admin_note = EXCLUDED.admin_note,
+  job_title = EXCLUDED.job_title,
+  department = EXCLUDED.department,
+  zoho_email = EXCLUDED.zoho_email,
+  phone = EXCLUDED.phone,
+  voip_ext = EXCLUDED.voip_ext,
+  assigned_device = EXCLUDED.assigned_device,
   role_preset = EXCLUDED.role_preset,
   allowed_views = EXCLUDED.allowed_views,
+  exportable_views = EXCLUDED.exportable_views,
   can_add = EXCLUDED.can_add,
   can_edit = EXCLUDED.can_edit,
   can_export = EXCLUDED.can_export,
@@ -1364,7 +1430,7 @@ ON CONFLICT (id) DO UPDATE SET
 -- Disable RLS across all Meshawir, RBAC, Task Assignments, Questions & Marketing tables
 DO $$ DECLARE t TEXT; BEGIN
   FOREACH t IN ARRAY ARRAY[
-    'app_users','marketing_topics','task_assignments','dashboard_questions',
+    'app_users','marketing_topics','task_assignments','approval_requests','dashboard_questions',
     'meshawir_enterprises','projects','meshawir_project_milestones','meshawir_team_profiles',
     'service_providers','meshawir_quotations','meshawir_server_racks','meshawir_rack_devices',
     'meshawir_rack_ports','meshawir_4b_leased_lines','meshawir_cctv_cameras','meshawir_voip_extensions',

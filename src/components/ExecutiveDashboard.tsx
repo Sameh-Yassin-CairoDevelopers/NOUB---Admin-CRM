@@ -14,8 +14,8 @@ import {
   Receipt,
   RefreshCw,
   SlidersHorizontal,
+  TrendingUp,
 } from 'lucide-react';
-import { JOINT_TASKS_DATA, type JointTaskItem } from '../data/jointTasks';
 import { MESHAWIR_MILESTONES, type ProjectTaskItem } from '../data/meshawirMasterData';
 import {
   appendEmailDigestLog,
@@ -31,7 +31,15 @@ import {
   type CriticalDigestItem,
   type EmailDigestSettings,
 } from '../lib/emailDigest';
-import { listDueRows, listTableRows, loadMeshawirTasks, updateMeshawirTaskStatus } from '../lib/dataService';
+import {
+  getMarketingAppProgressLocal,
+  getTaskAssignmentsLocal,
+  listDueRows,
+  listTableRows,
+  loadMeshawirTasks,
+  loadTaskAssignments,
+  updateMeshawirTaskStatus,
+} from '../lib/dataService';
 import {
   daysLeft,
   exportRowsToCsv,
@@ -39,7 +47,15 @@ import {
   getAlertLeadDays,
   getDueStatus,
 } from '../lib/supabase';
-import type { AnyRecord, AppRecord, DeliverableRecord, DueRow, ViewId } from '../types/crm';
+import type {
+  AnyRecord,
+  AppRecord,
+  DeliverableRecord,
+  DueRow,
+  MarketingAppProgressRecord,
+  TaskAssignmentRecord,
+  ViewId,
+} from '../types/crm';
 import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 
 interface ExecutiveDashboardProps {
@@ -60,20 +76,6 @@ const CAT_COLORS: Record<string, string> = {
   'مزودو الخدمات': '#0D9488',
 };
 
-function readJointTasksSnapshot(): JointTaskItem[] {
-  if (typeof window === 'undefined') return JOINT_TASKS_DATA;
-  try {
-    const raw = window.localStorage.getItem('noub_crm_joint_tasks_v1');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed as JointTaskItem[];
-    }
-  } catch {
-    // fallback to seed
-  }
-  return JOINT_TASKS_DATA;
-}
-
 export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   sectionMode = 'overview',
   onSelectApp,
@@ -90,7 +92,12 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const [domains, setDomains] = useState<AnyRecord[]>([]);
   const [payments, setPayments] = useState<AnyRecord[]>([]);
   const [meshawirTasks, setMeshawirTasks] = useState<ProjectTaskItem[]>([]);
-  const [jointTasks, setJointTasks] = useState<JointTaskItem[]>(readJointTasksSnapshot);
+  const [taskAssignments, setTaskAssignments] = useState<TaskAssignmentRecord[]>(() =>
+    getTaskAssignmentsLocal()
+  );
+  const [mktProgress, setMktProgress] = useState<MarketingAppProgressRecord[]>(() =>
+    getMarketingAppProgressLocal()
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [alertLeadDays] = useState<number>(() => getAlertLeadDays());
@@ -111,21 +118,24 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [dueData, appsData, dlData, domainsData, paymentsData, mTasksData] = await Promise.all([
-        listDueRows(),
-        listTableRows('apps'),
-        listTableRows('deliverables'),
-        listTableRows('domains'),
-        listTableRows('payments'),
-        loadMeshawirTasks(),
-      ]);
+      const [dueData, appsData, dlData, domainsData, paymentsData, mTasksData, assignData] =
+        await Promise.all([
+          listDueRows(),
+          listTableRows('apps'),
+          listTableRows('deliverables'),
+          listTableRows('domains'),
+          listTableRows('payments'),
+          loadMeshawirTasks(),
+          loadTaskAssignments(),
+        ]);
       setDueRows(dueData);
       setApps(appsData as AppRecord[]);
       setDeliverables(dlData as DeliverableRecord[]);
       setDomains(domainsData);
       setPayments(paymentsData);
       setMeshawirTasks(mTasksData);
-      setJointTasks(readJointTasksSnapshot());
+      setTaskAssignments(assignData);
+      setMktProgress(getMarketingAppProgressLocal());
     } catch (err: any) {
       setError(err?.message || 'تعذر تحميل بيانات الملخص.');
     } finally {
@@ -151,7 +161,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     const activeDomainEntriesOnly = activeDomains.filter((d) => d.kind === 'دومين').length;
     const totalPaymentsAmount = payments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
     const pendingMeshawirCount = meshawirTasks.filter((t) => t.status === 'pending').length;
-    const pendingJointCount = jointTasks.filter((t) => t.status === 'لم يتم').length;
+    const pendingJointCount = taskAssignments.filter((t) => t.status !== 'مكتمل').length;
     const pendingTasksCount = pendingMeshawirCount + pendingJointCount;
 
     return {
@@ -168,7 +178,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       pendingMeshawirCount,
       pendingJointCount,
     };
-  }, [dueRows, domains, payments, meshawirTasks, jointTasks, alertLeadDays]);
+  }, [dueRows, domains, payments, meshawirTasks, taskAssignments, alertLeadDays]);
 
   const categoryBreakdown = useMemo(() => {
     const map: Record<string, { amount: number; count: number }> = {};
@@ -633,7 +643,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 </div>
                 <p className="text-lg font-bold tabular-nums">{apps.length} تطبيقات رئيسية</p>
                 <p className="text-xs text-[var(--app-muted)]">
-                  مؤشرات استلام 4B الموحد و WeKaLa و DARO وتوزيع الالتزامات.
+                  مؤشرات استلام 4B الموحد و WIKALA و DARO وتوزيع الالتزامات.
                 </p>
               </button>
             )}
@@ -646,17 +656,64 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    إسناد المهام وإرسال الإشعارات
+                    مهامي المشتركة وتوزيع المهام
                   </span>
                   <ArrowLeft className="w-4 h-4 text-[var(--app-muted)]" />
                 </div>
-                <p className="text-lg font-bold tabular-nums">450 بنداً مرجعياً</p>
+                <p className="text-lg font-bold tabular-nums">
+                  {taskAssignments.length} مهمة مشتركة
+                </p>
                 <p className="text-xs text-[var(--app-muted)]">
-                  توزيع المهام المتبقية على أعضاء الفريق مع إشعار فوري داخل الحسابات.
+                  متابعة المهام المشتركة حسب كل شخص مع وصول الإشعارات الفورية لحسابات الفريق.
                 </p>
               </button>
             )}
           </div>
+
+          {/* Live Marketing Campaign Progress Strip for Abu Khaled / Sameh */}
+          {(!canAccessView || canAccessView('marketing')) && (
+            <section className="card-2027 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-[var(--app-accent)]" />
+                  <h3 className="text-sm font-bold">
+                    تقرير تقدم الدعاية والتسويق للتطبيقات الثلاثة (تحديث فريق أ/ محمد محسن)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateView?.('marketing')}
+                  className="text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+                >
+                  فتح تقارير الدعاية ←
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {mktProgress.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold">{item.appName}</span>
+                      <span className="text-sm font-extrabold font-mono text-[var(--app-accent)]">
+                        {item.progressPct}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full bg-[var(--app-surface)] rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-[var(--app-accent)]"
+                        style={{ width: `${item.progressPct}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-[var(--app-muted)]">
+                      {item.currentStage} · {item.publishedCount} مادة منشورة · {item.leadsCount} مسجل
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
 
@@ -1148,7 +1205,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               <div>
                 <h2 className="text-base font-bold">مؤشر جاهزية التطبيقات الثلاثة ونسبة الاستلام</h2>
                 <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                  تطبيق 4B الموحد (العملاء + الكابتن) · WeKaLa · DARO
+                  تطبيق 4B الموحد (العملاء + الكابتن) · WIKALA · DARO
                 </p>
               </div>
               <div className="flex items-center gap-3 text-xs text-[var(--app-muted)] shrink-0">

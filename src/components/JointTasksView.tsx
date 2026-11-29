@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Download, Plus, RotateCcw, LayoutGrid, Table2, Eye } from 'lucide-react';
+import { Search, Download, Plus, RotateCcw, LayoutGrid, Table2, Eye, Pencil, X } from 'lucide-react';
 import { JOINT_TASKS_DATA, type JointTaskItem, type JointTaskStatus } from '../data/jointTasks';
 import { exportRowsToCsv } from '../lib/supabase';
 import { RowInspectorModal } from './RowInspectorModal';
@@ -58,6 +58,7 @@ export const JointTasksView: React.FC<JointTasksViewProps> = ({
   const [ownerFilter, setOwnerFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('table');
   const [selectedTask, setSelectedTask] = useState<JointTaskItem | null>(null);
+  const [editingTask, setEditingTask] = useState<JointTaskItem | null>(null);
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newOwner, setNewOwner] = useState('م/ عماد + م/ سامح');
@@ -117,6 +118,22 @@ export const JointTasksView: React.FC<JointTasksViewProps> = ({
     if (selectedTask && selectedTask.id === id) {
       setSelectedTask({ ...selectedTask, status });
     }
+  };
+
+  const handleSaveTaskEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit || !editingTask || !editingTask.title.trim()) return;
+    const cleaned = {
+      ...editingTask,
+      title: editingTask.title.trim(),
+      owner: editingTask.owner.trim() || 'م/ عماد',
+      section: editingTask.section.trim() || 'عام',
+    };
+    persist(tasks.map((t) => (t.id === cleaned.id ? cleaned : t)));
+    if (selectedTask && selectedTask.id === cleaned.id) {
+      setSelectedTask(cleaned);
+    }
+    setEditingTask(null);
   };
 
   const handleAddTask = (e: React.FormEvent) => {
@@ -585,7 +602,18 @@ export const JointTasksView: React.FC<JointTasksViewProps> = ({
         }
         footerExtra={
           selectedTask && canEdit ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTask({ ...selectedTask });
+                  setSelectedTask(null);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>تعديل كامل</span>
+              </button>
               {(['تم', 'جاري التنفيذ', 'لم يتم'] as JointTaskStatus[]).map((st) => (
                 <button
                   key={st}
@@ -604,6 +632,89 @@ export const JointTasksView: React.FC<JointTasksViewProps> = ({
           ) : undefined
         }
       />
+
+      {editingTask && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveTaskEdit}
+            className="card-2027 w-full max-w-lg p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--app-border)]">
+              <h3 className="text-base font-bold">تعديل البند المشترك #{editingTask.id}</h3>
+              <button
+                type="button"
+                onClick={() => setEditingTask(null)}
+                className="p-1.5 rounded-lg text-[var(--app-muted)] hover:bg-[var(--app-surface-2)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">وصف البند والمهمة</label>
+              <textarea
+                rows={3}
+                required
+                value={editingTask.title}
+                onChange={(e) => setEditingTask({ ...editingTask, title: e.target.value })}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">القسم</label>
+                <input
+                  type="text"
+                  value={editingTask.section}
+                  onChange={(e) => setEditingTask({ ...editingTask, section: e.target.value })}
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">المسؤول</label>
+                <input
+                  type="text"
+                  value={editingTask.owner}
+                  onChange={(e) => setEditingTask({ ...editingTask, owner: e.target.value })}
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">الحالة</label>
+                <select
+                  value={editingTask.status}
+                  onChange={(e) =>
+                    setEditingTask({ ...editingTask, status: e.target.value as JointTaskStatus })
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                >
+                  <option value="تم">تم</option>
+                  <option value="جاري التنفيذ">جاري التنفيذ</option>
+                  <option value="لم يتم">لم يتم</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+              <button
+                type="button"
+                onClick={() => setEditingTask(null)}
+                className="px-4 py-2 rounded-lg text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface-2)] cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-lg text-xs font-semibold bg-[var(--app-accent)] text-white cursor-pointer"
+              >
+                حفظ التعديلات
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

@@ -92,7 +92,9 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
       table.fields.filter((f) => {
         if (f.hiddenInGrid) return false;
         if (!canViewAdminDetails && table.id === 'team' && f.key === 'duties') return false;
-        if (!canViewCosts && (f.key === 'amount' || f.key === 'price')) return false;
+        if (!canViewCosts && (f.key === 'amount' || f.key === 'price' || f.key === 'purchase_cost')) {
+          return false;
+        }
         return true;
       }),
     [table, canViewAdminDetails, canViewCosts]

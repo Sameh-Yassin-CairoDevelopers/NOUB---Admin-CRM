@@ -325,6 +325,10 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '256kb' }));
 
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, service: 'noub-crm-meshawir', port: PORT });
+  });
+
   app.get('/api/notifications/status', (_req: Request, res: Response) => {
     const info = getEmailProviderInfo();
     res.json({
@@ -481,7 +485,10 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR !== 'true',
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -502,8 +509,17 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`NOUB CRM server running on http://0.0.0.0:${PORT}`);
+  });
+
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.warn(`Port ${PORT} is already in use; assuming existing dev server instance is active.`);
+      process.exit(0);
+    }
+    console.error('Server listen error:', err);
+    process.exit(1);
   });
 }
 

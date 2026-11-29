@@ -57,9 +57,13 @@ const SIDEBAR_COLLAPSED_KEY = 'noub_crm_sidebar_collapsed_v1';
 
 export function getSavedTheme(): ThemeId {
   if (typeof window === 'undefined') return 'light';
-  const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-  if (raw === 'light' || raw === 'dark' || raw === 'ocean' || raw === 'emerald' || raw === 'sand') {
-    return raw;
+  try {
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === 'light' || raw === 'dark' || raw === 'ocean' || raw === 'emerald' || raw === 'sand') {
+      return raw;
+    }
+  } catch {
+    // ignore storage restriction
   }
   return 'light';
 }
@@ -76,18 +80,30 @@ export function applyTheme(theme: ThemeId): void {
 
 export function saveTheme(theme: ThemeId): void {
   if (typeof window !== 'undefined') {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage restriction
+    }
   }
   applyTheme(theme);
 }
 
 export function getSavedSidebarCollapsed(): boolean {
   if (typeof window === 'undefined') return false;
-  return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 export function saveSidebarCollapsed(collapsed: boolean): void {
   if (typeof window !== 'undefined') {
-    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch {
+      // ignore storage restriction
+    }
   }
 }

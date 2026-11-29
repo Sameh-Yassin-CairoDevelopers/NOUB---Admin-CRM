@@ -43,6 +43,7 @@ import {
   addRackDeviceItem,
   loadRackDevices,
   loadRackPorts,
+  saveRackDeviceUpdate,
   saveRackPortUpdate,
 } from '../lib/dataService';
 
@@ -109,8 +110,9 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
   const [selectedPort, setSelectedPort] = useState<RackPort | null>(null);
   const [selectedDevice, setSelectedDevice] = useState<RackDevice | null>(null);
 
-  // Edit port & add device state
+  // Edit port & device + add device state
   const [editingPort, setEditingPort] = useState<RackPort | null>(null);
+  const [editingDevice, setEditingDevice] = useState<RackDevice | null>(null);
   const [doubleClickMode, setDoubleClickMode] = useState<'toggle' | 'quickedit'>('toggle');
   const [quickFlashMsg, setQuickFlashMsg] = useState<string | null>(null);
   const [addingDevice, setAddingDevice] = useState(false);
@@ -282,6 +284,22 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
       setPorts(updated);
       setSelectedPort(editingPort);
       setEditingPort(null);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveDeviceEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDevice) return;
+    setSaving(true);
+    try {
+      const updated = await saveRackDeviceUpdate(editingDevice);
+      setDevices(updated);
+      setSelectedDevice(editingDevice);
+      setEditingDevice(null);
+      setQuickFlashMsg(`تم حفظ تعديلات ${editingDevice.arabic_name}`);
+      window.setTimeout(() => setQuickFlashMsg(null), 2200);
     } finally {
       setSaving(false);
     }
@@ -1764,7 +1782,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
           )}
 
           {/* Selected Rack Device Card */}
-          {selectedDevice && (
+          {selectedDevice && !editingDevice && (
             <div className="pt-2 border-t border-slate-200 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-mono font-bold text-slate-500">
@@ -1781,7 +1799,112 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
               {selectedDevice.notes && (
                 <p className="text-xs text-slate-600 leading-relaxed">{selectedDevice.notes}</p>
               )}
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setEditingDevice({ ...selectedDevice })}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E3A5F] hover:bg-[#162d4a] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>تعديل بيانات السيرفر / الجهاز</span>
+                </button>
+              )}
             </div>
+          )}
+
+          {editingDevice && (
+            <form onSubmit={handleSaveDeviceEdit} className="pt-3 border-t border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-[#1E3A5F]">تعديل جهاز بالراك: {editingDevice.arabic_name}</h4>
+                <button
+                  type="button"
+                  onClick={() => setEditingDevice(null)}
+                  className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">الاسم العربي للجهاز</label>
+                <input
+                  type="text"
+                  required
+                  value={editingDevice.arabic_name}
+                  onChange={(e) => setEditingDevice({ ...editingDevice, arabic_name: e.target.value })}
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">الموديل</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={editingDevice.model}
+                    onChange={(e) => setEditingDevice({ ...editingDevice, model: e.target.value })}
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">IP الإدارة / iDRAC</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={editingDevice.ip_management}
+                    onChange={(e) => setEditingDevice({ ...editingDevice, ip_management: e.target.value })}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md text-left"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">بداية U</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={27}
+                    value={editingDevice.u_position_start}
+                    onChange={(e) => setEditingDevice({ ...editingDevice, u_position_start: Number(e.target.value) })}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">القدرة (W)</label>
+                  <input
+                    type="number"
+                    value={editingDevice.power_watts}
+                    onChange={(e) => setEditingDevice({ ...editingDevice, power_watts: Number(e.target.value) })}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">الحرارة (°C)</label>
+                  <input
+                    type="number"
+                    value={editingDevice.operating_temp_c}
+                    onChange={(e) => setEditingDevice({ ...editingDevice, operating_temp_c: Number(e.target.value) })}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">ملاحظات</label>
+                <textarea
+                  rows={2}
+                  value={editingDevice.notes || ''}
+                  onChange={(e) => setEditingDevice({ ...editingDevice, notes: e.target.value })}
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 bg-[#1E3A5F] hover:bg-[#162d4a] text-white text-xs font-semibold rounded-lg cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>{saving ? 'جاري الحفظ...' : 'حفظ بيانات السيرفر / الجهاز'}</span>
+              </button>
+            </form>
           )}
 
           {/* Quick Jump Shortcuts */}

@@ -12,14 +12,20 @@ import {
   Send,
   ShieldCheck,
   RotateCcw,
+  CloudUpload,
+  KeyRound,
 } from 'lucide-react';
+import { changeOwnPassword } from '../lib/authPermissions';
+import type { AppUserAccount } from '../types/crm';
 import { THEME_OPTIONS, type ThemeId } from '../lib/theme';
 import { LATEST_UNIFIED_SUPABASE_SQL } from '../data/latestUnifiedSql';
 import { JOINT_TASKS_DATA, type JointTaskItem } from '../data/jointTasks';
 import {
   forceSyncCachesWithLatestSeed,
   getFullLocalSnapshot,
+  pushAllBrowserDataToSupabase,
   testDirectSupabaseConnection,
+  type GlobalSupabaseSyncResult,
 } from '../lib/dataService';
 import { downloadLatestExcelWorkbook } from '../lib/excelExport';
 import {
@@ -52,6 +58,8 @@ interface SettingsViewProps {
   onSelectTheme: (theme: ThemeId) => void;
   canExport: boolean;
   canEdit: boolean;
+  currentUser?: AppUserAccount;
+  onUserUpdated?: (user: AppUserAccount) => void;
   onCacheSynced?: () => void;
   onAlertDaysChanged?: (days: number) => void;
 }
@@ -75,10 +83,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSelectTheme,
   canExport,
   canEdit,
+  currentUser,
+  onUserUpdated,
   onCacheSynced,
   onAlertDaysChanged,
 }) => {
   const [activeTab, setActiveTab] = useState<'appearance' | 'sync' | 'alerts'>('appearance');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [savingPwd, setSavingPwd] = useState(false);
 
   // Sync / Export state
   const [copiedSql, setCopiedSql] = useState(false);
@@ -87,6 +101,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [syncedMsg, setSyncedMsg] = useState(false);
   const [dbTestResult, setDbTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [testingDb, setTestingDb] = useState(false);
+  const [pushingAll, setPushingAll] = useState(false);
+  const [pushResult, setPushResult] = useState<GlobalSupabaseSyncResult | null>(null);
 
   // Alert Lead Days & Email Digest state
   const [leadDays, setLeadDays] = useState<number>(() => getAlertLeadDays());
@@ -179,12 +195,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setDbTestResult({
       ok: res.connected,
       message: res.meshawirReady
-        ? `متصل بالكامل (${res.liveTablesCount} جدولاً حياً جاهزاً في Supabase)`
+        ? `متصل بالكامل (${res.liveTablesCount} جدولاً حياً جاهزاً في Supabase + المزامنة اللحظية Realtime مفعّلة)`
         : res.connected
-          ? `متصل بـ Supabase (${res.liveTablesCount} جدولاً) — شغّل ملف SQL المحدث لإضافة الجداول الجديدة (dashboard_questions و task_assignments)`
+          ? `متصل بـ Supabase (${res.liveTablesCount} جدولاً) — شغّل ملف SQL المحدث لإنشاء أي جدول ناقص`
           : 'تعذر الاتصال المباشر بـ Supabase — يعمل التطبيق الآن بالذاكرة المحلية الهجينة',
     });
     setTestingDb(false);
+  };
+
+  const handlePushAllToSupabase = async () => {
+    setPushingAll(true);
+    const res = await pushAllBrowserDataToSupabase();
+    setPushResult(res);
+    onCacheSynced?.();
+    setPushingAll(false);
   };
 
   const handleSaveAlertSettings = async () => {
@@ -227,6 +251,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const local = formatLocalDigestText(previewItems, leadDays);
     return buildMailtoDigestHref(emailSettings.recipientEmail, local.subject, local.body);
   }, [previewItems, leadDays, emailSettings.recipientEmail]);
+
+  const handleChangeOwnPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    if (newPwd.trim().length < 4) {
+      setPwdMsg({ ok: false, text: 'يجب ألا تقل كلمة المرور الجديدة عن 4 أحرف أو أرقام.' });
+      return;
+    }
+    if (newPwd.trim() !== confirmPwd.trim()) {
+      setPwdMsg({ ok: false, text: 'كلمة المرور غير متطابقة مع التأكيد.' });
+      return;
+    }
+    setSavingPwd(true);
+    const updated = await changeOwnPassword(currentUser.id, newPwd.trim());
+    setSavingPwd(false);
+    if (updated) {
+      onUserUpdated?.(updated);
+      setNewPwd('');
+      setConfirmPwd('');
+      setPwdMsg({ ok: true, text: 'تم تحديث كلمة مرور حسابك ومزامنتها بنجاح.' });
+    } else {
+      setPwdMsg({ ok: false, text: 'تعذر تحديث كلمة المرور.' });
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -326,15 +374,120 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               );
             })}
           </div>
+
+          {currentUser && (
+            <form
+              onSubmit={handleChangeOwnPassword}
+              className="mt-6 pt-5 border-t border-[var(--app-border)] space-y-3"
+            >
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[var(--app-accent)]" />
+                <div>
+                  <h4 className="text-sm font-bold">
+                    تغيير كلمة المرور لحسابك ({currentUser.username})
+                  </h4>
+                  <p className="text-xs text-[var(--app-muted)]">
+                    يمكنك تعيين كلمة مرورك الخاصة بدلاً من كلمة المرور الابتدائية (12345678).
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    كلمة المرور الجديدة
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    required
+                    value={newPwd}
+                    onChange={(e) => setNewPwd(e.target.value)}
+                    placeholder="أدخل كلمة المرور الجديدة"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    تأكيد كلمة المرور
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    required
+                    value={confirmPwd}
+                    onChange={(e) => setConfirmPwd(e.target.value)}
+                    placeholder="أعد إدخال كلمة المرور"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono text-left"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingPwd}
+                  className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+                >
+                  {savingPwd ? 'جاري التحديث...' : 'حفظ كلمة المرور الجديدة'}
+                </button>
+              </div>
+              {pwdMsg && (
+                <p
+                  className={`text-xs font-semibold ${
+                    pwdMsg.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                  }`}
+                >
+                  {pwdMsg.text}
+                </p>
+              )}
+            </form>
+          )}
         </div>
       )}
 
       {/* Tab 2: SQL + Excel + Supabase Sync */}
       {activeTab === 'sync' && (
         <div className="space-y-4">
+          <div className="card-2027 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <CloudUpload className="w-4 h-4 text-[var(--app-accent)]" />
+                  <h4 className="text-sm font-bold">
+                    ترحيل ومزامنة جميع بيانات المتصفح إلى Supabase الآن (بضغطة واحدة)
+                  </h4>
+                </div>
+                <p className="text-xs text-[var(--app-muted)] leading-relaxed">
+                  يرحل فوراً إجابات الـ 725 سؤالاً، الحسابات الـ 17، دورة الموافقات والاعتماد المالي، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك بدون إعادة نسخ SQL يدوياً.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={pushingAll}
+                onClick={handlePushAllToSupabase}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-accent)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer shrink-0"
+              >
+                <CloudUpload className="w-4 h-4" />
+                <span>{pushingAll ? 'جاري الترحيل السحابي...' : 'ترحيل ومزامنة المتصفح → Supabase'}</span>
+              </button>
+            </div>
+
+            {pushResult && (
+              <div
+                className={`p-3 rounded-lg border text-xs space-y-1 ${
+                  pushResult.ok && pushResult.missingTables.length === 0
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                }`}
+              >
+                <p className="font-bold">{pushResult.message}</p>
+                <p className="text-[11px]">
+                  الجداول المتزامنة: {pushResult.syncedTables.join(' · ')}
+                </p>
+              </div>
+            )}
+          </div>
+
           {!canExport ? (
             <div className="card-2027 p-6 text-center text-sm text-[var(--app-muted)]">
-              حسابك الحالي لا يملك صلاحية تصدير SQL أو Excel. يمكنك إدارة الذاكرة المحلية أدناه أو مراجعة مدير النظام.
+              حسابك الحالي لا يملك صلاحية تصدير SQL أو Excel. يمكنك استخدام الترحيل السحابي أو إدارة الذاكرة المحلية أدناه.
             </div>
           ) : (
             <>
@@ -343,7 +496,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div className="flex items-center gap-2">
                     <Database className="w-4 h-4 text-[var(--app-accent)]" />
                     <h4 className="text-sm font-bold">
-                      1) كود SQL الموحد لـ Supabase (صفر تعارضات · يضم الصلاحيات وتوزيع المهام والـ 100 سؤال)
+                      1) كود SQL الموحد لـ Supabase (صفر تعارضات · يشمل 17 دوراً ودورة الاعتماد والـ 725 سؤالاً)
                     </h4>
                   </div>
                   <span className="text-[11px] font-mono text-[var(--app-muted)]" dir="ltr">
@@ -351,7 +504,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يحتوي على تحديثات الجداول الـ 10، دمج 4B موحداً مع WeKaLa وDARO (3 تطبيقات فقط)، أعمدة الصلاحيات المتقدمة (can_add, can_view_costs, view_permissions)، وجداول task_assignments وdashboard_questions.
+                  يحتوي على تحديثات الجداول الـ 10، دمج 4B موحداً مع WIKALA وDARO (3 تطبيقات فقط)، أعمدة الصلاحيات المتقدمة (17 حساباً)، وجداول approval_requests وtask_assignments وdashboard_questions.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -397,7 +550,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يصدر البيانات الحية الحالية شاملة 4B الموحد، فريق الدعاية (4 أفراد)، جدول توزيع وإسناد المهام، والأسئلة الاستكشافية (100) وصلاحيات الحسابات.
+                  يصدر البيانات الحية الحالية شاملة 4B الموحد، فريق الدعاية (4 أفراد)، جدول توزيع وإسناد المهام، والأسئلة الاستكشافية (725) وصلاحيات الحسابات (17).
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button

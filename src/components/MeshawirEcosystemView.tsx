@@ -281,7 +281,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       {
         id: 'unified-wekala',
         code: wekala?.code || 'WEKALA',
-        name: wekala?.name || 'WeKaLa — سوق وكالة الإلكتروني',
+        name: wekala?.name || 'WIKALA — سوق وكالة الإلكتروني',
         status: wekala?.status || 'مؤجل لما بعد 4B',
         knowledgeStatus: 'مؤجل' as KnowledgeStatus,
         summary: wekala?.description || WEKALA_SPECS.summary,
@@ -329,7 +329,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
   const sectionTitleMap: Record<EcosystemSectionMode, string> = {
     overview: 'الهيكل المؤسسي لمنظومة مشاوير والتطبيقات الثلاثة',
     '4b': 'برنامج 4B الموحد (العملاء + الكابتن) و4B Prepaid Trips B2B',
-    'wikala-daro': 'منصتا WeKaLa وDARO (مؤجل لما بعد إطلاق 4B)',
+    'wikala-daro': 'منصتا WIKALA وDARO (مؤجل لما بعد إطلاق 4B)',
     infra: 'الشبكات وStatic IP وGPS وFirebase والعتاد والأبواب الـ 20',
     finance: 'المالية والفواتير الضريبية ETA وعقود WE',
     verification: 'مصفوفة التحقق الـ 30 والقرارات الاستراتيجية والـ 13 مهمة',
@@ -387,7 +387,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-[var(--app-muted)]">{MESHAWIR_ENTERPRISE.headquarters_address}</p>
               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                3 تطبيقات رئيسية معتمدة فقط: 4B (العملاء + الكابتن) · WeKaLa · DARO
+                3 تطبيقات رئيسية معتمدة فقط: 4B (العملاء + الكابتن) · WIKALA · DARO
               </span>
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-xs text-[var(--app-muted)]">
@@ -812,7 +812,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
           <div className="card-2027 p-4 text-xs text-[var(--app-text)] flex flex-wrap items-center justify-between gap-2 border-r-4 border-r-[var(--app-accent)]">
             <div>
               <strong>أولوية التنفيذ الحاسمة: </strong>
-              التركيز الكامل الآن على استلام وتشغيل <strong>برنامج 4B الموحد بشقّيه (العملاء + الكابتن)</strong> وتجهيز مقر المعادي؛ بينما يظل <strong>Daro</strong> و<strong>WeKaLa</strong> مؤجلين لما بعد 4B دون فريق تشغيل مستقل حالياً.
+              التركيز الكامل الآن على استلام وتشغيل <strong>برنامج 4B الموحد بشقّيه (العملاء + الكابتن)</strong> وتجهيز مقر المعادي؛ بينما يظل <strong>Daro</strong> و<strong>WIKALA</strong> مؤجلين لما بعد 4B دون فريق تشغيل مستقل حالياً.
             </div>
             <span className="font-mono font-semibold text-red-600 dark:text-red-400">
               ملاحظة جودة: اكتمال Figma لا يعني جاهزية الكود في الإنتاج
@@ -1299,7 +1299,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
         <div className="space-y-6">
           <div className="card-2027 p-4 text-xs text-[var(--app-text)] border-r-4 border-r-amber-500">
             <strong>حالة المنصتين: </strong>
-            كل من <strong>DARO</strong> و<strong>WeKaLa</strong> مؤجلان رسمياً لحين استلام وتشغيل <strong>4B الموحد</strong> بالكامل في الإنتاج؛ وتُعرض هنا المواصفات والتدقيقات المرجعية المعتمدة دون فريق تشغيل مستقل حالياً.
+            كل من <strong>DARO</strong> و<strong>WIKALA</strong> مؤجلان رسمياً لحين استلام وتشغيل <strong>4B الموحد</strong> بالكامل في الإنتاج؛ وتُعرض هنا المواصفات والتدقيقات المرجعية المعتمدة دون فريق تشغيل مستقل حالياً.
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1365,7 +1365,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--app-text)]">
-                    WeKaLa — سوق وكالة الإلكتروني (Marketplace) · مؤجل لما بعد 4B
+                    WIKALA — سوق وكالة الإلكتروني (Marketplace) · مؤجل لما بعد 4B
                   </h3>
                   <p className="text-[var(--app-muted)] mt-0.5">{WEKALA_SPECS.summary}</p>
                 </div>

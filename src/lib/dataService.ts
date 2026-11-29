@@ -15,24 +15,31 @@ import {
 } from '../data/meshawirMasterData';
 import { INITIAL_MAADI_FLOORPLAN_STATE } from '../data/maadiFloorPlanData';
 import { QUESTIONS_100_SEED } from '../data/questions100';
+import { JOINT_TASKS_DATA, type JointTaskItem } from '../data/jointTasks';
+import { getAppUsers, syncAllAppUsersToSupabase } from './authPermissions';
 import type {
   AnyRecord,
   AppRecord,
+  ApprovalRequestRecord,
+  ApprovalStatus,
   DeliverableRecord,
   DueRow,
   FloorPlanRoom,
   FloorPlanState,
   MarketingTopicItem,
+  MarketingAppProgressRecord,
   Question100Item,
   TableId,
   TaskAssignmentRecord,
 } from '../types/crm';
 
 export const APP_PASSCODE = '12345678';
-export const SEED_SYNC_VERSION = '2026-11-28-v6';
+export const SEED_SYNC_VERSION = '2026-11-28-v9';
 const FLOORPLAN_CACHE_KEY = 'noub_maadi_floorplan_v1';
 const QUESTIONS_100_CACHE_KEY = 'noub_questions_100_v1';
 const TASK_ASSIGNMENTS_CACHE_KEY = 'noub_task_assignments_v1';
+const APPROVAL_REQUESTS_CACHE_KEY = 'noub_approval_requests_v1';
+const MARKETING_APP_PROGRESS_CACHE_KEY = 'noub_marketing_app_progress_v1';
 const PASSCODE_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
 const LOCAL_DB_KEY = 'noub_crm_local_db_v3';
 const SEED_VERSION_KEY = 'noub_crm_seed_sync_version_v1';
@@ -103,7 +110,7 @@ const INITIAL_APPS: AppRecord[] = [
   },
   {
     id: 'app-wikala',
-    name: 'WeKaLa (وكالة — السوق الإلكتروني · مؤجل)',
+    name: 'WIKALA (وكالة — السوق الإلكتروني · مؤجل)',
     description: 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — مؤجل لحين تشغيل 4B وتحديد العمولات والضمان',
     platforms: 'أندرويد · iOS · صفحات تجار',
     start_date: '2026-06-15',
@@ -171,6 +178,18 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
   });
 
   return {
+    hardware_assets: [
+      { id: 'hw-1', created_at: now, asset_code: 'SRV-01', name: 'Dell PowerEdge R640 (Dual Xeon + iDRAC9)', category: 'سيرفر', serial_number: 'QTS-1169-R640', specs: '2× Xeon Gold · 128GB RAM · SAS 1.2TB/2TB · 4×1GbE LACP', ip_address: '192.168.40.10 / iDRAC 192.168.90.10', location_room: 'غرفة السيرفرات (Perla 27U U16-17)', assigned_to: 'م/ عماد + م/ سامح', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', purchase_cost: 96295.8, invoice_ref: 'ETA QTS #1169 + المنشاوي', status: 'يعمل بالموقع', notes: 'السيرفر الرئيسي لتطبيقات المعادي وخدمات الاختبار' },
+      { id: 'hw-2', created_at: now, asset_code: 'WKS-01', name: 'HP Z440 Workstation #1 (Proxmox VE 8.x)', category: 'سيرفر', serial_number: 'QTS-1169-Z440-1', specs: 'Xeon E5 · 64GB RAM · SSD NVMe + SAS', ip_address: '192.168.10.20', location_room: 'غرفة السيرفرات (Perla 27U U12-15)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'يشغّل OPNsense المساند وخزنة النسخ الاحتياطي' },
+      { id: 'hw-3', created_at: now, asset_code: 'WKS-02', name: 'HP Z440 Workstation #2', category: 'كمبيوتر PC / Workstation', serial_number: 'QTS-1169-Z440-2', specs: 'Xeon E5 · 32GB RAM · SSD', ip_address: '192.168.10.21', location_room: 'غرفة السيرفرات / مكتب التطوير', assigned_to: 'م/ أحمد عبيد', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'محطة عمل هندسية وتطوير محلي' },
+      { id: 'hw-4', created_at: now, asset_code: 'NET-SW1', name: 'Cisco Catalyst 3850-48P PoE+ (Switch)', category: 'شبكة وسويتش / راوتر', serial_number: 'QTS-1172-C3850', specs: '48×1GbE PoE+ · 4×10G SFP+', ip_address: '192.168.10.2', location_room: 'Perla 27U (U25)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-28', purchase_cost: 11970, invoice_ref: 'ETA QTS #1172', status: 'يعمل بالموقع', notes: 'السويتش المركزي لـ VLAN 10/20/30/40/50' },
+      { id: 'hw-5', created_at: now, asset_code: 'NET-GW1', name: 'TP-Link Omada ER8411 (Enterprise Router/VPN)', category: 'شبكة وسويتش / راوتر', specs: 'Dual WAN (WE ADSL + VF 5G) · WireGuard · SFP+ 10G', ip_address: '192.168.10.1', location_room: 'Perla 27U (U21)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', status: 'يعمل بالموقع', notes: 'بوابة الإنترنت الرئيسية وWireGuard لـ 30 موظفاً عن بُعد' },
+      { id: 'hw-6', created_at: now, asset_code: 'PBX-01', name: 'Grandstream UCM6304A (604A IP-PBX)', category: 'هاتف IP / سنترال', specs: '4 FXO + 4 FXS · VLAN 30 VoIP · Wave Mobile/Desktop', ip_address: '192.168.30.1', location_room: 'Perla 27U (U19)', assigned_to: 'م/ عماد + الكول سنتر', status: 'يعمل بالموقع', notes: 'يدير التحويلات الداخلية 100–116 وخط أرضي 2' },
+      { id: 'hw-7', created_at: now, asset_code: 'SEC-NVR', name: 'Hikvision DS-7716NI-K4 NVR 4K + 16 Cameras', category: 'كاميرا / NVR', specs: '16ch PoE (6 كاميرات صوت + 10 عادية) · تخزين 28-30 يوم', ip_address: '192.168.20.10', location_room: 'Perla 27U (U10) + المقر كاملاً', assigned_to: 'م/ سامح + م/ عماد', status: 'يعمل بالموقع', notes: 'VLAN 20 معزول بدون إنترنت مباشر' },
+      { id: 'hw-8', created_at: now, asset_code: 'PC-D01', name: 'حزمة 3 أجهزة Dell + 3 شاشات HP (تكنو ستورز)', category: 'كمبيوتر PC / Workstation', specs: '3× Dell Desktop + 3× HP Monitor', location_room: 'القاعة الكبرى / المكاتب', assigned_to: 'فريق التشغيل والكول سنتر', custody_date: '2026-06-09', purchase_cost: 39901.14, invoice_ref: 'ETA Techno Stores', status: 'عهدة موظف', notes: 'يُفصل كل جهاز لسجل مستقل عند حصر السيريالات النهائي' },
+      { id: 'hw-9', created_at: now, asset_code: 'PRT-01', name: 'HP LaserJet Pro M404n Network Printer', category: 'طابعة / سكانر', specs: 'Monochrome Laser · 1GbE LAN (Gi1/0/7 · PP1-07)', ip_address: '192.168.10.45', location_room: 'الردهة الإدارية بالمقر', assigned_to: 'إدارة المعادي', status: 'يعمل بالموقع', notes: 'طابعة المقر المركزية VLAN 10' },
+      { id: 'hw-10', created_at: now, asset_code: 'SEC-BIO', name: 'جهاز الحضور والانصراف بالبصمة (ZKTeco)', category: 'بصمة / أمن', ip_address: '192.168.10.50', location_room: 'مدخل مقر المعادي', assigned_to: 'أ/ سارة حسن (HR)', status: 'يعمل بالموقع', notes: 'مرتبط بملف الحضور اليومي للموظفين' },
+    ],
     telecom_lines: [
       { id: 'tel-1', created_at: now, name: 'خط أرضي 1 (إنترنت WE ADSL على TP-Link ER8411 WAN1)', kind: 'أرضي', number: 'خط أرضي 1 — المعادي', service: 'مربوط فعلياً بـ TP-Link ER8411 WAN1 + Static Public IP معتمد', provider: 'المصرية للاتصالات WE', cycle: 'شهري', amount: 500 },
       { id: 'tel-2', created_at: now, name: 'خط أرضي 2 (راكب على سنترال Grandstream 604A FXO-1)', kind: 'أرضي', number: 'خط أرضي 2 — المعادي', service: 'مربوط فعلياً بـ Grandstream 604A للعملاء والكباتن', provider: 'المصرية للاتصالات WE', cycle: 'شهري', amount: 250 },
@@ -221,7 +240,7 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'pay-7', created_at: now, paid_on: '2026-03-26', item: 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', amount: 2951, method: 'نقدي', ref: 'ETA Tiba' },
       { id: 'pay-8', created_at: now, paid_on: '2026-08-11', item: 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', amount: 2508, method: 'تحويل بنكي', ref: 'EC #1331' },
       { id: 'pay-9', created_at: now, paid_on: '2026-08-09', item: 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', amount: 1254, method: 'تحويل بنكي', ref: 'EC #1325' },
-      { id: 'pay-10', created_at: now, paid_on: '2026-11-27', item: 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', amount: 45000, method: 'تحويل بنكي', ref: 'عقد دعاية 12 شهر', notes: 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WeKaLa ثم DARO واستدامة عام كامل)' },
+      { id: 'pay-10', created_at: now, paid_on: '2026-11-27', item: 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', amount: 45000, method: 'تحويل بنكي', ref: 'عقد دعاية 12 شهر', notes: 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WIKALA ثم DARO واستدامة عام كامل)' },
     ],
     apps: INITIAL_APPS.map((a) => ({ ...a, created_at: now })),
     deliverables,
@@ -239,8 +258,8 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'tm-11', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'قيادة مسار شق الكابتن (CompreFace & GPS LTRA)', person: 'م/ سامح', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA ضمن تطبيق 4B الموحد' },
       { id: 'tm-12', created_at: now, app_id: 'app-wikala', level: 'الإدارة العليا', title: 'إدارة المشروعات الرقمية', person: 'م/ سامح', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)' },
       { id: 'tm-13', created_at: now, app_id: 'app-daro', level: 'الإدارة العليا', title: 'إدارة المشروعات الرقمية', person: 'م/ سامح', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ أبو خالد', duties: 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)' },
-      { id: 'tm-14', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مسؤول دعاية وتسويق', person: 'أ/ محمد محسن', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'الإدارة', duties: 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام' },
-      { id: 'tm-15', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مسؤول دعاية وتسويق', person: 'أ/ محمد شاكر', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'الإدارة', duties: 'نشر أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO) واستدامة الدعاية لمدة عام' },
+      { id: 'tm-14', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مسؤول دعاية وتسويق', person: 'أ/ محمد محسن', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'الإدارة', duties: 'نشر أسماء التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام' },
+      { id: 'tm-15', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مسؤول دعاية وتسويق', person: 'أ/ محمد شاكر', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'الإدارة', duties: 'نشر أسماء التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام' },
       { id: 'tm-16', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مساعد دعاية وتسويق', person: 'مساعد تسويق 1', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'أ/ محمد محسن', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
       { id: 'tm-17', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مساعد دعاية وتسويق', person: 'مساعد تسويق 2', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'أ/ محمد شاكر', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
     ],
@@ -352,6 +371,7 @@ function ensureLatestSeedSync(): void {
     'verificationNote',
   ]);
   syncById<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED, ['status', 'notes']);
+  seedJointTasksIntoTaskAssignments();
 
   window.localStorage.setItem(SEED_VERSION_KEY, SEED_SYNC_VERSION);
 }
@@ -652,6 +672,25 @@ export async function addRackDeviceItem(device: RackDevice): Promise<RackDevice[
   return next;
 }
 
+export async function saveRackDeviceUpdate(device: RackDevice): Promise<RackDevice[]> {
+  const current = readMeshawirCache<RackDevice>('rack_devices', MESHAWIR_RACK_DEVICES);
+  const exists = current.some((d) => d.id === device.id);
+  const next = (exists ? current.map((d) => (d.id === device.id ? device : d)) : [device, ...current]).sort(
+    (a, b) => b.u_position_start - a.u_position_start
+  );
+  writeMeshawirCache('rack_devices', next);
+
+  try {
+    if (await isSupabaseTableReady('meshawir_rack_devices')) {
+      const sb = getSupabaseClient();
+      await sb.from('meshawir_rack_devices').upsert(device, { onConflict: 'id' });
+    }
+  } catch {
+    // cached locally
+  }
+  return next;
+}
+
 function mergeTaskDueDates(rows: ProjectTaskItem[]): ProjectTaskItem[] {
   const seedDueById = new Map(MESHAWIR_TASKS.map((t) => [t.id, t.due_date]));
   return rows.map((t) => ({
@@ -831,7 +870,9 @@ export async function loadMarketingTopics(): Promise<MarketingTopicItem[]> {
 export async function saveMarketingTopic(topic: MarketingTopicItem): Promise<MarketingTopicItem[]> {
   const current = readMeshawirCache<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED);
   const exists = current.some((t) => t.id === topic.id);
-  const next = exists ? current.map((t) => (t.id === topic.id ? topic : t)) : [...current, topic];
+  const next = (exists ? current.map((t) => (t.id === topic.id ? topic : t)) : [...current, topic]).sort(
+    (a, b) => a.topicNumber - b.topicNumber
+  );
   writeMeshawirCache('marketing_topics', next);
 
   try {
@@ -854,6 +895,84 @@ export async function saveMarketingTopic(topic: MarketingTopicItem): Promise<Mar
     }
   } catch {
     // cached locally
+  }
+  return next;
+}
+
+export const MARKETING_APP_PROGRESS_SEED: MarketingAppProgressRecord[] = [
+  {
+    id: 'mkt-prog-4b',
+    appCode: '4B',
+    appName: '4B الموحد (العملاء + الكابتن)',
+    currentStage: 'تجهيز حملة الإطلاق والهوية البصرية',
+    progressPct: 35,
+    publishedCount: 12,
+    activeChannels: 'Facebook · Instagram · TikTok · Google Ads',
+    leadsCount: 0,
+    updatedBy: 'أ/ محمد محسن',
+    notes: 'الأولوية الأولى في الإطلاق (ديسمبر): فيديوهات توعوية للعملاء وحملة استقطاب الكباتن.',
+    updatedAt: '2026-11-28T09:00:00.000Z',
+  },
+  {
+    id: 'mkt-prog-wikala',
+    appCode: 'WIKALA',
+    appName: 'WIKALA (وكالة — السوق الإلكتروني)',
+    currentStage: 'تحضير المواد التعريفية قبل الإطلاق',
+    progressPct: 15,
+    publishedCount: 4,
+    activeChannels: 'Facebook · Instagram · LinkedIn',
+    leadsCount: 0,
+    updatedBy: 'أ/ محمد محسن',
+    notes: 'تهيئة الهوية الإعلامية وحملة استقطاب التجار الموثقين بالتوازي مع خطة يناير.',
+    updatedAt: '2026-11-28T09:00:00.000Z',
+  },
+  {
+    id: 'mkt-prog-daro',
+    appCode: 'DARO',
+    appName: 'DARO (دارو — سوبر آب الزوار والسياح)',
+    currentStage: 'بناء الرسائل الترويجية للسياحة والسفر',
+    progressPct: 10,
+    publishedCount: 2,
+    activeChannels: 'Instagram · YouTube · Snap · Google Search',
+    leadsCount: 0,
+    updatedBy: 'أ/ محمد محسن',
+    notes: 'استهداف الزوار العرب والسياح بمحتوى متعدد اللغات وفق خطة فبراير.',
+    updatedAt: '2026-11-28T09:00:00.000Z',
+  },
+];
+
+export function getMarketingAppProgressLocal(): MarketingAppProgressRecord[] {
+  if (typeof window === 'undefined') return MARKETING_APP_PROGRESS_SEED;
+  try {
+    const raw = window.localStorage.getItem(MARKETING_APP_PROGRESS_CACHE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(
+        MARKETING_APP_PROGRESS_CACHE_KEY,
+        JSON.stringify(MARKETING_APP_PROGRESS_SEED)
+      );
+      return MARKETING_APP_PROGRESS_SEED;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0
+      ? (parsed as MarketingAppProgressRecord[])
+      : MARKETING_APP_PROGRESS_SEED;
+  } catch {
+    return MARKETING_APP_PROGRESS_SEED;
+  }
+}
+
+export async function saveMarketingAppProgress(
+  record: MarketingAppProgressRecord
+): Promise<MarketingAppProgressRecord[]> {
+  const current = getMarketingAppProgressLocal();
+  const now = new Date().toISOString();
+  const nextRecord: MarketingAppProgressRecord = { ...record, updatedAt: now };
+  const exists = current.some((r) => r.id === record.id);
+  const next = exists
+    ? current.map((r) => (r.id === record.id ? nextRecord : r))
+    : [...current, nextRecord];
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(MARKETING_APP_PROGRESS_CACHE_KEY, JSON.stringify(next));
   }
   return next;
 }
@@ -955,6 +1074,48 @@ export function resetFloorPlanStateLocal(): FloorPlanState {
 
 // ---------- 100 Discovery Questions Persistence ----------
 
+function parseQuestionMetadata(
+  selectedOption: string,
+  customAnswer: string,
+  saved?: Partial<Question100Item>
+): Pick<Question100Item, 'selectedOptions' | 'resolutionStatus' | 'assignedTo' | 'answered'> {
+  const selectedOptions = Array.isArray(saved?.selectedOptions)
+    ? saved!.selectedOptions.filter(Boolean)
+    : selectedOption
+        .split(' | ')
+        .map((s) => s.trim())
+        .filter((s) => s && !s.startsWith('[قرار:'));
+
+  let resolutionStatus: Question100Item['resolutionStatus'] = saved?.resolutionStatus;
+  let assignedTo = saved?.assignedTo || '';
+
+  if (!resolutionStatus) {
+    if (selectedOption.includes('[قرار: تم الإلغاء / معلومة خاطئة]')) {
+      resolutionStatus = 'cancelled';
+    } else if (selectedOption.includes('[قرار: سوف يتم التأجيل]')) {
+      resolutionStatus = 'postponed';
+    } else if (selectedOption.includes('[قرار: السؤال خاطئ]')) {
+      resolutionStatus = 'invalid_question';
+    } else if (selectedOption.includes('[قرار: توجيه إلى:')) {
+      resolutionStatus = 'assigned';
+      const m = selectedOption.match(/\[قرار: توجيه إلى:\s*([^\]]+)\]/);
+      if (m) assignedTo = m[1].trim();
+    } else if (selectedOptions.length > 0 || customAnswer.trim()) {
+      resolutionStatus = 'answered';
+    } else {
+      resolutionStatus = 'pending';
+    }
+  }
+
+  const answered =
+    resolutionStatus !== 'pending' ||
+    selectedOptions.length > 0 ||
+    Boolean(selectedOption.trim()) ||
+    Boolean(customAnswer.trim());
+
+  return { selectedOptions, resolutionStatus, assignedTo, answered };
+}
+
 function mergeQuestions100(stored: Partial<Question100Item>[]): Question100Item[] {
   const byId = new Map(stored.map((q) => [q.id, q]));
   return QUESTIONS_100_SEED.map((seed) => {
@@ -962,12 +1123,13 @@ function mergeQuestions100(stored: Partial<Question100Item>[]): Question100Item[
     if (!saved) return seed;
     const selectedOption = typeof saved.selectedOption === 'string' ? saved.selectedOption : '';
     const customAnswer = typeof saved.customAnswer === 'string' ? saved.customAnswer : '';
+    const meta = parseQuestionMetadata(selectedOption, customAnswer, saved);
     return {
       ...seed,
       number: seed.num,
       selectedOption,
       customAnswer,
-      answered: Boolean(selectedOption.trim() || customAnswer.trim()),
+      ...meta,
       updated_at: saved.updated_at,
     };
   });
@@ -1016,13 +1178,55 @@ export async function loadQuestions100(): Promise<Question100Item[]> {
 export async function saveQuestion100Answer(
   id: string,
   selectedOption: string,
-  customAnswer: string
+  customAnswer: string,
+  opts?: {
+    selectedOptions?: string[];
+    resolutionStatus?: Question100Item['resolutionStatus'];
+    assignedTo?: string;
+  }
 ): Promise<Question100Item[]> {
   const current = getQuestions100Local();
   const now = new Date().toISOString();
-  const answered = Boolean(selectedOption.trim() || customAnswer.trim());
+
+  let finalSelectedOption = selectedOption;
+  const multi = opts?.selectedOptions;
+  if (opts?.resolutionStatus === 'cancelled') {
+    finalSelectedOption = '[قرار: تم الإلغاء / معلومة خاطئة]';
+  } else if (opts?.resolutionStatus === 'postponed') {
+    finalSelectedOption = '[قرار: سوف يتم التأجيل]';
+  } else if (opts?.resolutionStatus === 'invalid_question') {
+    finalSelectedOption = '[قرار: السؤال خاطئ]';
+  } else if (opts?.resolutionStatus === 'assigned' && opts.assignedTo) {
+    finalSelectedOption = `[قرار: توجيه إلى: ${opts.assignedTo}]`;
+  } else if (Array.isArray(multi)) {
+    finalSelectedOption = multi.join(' | ');
+  }
+
+  const finalStatus: Question100Item['resolutionStatus'] =
+    opts?.resolutionStatus ||
+    (finalSelectedOption.trim() || customAnswer.trim() ? 'answered' : 'pending');
+
+  const answered = finalStatus !== 'pending';
   const next = current.map((q) =>
-    q.id === id ? { ...q, selectedOption, customAnswer, answered, updated_at: now } : q
+    q.id === id
+      ? {
+          ...q,
+          selectedOption: finalSelectedOption,
+          selectedOptions: Array.isArray(multi)
+            ? multi
+            : finalStatus === 'answered'
+              ? finalSelectedOption
+                  .split(' | ')
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : [],
+          customAnswer,
+          resolutionStatus: finalStatus,
+          assignedTo: opts?.assignedTo ?? (finalStatus === 'assigned' ? q.assignedTo : ''),
+          answered,
+          updated_at: now,
+        }
+      : q
   );
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(QUESTIONS_100_CACHE_KEY, JSON.stringify(next));
@@ -1182,15 +1386,118 @@ export async function syncAllQuestionsToSupabase(): Promise<{
 
 // ---------- Task Assignment & Notifications Persistence ----------
 
-export function getTaskAssignmentsLocal(): TaskAssignmentRecord[] {
+function resolveJointTaskCollaborator(jt: JointTaskItem): {
+  assigneeUserId: string;
+  assigneeName: string;
+} {
+  const owner = jt.owner || '';
+  if (owner.includes('أبو خالد')) {
+    return { assigneeUserId: 'acc-user10', assigneeName: 'أ/ فهد (أبو خالد) — المالك والمستثمر' };
+  }
+  if (owner.includes('هاني')) {
+    return { assigneeUserId: 'acc-user9', assigneeName: 'أ/ هاني — المدير المالي (CFO)' };
+  }
+  if (owner.includes('عماد')) {
+    return { assigneeUserId: 'acc-user6', assigneeName: 'م/ عماد — البنية التحتية والـ IT' };
+  }
+  if (owner.includes('عبيد')) {
+    return { assigneeUserId: 'acc-user7', assigneeName: 'م/ أحمد عبيد — الدعم الفني والـ IT' };
+  }
+  if (owner.includes('موفق')) {
+    return { assigneeUserId: 'acc-user13', assigneeName: 'أ/ موفق — قيادة التشغيل والكول سنتر (4B)' };
+  }
+  if (owner.includes('عمرو')) {
+    return { assigneeUserId: 'acc-user8', assigneeName: 'أ/ عمرو — التشغيل والأسطول (4B)' };
+  }
+  if (owner.includes('محمد مصطفى') || owner.includes('المحامي')) {
+    return { assigneeUserId: 'acc-user18', assigneeName: 'أ/ محمد مصطفى — المستشار القانوني والتراخيص' };
+  }
+  if (owner.includes('علي QA')) {
+    return { assigneeUserId: 'acc-user5', assigneeName: 'م/ علي QA — الجودة والاختبارات (مكتب 7)' };
+  }
+  if (owner.includes('أشرف')) {
+    return { assigneeUserId: 'acc-user17', assigneeName: 'أ/ أشرف — المتابعة التنفيذية والعمليات' };
+  }
+  if (jt.id <= 46 || jt.id >= 104) {
+    return { assigneeUserId: 'acc-user6', assigneeName: 'م/ عماد — البنية التحتية والـ IT' };
+  }
+  return { assigneeUserId: 'acc-admin', assigneeName: 'م/ سامح — مدير فرع المعادي وCTO' };
+}
+
+function mapJointStatusToAssignmentStatus(
+  st: JointTaskItem['status']
+): TaskAssignmentRecord['status'] {
+  if (st === 'تم') return 'مكتمل';
+  if (st === 'جاري التنفيذ') return 'قيد التنفيذ';
+  return 'مُرسل';
+}
+
+export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
   if (typeof window === 'undefined') return [];
+  let existing: TaskAssignmentRecord[] = [];
   try {
     const raw = window.localStorage.getItem(TASK_ASSIGNMENTS_CACHE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as TaskAssignmentRecord[]) : [];
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) existing = parsed as TaskAssignmentRecord[];
+    }
   } catch {
-    return [];
+    existing = [];
+  }
+
+  const byId = new Map(existing.map((t) => [t.id, t]));
+  const baseDate = '2026-11-28T08:00:00.000Z';
+
+  JOINT_TASKS_DATA.forEach((jt) => {
+    const id = `joint-${jt.id}`;
+    const prev = byId.get(id);
+    const collaborator = resolveJointTaskCollaborator(jt);
+    if (prev) {
+      byId.set(id, {
+        ...prev,
+        assigneeUserId: collaborator.assigneeUserId,
+        assigneeName: collaborator.assigneeName,
+      });
+    } else {
+      byId.set(id, {
+        id,
+        sourceRegistryId: jt.id,
+        taskTitle: jt.title,
+        category: jt.section,
+        assigneeUserId: collaborator.assigneeUserId,
+        assigneeName: collaborator.assigneeName,
+        assignedBy: 'م/ سامح — مدير فرع المعادي وCTO',
+        priority: jt.status === 'لم يتم' ? 'عالية' : 'متوسطة',
+        status: mapJointStatusToAssignmentStatus(jt.status),
+        notificationNote: `مهمة مشتركة (${jt.section}) — المسؤول: ${jt.owner}`,
+        createdAt: baseDate,
+        updatedAt: baseDate,
+      });
+    }
+  });
+
+  const merged = Array.from(byId.values());
+  try {
+    window.localStorage.setItem(TASK_ASSIGNMENTS_CACHE_KEY, JSON.stringify(merged));
+  } catch {
+    // Ignore storage quota issues
+  }
+  return merged;
+}
+
+export function getTaskAssignmentsLocal(): TaskAssignmentRecord[] {
+  if (typeof window === 'undefined') return [];
+  ensureLatestSeedSync();
+  try {
+    const raw = window.localStorage.getItem(TASK_ASSIGNMENTS_CACHE_KEY);
+    if (!raw) return seedJointTasksIntoTaskAssignments();
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.some((t: any) => String(t?.id || '').startsWith('joint-'))) {
+      return seedJointTasksIntoTaskAssignments();
+    }
+    return parsed as TaskAssignmentRecord[];
+  } catch {
+    return seedJointTasksIntoTaskAssignments();
   }
 }
 
@@ -1203,7 +1510,7 @@ export async function loadTaskAssignments(): Promise<TaskAssignmentRecord[]> {
       .from('task_assignments')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && Array.isArray(data)) {
+    if (!error && Array.isArray(data) && data.length > 0) {
       const mapped: TaskAssignmentRecord[] = data.map((row: any) => ({
         id: row.id,
         sourceRegistryId: row.source_registry_id != null ? Number(row.source_registry_id) : undefined,
@@ -1218,10 +1525,13 @@ export async function loadTaskAssignments(): Promise<TaskAssignmentRecord[]> {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
+      const byId = new Map(local.map((t) => [t.id, t]));
+      mapped.forEach((m) => byId.set(m.id, m));
+      const combined = Array.from(byId.values());
       if (typeof window !== 'undefined') {
-        window.localStorage.setItem(TASK_ASSIGNMENTS_CACHE_KEY, JSON.stringify(mapped));
+        window.localStorage.setItem(TASK_ASSIGNMENTS_CACHE_KEY, JSON.stringify(combined));
       }
-      return mapped;
+      return combined;
     }
   } catch {
     // Fallback cleanly
@@ -1310,6 +1620,707 @@ export async function deleteTaskAssignment(id: string): Promise<TaskAssignmentRe
   }
   return next;
 }
+
+// ---------- Inter-Departmental Approvals Workflow (شركة جوه شركة) ----------
+
+export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
+  {
+    id: 'apr-001',
+    requestCode: 'REQ-2026-001',
+    businessUnit: 'الدعاية والتسويق',
+    requestType: 'ميزانية / مصروف',
+    title: 'اعتماد الدفعة الربع سنوية لحملة إطلاق 4B الموحد (Q1)',
+    description: 'تمويل الحملة الإعلانية الممولة وتغطية أنشطة فريق الدعاية (4 أفراد) لإطلاق شق العملاء والكابتن لـ 4B في القاهرة والجيزة.',
+    amountEgp: 11250,
+    requesterUserId: 'acc-user1',
+    requesterName: 'أ/ محمد محسن — رئيس الدعاية والتسويق',
+    requesterDepartment: 'الدعاية والتسويق',
+    targetApproverRole: 'cfo',
+    status: 'في انتظار الموافقة',
+    decisionNote: '',
+    decidedBy: '',
+    createdAt: '2026-11-26T10:00:00.000Z',
+    updatedAt: '2026-11-26T10:00:00.000Z',
+  },
+  {
+    id: 'apr-002',
+    requestCode: 'REQ-2026-002',
+    businessUnit: 'البنية التحتية',
+    requestType: 'أمر شراء / اشتراك',
+    title: 'شراء وحدة UPS مساندة لغرفة راك المعادي (Perla 27U) وتثبيت خط التبريد',
+    description: 'تأمين السيرفر Dell R640 وسويتش Cisco 3850 ضد انقطاع التيار أثناء تشغيل الاختبارات المباشرة على خوادم المعادي.',
+    amountEgp: 18500,
+    requesterUserId: 'acc-user6',
+    requesterName: 'م/ عماد — البنية التحتية والـ IT',
+    requesterDepartment: 'IT والبنية التحتية',
+    targetApproverRole: 'cfo',
+    status: 'في انتظار الموافقة',
+    decisionNote: '',
+    decidedBy: '',
+    createdAt: '2026-11-27T09:30:00.000Z',
+    updatedAt: '2026-11-27T09:30:00.000Z',
+  },
+  {
+    id: 'apr-003',
+    requestCode: 'REQ-2026-003',
+    businessUnit: '4B الموحد',
+    requestType: 'إطلاق / تغيير نطاق',
+    title: 'اعتماد تشغيل اختبار GPS Integrity Test 01 وربط LTRA المبدئي لـ 4B',
+    description: 'جاهزية مسار الكابتن والعملاء لإجراء اختبارات المسار الحية في المعادي قبل الرفع النهائي للقرية الذكية.',
+    amountEgp: 0,
+    requesterUserId: 'acc-user12',
+    requesterName: 'مدير تطبيق 4B الموحد',
+    requesterDepartment: 'وحدة تطبيق 4B',
+    targetApproverRole: 'gm',
+    status: 'معتمد نهائياً',
+    decisionNote: 'موافق عليه بالتنسيق مع م/ سامح ومدير التشغيل، بشرط رفع تقرير الاختبار خلال 48 ساعة.',
+    decidedBy: 'المدير العام / م/ سامح',
+    decidedAt: '2026-11-27T14:20:00.000Z',
+    createdAt: '2026-11-25T11:00:00.000Z',
+    updatedAt: '2026-11-27T14:20:00.000Z',
+  },
+  {
+    id: 'apr-004',
+    requestCode: 'REQ-2026-004',
+    businessUnit: 'WIKALA',
+    requestType: 'موافقة تعاقدية',
+    title: 'مراجعة واعتماد مصفوفة عمولات التجار ونماذج KYC لبوابة الدفع في WIKALA',
+    description: 'طلب اعتماد الإطار المالي للضمان المالي (Escrow) قبل إعادة فتح تطوير وحدة سوق WIKALA بعد إطلاق 4B.',
+    amountEgp: 0,
+    requesterUserId: 'acc-user14',
+    requesterName: 'مدير تطبيق WIKALA',
+    requesterDepartment: 'وحدة سوق WIKALA',
+    targetApproverRole: 'accounting',
+    status: 'مُعاد للمراجعة',
+    decisionNote: 'يُرجى إرفاق نسب العمولة المقترحة لكل فئة ومؤجل تفعيله لحين استقرار إطلاق 4B.',
+    decidedBy: 'مدير الحسابات / CFO',
+    decidedAt: '2026-11-26T16:40:00.000Z',
+    createdAt: '2026-11-24T13:15:00.000Z',
+    updatedAt: '2026-11-26T16:40:00.000Z',
+  },
+  {
+    id: 'apr-005',
+    requestCode: 'REQ-2026-005',
+    businessUnit: 'الإدارة العامة',
+    requestType: 'تعيين / عهدة',
+    title: 'تجهيز 5 محطات عمل Dell + شاشات HP لفريق الكول سنتر والتشغيل بمقر المعادي',
+    description: 'تغطية مكاتب فريق التشغيل والكابتن وربط كل محطة بجهاز Grandstream VoIP وتفعيل العُهد الرسمية للموظفين.',
+    amountEgp: 66500,
+    requesterUserId: 'acc-user16',
+    requesterName: 'أ/ سارة حسن — الموارد البشرية (HR)',
+    requesterDepartment: 'الموارد البشرية والمنشأة',
+    targetApproverRole: 'cfo',
+    status: 'معتمد مالياً',
+    decisionNote: 'معتمد مالياً للصرف على دفعتين بالتنسيق مع فواتير تكنو ستورز ومراجعة السيريالات مع IT.',
+    decidedBy: 'أ/ هاني — المدير المالي CFO',
+    decidedAt: '2026-11-27T11:10:00.000Z',
+    createdAt: '2026-11-23T09:00:00.000Z',
+    updatedAt: '2026-11-27T11:10:00.000Z',
+  },
+];
+
+function mapApprovalRow(row: any): ApprovalRequestRecord {
+  return {
+    id: row.id,
+    requestCode: row.request_code || row.requestCode || 'REQ',
+    businessUnit: row.business_unit || row.businessUnit || 'الإدارة العامة',
+    requestType: row.request_type || row.requestType || 'ميزانية / مصروف',
+    title: row.title || '',
+    description: row.description || '',
+    amountEgp: Number(row.amount_egp ?? row.amountEgp ?? 0),
+    requesterUserId: row.requester_user_id || row.requesterUserId || '',
+    requesterName: row.requester_name || row.requesterName || '',
+    requesterDepartment: row.requester_department || row.requesterDepartment || '',
+    targetApproverRole: row.target_approver_role || row.targetApproverRole || 'cfo',
+    status: (row.status || 'في انتظار الموافقة') as ApprovalStatus,
+    decisionNote: row.decision_note || row.decisionNote || '',
+    decidedBy: row.decided_by || row.decidedBy || '',
+    decidedAt: row.decided_at || row.decidedAt || undefined,
+    createdAt: row.created_at || row.createdAt || new Date().toISOString(),
+    updatedAt: row.updated_at || row.updatedAt || undefined,
+  };
+}
+
+export function getApprovalRequestsLocal(): ApprovalRequestRecord[] {
+  if (typeof window === 'undefined') return APPROVAL_REQUESTS_SEED;
+  try {
+    const raw = window.localStorage.getItem(APPROVAL_REQUESTS_CACHE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(APPROVAL_REQUESTS_CACHE_KEY, JSON.stringify(APPROVAL_REQUESTS_SEED));
+      return APPROVAL_REQUESTS_SEED;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0
+      ? (parsed as ApprovalRequestRecord[])
+      : APPROVAL_REQUESTS_SEED;
+  } catch {
+    return APPROVAL_REQUESTS_SEED;
+  }
+}
+
+function writeApprovalRequestsLocal(rows: ApprovalRequestRecord[]): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(APPROVAL_REQUESTS_CACHE_KEY, JSON.stringify(rows));
+}
+
+export async function loadApprovalRequests(): Promise<ApprovalRequestRecord[]> {
+  const local = getApprovalRequestsLocal();
+  try {
+    if (!(await isSupabaseTableReady('approval_requests'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('approval_requests')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map(mapApprovalRow);
+      writeApprovalRequestsLocal(mapped);
+      return mapped;
+    }
+  } catch {
+    // Fallback cleanly to local cache
+  }
+  return local;
+}
+
+export async function saveApprovalRequest(
+  req: ApprovalRequestRecord
+): Promise<ApprovalRequestRecord[]> {
+  const current = getApprovalRequestsLocal();
+  const exists = current.some((r) => r.id === req.id);
+  const now = new Date().toISOString();
+  const normalized: ApprovalRequestRecord = {
+    ...req,
+    updatedAt: now,
+    createdAt: req.createdAt || now,
+  };
+  const next = exists
+    ? current.map((r) => (r.id === req.id ? normalized : r))
+    : [normalized, ...current];
+  writeApprovalRequestsLocal(next);
+
+  try {
+    if (await isSupabaseTableReady('approval_requests')) {
+      const sb = getSupabaseClient();
+      await sb.from('approval_requests').upsert(
+        {
+          id: normalized.id,
+          request_code: normalized.requestCode,
+          business_unit: normalized.businessUnit,
+          request_type: normalized.requestType,
+          title: normalized.title,
+          description: normalized.description,
+          amount_egp: normalized.amountEgp,
+          requester_user_id: normalized.requesterUserId,
+          requester_name: normalized.requesterName,
+          requester_department: normalized.requesterDepartment,
+          target_approver_role: normalized.targetApproverRole,
+          status: normalized.status,
+          decision_note: normalized.decisionNote,
+          decided_by: normalized.decidedBy,
+          decided_at: normalized.decidedAt || null,
+          created_at: normalized.createdAt,
+          updated_at: now,
+        },
+        { onConflict: 'id' }
+      );
+    }
+  } catch {
+    // Local cache already persisted
+  }
+
+  // Also send an instant notification to the target approver account if newly submitted
+  if (!exists && normalized.status === 'في انتظار الموافقة') {
+    const users = getAppUsers();
+    const targets = users.filter(
+      (u) => u.active && (u.rolePreset === normalized.targetApproverRole || u.id === 'acc-admin')
+    );
+    const notifBatch: TaskAssignmentRecord[] = targets.slice(0, 2).map((targetUser) => ({
+      id: `apr-notif-${normalized.id}-${targetUser.id}`,
+      taskTitle: `[طلب اعتماد ${normalized.requestCode}] ${normalized.title}`,
+      category: normalized.businessUnit,
+      assigneeUserId: targetUser.id,
+      assigneeName: targetUser.displayLabel,
+      assignedBy: normalized.requesterName,
+      priority: normalized.amountEgp >= 10000 ? 'حرجة' : 'عالية',
+      status: 'مُرسل',
+      notificationNote: `${normalized.requestType}${normalized.amountEgp > 0 ? ` · ${normalized.amountEgp.toLocaleString('en-US')} ج.م` : ''}`,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    if (notifBatch.length > 0) {
+      await saveTaskAssignmentsBatch(notifBatch);
+    }
+  }
+
+  return next;
+}
+
+export async function updateApprovalDecision(
+  id: string,
+  status: ApprovalStatus,
+  decidedBy: string,
+  decisionNote: string
+): Promise<ApprovalRequestRecord[]> {
+  const current = getApprovalRequestsLocal();
+  const now = new Date().toISOString();
+  const target = current.find((r) => r.id === id);
+  const next = current.map((r) =>
+    r.id === id
+      ? {
+          ...r,
+          status,
+          decidedBy,
+          decisionNote,
+          decidedAt: now,
+          updatedAt: now,
+        }
+      : r
+  );
+  writeApprovalRequestsLocal(next);
+
+  try {
+    if (await isSupabaseTableReady('approval_requests')) {
+      const sb = getSupabaseClient();
+      await sb
+        .from('approval_requests')
+        .update({
+          status,
+          decided_by: decidedBy,
+          decision_note: decisionNote,
+          decided_at: now,
+          updated_at: now,
+        })
+        .eq('id', id);
+    }
+  } catch {
+    // Local cache already updated
+  }
+
+  if (target && target.requesterUserId) {
+    await saveTaskAssignmentsBatch([
+      {
+        id: `apr-decision-${id}-${Date.now()}`,
+        taskTitle: `[${status}] ${target.title}`,
+        category: target.businessUnit,
+        assigneeUserId: target.requesterUserId,
+        assigneeName: target.requesterName,
+        assignedBy: decidedBy,
+        priority: 'عالية',
+        status: 'مُرسل',
+        notificationNote: decisionNote || `تم تحديث حالة الطلب ${target.requestCode} إلى ${status}`,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
+  }
+
+  return next;
+}
+
+// ---------- One-Click Global Browser → Supabase Migration & Live Realtime ----------
+
+export interface GlobalSupabaseSyncResult {
+  ok: boolean;
+  syncedTables: string[];
+  missingTables: string[];
+  failedTables: Array<{ table: string; error: string }>;
+  syncedRowsCount: number;
+  message: string;
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSyncResult> {
+  resetSupabaseSchemaCache();
+  const tables = await getSupabaseAvailableTables();
+  const sb = getSupabaseClient();
+  const now = new Date().toISOString();
+
+  const syncedTables: string[] = [];
+  const missingTables: string[] = [];
+  const failedTables: Array<{ table: string; error: string }> = [];
+  let syncedRowsCount = 0;
+
+  const isReady = (tableName: string) => tables === null || tables.has(tableName);
+
+  // 1) app_users (17 role accounts + inline renames)
+  const usersRes = await syncAllAppUsersToSupabase();
+  if (usersRes.ok) {
+    syncedTables.push('app_users');
+    syncedRowsCount += usersRes.count;
+  } else if (usersRes.missing) {
+    missingTables.push('app_users');
+  } else if (usersRes.error) {
+    failedTables.push({ table: 'app_users', error: usersRes.error });
+  }
+
+  // 2) approval_requests
+  if (!isReady('approval_requests')) {
+    missingTables.push('approval_requests');
+  } else {
+    const approvals = getApprovalRequestsLocal();
+    const { error } = await sb.from('approval_requests').upsert(
+      approvals.map((r) => ({
+        id: r.id,
+        request_code: r.requestCode,
+        business_unit: r.businessUnit,
+        request_type: r.requestType,
+        title: r.title,
+        description: r.description,
+        amount_egp: r.amountEgp,
+        requester_user_id: r.requesterUserId,
+        requester_name: r.requesterName,
+        requester_department: r.requesterDepartment,
+        target_approver_role: r.targetApproverRole,
+        status: r.status,
+        decision_note: r.decisionNote,
+        decided_by: r.decidedBy,
+        decided_at: r.decidedAt || null,
+        created_at: r.createdAt || now,
+        updated_at: r.updatedAt || now,
+      })),
+      { onConflict: 'id' }
+    );
+    if (error) {
+      if (error.message.includes('404') || error.code === '42P01') missingTables.push('approval_requests');
+      else failedTables.push({ table: 'approval_requests', error: error.message });
+    } else {
+      syncedTables.push('approval_requests');
+      syncedRowsCount += approvals.length;
+    }
+  }
+
+  // 3) task_assignments
+  if (!isReady('task_assignments')) {
+    missingTables.push('task_assignments');
+  } else {
+    const assignments = getTaskAssignmentsLocal();
+    if (assignments.length > 0) {
+      const { error } = await sb.from('task_assignments').upsert(
+        assignments.map((item) => ({
+          id: item.id,
+          source_registry_id: item.sourceRegistryId ?? null,
+          task_title: item.taskTitle,
+          category: item.category,
+          assignee_user_id: item.assigneeUserId,
+          assignee_name: item.assigneeName,
+          assigned_by: item.assignedBy,
+          priority: item.priority,
+          status: item.status,
+          notification_note: item.notificationNote,
+          created_at: item.createdAt || now,
+          updated_at: item.updatedAt || now,
+        })),
+        { onConflict: 'id' }
+      );
+      if (error) failedTables.push({ table: 'task_assignments', error: error.message });
+      else {
+        syncedTables.push('task_assignments');
+        syncedRowsCount += assignments.length;
+      }
+    } else {
+      syncedTables.push('task_assignments');
+    }
+  }
+
+  // 4) marketing_topics
+  if (!isReady('marketing_topics')) {
+    missingTables.push('marketing_topics');
+  } else {
+    const topics = readMeshawirCache<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED);
+    const { error } = await sb.from('marketing_topics').upsert(
+      topics.map((t) => ({
+        id: t.id,
+        topic_number: t.topicNumber,
+        title: t.title,
+        target_app: t.targetApp,
+        rollout_month: t.rolloutMonth,
+        owner: t.owner,
+        status: t.status,
+        notes: t.notes,
+        updated_at: now,
+      })),
+      { onConflict: 'id' }
+    );
+    if (error) failedTables.push({ table: 'marketing_topics', error: error.message });
+    else {
+      syncedTables.push('marketing_topics');
+      syncedRowsCount += topics.length;
+    }
+  }
+
+  // 5) dashboard_questions (725 rows batched by 100)
+  if (!isReady('dashboard_questions')) {
+    missingTables.push('dashboard_questions');
+  } else {
+    const questions = getQuestions100Local();
+    const payload = questions.map((q) => ({
+      id: q.id,
+      question_number: q.num,
+      category: q.category,
+      question: q.question,
+      options: q.options,
+      suggested_option: q.suggestedOption,
+      selected_option: q.selectedOption,
+      custom_answer: q.customAnswer,
+      answered: q.answered,
+      updated_at: q.updated_at || now,
+    }));
+    let qErr: string | null = null;
+    for (let i = 0; i < payload.length; i += 100) {
+      const chunk = payload.slice(i, i + 100);
+      const { error } = await sb.from('dashboard_questions').upsert(chunk, { onConflict: 'id' });
+      if (error) {
+        qErr = error.message;
+        break;
+      }
+    }
+    if (qErr) failedTables.push({ table: 'dashboard_questions', error: qErr });
+    else {
+      syncedTables.push('dashboard_questions');
+      syncedRowsCount += payload.length;
+    }
+  }
+
+  // 6) project_tasks
+  if (!isReady('project_tasks')) {
+    missingTables.push('project_tasks');
+  } else {
+    const tasks = readMeshawirCache<ProjectTaskItem>('project_tasks', MESHAWIR_TASKS);
+    const { error } = await sb.from('project_tasks').upsert(
+      tasks.map((t) => ({
+        id: t.id,
+        task_number: t.task_number,
+        project_id: t.project_id,
+        category: t.category,
+        title: t.title,
+        description: t.description,
+        priority: t.priority,
+        status: t.status,
+        due_date: t.due_date || null,
+        assigned_to: t.assigned_to,
+        updated_at: now,
+      })),
+      { onConflict: 'id' }
+    );
+    if (error) failedTables.push({ table: 'project_tasks', error: error.message });
+    else {
+      syncedTables.push('project_tasks');
+      syncedRowsCount += tasks.length;
+    }
+  }
+
+  // 7) system_inquiries
+  if (!isReady('system_inquiries')) {
+    missingTables.push('system_inquiries');
+  } else {
+    const inqs = readMeshawirCache<SystemInquiryItem>('system_inquiries', MESHAWIR_INQUIRIES);
+    const { error } = await sb.from('system_inquiries').upsert(inqs, { onConflict: 'id' });
+    if (error) failedTables.push({ table: 'system_inquiries', error: error.message });
+    else {
+      syncedTables.push('system_inquiries');
+      syncedRowsCount += inqs.length;
+    }
+  }
+
+  // 8) meshawir_verification_checks
+  if (!isReady('meshawir_verification_checks')) {
+    missingTables.push('meshawir_verification_checks');
+  } else {
+    const checks = readMeshawirCache<VerificationMatrixItem>('verification_30', VERIFICATION_MATRIX_30);
+    const { error } = await sb.from('meshawir_verification_checks').upsert(
+      checks.map((v) => ({
+        id: v.id,
+        num: v.num,
+        category: v.category,
+        title: v.title,
+        status: v.status,
+        context_note: v.contextNote,
+        verification_note: v.verificationNote,
+        updated_at: now,
+      })),
+      { onConflict: 'id' }
+    );
+    if (error) failedTables.push({ table: 'meshawir_verification_checks', error: error.message });
+    else {
+      syncedTables.push('meshawir_verification_checks');
+      syncedRowsCount += checks.length;
+    }
+  }
+
+  // 9) meshawir_rack_devices & meshawir_rack_ports
+  if (!isReady('meshawir_rack_devices')) {
+    missingTables.push('meshawir_rack_devices');
+  } else {
+    const devices = readMeshawirCache<RackDevice>('rack_devices', MESHAWIR_RACK_DEVICES);
+    const { error } = await sb.from('meshawir_rack_devices').upsert(devices, { onConflict: 'id' });
+    if (error) failedTables.push({ table: 'meshawir_rack_devices', error: error.message });
+    else {
+      syncedTables.push('meshawir_rack_devices');
+      syncedRowsCount += devices.length;
+    }
+  }
+
+  if (!isReady('meshawir_rack_ports')) {
+    missingTables.push('meshawir_rack_ports');
+  } else {
+    const ports = readMeshawirCache<RackPort>('rack_ports', MESHAWIR_RACK_PORTS);
+    const { error } = await sb.from('meshawir_rack_ports').upsert(ports, { onConflict: 'id' });
+    if (error) failedTables.push({ table: 'meshawir_rack_ports', error: error.message });
+    else {
+      syncedTables.push('meshawir_rack_ports');
+      syncedRowsCount += ports.length;
+    }
+  }
+
+  // 10) meshawir_joint_tasks (from local joint tasks cache)
+  if (!isReady('meshawir_joint_tasks')) {
+    missingTables.push('meshawir_joint_tasks');
+  } else {
+    let jointTasks: JointTaskItem[] = JOINT_TASKS_DATA;
+    if (typeof window !== 'undefined') {
+      try {
+        const rawJt = window.localStorage.getItem('noub_crm_joint_tasks_v1');
+        if (rawJt) {
+          const parsedJt = JSON.parse(rawJt);
+          if (Array.isArray(parsedJt) && parsedJt.length > 0) jointTasks = parsedJt as JointTaskItem[];
+        }
+      } catch {
+        // use seed
+      }
+    }
+    const { error } = await sb.from('meshawir_joint_tasks').upsert(
+      jointTasks.map((jt) => ({
+        id: jt.id,
+        section: jt.section,
+        title: jt.title,
+        status: jt.status,
+        owner: jt.owner,
+        updated_at: now,
+      })),
+      { onConflict: 'id' }
+    );
+    if (error) failedTables.push({ table: 'meshawir_joint_tasks', error: error.message });
+    else {
+      syncedTables.push('meshawir_joint_tasks');
+      syncedRowsCount += jointTasks.length;
+    }
+  }
+
+  // 11) UUID-based CRM tables (sync only valid UUID rows to prevent Postgres type errors)
+  const localDb = getLocalDb();
+  const uuidTables: TableId[] = [
+    'hardware_assets',
+    'telecom_lines',
+    'domains',
+    'wanted_domains',
+    'providers',
+    'api_keys',
+    'sites',
+    'payments',
+    'apps',
+  ];
+  for (const tbl of uuidTables) {
+    if (!isReady(tbl)) {
+      if (tbl === 'hardware_assets') missingTables.push(tbl);
+      continue;
+    }
+    const rows = (localDb[tbl] || []).filter((r) => UUID_REGEX.test(String(r.id || '')));
+    if (rows.length > 0) {
+      const { error } = await sb.from(tbl).upsert(rows, { onConflict: 'id' });
+      if (error) failedTables.push({ table: tbl, error: error.message });
+      else {
+        syncedTables.push(tbl);
+        syncedRowsCount += rows.length;
+      }
+    } else {
+      syncedTables.push(tbl);
+    }
+  }
+
+  const ok = failedTables.length === 0 && syncedTables.length > 0;
+  let message = `تم ترحيل ومزامنة ${syncedTables.length} جدولاً (${syncedRowsCount.toLocaleString('en-US')} سجلاً) مع Supabase بنجاح.`;
+  if (missingTables.length > 0) {
+    message += ` · جداول تحتاج تشغيل SQL لإنشائها: ${missingTables.join(', ')}`;
+  }
+  if (failedTables.length > 0) {
+    message += ` · أخطاء جزئية في: ${failedTables.map((f) => f.table).join(', ')}`;
+  }
+
+  return {
+    ok,
+    syncedTables,
+    missingTables,
+    failedTables,
+    syncedRowsCount,
+    message,
+  };
+}
+
+export function subscribeToSupabaseRealtime(
+  onTablesChanged: (changedTable: string) => void
+): () => void {
+  try {
+    const sb = getSupabaseClient();
+    const channel = sb
+      .channel('noub-realtime-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'approval_requests' },
+        () => {
+          loadApprovalRequests().then(() => onTablesChanged('approval_requests'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'task_assignments' },
+        () => {
+          loadTaskAssignments().then(() => onTablesChanged('task_assignments'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'dashboard_questions' },
+        () => {
+          onTablesChanged('dashboard_questions');
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'project_tasks' },
+        () => {
+          loadMeshawirTasks().then(() => onTablesChanged('project_tasks'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'marketing_topics' },
+        () => {
+          loadMarketingTopics().then(() => onTablesChanged('marketing_topics'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'app_users' },
+        () => {
+          onTablesChanged('app_users');
+        }
+      )
+      .subscribe();
+
+    return () => {
+      try {
+        sb.removeChannel(channel);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  } catch {
+    return () => {};
+  }
+}
+
 
 
 

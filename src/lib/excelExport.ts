@@ -278,7 +278,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
             amount: 45000,
             method: 'تحويل بنكي',
             ref: 'عقد دعاية 12 شهر',
-            notes: 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WeKaLa ثم DARO واستدامة عام كامل)',
+            notes: 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WIKALA ثم DARO واستدامة عام كامل)',
           },
         ];
   const combinedFinanceRows = [

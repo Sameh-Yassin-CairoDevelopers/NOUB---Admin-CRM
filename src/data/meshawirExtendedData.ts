@@ -111,7 +111,7 @@ export const FOURB_GORIDE_TECHNICAL_HANDOVER = {
     'next start -p 3001  (لوحة التحكم الإدارية admin.4b.com.eg)',
   ],
   strictIsolationRule:
-    'يعتمد 4B حصراً على PostgreSQL 16 + PostGIS + Redis + RS256 JWT + argon2id + Cloudinary + Fawry + BroadNet/Twilio + CompreFace، ولا يستخدم MongoDB ولا Paymob (تلك تخص WeKaLa).',
+    'يعتمد 4B حصراً على PostgreSQL 16 + PostGIS + Redis + RS256 JWT + argon2id + Cloudinary + Fawry + BroadNet/Twilio + CompreFace، ولا يستخدم MongoDB ولا Paymob (تلك تخص WIKALA).',
   officialEmails: [
     'admin@4b-app.com',
     'support@4b-app.com',
@@ -247,11 +247,11 @@ export const GOOGLE_DRIVE_ARCHIVE_TREE: DriveArchiveFolder[] = [
   {
     id: 'drv-03',
     folderName: '03_WEKALA_FLEET_AGENCIES/',
-    scope: 'منصة وكالة (WeKaLa Marketplace) — مؤجلة بعد 4B',
+    scope: 'منصة وكالة (WIKALA Marketplace) — مؤجلة بعد 4B',
     files: [
-      'WeKaLa_Contract_Deliverables_Checklist.docx (استلام Flutter وKeystore)',
-      'WeKaLa_Agency_Commission_Structure_2026.docx (عمولات الوكلاء 0.15 ونسب الإعلانات)',
-      'WeKaLa_Vector_Logos_and_Assets_Pack.zip',
+      'WIKALA_Contract_Deliverables_Checklist.docx (استلام Flutter وKeystore)',
+      'WIKALA_Agency_Commission_Structure_2026.docx (عمولات الوكلاء 0.15 ونسب الإعلانات)',
+      'WIKALA_Vector_Logos_and_Assets_Pack.zip',
       'لوحة Vercel الحية: https://wikala-admin-panel.vercel.app/login (Figma node-id=0-1)',
     ],
   },
@@ -498,9 +498,9 @@ export const OPEN_PROPOSALS_8: OpenProposalItem[] = [
   {
     id: 'open-7',
     num: 7,
-    title: 'فحص اختراق الـ APK بأداة MobSF + اختبار GPS Test 01 + تسليم WeKaLa',
-    option1: 'الاقتراح 1: إلزام فحص MobSF + GPS Test 01 على هاتف حقيقي قبل الميدان + استلام ودي لـ WeKaLa.',
-    option2: 'الاقتراح 2: التشغيل المتوازي أو محضر استلام قانوني ملزم لـ WeKaLa وKeystore عبر المستشار القانوني.',
+    title: 'فحص اختراق الـ APK بأداة MobSF + اختبار GPS Test 01 + تسليم WIKALA',
+    option1: 'الاقتراح 1: إلزام فحص MobSF + GPS Test 01 على هاتف حقيقي قبل الميدان + استلام ودي لـ WIKALA.',
+    option2: 'الاقتراح 2: التشغيل المتوازي أو محضر استلام قانوني ملزم لـ WIKALA وKeystore عبر المستشار القانوني.',
     statusTag: 'الاقتراح 1 vs الاقتراح 2 — لم تصلني الإجابة',
   },
   {

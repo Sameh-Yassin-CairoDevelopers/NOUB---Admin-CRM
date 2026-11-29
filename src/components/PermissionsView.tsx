@@ -18,7 +18,9 @@ import {
   ROLE_PRESET_TEMPLATES,
   getAppUsers,
   loadAppUsersFromSupabase,
+  resetUserPasswordToDefault,
   saveAppUser,
+  toggleUserActiveStatus,
   type ViewPermissionDef,
 } from '../lib/authPermissions';
 import type { AppUserAccount, RolePreset, ViewActionAccess, ViewId } from '../types/crm';
@@ -83,12 +85,20 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     const newAccount: AppUserAccount = {
       id: `acc-custom-${Date.now()}`,
       username: `user${nextIdx}`,
-      password: `Msh@${nextIdx}2027`,
-      displayLabel: `مستخدم جديد ${nextIdx}`,
-      adminNote: 'حساب مضاف حديثاً من شاشة الصلاحيات',
+      password: '12345678',
+      mustChangePassword: true,
+      displayLabel: `موظف جديد ${nextIdx}`,
+      adminNote: 'حساب مضاف حديثاً من شاشة الصلاحيات (كلمة المرور الابتدائية 12345678)',
+      jobTitle: '',
+      department: '',
+      zohoEmail: `user${nextIdx}@mashawer.com.eg`,
+      phone: '',
+      voipExt: '',
+      assignedDevice: '',
       rolePreset: 'custom',
       active: true,
-      allowedViews: ['dash', 'dash-alerts'],
+      allowedViews: ['dash', 'dash-alerts', 'task-routing', 'settings'],
+      exportableViews: [],
       canAdd: false,
       canEdit: false,
       canExport: false,
@@ -108,6 +118,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       ...draft,
       rolePreset: preset,
       allowedViews: [...tpl.allowedViews],
+      exportableViews: [...(tpl.exportableViews || [])],
       canAdd: tpl.canAdd,
       canEdit: tpl.canEdit,
       canExport: tpl.canExport,
@@ -127,6 +138,20 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       ...draft,
       rolePreset: 'custom',
       allowedViews: nextViews,
+      exportableViews: (draft.exportableViews || []).filter((v) => nextViews.includes(v)),
+    });
+  };
+
+  const handleToggleExportView = (viewId: ViewId) => {
+    if (!draft || isPrimaryAdmin) return;
+    const current = draft.exportableViews || [];
+    const exists = current.includes(viewId);
+    const nextExport = exists ? current.filter((v) => v !== viewId) : [...current, viewId];
+    setDraft({
+      ...draft,
+      rolePreset: 'custom',
+      canExport: nextExport.length > 0 ? true : draft.canExport,
+      exportableViews: nextExport,
     });
   };
 
@@ -222,6 +247,31 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     onUsersChanged(updated);
     setSaving(false);
     setSavedMsg(`تمت استعادة الإعدادات الافتراضية للحساب (${canonical.username}).`);
+    setTimeout(() => setSavedMsg(null), 3500);
+  };
+
+  const handleResetPassword12345678 = async () => {
+    if (!draft) return;
+    setSaving(true);
+    const updated = await resetUserPasswordToDefault(draft.id);
+    setUsers(updated);
+    onUsersChanged(updated);
+    setSaving(false);
+    setSavedMsg(
+      `تمت إعادة ضبط كلمة مرور (${draft.username}) إلى 12345678 وسيُطلب منه تغييرها عند أول دخول.`
+    );
+    setTimeout(() => setSavedMsg(null), 3800);
+  };
+
+  const handleToggleActive = async () => {
+    if (!draft || isPrimaryAdmin) return;
+    setSaving(true);
+    const nextActive = !draft.active;
+    const updated = await toggleUserActiveStatus(draft.id, nextActive);
+    setUsers(updated);
+    onUsersChanged(updated);
+    setSaving(false);
+    setSavedMsg(nextActive ? `تم تفعيل حساب (${draft.username}).` : `تم تعطيل حساب (${draft.username}).`);
     setTimeout(() => setSavedMsg(null), 3500);
   };
 
@@ -325,7 +375,32 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   تعديل بيانات الدخول، صلاحية التكاليف، والصلاحية التفصيلية لكل شاشة.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {!isPrimaryAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleToggleActive}
+                      disabled={saving}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer ${
+                        draft.active
+                          ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
+                          : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      }`}
+                    >
+                      <span>{draft.active ? 'تعطيل الحساب' : 'تفعيل الحساب'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetPassword12345678}
+                      disabled={saving}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 cursor-pointer"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>تصفير لـ 12345678</span>
+                    </button>
+                  </>
+                )}
                 {DEFAULT_APP_USERS.some((d) => d.id === draft.id) && (
                   <button
                     type="button"
@@ -411,6 +486,90 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
+                </div>
+              </div>
+
+              <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-[var(--app-border)]">
+                <div>
+                  <label htmlFor="perm-zoho-email" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                    بريد زوهو الرسمي (Zoho Mail)
+                  </label>
+                  <input
+                    id="perm-zoho-email"
+                    type="email"
+                    dir="ltr"
+                    placeholder="name@mashawer.com.eg"
+                    value={draft.zohoEmail || ''}
+                    onChange={(e) => setDraft({ ...draft, zohoEmail: e.target.value })}
+                    className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="perm-phone" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                    رقم التليفون / الموبايل
+                  </label>
+                  <input
+                    id="perm-phone"
+                    type="text"
+                    dir="ltr"
+                    placeholder="010xxxxxxxx"
+                    value={draft.phone || ''}
+                    onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+                    className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="perm-voip-ext" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                    تحويلة السنترال 604A
+                  </label>
+                  <input
+                    id="perm-voip-ext"
+                    type="text"
+                    dir="ltr"
+                    placeholder="100 - 116"
+                    value={draft.voipExt || ''}
+                    onChange={(e) => setDraft({ ...draft, voipExt: e.target.value })}
+                    className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="perm-job-title" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                    المسمى الوظيفي
+                  </label>
+                  <input
+                    id="perm-job-title"
+                    type="text"
+                    placeholder="المدير العام / المدير المالي / مدير الحسابات..."
+                    value={draft.jobTitle || ''}
+                    onChange={(e) => setDraft({ ...draft, jobTitle: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="perm-department" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                    القسم / الإدارة
+                  </label>
+                  <input
+                    id="perm-department"
+                    type="text"
+                    placeholder="الإدارة العليا / المالية / التشغيل / الدعاية..."
+                    value={draft.department || ''}
+                    onChange={(e) => setDraft({ ...draft, department: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="perm-assigned-device" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                    الجهاز / العهدة المسلمة
+                  </label>
+                  <input
+                    id="perm-assigned-device"
+                    type="text"
+                    placeholder="PC-01 / Laptop Dell..."
+                    value={draft.assignedDevice || ''}
+                    onChange={(e) => setDraft({ ...draft, assignedDevice: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+                  />
                 </div>
               </div>
 
@@ -608,20 +767,34 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                                 <span className="truncate">{viewDef.label}</span>
                               </label>
                               {checked && !isPrimaryAdmin && (
-                                <select
-                                  value={effectiveMode}
-                                  onChange={(e) =>
-                                    handleViewLevelChange(
-                                      viewDef.id,
-                                      e.target.value as 'read' | 'add' | 'full'
-                                    )
-                                  }
-                                  className="px-1.5 py-0.5 rounded border border-[var(--app-border)] text-[10px] shrink-0"
-                                >
-                                  <option value="read">رؤية فقط</option>
-                                  <option value="add">رؤية + إضافة</option>
-                                  <option value="full">تحكم كامل</option>
-                                </select>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <label
+                                    title="السماح بتصدير تقارير هذه الشاشة فقط"
+                                    className="inline-flex items-center gap-1 text-[10px] text-[var(--app-muted)] cursor-pointer select-none"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={(draft.exportableViews || []).includes(viewDef.id)}
+                                      onChange={() => handleToggleExportView(viewDef.id)}
+                                      className="rounded border-[var(--app-border)]"
+                                    />
+                                    <span>تصدير</span>
+                                  </label>
+                                  <select
+                                    value={effectiveMode}
+                                    onChange={(e) =>
+                                      handleViewLevelChange(
+                                        viewDef.id,
+                                        e.target.value as 'read' | 'add' | 'full'
+                                      )
+                                    }
+                                    className="px-1.5 py-0.5 rounded border border-[var(--app-border)] text-[10px] shrink-0"
+                                  >
+                                    <option value="read">رؤية فقط</option>
+                                    <option value="add">رؤية + إضافة</option>
+                                    <option value="full">تحكم كامل</option>
+                                  </select>
+                                </div>
                               )}
                             </div>
                           );

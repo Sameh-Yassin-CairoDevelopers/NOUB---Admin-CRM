@@ -10,19 +10,33 @@ import {
   Receipt,
   LayoutGrid,
   List,
+  Plus,
+  TrendingUp,
 } from 'lucide-react';
 import {
   MARKETING_ROLLOUT_SCHEDULE,
   MARKETING_TEAM_MEMBERS,
 } from '../data/meshawirMasterData';
-import { loadMarketingTopics, saveMarketingTopic } from '../lib/dataService';
-import type { MarketingTopicItem } from '../types/crm';
+import {
+  getMarketingAppProgressLocal,
+  loadMarketingTopics,
+  saveMarketingAppProgress,
+  saveMarketingTopic,
+} from '../lib/dataService';
+import type {
+  AppUserAccount,
+  MarketingAppProgressRecord,
+  MarketingTopicItem,
+  ViewId,
+} from '../types/crm';
 import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 
 interface MarketingWorkspaceViewProps {
   sectionMode?: 'team-topics' | 'budget';
   canEdit?: boolean;
   canViewCosts?: boolean;
+  currentUser?: AppUserAccount;
+  onNavigateView?: (view: ViewId) => void;
 }
 
 const TOPIC_STATUS_OPTIONS: MarketingTopicItem['status'][] = [
@@ -43,7 +57,7 @@ const BUDGET_ALLOCATION_ROWS = [
   {
     id: 'bdg-1',
     phase: 'الربع الأول (ديسمبر – فبراير)',
-    focus: 'إطلاق أسماء التطبيقات الثلاثة (4B، WeKaLa، DARO)',
+    focus: 'إطلاق أسماء التطبيقات الثلاثة (4B، WIKALA، DARO)',
     monthlyEgp: 3750,
     quarterlyEgp: 11250,
     owner: 'أ/ محمد محسن (مدير الدعاية)',
@@ -61,7 +75,7 @@ const BUDGET_ALLOCATION_ROWS = [
   {
     id: 'bdg-3',
     phase: 'الربع الثالث (يونيو – أغسطس)',
-    focus: 'توسيع النطاق وحملات التهيئة التدريجية لـ WeKaLa',
+    focus: 'توسيع النطاق وحملات التهيئة التدريجية لـ WIKALA',
     monthlyEgp: 3750,
     quarterlyEgp: 11250,
     owner: 'أ/ محمد محسن + الفريق',
@@ -82,12 +96,25 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
   sectionMode = 'team-topics',
   canEdit = true,
   canViewCosts = false,
+  currentUser,
+  onNavigateView,
 }) => {
   const [topics, setTopics] = useState<MarketingTopicItem[]>([]);
+  const [appProgress, setAppProgress] = useState<MarketingAppProgressRecord[]>(() =>
+    getMarketingAppProgressLocal()
+  );
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [savingProgId, setSavingProgId] = useState<string | null>(null);
+  const [savedProgId, setSavedProgId] = useState<string | null>(null);
   const [topicsLayout, setTopicsLayout] = useState<'cards' | 'table'>('cards');
+  const [showAddTopic, setShowAddTopic] = useState(false);
+  const [newTopicTitle, setNewTopicTitle] = useState('');
+  const [newTopicApp, setNewTopicApp] = useState('4B');
+  const [newTopicMonth, setNewTopicMonth] = useState('ديسمبر (شهر 12)');
+  const [newTopicOwner, setNewTopicOwner] = useState('أ/ محمد محسن + الفريق');
+  const [newTopicNotes, setNewTopicNotes] = useState('');
   const [inspected, setInspected] = useState<{
     title: string;
     subtitle?: string;
@@ -124,6 +151,50 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
     setTimeout(() => setSavedId((curr) => (curr === topic.id ? null : curr)), 2500);
   };
 
+  const handleAddTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit || !newTopicTitle.trim()) return;
+    const nextNum =
+      topics.reduce((max, t) => Math.max(max, Number(t.topicNumber || 0)), 0) + 1;
+    const newItem: MarketingTopicItem = {
+      id: `mkt-topic-${Date.now()}`,
+      topicNumber: nextNum,
+      title: newTopicTitle.trim(),
+      targetApp: newTopicApp,
+      rolloutMonth: newTopicMonth.trim() || 'ديسمبر (شهر 12)',
+      owner: newTopicOwner.trim() || 'أ/ محمد محسن',
+      status: 'جاري التجهيز',
+      notes: newTopicNotes.trim(),
+    };
+    const updated = await saveMarketingTopic(newItem);
+    setTopics(updated);
+    setNewTopicTitle('');
+    setNewTopicNotes('');
+    setShowAddTopic(false);
+  };
+
+  const handleAppProgressChange = (
+    id: string,
+    patch: Partial<MarketingAppProgressRecord>
+  ) => {
+    setAppProgress((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  };
+
+  const handleSaveAppProgress = async (record: MarketingAppProgressRecord) => {
+    if (!canEdit) return;
+    setSavingProgId(record.id);
+    const next = await saveMarketingAppProgress({
+      ...record,
+      updatedBy: currentUser?.displayLabel.split('—')[0].trim() || record.updatedBy,
+    });
+    setAppProgress(next);
+    setSavingProgId(null);
+    setSavedProgId(record.id);
+    setTimeout(() => setSavedProgId((curr) => (curr === record.id ? null : curr)), 2500);
+  };
+
   // BUDGET VIEW (Strictly gated by canViewCosts)
   if (sectionMode === 'budget') {
     if (!canViewCosts) {
@@ -134,7 +205,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           </div>
           <h3 className="text-base font-bold">غير مصرح بالاطلاع على تكاليف وميزانية الدعاية</h3>
           <p className="text-xs text-[var(--app-muted)] max-w-md mx-auto leading-relaxed">
-            هذه الشاشة مخصصة حصرياً لمدير فريق الدعاية (أ/ محمد محسن)، الإدارة المالية، والإدارة العليا (م/ سامح).
+            هذه الشاشة مخصصة حصرياً لمدير فريق الدعاية (أ/ محمد محسن)، الإدارة المالية (أ/ هاني)، والمالك/المدير العام (أ/ فهد وم/ سامح).
             يمكن للنواب والمساعدين متابعة خطة النشر والمواضيع المعلقة بدون الأرقام المالية.
           </p>
         </div>
@@ -178,9 +249,15 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                 اضغط على أي ربع سنوي لعرض بطاقة التفاصيل
               </p>
             </div>
-            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              صلاحية مدير الدعاية والإدارة
-            </span>
+            {onNavigateView && (
+              <button
+                type="button"
+                onClick={() => onNavigateView('approvals')}
+                className="text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+              >
+                رفع طلب دفعة مالية جديدة للاعتماد ←
+              </button>
+            )}
           </div>
 
           <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -236,7 +313,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           <p className="text-xs text-[var(--app-muted)] font-medium">فريق الدعاية المعيّن</p>
           <p className="text-2xl font-bold mt-1 tabular-nums">{MARKETING_TEAM_MEMBERS.length} أفراد</p>
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">
-            فريق رسمي ثابت (عقد سنوي)
+            بقيادة أ/ محمد محسن وأ/ محمد شاكر
           </p>
         </div>
 
@@ -249,13 +326,13 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
         <div className="card-2027 p-4">
           <p className="text-xs text-[var(--app-muted)] font-medium">التطبيقات المستهدفة (3)</p>
           <p className="text-xl font-bold text-[var(--app-accent)] mt-1 font-mono" dir="ltr">
-            4B · WeKaLa · DARO
+            4B · WIKALA · DARO
           </p>
           <p className="text-[11px] text-[var(--app-muted)] mt-1">التسلسل: ديسمبر ← يناير ← فبراير</p>
         </div>
 
         <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-medium">المواضيع المعلقة للمتابعة</p>
+          <p className="text-xs text-[var(--app-muted)] font-medium">المواضيع والحملات المسجلة</p>
           <p className="text-2xl font-bold mt-1 tabular-nums">{topics.length || 4} بنود</p>
           <p className="text-[11px] text-[var(--app-muted)] mt-1">
             {topics.filter((t) => t.status === 'تم النشر').length} منجز ·{' '}
@@ -263,6 +340,183 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Live App Campaign Progress Tracker (visible to Fahd / Sameh / Marketing) */}
+      <section className="card-2027 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-[var(--app-accent)]" />
+            <div>
+              <h2 className="text-sm font-bold">
+                تقرير تقدم الحملات للتطبيقات الثلاثة (محدّث للإدارة العليا أ/ فهد وم/ سامح)
+              </h2>
+              <p className="text-[11px] text-[var(--app-muted)]">
+                يقوم فريق الدعاية بتحديث نسبة التنفيذ وعدد المواد المنشورة والمشتركين لكل تطبيق مباشرة.
+              </p>
+            </div>
+          </div>
+          {onNavigateView && canEdit && (
+            <button
+              type="button"
+              onClick={() => onNavigateView('approvals')}
+              className="text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+            >
+              طلب اعتماد حملة / ميزانية ←
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {appProgress.map((item) => (
+            <div
+              key={item.id}
+              className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="font-mono text-xs font-bold text-[var(--app-accent)]">
+                    {item.appCode}
+                  </span>
+                  <h3 className="text-sm font-bold">{item.appName}</h3>
+                </div>
+                <span className="text-lg font-extrabold font-mono tabular-nums text-[var(--app-accent)]">
+                  {item.progressPct}%
+                </span>
+              </div>
+
+              <div className="h-2 w-full bg-[var(--app-surface)] rounded-full overflow-hidden border border-[var(--app-border)]">
+                <div
+                  className="h-full bg-[var(--app-accent)] transition-all"
+                  style={{ width: `${Math.min(100, Math.max(0, item.progressPct))}%` }}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <label className="block text-[10px] text-[var(--app-muted)] mb-0.5">
+                    نسبة الإنجاز (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    disabled={!canEdit}
+                    value={item.progressPct}
+                    onChange={(e) =>
+                      handleAppProgressChange(item.id, {
+                        progressPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)),
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-[var(--app-muted)] mb-0.5">
+                    المواد / المنشورات
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    disabled={!canEdit}
+                    value={item.publishedCount}
+                    onChange={(e) =>
+                      handleAppProgressChange(item.id, {
+                        publishedCount: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-[var(--app-muted)] mb-0.5">
+                    المسجلون / Leads
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    disabled={!canEdit}
+                    value={item.leadsCount}
+                    onChange={(e) =>
+                      handleAppProgressChange(item.id, {
+                        leadsCount: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-[var(--app-muted)] mb-0.5">
+                    المرحلة الحالية
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={item.currentStage}
+                    onChange={(e) =>
+                      handleAppProgressChange(item.id, { currentStage: e.target.value })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-[10px] text-[var(--app-muted)] mb-0.5">
+                    المنصات النشطة
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={item.activeChannels}
+                    onChange={(e) =>
+                      handleAppProgressChange(item.id, { activeChannels: e.target.value })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-[10px] text-[var(--app-muted)] mb-0.5">
+                    ملاحظات التقرير
+                  </label>
+                  <textarea
+                    rows={2}
+                    disabled={!canEdit}
+                    value={item.notes}
+                    onChange={(e) =>
+                      handleAppProgressChange(item.id, { notes: e.target.value })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[10px] text-[var(--app-muted)]">
+                  آخر تحديث: {item.updatedBy}
+                </span>
+                {canEdit && (
+                  <button
+                    type="button"
+                    disabled={savingProgId === item.id}
+                    onClick={() => handleSaveAppProgress(item)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {savedProgId === item.id ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>تم الحفظ</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{savingProgId === item.id ? 'حفظ...' : 'حفظ التقدم'}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Team Members */}
       <section className="card-2027 p-5">
@@ -282,12 +536,12 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                   fields: [
                     { label: 'الاسم', value: member.name },
                     { label: 'الدور', value: member.role },
-                    { label: 'اسم الحساب بالمنظومة', value: member.accountUsername, dir: 'ltr' },
+                    { label: 'اسم الدخول بالمنظومة', value: member.accountUsername, dir: 'ltr' },
                     { label: 'الحالة', value: member.status },
                     {
                       label: 'صلاحية الاطلاع على التكاليف',
                       value:
-                        member.accountUsername === 'user1'
+                        member.accountUsername === 'mohsen'
                           ? 'مسموح (مدير الدعاية)'
                           : 'محجوب (متابعة تنفيذية فقط)',
                       fullWidth: true,
@@ -354,15 +608,28 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
         </div>
       </section>
 
-      {/* 4 Pending Marketing Topics */}
+      {/* Marketing Topics + Add New Topic */}
       <section className="card-2027 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ClipboardList className="w-4 h-4 text-[var(--app-accent)]" />
-            <h2 className="text-sm font-bold">المواضيع المعلقة للدعاية (4 مواضيع أساسية)</h2>
+            <h2 className="text-sm font-bold">
+              المواضيع والحملات التسويقية ({topics.length})
+            </h2>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setShowAddTopic((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>إضافة موضوع / حملة جديدة</span>
+              </button>
+            )}
+
             <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5">
               <button
                 type="button"
@@ -392,6 +659,93 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             </span>
           </div>
         </div>
+
+        {showAddTopic && canEdit && (
+          <form
+            onSubmit={handleAddTopic}
+            className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/60 space-y-3"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="md:col-span-2">
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  عنوان الموضوع / الحملة الجديدة
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newTopicTitle}
+                  onChange={(e) => setNewTopicTitle(e.target.value)}
+                  placeholder="مثال: حملة تفعيل أكواد خصم الكباتن والركاب في المعادي"
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  التطبيق المستهدف
+                </label>
+                <select
+                  value={newTopicApp}
+                  onChange={(e) => setNewTopicApp(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                >
+                  <option value="4B">4B</option>
+                  <option value="WIKALA">WIKALA</option>
+                  <option value="DARO">DARO</option>
+                  <option value="التطبيقات الثلاثة (4B + WIKALA + DARO)">التطبيقات الثلاثة</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  التوقيت / الشهر
+                </label>
+                <input
+                  type="text"
+                  value={newTopicMonth}
+                  onChange={(e) => setNewTopicMonth(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  المسؤول
+                </label>
+                <input
+                  type="text"
+                  value={newTopicOwner}
+                  onChange={(e) => setNewTopicOwner(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  تفاصيل التنفيذ
+                </label>
+                <input
+                  type="text"
+                  value={newTopicNotes}
+                  onChange={(e) => setNewTopicNotes(e.target.value)}
+                  placeholder="الهدف، القنوات الإعلانية، أو المواد المطلوبة..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddTopic(false)}
+                className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-xs cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+              >
+                حفظ وإضافة الموضوع
+              </button>
+            </div>
+          </form>
+        )}
 
         {loading ? (
           <p className="text-xs text-[var(--app-muted)] py-6 text-center">جاري تحميل المواضيع...</p>

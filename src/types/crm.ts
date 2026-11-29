@@ -16,12 +16,13 @@ export interface FieldDef {
 export interface TableDef {
   id: TableId;
   name: string;
-  group: 'subscriptions' | 'apps' | 'finance';
+  group: 'subscriptions' | 'apps' | 'finance' | 'infrastructure';
   description: string;
   fields: FieldDef[];
 }
 
 export type TableId =
+  | 'hardware_assets'
   | 'telecom_lines'
   | 'domains'
   | 'wanted_domains'
@@ -100,6 +101,8 @@ export type ViewId =
   | 'eco-verification'
   | 'questions-100'
   | 'app-workspace'
+  | 'approvals'
+  | 'org-hub'
   | 'marketing'
   | 'marketing-budget'
   | 'master-registry'
@@ -109,12 +112,22 @@ export type ViewId =
 
 export type RolePreset =
   | 'admin'
+  | 'owner_exec'
+  | 'gm'
+  | 'cfo'
+  | 'accounting'
+  | 'app_4b_lead'
+  | 'app_4b_ops'
+  | 'app_wikala_lead'
+  | 'app_daro_lead'
   | 'marketing_head'
   | 'marketing_sub'
   | 'it'
   | 'apps'
   | 'ops'
   | 'finance'
+  | 'hr'
+  | 'legal'
   | 'custom';
 
 export interface ViewActionAccess {
@@ -127,11 +140,19 @@ export interface AppUserAccount {
   id: string;
   username: string;
   password: string;
+  mustChangePassword?: boolean;
   displayLabel: string;
   adminNote: string;
+  jobTitle?: string;
+  department?: string;
+  zohoEmail?: string;
+  phone?: string;
+  voipExt?: string;
+  assignedDevice?: string;
   rolePreset: RolePreset;
   active: boolean;
   allowedViews: ViewId[];
+  exportableViews?: ViewId[];
   canAdd: boolean;
   canEdit: boolean;
   canExport: boolean;
@@ -262,13 +283,21 @@ export interface FloorPlanState {
   devices: FloorPlanDeviceNode[];
 }
 
+export type QuestionResolutionStatus =
+  | 'pending'
+  | 'answered'
+  | 'cancelled'
+  | 'postponed'
+  | 'invalid_question'
+  | 'assigned';
+
 export interface Question100Item {
   id: string;
   num: number;
   number: number;
   category:
     | '4B الموحد (العملاء والكباتن)'
-    | 'WeKaLa و DARO'
+    | 'WIKALA و DARO'
     | 'مقر المعادي والراك 27U'
     | 'السحابة والشبكات والدومينات'
     | 'الحوكمة والقانونية والصلاحيات'
@@ -277,12 +306,18 @@ export interface Question100Item {
     | 'تنظيف البيانات وحذف التكرار'
     | 'هيكلة الـ CRM بنظام 2027'
     | 'توحيد التواريخ والأرقام الحقيقية'
-    | 'حسم المقر والتشغيل النهائي';
+    | 'حسم المقر والتشغيل النهائي'
+    | 'بريد زوهو وصلاحيات الإدارة العليا'
+    | 'حصر الأجهزة والعُهد والتقارير'
+    | 'تدقيق السجل الشامل الـ 450';
   question: string;
   options: string[];
   suggestedOption: string;
   selectedOption: string;
+  selectedOptions?: string[];
   customAnswer: string;
+  resolutionStatus?: QuestionResolutionStatus;
+  assignedTo?: string;
   answered: boolean;
   updated_at?: string;
 }
@@ -301,4 +336,61 @@ export interface TaskAssignmentRecord {
   createdAt: string;
   updatedAt?: string;
 }
+
+export interface MarketingAppProgressRecord {
+  id: string;
+  appCode: '4B' | 'WIKALA' | 'DARO';
+  appName: string;
+  currentStage: string;
+  progressPct: number;
+  publishedCount: number;
+  activeChannels: string;
+  leadsCount: number;
+  updatedBy: string;
+  notes: string;
+  updatedAt: string;
+}
+
+export type ApprovalBusinessUnit =
+  | '4B الموحد'
+  | 'WIKALA'
+  | 'DARO'
+  | 'الدعاية والتسويق'
+  | 'البنية التحتية'
+  | 'الإدارة العامة';
+
+export type ApprovalRequestType =
+  | 'ميزانية / مصروف'
+  | 'أمر شراء / اشتراك'
+  | 'تعيين / عهدة'
+  | 'إطلاق / تغيير نطاق'
+  | 'موافقة تعاقدية';
+
+export type ApprovalStatus =
+  | 'في انتظار الموافقة'
+  | 'معتمد مالياً'
+  | 'معتمد نهائياً'
+  | 'مرفوض'
+  | 'مُعاد للمراجعة';
+
+export interface ApprovalRequestRecord {
+  id: string;
+  requestCode: string;
+  businessUnit: ApprovalBusinessUnit;
+  requestType: ApprovalRequestType;
+  title: string;
+  description: string;
+  amountEgp: number;
+  requesterUserId: string;
+  requesterName: string;
+  requesterDepartment: string;
+  targetApproverRole: 'cfo' | 'accounting' | 'gm' | 'admin';
+  status: ApprovalStatus;
+  decisionNote: string;
+  decidedBy: string;
+  decidedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 

@@ -1,6 +1,13 @@
 import type { Question100Item } from '../types/crm';
+import {
+  EXPERT_ARCHITECT_QUESTIONS_75,
+  REGISTRY_AUDIT_QUESTIONS_450,
+} from './questionsExtended';
 
-type QuestionSeed = Omit<Question100Item, 'selectedOption' | 'customAnswer' | 'number' | 'answered'>;
+type QuestionSeed = Omit<
+  Question100Item,
+  'selectedOption' | 'selectedOptions' | 'customAnswer' | 'resolutionStatus' | 'assignedTo' | 'number' | 'answered'
+>;
 
 const SEEDS: QuestionSeed[] = [
   // 1. 4B الموحد (العملاء والكباتن) (20 سؤالاً)
@@ -161,15 +168,15 @@ const SEEDS: QuestionSeed[] = [
     num: 20,
     category: '4B الموحد (العملاء والكباتن)',
     question: 'أولوية إطلاق تطبيقات الشركة الثلاثة زمنياً:',
-    options: ['4B (ديسمبر) ← WeKaLa (يناير) ← DARO (فبراير)', '4B فقط الآن وتجميد الباقي حتى إشعار', '4B + DARO بالتوازي ثم WeKaLa', 'تُحدد بعد انتهاء M1-M3 لـ 4B'],
-    suggestedOption: '4B (ديسمبر) ← WeKaLa (يناير) ← DARO (فبراير)',
+    options: ['4B (ديسمبر) ← WIKALA (يناير) ← DARO (فبراير)', '4B فقط الآن وتجميد الباقي حتى إشعار', '4B + DARO بالتوازي ثم WIKALA', 'تُحدد بعد انتهاء M1-M3 لـ 4B'],
+    suggestedOption: '4B (ديسمبر) ← WIKALA (يناير) ← DARO (فبراير)',
   },
 
-  // 2. WeKaLa و DARO (15 سؤالاً)
+  // 2. WIKALA و DARO (15 سؤالاً)
   {
     id: 'q-021',
     num: 21,
-    category: 'WeKaLa و DARO',
+    category: 'WIKALA و DARO',
     question: 'الهوية النهائية المعتمدة لتطبيق DARO (دارو):',
     options: ['سوبر آب للزوار والسياح (إقامة، طيران داخلي، سيارات، مطاعم، طب)', 'تطبيق شحن طرود ولوجستيات فقط', 'دمج السياحة والطرود في تطبيق واحد', 'تطبيق دولي بإيرادات أجنبية (مشروع لندن)'],
     suggestedOption: 'سوبر آب للزوار والسياح (إقامة، طيران داخلي، سيارات، مطاعم، طب)',
@@ -177,7 +184,7 @@ const SEEDS: QuestionSeed[] = [
   {
     id: 'q-022',
     num: 22,
-    category: 'WeKaLa و DARO',
+    category: 'WIKALA و DARO',
     question: 'حالة مشروع DARO مقارنةً بجدول العمل الحالي:',
     options: ['مؤجل رسمياً لحين استقرار إطلاق 4B', 'مراجعة عيوب Figma الـ 8 حالياً دون برمجة', 'تحضير العقود مع الفنادق وشركات الطيران فقط', 'إيقاف كامل لمدة شهرين'],
     suggestedOption: 'مؤجل رسمياً لحين استقرار إطلاق 4B',
@@ -185,7 +192,7 @@ const SEEDS: QuestionSeed[] = [
   {
     id: 'q-023',
     num: 23,
-    category: 'WeKaLa و DARO',
+    category: 'WIKALA و DARO',
     question: 'الربط المستقبلي لحجز الطيران داخل DARO:',
     options: ['طيران داخلي داخل مصر فقط (Amadeus / EgyptAir)', 'طيران دولي وإقليمي', 'بدون طيران في الإصدار الأول', 'ربط مبدئي بشركات السياحة'],
     suggestedOption: 'طيران داخلي داخل مصر فقط (Amadeus / EgyptAir)',
@@ -193,47 +200,47 @@ const SEEDS: QuestionSeed[] = [
   {
     id: 'q-024',
     num: 24,
-    category: 'WeKaLa و DARO',
-    question: 'إجراء استلام أصول وكود تطبيق WeKaLa (وكالة):',
+    category: 'WIKALA و DARO',
+    question: 'إجراء استلام أصول وكود تطبيق WIKALA (وكالة):',
     options: ['استلام رسمي لكود Flutter وملف Keystore وتوثيقه', 'استلام ودي أثناء استكمال العيوب', 'محضر قانوني عبر أ/ محمد مصطفى قبل أي دفعة', 'مراجعة لوحة wikala-admin-panel.vercel.app أولاً'],
     suggestedOption: 'استلام رسمي لكود Flutter وملف Keystore وتوثيقه',
   },
   {
     id: 'q-025',
     num: 25,
-    category: 'WeKaLa و DARO',
-    question: 'نسبة العمولة المعتمدة لوكلاء WeKaLa في السوق الإلكتروني:',
+    category: 'WIKALA و DARO',
+    question: 'نسبة العمولة المعتمدة لوكلاء WIKALA في السوق الإلكتروني:',
     options: ['15% عمولة أساسية + باقات إعلانات ممولة', '10% ثابتة للتجار الموثقين', 'متدرجة حسب الفئة (5%–15%)', 'يُعاد اعتمادها من أ/ هاني وأ/ أبو خالد'],
     suggestedOption: '15% عمولة أساسية + باقات إعلانات ممولة',
   },
   {
     id: 'q-026',
     num: 26,
-    category: 'WeKaLa و DARO',
-    question: 'نظام المزادات والضمان (Escrow) في WeKaLa:',
+    category: 'WIKALA و DARO',
+    question: 'نظام المزادات والضمان (Escrow) في WIKALA:',
     options: ['يُطلق في المرحلة 2 بعد استقرار البيع المباشر والإعلانات', 'متاح من اليوم الأول عبر Paymob', 'تحت الفحص الفني من م/ سامح', 'ملغي في الإصدار الأول'],
     suggestedOption: 'يُطلق في المرحلة 2 بعد استقرار البيع المباشر والإعلانات',
   },
   {
     id: 'q-027',
     num: 27,
-    category: 'WeKaLa و DARO',
-    question: 'بوابة الدفع الخاصة بتطبيق WeKaLa (المعزولة تقنياً عن 4B):',
+    category: 'WIKALA و DARO',
+    question: 'بوابة الدفع الخاصة بتطبيق WIKALA (المعزولة تقنياً عن 4B):',
     options: ['Paymob (منفصل عن Fawry الخاص بـ 4B)', 'توحيد البوابة مع Fawry مثل 4B', 'تحويل بنكي وكاش للتجار في البداية', 'لم يُحسم نهائياً'],
     suggestedOption: 'Paymob (منفصل عن Fawry الخاص بـ 4B)',
   },
   {
     id: 'q-028',
     num: 28,
-    category: 'WeKaLa و DARO',
-    question: 'قاعدة البيانات الخاصة بتطبيق WeKaLa:',
+    category: 'WIKALA و DARO',
+    question: 'قاعدة البيانات الخاصة بتطبيق WIKALA:',
     options: ['MongoDB Atlas كما في البنية الحالية', 'ترحيلها إلى PostgreSQL لتوحيد الفريق', 'مراجعة الأداء قبل الترحيل', 'بانتظار تعيين مهندس Backend'],
     suggestedOption: 'MongoDB Atlas كما في البنية الحالية',
   },
   {
     id: 'q-029',
     num: 29,
-    category: 'WeKaLa و DARO',
+    category: 'WIKALA و DARO',
     question: 'معالجة ملاحظات Figma الـ 8 المفتوحة في تصميم DARO:',
     options: ['تكليف مصمم UI/UX بعد إغلاق M3 في 4B', 'معالجتها الآن على التوازي', 'اختصار الشاشات لتقليل تكلفة التطوير', 'تأجيلها للربع الأول 2027'],
     suggestedOption: 'تكليف مصمم UI/UX بعد إغلاق M3 في 4B',
@@ -241,15 +248,15 @@ const SEEDS: QuestionSeed[] = [
   {
     id: 'q-030',
     num: 30,
-    category: 'WeKaLa و DARO',
-    question: 'نطاق الدومين المعتمد لمنصة وكالة WeKaLa:',
+    category: 'WIKALA و DARO',
+    question: 'نطاق الدومين المعتمد لمنصة وكالة WIKALA:',
     options: ['شراء wekala.com.eg / wikala.eg', 'نطاق فرعي تحت mashawer.com.eg', 'الاعتماد على .com / .app المتاح', 'مراجعة جدول الدومينات المطلوبة'],
     suggestedOption: 'شراء wekala.com.eg / wikala.eg',
   },
   {
     id: 'q-031',
     num: 31,
-    category: 'WeKaLa و DARO',
+    category: 'WIKALA و DARO',
     question: 'نطاق الدومين المعتمد لمنصة دارو DARO:',
     options: ['daro.com.eg / daroapp.com', 'daro-egypt.com', 'نطاق فرعي تحت mashawer.com.eg', 'مقترح للتأكيد مع فريق الدعاية'],
     suggestedOption: 'daro.com.eg / daroapp.com',
@@ -257,31 +264,31 @@ const SEEDS: QuestionSeed[] = [
   {
     id: 'q-032',
     num: 32,
-    category: 'WeKaLa و DARO',
-    question: 'هل تتشارك WeKaLa و DARO في نفس حسابات الكول سنتر في المعادي؟',
-    options: ['نعم على نفس السنترال 604A مع تحويلات مخصصة', 'لا — سيتم توظيف طاقم إضافي لكل تطبيق عند الإطلاق', '4B أولاً ثم توسيع الطاقم لاحقاً', 'نظام تذاكر فقط لـ WeKaLa'],
+    category: 'WIKALA و DARO',
+    question: 'هل تتشارك WIKALA و DARO في نفس حسابات الكول سنتر في المعادي؟',
+    options: ['نعم على نفس السنترال 604A مع تحويلات مخصصة', 'لا — سيتم توظيف طاقم إضافي لكل تطبيق عند الإطلاق', '4B أولاً ثم توسيع الطاقم لاحقاً', 'نظام تذاكر فقط لـ WIKALA'],
     suggestedOption: '4B أولاً ثم توسيع الطاقم لاحقاً',
   },
   {
     id: 'q-033',
     num: 33,
-    category: 'WeKaLa و DARO',
-    question: 'توثيق صفحات التجار في WeKaLa:',
+    category: 'WIKALA و DARO',
+    question: 'توثيق صفحات التجار في WIKALA:',
     options: ['بالسجل التجاري والبطاقة الضريبية', 'برقم الهاتف والبطاقة الشخصية للأفراد + سجل للشركات', 'يدوياً عبر فريق العمليات', 'مراجعة قانونية من أ/ محمد مصطفى'],
     suggestedOption: 'برقم الهاتف والبطاقة الشخصية للأفراد + سجل للشركات',
   },
   {
     id: 'q-034',
     num: 34,
-    category: 'WeKaLa و DARO',
-    question: 'من يدير المتابعة الفنية لتطبيقَي WeKaLa و DARO حالياً؟',
+    category: 'WIKALA و DARO',
+    question: 'من يدير المتابعة الفنية لتطبيقَي WIKALA و DARO حالياً؟',
     options: ['م/ سامح (إشراف عام) لحين استقطاب مهندس برمجيات', 'متوقف لحين تعيين كوادر جديدة', 'م/ عماد للمواقع والاستضافة فقط', 'مصدر خارجي'],
     suggestedOption: 'م/ سامح (إشراف عام) لحين استقطاب مهندس برمجيات',
   },
   {
     id: 'q-035',
     num: 35,
-    category: 'WeKaLa و DARO',
+    category: 'WIKALA و DARO',
     question: 'علاقة أرشيف طرود Daro القديمة (Barcode/Hubs) بالموقع الجديد:',
     options: ['أرشيف تاريخي محفوظ في Drive فقط', 'دمج خدمة توصيل الطرود داخل DARO كقسم فرعي', 'إعادتها إلى 4B النصف نقل', 'إلغاؤها نهائياً'],
     suggestedOption: 'أرشيف تاريخي محفوظ في Drive فقط',
@@ -601,7 +608,7 @@ const SEEDS: QuestionSeed[] = [
     num: 74,
     category: 'الحوكمة والقانونية والصلاحيات',
     question: 'ملف إيداع حقوق الملكية الفكرية للكود لدى ITIDA:',
-    options: ['بعد استلام النسخة المستقرة من قيمة تك', 'قبل الطرح للجمهور مباشرة', 'لكود WeKaLa و4B معاً', 'يتولاه أ/ محمد مصطفى عند اكتمال الكود'],
+    options: ['بعد استلام النسخة المستقرة من قيمة تك', 'قبل الطرح للجمهور مباشرة', 'لكود WIKALA و4B معاً', 'يتولاه أ/ محمد مصطفى عند اكتمال الكود'],
     suggestedOption: 'بعد استلام النسخة المستقرة من قيمة تك',
   },
   {
@@ -730,9 +737,9 @@ const SEEDS: QuestionSeed[] = [
     id: 'q-090',
     num: 90,
     category: 'فريق الدعاية والتسويق',
-    question: 'ملفات الهوية البصرية (Brand Kit) لتطبيقَي WeKaLa و DARO:',
-    options: ['جاهزة في Google Drive ومعتمدة', 'تحتاج تحديثاً وتدقيقاً قبل يناير', 'معتمدة لـ WeKaLa وقيد المراجعة لـ DARO', 'يتسلمها محمد محسن للمراجعة'],
-    suggestedOption: 'معتمدة لـ WeKaLa وقيد المراجعة لـ DARO',
+    question: 'ملفات الهوية البصرية (Brand Kit) لتطبيقَي WIKALA و DARO:',
+    options: ['جاهزة في Google Drive ومعتمدة', 'تحتاج تحديثاً وتدقيقاً قبل يناير', 'معتمدة لـ WIKALA وقيد المراجعة لـ DARO', 'يتسلمها محمد محسن للمراجعة'],
+    suggestedOption: 'معتمدة لـ WIKALA وقيد المراجعة لـ DARO',
   },
   {
     id: 'q-091',
@@ -954,7 +961,7 @@ const SEEDS: QuestionSeed[] = [
     id: 'q-117',
     num: 117,
     category: 'تنظيف البيانات وحذف التكرار',
-    question: 'بيانات `team` (31 سجل بين 4B وWeKaLa وDARO):',
+    question: 'بيانات `team` (31 سجل بين 4B وWIKALA وDARO):',
     options: ['تنظيفها لتقتصر على الأعضاء الفعليين المعيّنين حالياً فقط', 'أرشفة المقاولين السابقين وإظهار المعينين فقط', 'إبقاء هيكل 4B وفريق الدعاية وIT فقط', 'تحديث كل عضو برقم هاتف وبريد وتاريخ بداية'],
     suggestedOption: 'تنظيفها لتقتصر على الأعضاء الفعليين المعيّنين حالياً فقط',
   },
@@ -963,8 +970,8 @@ const SEEDS: QuestionSeed[] = [
     num: 118,
     category: 'تنظيف البيانات وحذف التكرار',
     question: 'تسليمات التطبيقات الـ 88 في جدول `deliverables`:',
-    options: ['تنظيفها لاختصار المكرر والإبقاء على المراحل الأساسية (M1-M5) بتواريخ', 'ترك تسليمات 4B النشطة وأرشفة DARO وWeKaLa لحين التفعيل', 'اختصارها لبنود قصيرة قابلة للقياس فقط', 'إبقاء 15–20 بند تسليم جوهري فقط لـ 4B'],
-    suggestedOption: 'ترك تسليمات 4B النشطة وأرشفة DARO وWeKaLa لحين التفعيل',
+    options: ['تنظيفها لاختصار المكرر والإبقاء على المراحل الأساسية (M1-M5) بتواريخ', 'ترك تسليمات 4B النشطة وأرشفة DARO وWIKALA لحين التفعيل', 'اختصارها لبنود قصيرة قابلة للقياس فقط', 'إبقاء 15–20 بند تسليم جوهري فقط لـ 4B'],
+    suggestedOption: 'ترك تسليمات 4B النشطة وأرشفة DARO وWIKALA لحين التفعيل',
   },
   {
     id: 'q-119',
@@ -1116,8 +1123,8 @@ const SEEDS: QuestionSeed[] = [
     id: 'q-137',
     num: 137,
     category: 'هيكلة الـ CRM بنظام 2027',
-    question: 'كم مستوى هيكلي في شاشة التطبيقات الثلاثة (4B، WeKaLa، DARO)؟',
-    options: ['3 بطاقات رئيسية نظيفة (نسبة الإنجاز · تاريخ الإطلاق · عدد المهام المفتوحة)', 'بطاقة لكل تطبيق تفتح تسليماته وأرقامه ومراحله فقط', 'فصل 4B النشط في المقدمة وتجميع WeKaLa وDARO في تبويب مؤجل', 'كلهم في شاشة واحدة بسيطة'],
+    question: 'كم مستوى هيكلي في شاشة التطبيقات الثلاثة (4B، WIKALA، DARO)؟',
+    options: ['3 بطاقات رئيسية نظيفة (نسبة الإنجاز · تاريخ الإطلاق · عدد المهام المفتوحة)', 'بطاقة لكل تطبيق تفتح تسليماته وأرقامه ومراحله فقط', 'فصل 4B النشط في المقدمة وتجميع WIKALA وDARO في تبويب مؤجل', 'كلهم في شاشة واحدة بسيطة'],
     suggestedOption: 'بطاقة لكل تطبيق تفتح تسليماته وأرقامه ومراحله فقط',
   },
   {
@@ -1414,8 +1421,8 @@ const SEEDS: QuestionSeed[] = [
     id: 'q-174',
     num: 174,
     category: 'توحيد التواريخ والأرقام الحقيقية',
-    question: 'الموعد المستهدف لبدء العمل الفعلي على مشروعي WeKaLa وDARO المؤجلين:',
-    options: ['الربع الثاني 2027 بعد استقرار 4B بالكامل', 'الربع الأول 2027', 'يظلان مؤجلين بدون تاريخ حتى نجاح 4B تجارياً', 'DARO قبل WeKaLa في 2027'],
+    question: 'الموعد المستهدف لبدء العمل الفعلي على مشروعي WIKALA وDARO المؤجلين:',
+    options: ['الربع الثاني 2027 بعد استقرار 4B بالكامل', 'الربع الأول 2027', 'يظلان مؤجلين بدون تاريخ حتى نجاح 4B تجارياً', 'DARO قبل WIKALA في 2027'],
     suggestedOption: 'يظلان مؤجلين بدون تاريخ حتى نجاح 4B تجارياً',
   },
   {
@@ -1630,11 +1637,21 @@ const SEEDS: QuestionSeed[] = [
   },
 ];
 
-export const QUESTIONS_100_SEED: Question100Item[] = SEEDS.map((s) => ({
+const ALL_SEEDS: QuestionSeed[] = [
+  ...SEEDS,
+  ...EXPERT_ARCHITECT_QUESTIONS_75,
+  ...REGISTRY_AUDIT_QUESTIONS_450,
+];
+
+export const QUESTIONS_100_SEED: Question100Item[] = ALL_SEEDS.map((s) => ({
   ...s,
   number: s.num,
   selectedOption: '',
+  selectedOptions: [],
   customAnswer: '',
+  resolutionStatus: 'pending',
+  assignedTo: '',
   answered: false,
 }));
+
 
