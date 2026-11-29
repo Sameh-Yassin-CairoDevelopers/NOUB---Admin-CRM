@@ -5,17 +5,42 @@ import './index.css';
 function renderBootFallback(reason: string) {
   const rootEl = document.getElementById('root');
   if (!rootEl) return;
-  rootEl.innerHTML = `
-    <div dir="rtl" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;color:#0f172a;font-family:system-ui,sans-serif;">
-      <div style="max-width:460px;width:100%;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;text-align:center;">
-        <h2 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#b91c1c;">تعذر تحميل واجهة NOUB CRM</h2>
-        <p style="margin:0 0 14px;font-size:12px;color:#475569;word-break:break-word;">${reason}</p>
-        <button type="button" onclick="try{localStorage.removeItem('noub_crm_active_user_id_v1');}catch(e){} location.reload();" style="padding:8px 16px;border-radius:8px;border:none;background:#1d4ed8;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">
-          إعادة التحميل ومسح الجلسة المؤقتة
-        </button>
-      </div>
-    </div>
-  `;
+  rootEl.textContent = '';
+
+  const wrapper = document.createElement('div');
+  wrapper.dir = 'rtl';
+  wrapper.style.cssText =
+    'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;color:#0f172a;font-family:system-ui,sans-serif;';
+
+  const card = document.createElement('div');
+  card.style.cssText =
+    'max-width:460px;width:100%;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;text-align:center;';
+
+  const heading = document.createElement('h2');
+  heading.style.cssText = 'margin:0 0 8px;font-size:16px;font-weight:700;color:#b91c1c;';
+  heading.textContent = 'تعذر تحميل واجهة NOUB CRM';
+
+  const msg = document.createElement('p');
+  msg.style.cssText = 'margin:0 0 14px;font-size:12px;color:#475569;word-break:break-word;';
+  msg.textContent = reason;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.style.cssText =
+    'padding:8px 16px;border-radius:8px;border:none;background:#1d4ed8;color:#fff;font-size:12px;font-weight:600;cursor:pointer;';
+  btn.textContent = 'إعادة التحميل ومسح الجلسة المؤقتة';
+  btn.addEventListener('click', () => {
+    try {
+      window.localStorage.removeItem('noub_crm_active_user_id_v1');
+    } catch {
+      // ignore
+    }
+    window.location.reload();
+  });
+
+  card.append(heading, msg, btn);
+  wrapper.appendChild(card);
+  rootEl.appendChild(wrapper);
 }
 
 if (typeof window !== 'undefined') {

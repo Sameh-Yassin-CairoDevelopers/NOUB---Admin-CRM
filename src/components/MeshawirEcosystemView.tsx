@@ -56,6 +56,7 @@ import {
   MESHAWIR_VOIP_EXTENSIONS,
   NETWORK_VPN_WAVE_SPEC,
   OPEN_PROPOSALS_8,
+  PBX_SECTOR_PLAN,
   PROPOSED_IDEAS_REGISTRY,
   SAMEH_ROLE_BOUNDARY,
   TEAM_SIMULATION_ROUTING_10,
@@ -1290,6 +1291,38 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </div>
               ))}
             </div>
+
+            <div className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/35 space-y-3 text-xs">
+              <h4 className="text-sm font-bold text-[var(--app-text)]">
+                {FOURB_PREPAID_TRIPS_DATA.b2bSalesPlaybook.title}
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="p-3 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1">
+                  <p className="font-bold text-[var(--app-accent)] mb-1">القطاعات الـ 8 المستهدفة:</p>
+                  <ul className="space-y-1 text-[var(--app-muted)]">
+                    {FOURB_PREPAID_TRIPS_DATA.b2bSalesPlaybook.sectors8.map((s) => (
+                      <li key={s}>{s}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="p-3 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1">
+                  <p className="font-bold text-[var(--app-accent)] mb-1">خطة الإطلاق (30 يوماً):</p>
+                  <ul className="space-y-1 text-[var(--app-muted)]">
+                    {FOURB_PREPAID_TRIPS_DATA.b2bSalesPlaybook.rollout30Day.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="p-3 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1">
+                  <p className="font-bold text-[var(--app-accent)] mb-1">مؤشرات الأداء (6 KPIs):</p>
+                  <ul className="space-y-1 text-[var(--app-muted)]">
+                    {FOURB_PREPAID_TRIPS_DATA.b2bSalesPlaybook.kpis6.map((k) => (
+                      <li key={k}>{k}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1679,7 +1712,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             </div>
           </div>
 
-          {/* 16 CCTV + 12 VoIP */}
+          {/* 16 CCTV + Sector VoIP */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="card-2027 overflow-hidden">
               <div className="px-4 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center gap-2">
@@ -1709,11 +1742,24 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             </div>
 
             <div className="card-2027 overflow-hidden">
-              <div className="px-4 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center gap-2">
-                <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  تحويلات سنترال Grandstream 604A (VLAN 30)
-                </h3>
+              <div className="px-4 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <h3 className="text-sm font-bold text-[var(--app-text)]">
+                    تحويلات سنترال Grandstream 604A ({MESHAWIR_VOIP_EXTENSIONS.length} جهات اتصال نشطة · نظام القطاعات 1xx–7xx)
+                  </h3>
+                </div>
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  FXO-1: 0225177224
+                </span>
+              </div>
+              <div className="px-4 py-2.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)]/40 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                {PBX_SECTOR_PLAN.map((sec) => (
+                  <div key={sec.sectorRange} className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface)]">
+                    <span className="font-bold text-[var(--app-text)]">{sec.sectorTitle}</span>
+                    <span className="font-mono text-[var(--app-accent)]" dir="ltr">{sec.sectorRange}</span>
+                  </div>
+                ))}
               </div>
               <div className="max-h-96 overflow-y-auto divide-y divide-[var(--app-border)] text-xs">
                 {MESHAWIR_VOIP_EXTENSIONS.map((v) => (

@@ -79,7 +79,7 @@ export const RACK_EXTRA_SPECS = {
   grandstreamLcd: {
     resolution: '128×32 Monochrome Backlit LCD',
     displayLine1: 'UCM6304A · IP: 192.168.30.1',
-    displayLine2: 'EXT: 100–116 | FXO-1: UP | FXS-1: 100',
+    displayLine2: 'EXT: 100 | 300 | 400-401 | 700-701 | FXO-1: 0225177224',
     conflictNote: 'غير مؤكد — برجاء العودة لـ م/ سامح: تأكيد عنوان الإدارة النهائي (192.168.30.1 أم 192.168.10.50).',
   },
   directAdminLinks: [
@@ -329,10 +329,10 @@ export const TEAM_SIMULATION_ROUTING_10: TeamSimulationRule[] = [
   },
   {
     id: 'sim-callcenter',
-    name: 'طاقم الكول سنتر (5 موظفين)',
+    name: 'طاقم الكول سنتر (قطاع 7xx)',
     efficiencyPct: 92,
-    supervisionRole: 'الخط الأمامي للاتصالات والشكاوى على السنترال 604A (تحويلات 107–111)',
-    whenToRoute: 'استقبال شكاوى الركاب والكباتن، متابعة تنبيهات SOS، واستخراج إحصائيات المكالمات، والتصعيد لـ أ/ موفق وأ/ عمرو',
+    supervisionRole: 'الخط الأمامي للاتصالات والشكاوى على السنترال 604A (قطاع العمليات 7xx — جاري استكمال إضافة التحويلات)',
+    whenToRoute: 'استقبال شكاوى الركاب والكباتن، متابعة تنبيهات SOS، واستخراج إحصائيات المكالمات، والتصعيد لـ أ/ موفق صقر (701) وأ/ عمرو السيد (700)',
     redLine: 'تعديل البرمجيات أو قواعد البيانات أو السياسات المالية',
   },
   {
@@ -407,8 +407,8 @@ export const UNCONFIRMED_CONFLICTS_7: UnconfirmedConflictItem[] = [
     id: 'conf-4',
     num: 4,
     title: 'IP إدارة السنترال Grandstream 604A وموديل العِدد المكتبية',
-    sideA: '192.168.30.1:8089 (VLAN 30) مع عِدد Grandstream GRP2614 PoE',
-    sideB: 'إشارات أخرى لـ 192.168.10.50 وموديل GXP1625 أو ذكر تاريخي لـ Panasonic',
+    sideA: '192.168.30.1:8089 (VLAN 30) مع تطبيق Grandstream Wave وتوزيع القطاعات (100, 300, 400-401, 700-701)',
+    sideB: 'إشارات أخرى لـ 192.168.10.50 وتوزيع عِدد مكتبية (GRP2614 / GXP1625) مستقبلاً',
     statusTag: 'غير مؤكد — برجاء العودة لـ م/ سامح',
   },
   {

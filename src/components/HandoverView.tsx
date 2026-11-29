@@ -284,10 +284,10 @@ export const HandoverView: React.FC = () => {
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs font-semibold text-slate-500">الخطوط الخارجية (FXO)</p>
               <p className="mt-1.5 text-sm font-bold text-slate-900">
-                FXO-1: الخط الأرضي الرئيسي · FXO-2: العمليات
+                FXO-1: الخط الأرضي 0225177224 · FXO-2: احتياطي
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                FXO-3 و FXO-4 جاهزة للتوسع + FXS-1 للاستقبال (100)
+                FXO-3 و FXO-4 جاهزة للتوسع + FXS-1 منفذ أنالوج للطوارئ (100 محجوزة لـ GM Fahed)
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
@@ -296,7 +296,7 @@ export const HandoverView: React.FC = () => {
                 تذكرة MSH-IT-2026-084
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                ضبط IVR، طابور الـ 5 كول سنتر، تسجيل المكالمات، والـ Backup
+                ضبط IVR، استكمال قطاعات 2xx–7xx، تسجيل المكالمات، والـ Backup
               </p>
             </div>
           </div>
@@ -304,7 +304,7 @@ export const HandoverView: React.FC = () => {
           <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="p-5 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900">
-                خريطة التحويلات الداخلية (Grandstream GRP2614 · 100 – 116)
+                خريطة التحويلات الداخلية المعتمدة (نظام القطاعات 1xx–7xx · UCM6304A &amp; Wave)
               </h3>
             </div>
             <div className="overflow-x-auto">

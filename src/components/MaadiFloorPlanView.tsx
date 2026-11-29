@@ -583,7 +583,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              رؤية حية لـ م/ سامح (مدير الفرع وCTO) وم/ عماد — تغطية 16 كاميرا، ترانك الكابلات، التحويلات 100–116، والربط المباشر مع 27U Rack
+              رؤية حية لـ م/ سامح (مدير الفرع وCTO) وم/ عماد — تغطية 16 كاميرا، ترانك الكابلات، تحويلات القطاعات (1xx–7xx)، والربط المباشر مع 27U Rack
             </p>
           </div>
 
@@ -762,7 +762,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-full bg-emerald-500/80 border border-emerald-200 inline-block" />
-            <span>نقاط هواتف VoIP (100–116)</span>
+            <span>نقاط هواتف VoIP (100, 300, 400-401, 700-701)</span>
           </span>
         </div>
       </div>
@@ -1335,7 +1335,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                       <div className="grid grid-cols-3 gap-1.5 pt-1">
                         <input
                           type="text"
-                          placeholder="تحويلة (106)"
+                          placeholder="تحويلة (400)"
                           value={newPhone.ext}
                           onChange={(e) => setNewPhone({ ...newPhone, ext: e.target.value })}
                           className="px-2 py-1 border border-slate-300 rounded text-[11px]"

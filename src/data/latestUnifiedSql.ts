@@ -128,10 +128,38 @@ export function buildLatestUnifiedSupabaseSql(): string {
       `(${sqlNum(jt.id)}, ${sqlStr(jt.section)}, ${sqlStr(jt.title)}, ${sqlStr(jt.status)}, ${sqlStr(jt.owner)})`
   ).join(',\n');
 
-  const appUserRows = DEFAULT_APP_USERS.map(
-    (u) =>
-      `(${sqlStr(u.id)}, ${sqlStr(u.username)}, ${sqlStr(u.password)}, ${sqlStr(u.displayLabel)}, ${sqlStr(u.adminNote)}, ${sqlStr(u.jobTitle || '')}, ${sqlStr(u.department || '')}, ${sqlStr(u.zohoEmail || '')}, ${sqlStr(u.phone || '')}, ${sqlStr(u.voipExt || '')}, ${sqlStr(u.assignedDevice || '')}, ${sqlStr(u.rolePreset)}, ${sqlBool(u.active)}, ${sqlJson(u.allowedViews)}, ${sqlJson(u.exportableViews || [])}, ${sqlBool(u.canAdd)}, ${sqlBool(u.canEdit)}, ${sqlBool(u.canExport)}, ${sqlBool(u.canViewCosts)}, ${sqlBool(u.canViewAdminDetails)}, ${sqlJson(u.viewPermissions || {})})`
-  ).join(',\n');
+  const resolveSqlJointCollaborator = (id: number, owner: string): [string, string] => {
+    if (owner.includes('أبو خالد')) return ['acc-user10', 'أ/ فهد (أبو خالد) — المالك والمستثمر'];
+    if (owner.includes('هاني')) return ['acc-user9', 'أ/ هاني — المدير المالي (CFO)'];
+    if (owner.includes('عماد')) return ['acc-user6', 'م/ عماد — البنية التحتية والـ IT'];
+    if (owner.includes('عبيد')) return ['acc-user7', 'م/ أحمد عبيد — الدعم الفني والـ IT'];
+    if (owner.includes('موفق')) return ['acc-user13', 'أ/ موفق — قيادة التشغيل والكول سنتر (4B)'];
+    if (owner.includes('عمرو')) return ['acc-user8', 'أ/ عمرو — التشغيل والأسطول (4B)'];
+    if (owner.includes('محمد مصطفى') || owner.includes('المحامي')) {
+      return ['acc-user18', 'أ/ محمد مصطفى — المستشار القانوني والتراخيص'];
+    }
+    if (owner.includes('علي QA')) return ['acc-user5', 'م/ علي QA — الجودة والاختبارات (مكتب 7)'];
+    if (owner.includes('أشرف')) return ['acc-user17', 'أ/ أشرف — المتابعة التنفيذية والعمليات'];
+    if (id <= 46 || id >= 104) return ['acc-user6', 'م/ عماد — البنية التحتية والـ IT'];
+    return ['acc-admin', 'م/ سامح — مدير فرع المعادي وCTO'];
+  };
+
+  const taskAssignmentRows = JOINT_TASKS_DATA.map((jt) => {
+    const [assigneeId, assigneeName] = resolveSqlJointCollaborator(jt.id, jt.owner || '');
+    const mappedStatus =
+      jt.status === 'تم' ? 'مكتمل' : jt.status === 'جاري التنفيذ' ? 'قيد التنفيذ' : 'مُرسل';
+    const priority = jt.status === 'لم يتم' ? 'عالية' : 'متوسطة';
+    const note = `مهمة مشتركة (${jt.section}) — المسؤول: ${jt.owner}`;
+    return `(${sqlStr(`joint-${jt.id}`)}, ${sqlNum(jt.id)}, ${sqlStr(jt.title)}, ${sqlStr(jt.section)}, ${sqlStr(assigneeId)}, ${sqlStr(assigneeName)}, ${sqlStr('م/ سامح — مدير فرع المعادي وCTO')}, ${sqlStr(priority)}, ${sqlStr(mappedStatus)}, ${sqlStr(note)})`;
+  }).join(',\n');
+
+  const appUserRows = DEFAULT_APP_USERS.map((u) => {
+    const encodedVp = {
+      ...(u.viewPermissions || {}),
+      __mustChangePassword: Boolean(u.mustChangePassword),
+    };
+    return `(${sqlStr(u.id)}, ${sqlStr(u.username)}, ${sqlStr(u.password)}, ${sqlStr(u.displayLabel)}, ${sqlStr(u.adminNote)}, ${sqlStr(u.jobTitle || '')}, ${sqlStr(u.department || '')}, ${sqlStr(u.zohoEmail || '')}, ${sqlStr(u.phone || '')}, ${sqlStr(u.voipExt || '')}, ${sqlStr(u.assignedDevice || '')}, ${sqlStr(u.rolePreset)}, ${sqlBool(u.active)}, ${sqlJson(u.allowedViews)}, ${sqlJson(u.exportableViews || [])}, ${sqlBool(u.canAdd)}, ${sqlBool(u.canEdit)}, ${sqlBool(u.canExport)}, ${sqlBool(u.canViewCosts)}, ${sqlBool(u.canViewAdminDetails)}, ${sqlJson(encodedVp)})`;
+  }).join(',\n');
 
   const marketingTopicRows = MARKETING_PENDING_TOPICS_SEED.map(
     (t) =>
@@ -140,14 +168,15 @@ export function buildLatestUnifiedSupabaseSql(): string {
 
   return `-- ==============================================================================
 -- NOUB CRM + MESHAWIR DIGITAL PLATFORMS — LATEST UNIFIED IDEMPOTENT SUPABASE SQL
--- Version: 2026-11-27 (Zero-Conflict Upsert for Existing & Fresh Databases)
+-- Version: 2026-11-29 (Zero-Conflict Upsert for Existing & Fresh Databases)
 -- Includes:
 --   1. All 10 NOUB CRM tables (UUID safe upsert + Marketing 45,000 EGP Contract)
 --   2. View public.v_due (upcoming/overdue financial & domain obligations)
---   3. RBAC Permissions table (public.app_users: admin + user1..user10) & Marketing Topics
---   4. All 24 Meshawir tables (Projects, 4B/Captain/Daro/WIKALA, Rack 27U + 58 Ports,
---      Leased Lines, 16 CCTV, 12 VoIP, Zoho Emails, 12 ETA Invoices, 10 Facility Zones,
---      Hardware, 4 Legal Dossiers, Tasks + due_date, Verification 30, Joint Tasks 105)
+--   3. RBAC Permissions table (public.app_users: 19 named accounts + mandatory password change)
+--   4. task_assignments (105 Joint Tasks Notifications), approval_requests & Marketing Topics
+--   5. All Meshawir tables (Projects, 4B/WIKALA/DARO, Rack 27U + 58 Ports,
+--      Leased Lines, 16 CCTV, 6 Active Sector VoIP Contacts, Zoho Emails, 14 ETA Invoices/POs,
+--      10 Facility Zones, Hardware, 4 Legal Dossiers, 15 Tasks + due_date, Verification 30, Joint Tasks 105)
 -- Run directly in Supabase > SQL Editor > Run
 -- ==============================================================================
 
@@ -410,33 +439,33 @@ BEGIN
   -- 2) Telecom Lines (update legacy names or insert missing)
   UPDATE public.telecom_lines
   SET name = 'خط أرضي 1 (إنترنت WE ADSL على TP-Link ER8411 WAN1)',
-      number = 'خط أرضي 1 — المعادي',
-      service = 'مربوط فعلياً بـ TP-Link ER8411 WAN1 + Static Public IP معتمد',
+      number = '0227549801 · 162911334@tedata.net.eg',
+      service = 'مربوط فعلياً بـ TP-Link ER8411 WAN1 + Static Public IP معتمد (حساب WE E6248558)',
       provider = 'المصرية للاتصالات WE',
       amount = 500
   WHERE name IN ('خط أرضي 1', 'خط أرضي 1 (إنترنت WE ADSL على TP-Link ER8411 WAN1)');
   IF NOT FOUND THEN
     INSERT INTO public.telecom_lines (name, kind, number, service, provider, cycle, amount)
-    VALUES ('خط أرضي 1 (إنترنت WE ADSL على TP-Link ER8411 WAN1)', 'أرضي', 'خط أرضي 1 — المعادي', 'مربوط فعلياً بـ TP-Link ER8411 WAN1 + Static Public IP معتمد', 'المصرية للاتصالات WE', 'شهري', 500);
+    VALUES ('خط أرضي 1 (إنترنت WE ADSL على TP-Link ER8411 WAN1)', 'أرضي', '0227549801 · 162911334@tedata.net.eg', 'مربوط فعلياً بـ TP-Link ER8411 WAN1 + Static Public IP معتمد (حساب WE E6248558)', 'المصرية للاتصالات WE', 'شهري', 500);
   END IF;
 
   UPDATE public.telecom_lines
   SET name = 'خط أرضي 2 (راكب على سنترال Grandstream 604A FXO-1)',
-      number = 'خط أرضي 2 — المعادي',
-      service = 'مربوط فعلياً بـ Grandstream 604A للعملاء والكباتن',
+      number = '0225177224 · 162892788@tedata.net.eg',
+      service = 'مربوط فعلياً بـ Grandstream 604A FXO-1 للعملاء والكباتن',
       provider = 'المصرية للاتصالات WE',
       amount = 250
   WHERE name IN ('خط أرضي 2', 'خط أرضي 2 (راكب على سنترال Grandstream 604A FXO-1)');
   IF NOT FOUND THEN
     INSERT INTO public.telecom_lines (name, kind, number, service, provider, cycle, amount)
-    VALUES ('خط أرضي 2 (راكب على سنترال Grandstream 604A FXO-1)', 'أرضي', 'خط أرضي 2 — المعادي', 'مربوط فعلياً بـ Grandstream 604A للعملاء والكباتن', 'المصرية للاتصالات WE', 'شهري', 250);
+    VALUES ('خط أرضي 2 (راكب على سنترال Grandstream 604A FXO-1)', 'أرضي', '0225177224 · 162892788@tedata.net.eg', 'مربوط فعلياً بـ Grandstream 604A FXO-1 للعملاء والكباتن', 'المصرية للاتصالات WE', 'شهري', 250);
   END IF;
 
   INSERT INTO public.telecom_lines (name, kind, number, service, provider, plan, cycle, amount)
   SELECT v.name, v.kind, v.number, v.service, v.provider, v.plan, v.cycle, v.amount
   FROM (VALUES
     ('راوتر Vodafone 5G + H153-381 (WAN2 على TP-Link ER8411)', 'محمول', 'فاتورة 748994 + باقة 5G', 'إنترنت عالي السرعة مدمج مع ER8411 فعلياً', 'فودافون مصر', 'Vodafone 5G + باقة 520', 'شهري', 750::numeric),
-    ('خط تجميع فايبر WE L3VPN (24Mbps + 6 فروع 4Mbps)', 'أرضي', 'TE-CAI-4B-PRI-4821', 'ربط مباشر مع القرية الذكية < 5ms (PO #6078927)', 'المصرية للاتصالات WE', 'WE L3VPN 24Mbps', 'ربع سنوي', 90000::numeric),
+    ('خط تجميع فايبر WE L3VPN (24Mbps + 6 فروع 4Mbps)', 'أرضي', 'TE-CAI-4B-PRI-4821', 'ربط مباشر مع القرية الذكية < 5ms (PO #6078927 · حساب E6248558)', 'المصرية للاتصالات WE', 'WE L3VPN 24Mbps', 'ربع سنوي', 90000::numeric),
     ('شريحة أورنج 4G + شرائح OTP (BroadNet & Twilio)', 'محمول', NULL, 'طوارئ الشبكة ورسائل التحقق OTP', 'أورنج بيزنس / فودافون', NULL, 'شهري', NULL::numeric)
   ) AS v(name, kind, number, service, provider, plan, cycle, amount)
   WHERE NOT EXISTS (SELECT 1 FROM public.telecom_lines t WHERE t.name = v.name);
@@ -468,11 +497,11 @@ BEGIN
   -- 5) Providers (update legacy or matching rows, insert if missing)
   FOR r_prv IN
     SELECT * FROM (VALUES
-      ('المصرية للاتصالات (WE Cloud & WAF)', ARRAY['المصرية للاتصالات (WE)','WE Cloud','WE Cloud & WAF'], 'سحابة / متاجر', '4B', 'https://cloud.te.eg/portal', 'mashweer_telecom_admin', 'برايفت (الماستر)', 'اشتراك ثابت', 201874::numeric, 'ربع سنوي', 'م/ عماد + م/ سامح', 'PO #6078933 بإجمالي 807,496 ج.م/سنة'),
-      ('المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', ARRAY['WE Fiber','WE L3VPN'], 'أخرى', 'عدة تطبيقات', 'https://cloud.te.eg/portal', NULL, 'برايفت (الماستر)', 'اشتراك ثابت', 90000::numeric, 'ربع سنوي', 'م/ عماد + م/ أحمد محرم', 'PO #6078927 بإجمالي 360,000 ج.م/سنة'),
+      ('المصرية للاتصالات (WE Cloud & WAF)', ARRAY['المصرية للاتصالات (WE)','WE Cloud','WE Cloud & WAF'], 'سحابة / متاجر', '4B', 'https://cloud.te.eg/portal', 'mashweer_telecom_admin · #E6248558', 'برايفت (الماستر)', 'اشتراك ثابت', 201874::numeric, 'ربع سنوي', 'م/ عماد + م/ سامح', 'PO #6078933 بإجمالي 807,496 ج.م/سنة + PO 1 SSL VPN (8,958 ج.م ex-VAT) + Ubuntu 19.37 Mbps (8/11)'),
+      ('المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', ARRAY['WE Fiber','WE L3VPN'], 'أخرى', 'عدة تطبيقات', 'https://cloud.te.eg/portal', NULL, 'برايفت (الماستر)', 'اشتراك ثابت', 90000::numeric, 'ربع سنوي', 'م/ عماد + م/ أحمد محرم', 'PO #6078927 بإجمالي 360,000 ج.م/سنة · حساب E6248558'),
       ('Google Cloud & Maps', ARRAY['Google','Google Cloud','Google Maps'], 'خرائط', 'عدة تطبيقات', 'https://console.cloud.google.com', 'admin@mashweer.com.eg', 'جوجل لوجن', 'حسب الاستخدام', NULL::numeric, 'حسب الاستخدام', 'م/ سامح + أ/ هاني', NULL),
       ('Cloudinary', ARRAY['Cloudinary'], 'وسائط', '4B', 'https://cloudinary.com', 'mashweer-cloud', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ سامح', NULL),
-      ('BroadNet SMS', ARRAY['BroadNet','Broadnet'], 'رسائل / إشعارات', '4B', 'https://broadnetme.com/portal/login', 'mashawer', 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ عماد + م/ سامح', NULL),
+      ('BroadNet SMS', ARRAY['BroadNet','Broadnet'], 'رسائل / إشعارات', '4B', 'https://gwe2s.broadnet.me:8443/websmpp/', 'mashawer (Client #219197 · SMPP 196.204.229.70:8899)', 'برايفت (الماستر)', 'رصيد مسبق', 5399.04::numeric, 'حسب الباقة', 'م/ عماد + م/ سامح', '20,000 SMS (10k OTP + 10k Bulk) · ETA SA/2026/668 · InstaPay #901178292895 · Senders: 4B / Daro / Wikala / EPL / BROADNET'),
       ('Twilio', ARRAY['Twilio'], 'رسائل / إشعارات', 'WIKALA', 'https://console.twilio.com', NULL, 'برايفت (الماستر)', 'رصيد مسبق', NULL::numeric, NULL, 'م/ عماد + م/ سامح', NULL),
       ('Fawry Enterprise', ARRAY['Fawry','فوري'], 'دفع', '4B', 'https://fawry.com', 'FAWRY_MERCHANT_CODE_MASHWEER', 'برايفت (الماستر)', 'حسب الاستخدام', NULL::numeric, NULL, 'أ/ هاني', NULL),
       ('Supabase Cloud', ARRAY['Supabase'], 'قواعد بيانات', 'عدة تطبيقات', 'https://supabase.com/dashboard', 'salkyuytjvjxspxbawzg', 'برايفت (الماستر)', 'اشتراك ثابت', NULL::numeric, NULL, 'م/ سامح', NULL),
@@ -502,7 +531,7 @@ BEGIN
   FOR r_key IN
     SELECT * FROM (VALUES
       ('Google Maps', 'Maps / Places / Directions', '4B', 'Production', '4B_SERVER_MAPS_KEY', 'خزنة الأسرار الإدارية / .env', 'حسب الاستخدام'),
-      ('BroadNet', 'OTP SMS Gateway', '4B', 'Production', 'BROADNET_API_KEY', 'خزنة الأسرار الإدارية', 'رصيد مسبق'),
+      ('BroadNet', 'OTP & Bulk SMS Gateway (20,000 SMS)', '4B', 'Production', 'BROADNET_API_KEY', 'خزنة الأسرار الإدارية', 'رصيد مسبق'),
       ('Cloudinary', 'Signed Media Storage', '4B', 'Production', 'CLOUDINARY_API_SECRET', 'خزنة الأسرار الإدارية', 'رصيد مسبق'),
       ('Fawry', 'Payment & Wallet Webhook', '4B', 'Test', 'FAWRY_MERCHANT_CODE_MASHWEER', 'خزنة الإدارة المالية', 'حسب الاستخدام')
     ) AS v(provider, service, site, env, key_label, secret_location, billing)
@@ -520,9 +549,9 @@ BEGIN
   -- 7) Sites (upsert by name)
   FOR r_site IN
     SELECT * FROM (VALUES
-      ('راوتر وفايروول TP-Link ER8411 (رئيسي)', 'https://192.168.10.1', 'إدارة خط WE ADSL + Static Public IP + Vodafone 5G + WireGuard VPN', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
-      ('سنترال Grandstream UCM6304A (604A)', 'https://192.168.30.1:8089', 'التحويلات 100-116 وWave عن بُعد (25–30 مستخدماً عبر WireGuard VLAN 30)', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
-      ('بوابة WE Cloud & F5 WAF', 'https://cloud.te.eg/portal', 'إدارة خوادم 4B السحابية وجدار F5 WAF', 'المصرية للاتصالات WE', 'برايفت (الماستر)', 'م/ عماد'),
+      ('راوتر وفايروول TP-Link ER8411 (رئيسي)', 'https://192.168.10.1', 'إدارة خط WE ADSL (0227549801) + Static Public IP + Vodafone 5G + WireGuard VPN', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
+      ('سنترال Grandstream UCM6304A (604A)', 'https://192.168.30.1:8089', 'نظام القطاعات (100 GM · 300 قانونية · 400-401 IT · 700-701 تشغيل) + Wave عبر WireGuard VLAN 30 + الخط 0225177224', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
+      ('بوابة WE Cloud & F5 WAF', 'https://cloud.te.eg/portal', 'إدارة خوادم 4B السحابية وجدار F5 WAF (حساب E6248558)', 'المصرية للاتصالات WE', 'برايفت (الماستر)', 'م/ عماد'),
       ('لوحة EC للنطاقات والاستضافة', 'https://clients.ec.com.eg/clientarea.php', 'إدارة DNS وتجديد mashawer.com.eg', 'EC Egypt', 'برايفت (الماستر)', 'م/ عماد'),
       ('لوحة Proxmox VE 8.x (Z440 #1)', 'https://192.168.10.20:8006', 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد')
     ) AS v(name, url, purpose, providers, pwd_type, it_owner)
@@ -536,7 +565,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 8) Payments (Includes single canonical entry for the 45,000 EGP Annual Marketing Contract)
+  -- 8) Payments (Includes 45,000 EGP Marketing Contract & BroadNet ETA SA/2026/668)
   INSERT INTO public.payments (paid_on, item, amount, method, ref, notes)
   SELECT v.paid_on::date, v.item, v.amount, v.method, v.ref, v.notes
   FROM (VALUES
@@ -549,7 +578,8 @@ BEGIN
     ('2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951.00::numeric, 'نقدي', 'ETA Tiba', NULL),
     ('2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508.00::numeric, 'تحويل بنكي', 'EC #1331', NULL),
     ('2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254.00::numeric, 'تحويل بنكي', 'EC #1325', NULL),
-    ('2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000.00::numeric, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WIKALA ثم DARO واستدامة عام كامل)')
+    ('2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000.00::numeric, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WIKALA ثم DARO واستدامة عام كامل)'),
+    ('2026-11-12', 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS: 10k OTP + 10k Bulk)', 5399.04::numeric, 'InstaPay #901178292895', 'ETA SA/2026/668 · Client #219197', 'UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · Senders: 4B / Daro / Wikala / EPL / BROADNET')
   ) AS v(paid_on, item, amount, method, ref, notes)
   WHERE NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.item = v.item AND p.paid_on = v.paid_on::date);
 
@@ -919,7 +949,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_voip_extensions (
   extension_number TEXT NOT NULL UNIQUE,
   user_name TEXT NOT NULL,
   department TEXT NOT NULL,
-  device_model TEXT DEFAULT 'Grandstream GRP2614 HD PoE',
+  device_model TEXT DEFAULT 'Grandstream Wave / UCM6304A',
   ip_address TEXT,
   switch_port INT,
   vlan_id INT DEFAULT 30,
@@ -1091,8 +1121,11 @@ VALUES (
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   legal_name = EXCLUDED.legal_name,
+  commercial_register = EXCLUDED.commercial_register,
+  tax_number = EXCLUDED.tax_number,
   duns_number_status = EXCLUDED.duns_number_status,
   headquarters_address = EXCLUDED.headquarters_address,
+  ceo_name = EXCLUDED.ceo_name,
   branch_manager_name = EXCLUDED.branch_manager_name,
   cto_name = EXCLUDED.cto_name,
   updated_at = NOW();
@@ -1229,14 +1262,21 @@ ON CONFLICT (id) DO UPDATE SET
   has_audio_mic = EXCLUDED.has_audio_mic,
   status = EXCLUDED.status;
 
--- 9. Grandstream 604A VoIP Extensions (100 - 111)
+-- 9. Grandstream 604A VoIP Sector Extensions (6 Active Contacts: 100, 300, 400-401, 700-701)
+DELETE FROM public.meshawir_voip_extensions
+WHERE id IN ('ext-101','ext-102','ext-103','ext-104','ext-105','ext-106','ext-107','ext-108','ext-109','ext-110','ext-111')
+   OR (extension_number = '100' AND id <> 'ext-100');
+
 INSERT INTO public.meshawir_voip_extensions (id, extension_number, user_name, department, device_model, ip_address, switch_port, vlan_id, status)
 VALUES
 ${voipRows}
 ON CONFLICT (id) DO UPDATE SET
+  extension_number = EXCLUDED.extension_number,
   user_name = EXCLUDED.user_name,
   department = EXCLUDED.department,
+  device_model = EXCLUDED.device_model,
   ip_address = EXCLUDED.ip_address,
+  switch_port = EXCLUDED.switch_port,
   status = EXCLUDED.status;
 
 -- 10. Official Emails (5 Active Zoho Lite + Cancelled HR) & Domains
@@ -1258,7 +1298,7 @@ ON CONFLICT (id) DO UPDATE SET
   status = EXCLUDED.status,
   notes = EXCLUDED.notes;
 
--- 11. Quotations & ETA Tax Invoices (12 Items)
+-- 11. Quotations & ETA Tax Invoices (14 Items)
 INSERT INTO public.meshawir_quotations (id, provider_id, quote_number, title, submission_date, subtotal_egp, vat_egp, total_egp, is_tax_invoice, eta_uuid, status)
 VALUES
 ${quotationRows}
@@ -1306,6 +1346,8 @@ VALUES (
   ${sqlStr(MESHAWIR_SUBSIDIARY.status)}
 )
 ON CONFLICT (id) DO UPDATE SET
+  proposal_title = EXCLUDED.proposal_title,
+  corporate_structure = EXCLUDED.corporate_structure,
   status = EXCLUDED.status,
   strategic_objectives = EXCLUDED.strategic_objectives;
 
@@ -1324,7 +1366,7 @@ ON CONFLICT (id) DO UPDATE SET
   paper_title = EXCLUDED.paper_title,
   submission_status = EXCLUDED.submission_status;
 
--- 15. Executive Project Tasks (13 Tasks with Due Dates)
+-- 15. Executive Project Tasks (15 Tasks with Due Dates + Personal 29/11 Priorities)
 INSERT INTO public.project_tasks (id, task_number, project_id, category, title, description, priority, status, due_date, assigned_to)
 VALUES
 ${taskRows}
@@ -1338,7 +1380,7 @@ ON CONFLICT (id) DO UPDATE SET
   assigned_to = EXCLUDED.assigned_to,
   updated_at = NOW();
 
--- 16. General Ledger Summary (11 Items)
+-- 16. General Ledger Summary (12 Items including BroadNet ETA SA/2026/668)
 INSERT INTO public.meshawir_general_ledger (id, item_number, category, title, detail, amount_egp, invoice_ref, status, date_recorded)
 VALUES
 ('gl-01', 1, 'servers_hw', 'فاتورة QTS #1169 (R640 + 2x Z440)', 'سيرفر ديل بلاتينيوم + محطتا عمل HP Z440 شاملة الضريبة', 96295.80, '7ZYZDKGHRVSDN70R4SP81F3M10', 'مدفوعة', '2026-09-26'),
@@ -1350,10 +1392,14 @@ VALUES
 ('gl-07', 7, 'furniture', 'فاتورة طيبة رنين الفسطاط', 'سلم 6 درجات + 4 كراسي راتان + طاولة', 2951.00, '34GAMWHCFDFNTGX5QWDGJ8PK10', 'مدفوعة', '2026-03-26'),
 ('gl-08', 8, 'domains_hosting', 'فواتير EC (#1331 و #1325)', 'استضافة Host1 (2,508 ج.م) + دومين mashawer.com.eg (1,254 ج.م)', 3762.00, 'TX-43672852285', 'مدفوعة حتى 2027', '2026-08-11'),
 ('gl-09', 9, 'cctv', 'عرض الأصدقاء (كاميرات المعادي)', '16 كاميرا Hikvision + NVR 4K + 4TB Purple + تمديدات', 55050.00, 'PO-FRIENDS-55050', 'معتمد وقيد التعديل', '2026-09-24'),
-('gl-10', 10, 'we_telecom', 'أمر شراء WE L3VPN (order#6078927)', 'فايبر 24Mbps للمقر + 6 فروع محافظات 4Mbps (سنوي)', 360000.00, 'order#6078927', 'معتمد وموقع', '2026-09-29'),
-('gl-11', 11, 'we_cloud', 'أمر شراء WE Cloud & WAF (order#6078933)', '3 خوادم 4B + 20Mbps + F5 WAF + 7 SSL VPN + باك أب 30 يوم (سنوي)', 807496.00, 'order#6078933', 'معتمد وموقع', '2026-09-29')
+('gl-10', 10, 'we_telecom', 'أمر شراء WE L3VPN (order#6078927)', 'فايبر 24Mbps للمقر + 6 فروع محافظات 4Mbps (سنوي · E6248558)', 360000.00, 'order#6078927', 'معتمد وموقع', '2026-09-29'),
+('gl-11', 11, 'we_cloud', 'أمر شراء WE Cloud & WAF (order#6078933)', '3 خوادم 4B + 20Mbps + F5 WAF + 7 SSL VPN + باك أب 30 يوم (سنوي · E6248558)', 807496.00, 'order#6078933', 'معتمد وموقع', '2026-09-29'),
+('gl-12', 12, 'sms_gateway', 'فاتورة BroadNet الضريبية SA/2026/668', '20,000 SMS (10k OTP + 10k Bulk) · Client #219197 · InstaPay #901178292895', 5399.04, '15XYS9GFWGF1964VCZ4ZH77M10', 'مدفوعة ومعتمدة ETA', '2026-11-12')
 ON CONFLICT (id) DO UPDATE SET
+  title = EXCLUDED.title,
+  detail = EXCLUDED.detail,
   amount_egp = EXCLUDED.amount_egp,
+  invoice_ref = EXCLUDED.invoice_ref,
   status = EXCLUDED.status;
 
 -- 17. Strategic Inquiries (11 Decisions including Unconfirmed Conflicts & Open Proposals)
@@ -1389,12 +1435,25 @@ ON CONFLICT (id) DO UPDATE SET
   owner = EXCLUDED.owner,
   updated_at = NOW();
 
--- 20. RBAC Accounts (admin + C-Level + user1..user10 with Zoho Mail, granular view/add/edit/export/cost permissions)
+-- 20. RBAC Accounts (19 Named Accounts with Zoho Mail, initial password 12345678, mandatory first-login change & granular permissions)
 INSERT INTO public.app_users (id, username, password_key, display_label, admin_note, job_title, department, zoho_email, phone, voip_ext, assigned_device, role_preset, active, allowed_views, exportable_views, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, view_permissions)
 VALUES
 ${appUserRows}
 ON CONFLICT (id) DO UPDATE SET
   username = EXCLUDED.username,
+  password_key = CASE
+    WHEN COALESCE((public.app_users.view_permissions->>'__mustChangePassword')::boolean, true) = true
+      AND (
+        public.app_users.password_key IN ('2186', '123456')
+        OR public.app_users.password_key LIKE 'Msh@%'
+        OR public.app_users.password_key LIKE '4b@%'
+        OR public.app_users.password_key LIKE 'Ops@%'
+        OR public.app_users.password_key LIKE 'Fin@%'
+        OR public.app_users.password_key LIKE 'Hr@%'
+      )
+    THEN EXCLUDED.password_key
+    ELSE public.app_users.password_key
+  END,
   display_label = EXCLUDED.display_label,
   admin_note = EXCLUDED.admin_note,
   job_title = EXCLUDED.job_title,
@@ -1411,10 +1470,21 @@ ON CONFLICT (id) DO UPDATE SET
   can_export = EXCLUDED.can_export,
   can_view_costs = EXCLUDED.can_view_costs,
   can_view_admin_details = EXCLUDED.can_view_admin_details,
-  view_permissions = EXCLUDED.view_permissions,
+  view_permissions = CASE
+    WHEN public.app_users.view_permissions ? '__mustChangePassword'
+      AND (public.app_users.view_permissions->>'__mustChangePassword')::boolean = false
+    THEN EXCLUDED.view_permissions || '{"__mustChangePassword": false}'::jsonb
+    ELSE EXCLUDED.view_permissions
+  END,
   updated_at = NOW();
 
--- 21. Marketing Pending Topics (4 Phases across 12 Months)
+-- 21. Joint Tasks Notification Routing Seed (105 Collaborative Items Preserving Any Existing Custom Status)
+INSERT INTO public.task_assignments (id, source_registry_id, task_title, category, assignee_user_id, assignee_name, assigned_by, priority, status, notification_note)
+VALUES
+${taskAssignmentRows}
+ON CONFLICT (id) DO NOTHING;
+
+-- 22. Marketing Pending Topics (4 Phases across 12 Months)
 INSERT INTO public.marketing_topics (id, topic_number, title, target_app, rollout_month, owner, status, notes)
 VALUES
 ${marketingTopicRows}

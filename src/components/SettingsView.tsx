@@ -124,7 +124,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const previewItems = useMemo<CriticalDigestItem[]>(() => {
     const snap = getFullLocalSnapshot();
-    const tasks = snap.meshawirTasks.length > 0 ? snap.meshawirTasks : MESHAWIR_TASKS;
+    const isSamehUser = currentUser?.id === 'acc-admin';
+    const tasks = (snap.meshawirTasks.length > 0 ? snap.meshawirTasks : MESHAWIR_TASKS).filter(
+      (t) => isSamehUser || (t.assigned_to !== 'م/ سامح فقط' && t.id !== 't-14' && t.id !== 't-15')
+    );
     const list: CriticalDigestItem[] = [];
     tasks.forEach((t) => {
       if (t.status === 'completed' || !t.due_date) return;
@@ -144,7 +147,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       });
     });
     return filterDigestItemsBySettings(list, emailSettings);
-  }, [leadDays, emailSettings]);
+  }, [leadDays, emailSettings, currentUser?.id]);
 
   const handleCopySql = async () => {
     await navigator.clipboard.writeText(LATEST_UNIFIED_SUPABASE_SQL);
@@ -455,7 +458,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يرحل فوراً إجابات الـ 725 سؤالاً، الحسابات الـ 17، دورة الموافقات والاعتماد المالي، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك بدون إعادة نسخ SQL يدوياً.
+                  يرحل فوراً إجابات الـ 725 سؤالاً، الحسابات الـ 19، دورة الموافقات والاعتماد المالي، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك بدون إعادة نسخ SQL يدوياً.
                 </p>
               </div>
               <button
@@ -471,8 +474,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {pushResult && (
               <div
-                className={`p-3 rounded-lg border text-xs space-y-1 ${
-                  pushResult.ok && pushResult.missingTables.length === 0
+                className={`p-3 rounded-lg border text-xs space-y-1.5 ${
+                  pushResult.ok && pushResult.missingTables.length === 0 && !pushResult.schemaUpgradeRecommended
                     ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                     : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300'
                 }`}
@@ -481,6 +484,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <p className="text-[11px]">
                   الجداول المتزامنة: {pushResult.syncedTables.join(' · ')}
                 </p>
+                {pushResult.failedTables.length > 0 && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400 font-semibold">
+                    تفاصيل الأخطاء: {pushResult.failedTables.map((f) => `${f.table}: ${f.error}`).join(' | ')}
+                  </p>
+                )}
+                {(pushResult.missingTables.length > 0 || pushResult.schemaUpgradeRecommended) && canExport && (
+                  <div className="pt-1 flex flex-wrap items-center gap-2">
+                    <span className="text-[11px]">
+                      مطلوب تشغيل كود SQL المحدث مرة واحدة داخل Supabase SQL Editor لإنشاء/تحديث الجداول والأعمدة الجديدة.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopySql}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-current/30 text-[11px] font-bold cursor-pointer"
+                    >
+                      {copiedSql ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedSql ? 'تم نسخ SQL' : 'نسخ كود SQL المحدث الآن'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -496,7 +519,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div className="flex items-center gap-2">
                     <Database className="w-4 h-4 text-[var(--app-accent)]" />
                     <h4 className="text-sm font-bold">
-                      1) كود SQL الموحد لـ Supabase (صفر تعارضات · يشمل 17 دوراً ودورة الاعتماد والـ 725 سؤالاً)
+                      1) كود SQL الموحد لـ Supabase (صفر تعارضات · يشمل 19 دوراً ودورة الاعتماد والـ 725 سؤالاً)
                     </h4>
                   </div>
                   <span className="text-[11px] font-mono text-[var(--app-muted)]" dir="ltr">
@@ -504,7 +527,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يحتوي على تحديثات الجداول الـ 10، دمج 4B موحداً مع WIKALA وDARO (3 تطبيقات فقط)، أعمدة الصلاحيات المتقدمة (17 حساباً)، وجداول approval_requests وtask_assignments وdashboard_questions.
+                  يحتوي على تحديثات الجداول الـ 10، دمج 4B موحداً مع WIKALA وDARO (3 تطبيقات فقط)، أعمدة الصلاحيات المتقدمة (19 حساباً)، وجداول approval_requests وtask_assignments وdashboard_questions.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -550,7 +573,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يصدر البيانات الحية الحالية شاملة 4B الموحد، فريق الدعاية (4 أفراد)، جدول توزيع وإسناد المهام، والأسئلة الاستكشافية (725) وصلاحيات الحسابات (17).
+                  يصدر البيانات الحية الحالية شاملة 4B الموحد، فريق الدعاية (4 أفراد)، جدول توزيع وإسناد المهام، والأسئلة الاستكشافية (725) وصلاحيات الحسابات (19).
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button

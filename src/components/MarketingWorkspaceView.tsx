@@ -19,6 +19,7 @@ import {
 } from '../data/meshawirMasterData';
 import {
   getMarketingAppProgressLocal,
+  loadMarketingAppProgress,
   loadMarketingTopics,
   saveMarketingAppProgress,
   saveMarketingTopic,
@@ -123,9 +124,10 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
 
   useEffect(() => {
     let mounted = true;
-    loadMarketingTopics().then((rows) => {
+    Promise.all([loadMarketingTopics(), loadMarketingAppProgress()]).then(([rows, progRows]) => {
       if (mounted) {
         setTopics(rows);
+        setAppProgress(progRows);
         setLoading(false);
       }
     });

@@ -331,7 +331,7 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     department: 'الإدارة العليا والتكنولوجيا',
     zohoEmail: 'sameh@mashawer.com.eg',
     phone: '01000000001',
-    voipExt: '100',
+    voipExt: '400',
     assignedDevice: 'Dell Precision / MacBook Pro',
     rolePreset: 'admin',
     active: true,
@@ -350,8 +350,9 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     mustChangePassword: true,
     displayLabel: 'أ/ فهد (أبو خالد) — المالك والمستثمر',
     adminNote: 'حساب المالك والمستثمر: يتابع تقارير التسويق، تقدم البرمجة مع م/ سامح، البنية التحتية مع م/ عماد، وحسابات المالية مع أ/ هاني',
-    jobTitle: 'المالك والمستثمر',
+    jobTitle: 'المالك والمستثمر (GM Fahed)',
     department: 'الإدارة العليا',
+    voipExt: '100',
     rolePreset: 'owner_exec',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.owner_exec.allowedViews,
@@ -372,7 +373,7 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     jobTitle: 'مهندس البنية التحتية والشبكات',
     department: 'IT والبنية التحتية',
     zohoEmail: 'emad@mashawer.com.eg',
-    voipExt: '102',
+    voipExt: '',
     rolePreset: 'it',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.it.allowedViews,
@@ -390,10 +391,10 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     mustChangePassword: true,
     displayLabel: 'م/ أحمد عبيد — الدعم الفني والـ IT',
     adminNote: 'المخطط والراك والعُهد والمهام المشتركة تحت إشراف م/ سامح وم/ عماد',
-    jobTitle: 'مهندس مساعد تقني',
+    jobTitle: 'مهندس مساعد تقني (IT2)',
     department: 'IT والبنية التحتية',
     zohoEmail: 'support@mashweer.com.eg',
-    voipExt: '103',
+    voipExt: '401',
     rolePreset: 'it',
     active: true,
     allowedViews: ['task-routing', 'floorplan', 'rack', 'hardware_assets', 'handover', 'sites', 'settings'],
@@ -408,12 +409,12 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'amr',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ عمرو — التشغيل والأسطول (4B)',
+    displayLabel: 'أ/ عمرو السيد — التشغيل والأسطول (4B)',
     adminNote: 'تشغيل 4B والأسطول والكول سنتر ورفع طلبات التشغيل ومهامه المشتركة',
-    jobTitle: 'إدارة التشغيل والأسطول',
+    jobTitle: 'Operation Manager — تشغيل 4B',
     department: 'تشغيل 4B',
     zohoEmail: 'operation@mashweer.com.eg',
-    voipExt: '105',
+    voipExt: '700',
     rolePreset: 'ops',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.ops.allowedViews,
@@ -428,11 +429,12 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'mowaffaq',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ موفق — قيادة التشغيل والكول سنتر (4B)',
+    displayLabel: 'أ/ موفق صقر — قيادة التشغيل والكول سنتر (4B)',
     adminNote: 'إدارة تشغيل الكباتن واختبارات الميدان لـ 4B ورفع طلبات التشغيل',
     jobTitle: 'مدير العمليات الميدانية والكول سنتر (4B)',
     department: 'تشغيل 4B',
     zohoEmail: 'operation@mashweer.com.eg',
+    voipExt: '701',
     rolePreset: 'app_4b_ops',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.app_4b_ops.allowedViews,
@@ -452,7 +454,7 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     jobTitle: 'المدير المالي CFO',
     department: 'الإدارة المالية',
     zohoEmail: 'finance@mashweer.com.eg',
-    voipExt: '104',
+    voipExt: '',
     rolePreset: 'cfo',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.cfo.allowedViews,
@@ -659,7 +661,7 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     jobTitle: 'مسؤول الموارد البشرية والشؤون الإدارية',
     department: 'الموارد البشرية HR',
     zohoEmail: 'info@mashweer.com.eg',
-    voipExt: '106',
+    voipExt: '',
     rolePreset: 'hr',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.hr.allowedViews,
@@ -677,8 +679,9 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     mustChangePassword: true,
     displayLabel: 'أ/ محمد مصطفى — المستشار القانوني والتراخيص',
     adminNote: 'ملف تراخيص LTRA، الملكية الفكرية ITIDA، وعقود شركة قيمة تك والشركات',
-    jobTitle: 'المستشار القانوني',
+    jobTitle: 'المستشار القانوني (Layer)',
     department: 'الشؤون القانونية',
+    voipExt: '300',
     rolePreset: 'legal',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.legal.allowedViews,
@@ -691,10 +694,44 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
   },
 ];
 
-const USERS_CACHE_KEY = 'noub_crm_app_users_v3';
-const PREV_USERS_CACHE_KEY = 'noub_crm_app_users_v2';
+const USERS_CACHE_KEY = 'noub_crm_app_users_v4';
+const LEGACY_CACHE_KEYS = ['noub_crm_app_users_v3', 'noub_crm_app_users_v2'];
 const ACTIVE_USER_ID_KEY = 'noub_crm_active_user_id_v1';
 const LEGACY_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
+
+const LEGACY_PLACEHOLDER_USERNAMES = new Set([
+  'admin',
+  'user1',
+  'user2',
+  'user3',
+  'user4',
+  'user5',
+  'user6',
+  'user7',
+  'user8',
+  'user9',
+  'user10',
+  'user11',
+  'user12',
+  'user13',
+  'user14',
+  'user15',
+  'user16',
+]);
+
+function isLegacyUntouchedPassword(pwd: string | undefined): boolean {
+  if (!pwd) return true;
+  const p = pwd.trim();
+  return (
+    p === '2186' ||
+    p === '123456' ||
+    p.startsWith('Msh@') ||
+    p.startsWith('4b@') ||
+    p.startsWith('Ops@') ||
+    p.startsWith('Fin@') ||
+    p.startsWith('Hr@')
+  );
+}
 
 function migrateLegacyViewIds(rawViews: string[]): ViewId[] {
   const out = new Set<ViewId>();
@@ -718,7 +755,61 @@ function encodeViewPermissionsWithFlags(user: AppUserAccount): Record<string, un
   return {
     ...(user.viewPermissions || {}),
     __mustChangePassword: Boolean(user.mustChangePassword),
+    __profileMeta: {
+      jobTitle: user.jobTitle || '',
+      department: user.department || '',
+      zohoEmail: user.zohoEmail || '',
+      phone: user.phone || '',
+      voipExt: user.voipExt || '',
+      assignedDevice: user.assignedDevice || '',
+      exportableViews: user.exportableViews || [],
+    },
   };
+}
+
+function buildCoreSupabaseUserRow(user: AppUserAccount, now: string) {
+  return {
+    id: user.id,
+    username: user.username,
+    password_key: user.password,
+    display_label: user.displayLabel,
+    admin_note: user.adminNote,
+    role_preset: user.rolePreset,
+    active: user.active,
+    allowed_views: user.allowedViews,
+    can_add: user.canAdd,
+    can_edit: user.canEdit,
+    can_export: user.canExport,
+    can_view_costs: user.canViewCosts,
+    can_view_admin_details: user.canViewAdminDetails,
+    view_permissions: encodeViewPermissionsWithFlags(user),
+    updated_at: now,
+  };
+}
+
+function buildFullSupabaseUserRow(user: AppUserAccount, now: string) {
+  return {
+    ...buildCoreSupabaseUserRow(user, now),
+    job_title: user.jobTitle || '',
+    department: user.department || '',
+    zoho_email: user.zohoEmail || '',
+    phone: user.phone || '',
+    voip_ext: user.voipExt || '',
+    assigned_device: user.assignedDevice || '',
+    exportable_views: user.exportableViews || [],
+  };
+}
+
+function isMissingColumnError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const msg = String(error.message || '');
+  return (
+    error.code === 'PGRST204' ||
+    error.code === '42703' ||
+    msg.includes('schema cache') ||
+    (msg.includes('column') && msg.includes('does not exist')) ||
+    msg.includes('Could not find the')
+  );
 }
 
 function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAccount): AppUserAccount {
@@ -732,12 +823,25 @@ function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAcc
     rawPreset === 'marketing' ? base.rolePreset : (rawPreset as RolePreset);
 
   const rawVp = (raw.viewPermissions || {}) as Record<string, any>;
-  const mustChangeFlag =
-    raw.mustChangePassword !== undefined
+  const hasExplicitMustChange =
+    raw.mustChangePassword !== undefined || rawVp.__mustChangePassword !== undefined;
+  const rawPwd = String(raw.password || '').trim();
+  const upgradeLegacyCreds =
+    Boolean(fallback) && !hasExplicitMustChange && isLegacyUntouchedPassword(rawPwd);
+
+  const mustChangeFlag = upgradeLegacyCreds
+    ? Boolean(base.mustChangePassword)
+    : raw.mustChangePassword !== undefined
       ? Boolean(raw.mustChangePassword)
       : rawVp.__mustChangePassword !== undefined
         ? Boolean(rawVp.__mustChangePassword)
         : Boolean(base.mustChangePassword);
+
+  const rawUsername = String(raw.username || base.username).trim();
+  const upgradedUsername =
+    fallback && LEGACY_PLACEHOLDER_USERNAMES.has(rawUsername.toLowerCase())
+      ? base.username
+      : rawUsername;
 
   const cleanVp: Partial<Record<ViewId, ViewActionAccess>> = {};
   Object.entries(rawVp).forEach(([k, val]) => {
@@ -746,25 +850,55 @@ function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAcc
     }
   });
 
+  const rawMeta =
+    rawVp.__profileMeta && typeof rawVp.__profileMeta === 'object'
+      ? (rawVp.__profileMeta as Record<string, any>)
+      : {};
+
+  const rawExt = String(raw.voipExt ?? rawMeta.voipExt ?? base.voipExt ?? '').trim();
+  const legacyExtMap: Record<string, string> = {
+    'acc-admin': '100',
+    'acc-user6': '102',
+    'acc-user7': '103',
+    'acc-user9': '104',
+    'acc-user8': '105',
+    'acc-user16': '106',
+  };
+  const resolvedExt =
+    fallback && legacyExtMap[base.id] && rawExt === legacyExtMap[base.id]
+      ? String(base.voipExt ?? '')
+      : rawExt;
+
+  const isLegacyNamedRow =
+    Boolean(fallback) && LEGACY_PLACEHOLDER_USERNAMES.has(rawUsername.toLowerCase());
+
   return {
     id: raw.id || base.id,
-    username: String(raw.username || base.username).trim(),
-    password: String(raw.password || base.password).trim(),
+    username: upgradedUsername,
+    password: upgradeLegacyCreds ? DEFAULT_INITIAL_PASSWORD : rawPwd || base.password,
     mustChangePassword: raw.id === 'acc-admin' ? false : mustChangeFlag,
-    displayLabel: String(raw.displayLabel || base.displayLabel).trim(),
+    displayLabel:
+      fallback &&
+      (!raw.displayLabel ||
+        raw.displayLabel.includes('قيد التسمية') ||
+        (isLegacyNamedRow && raw.displayLabel.startsWith('حساب مخصص')))
+        ? base.displayLabel
+        : String(raw.displayLabel || base.displayLabel).trim(),
     adminNote: String(raw.adminNote ?? base.adminNote ?? '').trim(),
-    jobTitle: String(raw.jobTitle ?? base.jobTitle ?? '').trim(),
-    department: String(raw.department ?? base.department ?? '').trim(),
-    zohoEmail: String(raw.zohoEmail ?? base.zohoEmail ?? '').trim(),
-    phone: String(raw.phone ?? base.phone ?? '').trim(),
-    voipExt: String(raw.voipExt ?? base.voipExt ?? '').trim(),
-    assignedDevice: String(raw.assignedDevice ?? base.assignedDevice ?? '').trim(),
+    jobTitle: String(raw.jobTitle ?? rawMeta.jobTitle ?? base.jobTitle ?? '').trim(),
+    department: String(raw.department ?? rawMeta.department ?? base.department ?? '').trim(),
+    zohoEmail: String(raw.zohoEmail ?? rawMeta.zohoEmail ?? base.zohoEmail ?? '').trim(),
+    phone: String(raw.phone ?? rawMeta.phone ?? base.phone ?? '').trim(),
+    voipExt: resolvedExt,
+    assignedDevice: String(raw.assignedDevice ?? rawMeta.assignedDevice ?? base.assignedDevice ?? '').trim(),
     rolePreset: normalizedPreset,
     active: raw.active !== undefined ? Boolean(raw.active) : base.active,
     allowedViews: views.length > 0 ? views : base.allowedViews,
     exportableViews: Array.isArray(raw.exportableViews)
       ? migrateLegacyViewIds(raw.exportableViews as string[])
-      : base.exportableViews || [],
+      : Array.isArray(rawMeta.exportableViews)
+        ? migrateLegacyViewIds(rawMeta.exportableViews as string[])
+        : base.exportableViews || [],
     canAdd: raw.canAdd !== undefined ? Boolean(raw.canAdd) : base.canAdd,
     canEdit: raw.canEdit !== undefined ? Boolean(raw.canEdit) : base.canEdit,
     canExport: raw.canExport !== undefined ? Boolean(raw.canExport) : base.canExport,
@@ -790,22 +924,33 @@ export function getAppUsers(): AppUserAccount[] {
   try {
     let raw = window.localStorage.getItem(USERS_CACHE_KEY);
     if (!raw) {
-      // Carry forward any custom accounts created in v2 while upgrading canonical named accounts
-      const prevRaw = window.localStorage.getItem(PREV_USERS_CACHE_KEY);
-      let extras: AppUserAccount[] = [];
-      if (prevRaw) {
+      // Carry forward any custom accounts + updated non-legacy passwords from v3/v2 while upgrading canonical named accounts
+      const extrasMap = new Map<string, AppUserAccount>();
+      const preservedById = new Map<string, Partial<AppUserAccount>>();
+      for (const legacyKey of LEGACY_CACHE_KEYS) {
+        const prevRaw = window.localStorage.getItem(legacyKey);
+        if (!prevRaw) continue;
         try {
           const prevParsed = JSON.parse(prevRaw) as Partial<AppUserAccount>[];
-          if (Array.isArray(prevParsed)) {
-            extras = prevParsed
-              .filter((u) => u.id && !DEFAULT_APP_USERS.some((d) => d.id === u.id))
-              .map((u) => normalizeUserRecord(u));
-          }
+          if (!Array.isArray(prevParsed)) continue;
+          prevParsed.forEach((u) => {
+            if (!u.id) return;
+            const def = DEFAULT_APP_USERS.find((d) => d.id === u.id);
+            if (!def) {
+              if (!extrasMap.has(u.id)) extrasMap.set(u.id, normalizeUserRecord(u));
+            } else if (!preservedById.has(u.id)) {
+              preservedById.set(u.id, u);
+            }
+          });
         } catch {
           // ignore
         }
       }
-      const seeded = [...DEFAULT_APP_USERS, ...extras];
+      const upgradedDefaults = DEFAULT_APP_USERS.map((def) => {
+        const prev = preservedById.get(def.id);
+        return prev ? normalizeUserRecord(prev, def) : def;
+      });
+      const seeded = [...upgradedDefaults, ...Array.from(extrasMap.values())];
       window.localStorage.setItem(USERS_CACHE_KEY, JSON.stringify(seeded));
       return seeded;
     }
@@ -829,9 +974,15 @@ export function getAppUsers(): AppUserAccount[] {
 }
 
 export function saveAppUsersLocal(users: AppUserAccount[]): AppUserAccount[] {
-  const normalized = users.map((u) =>
-    normalizeUserRecord(u, DEFAULT_APP_USERS.find((d) => d.id === u.id))
-  );
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const canonicalMerged = DEFAULT_APP_USERS.map((def) => {
+    const found = byId.get(def.id);
+    return found ? normalizeUserRecord(found, def) : def;
+  });
+  const customExtras = users
+    .filter((u) => u.id && !DEFAULT_APP_USERS.some((d) => d.id === u.id))
+    .map((u) => normalizeUserRecord(u));
+  const normalized = [...canonicalMerged, ...customExtras];
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(USERS_CACHE_KEY, JSON.stringify(normalized));
   }
@@ -849,8 +1000,11 @@ export async function loadAppUsersFromSupabase(): Promise<AppUserAccount[]> {
       .select('*')
       .order('username', { ascending: true });
     if (!error && Array.isArray(data) && data.length > 0) {
-      const mapped = data.map((row: any) =>
-        normalizeUserRecord(
+      const localById = new Map(local.map((u) => [u.id, u]));
+      const remoteById = new Map<string, AppUserAccount>();
+      data.forEach((row: any) => {
+        const def = DEFAULT_APP_USERS.find((d) => d.id === row.id);
+        const normalized = normalizeUserRecord(
           {
             id: row.id,
             username: row.username,
@@ -875,10 +1029,23 @@ export async function loadAppUsersFromSupabase(): Promise<AppUserAccount[]> {
             viewPermissions: row.view_permissions || undefined,
             updated_at: row.updated_at,
           },
-          DEFAULT_APP_USERS.find((d) => d.id === row.id)
-        )
+          def
+        );
+        remoteById.set(normalized.id, normalized);
+      });
+
+      const mergedDefaults = DEFAULT_APP_USERS.map(
+        (def) => remoteById.get(def.id) || localById.get(def.id) || def
       );
-      return saveAppUsersLocal(mapped);
+      const customExtras = [
+        ...Array.from(remoteById.values()).filter(
+          (u) => !DEFAULT_APP_USERS.some((d) => d.id === u.id)
+        ),
+        ...local.filter(
+          (u) => !DEFAULT_APP_USERS.some((d) => d.id === u.id) && !remoteById.has(u.id)
+        ),
+      ];
+      return saveAppUsersLocal([...mergedDefaults, ...customExtras]);
     }
   } catch {
     // Fallback cleanly to local users
@@ -896,33 +1063,15 @@ export async function saveAppUser(user: AppUserAccount): Promise<AppUserAccount[
     const tables = await getSupabaseAvailableTables();
     if (tables === null || tables.has('app_users')) {
       const sb = getSupabaseClient();
-      await sb.from('app_users').upsert(
-        {
-          id: user.id,
-          username: user.username,
-          password_key: user.password,
-          display_label: user.displayLabel,
-          admin_note: user.adminNote,
-          job_title: user.jobTitle || '',
-          department: user.department || '',
-          zoho_email: user.zohoEmail || '',
-          phone: user.phone || '',
-          voip_ext: user.voipExt || '',
-          assigned_device: user.assignedDevice || '',
-          role_preset: user.rolePreset,
-          active: user.active,
-          allowed_views: user.allowedViews,
-          exportable_views: user.exportableViews || [],
-          can_add: user.canAdd,
-          can_edit: user.canEdit,
-          can_export: user.canExport,
-          can_view_costs: user.canViewCosts,
-          can_view_admin_details: user.canViewAdminDetails,
-          view_permissions: encodeViewPermissionsWithFlags(user),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' }
-      );
+      const now = new Date().toISOString();
+      const { error } = await sb
+        .from('app_users')
+        .upsert(buildFullSupabaseUserRow(user, now), { onConflict: 'id' });
+      if (error && isMissingColumnError(error)) {
+        await sb
+          .from('app_users')
+          .upsert(buildCoreSupabaseUserRow(user, now), { onConflict: 'id' });
+      }
     }
   } catch {
     // Saved locally even if SQL columns aren't migrated yet
@@ -980,6 +1129,7 @@ export async function syncAllAppUsersToSupabase(): Promise<{
   ok: boolean;
   count: number;
   missing?: boolean;
+  schemaUpgradeRecommended?: boolean;
   error?: string;
 }> {
   const users = getAppUsers();
@@ -990,35 +1140,25 @@ export async function syncAllAppUsersToSupabase(): Promise<{
     }
     const sb = getSupabaseClient();
     const now = new Date().toISOString();
-    const payload = users.map((user) => ({
-      id: user.id,
-      username: user.username,
-      password_key: user.password,
-      display_label: user.displayLabel,
-      admin_note: user.adminNote,
-      job_title: user.jobTitle || '',
-      department: user.department || '',
-      zoho_email: user.zohoEmail || '',
-      phone: user.phone || '',
-      voip_ext: user.voipExt || '',
-      assigned_device: user.assignedDevice || '',
-      role_preset: user.rolePreset,
-      active: user.active,
-      allowed_views: user.allowedViews,
-      exportable_views: user.exportableViews || [],
-      can_add: user.canAdd,
-      can_edit: user.canEdit,
-      can_export: user.canExport,
-      can_view_costs: user.canViewCosts,
-      can_view_admin_details: user.canViewAdminDetails,
-      view_permissions: encodeViewPermissionsWithFlags(user),
-      updated_at: now,
-    }));
-    const { error } = await sb.from('app_users').upsert(payload, { onConflict: 'id' });
+    const fullPayload = users.map((user) => buildFullSupabaseUserRow(user, now));
+    const { error } = await sb.from('app_users').upsert(fullPayload, { onConflict: 'id' });
     if (error) {
+      if (error.code === 'PGRST205' || error.code === '42P01' || error.message?.includes('Could not find the table')) {
+        return { ok: false, count: 0, missing: true, error: error.message };
+      }
+      if (isMissingColumnError(error)) {
+        const corePayload = users.map((user) => buildCoreSupabaseUserRow(user, now));
+        const { error: fallbackErr } = await sb
+          .from('app_users')
+          .upsert(corePayload, { onConflict: 'id' });
+        if (!fallbackErr) {
+          return { ok: true, count: corePayload.length, schemaUpgradeRecommended: true };
+        }
+        return { ok: false, count: 0, error: fallbackErr.message };
+      }
       return { ok: false, count: 0, error: error.message };
     }
-    return { ok: true, count: payload.length };
+    return { ok: true, count: fullPayload.length };
   } catch (err: any) {
     return { ok: false, count: 0, error: err?.message || 'تعذر مزامنة app_users' };
   }

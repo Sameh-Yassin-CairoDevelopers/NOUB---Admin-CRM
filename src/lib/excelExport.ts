@@ -280,6 +280,14 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
             ref: 'عقد دعاية 12 شهر',
             notes: 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WIKALA ثم DARO واستدامة عام كامل)',
           },
+          {
+            paid_on: '2026-11-12',
+            item: 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS: 10k OTP + 10k Bulk)',
+            amount: 5399.04,
+            method: 'InstaPay #901178292895',
+            ref: 'ETA SA/2026/668 · Client #219197',
+            notes: 'UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · Senders: 4B / Daro / Wikala / EPL / BROADNET',
+          },
         ];
   const combinedFinanceRows = [
     ...MESHAWIR_QUOTATIONS.map((q) => ({
@@ -337,10 +345,10 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
   ];
   appendRtlSheet(wb, 'التطبيقات ومسار الاستلام', appDeliverableRows);
 
-  // 10. Team Profiles (13)
+  // 10. Team Profiles
   appendRtlSheet(
     wb,
-    'الهيكل الوظيفي (13)',
+    `الهيكل الوظيفي (${MESHAWIR_TEAM_PROFILES.length})`,
     MESHAWIR_TEAM_PROFILES.map((t) => ({
       الترتيب: t.priority_order,
       الاسم_الكامل: t.full_name,
@@ -354,10 +362,10 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
     }))
   );
 
-  // 11. Executive Project Tasks (13 with Due Dates)
+  // 11. Executive Project Tasks (with Due Dates)
   appendRtlSheet(
     wb,
-    'المهام التنفيذية (13)',
+    `المهام التنفيذية (${tasks.length})`,
     tasks.map((t) => ({
       رقم_المهمة: t.task_number,
       المشروع: t.project_id,
@@ -516,7 +524,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
   const appUsers = getAppUsers();
   appendRtlSheet(
     wb,
-    'صلاحيات الحسابات (11)',
+    `صلاحيات الحسابات (${appUsers.length})`,
     appUsers.map((u) => ({
       اسم_المستخدم: u.username,
       التسمية: u.displayLabel,

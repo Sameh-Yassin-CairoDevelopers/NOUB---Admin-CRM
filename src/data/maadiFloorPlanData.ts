@@ -32,12 +32,12 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'كاميرا CAM-01 (برتقالية صوت وصورة)',
     ],
     notes: 'المسؤول: أ/ أبو خالد — باب سفلي على الممر + شباكان علوي ويميني.',
-    occupants: [{ id: 'occ-r1-1', name: 'أ/ أبو خالد', role: 'المالك والمستثمر الرئيسي', phone: 'مسؤول الإدارة العليا' }],
+    occupants: [{ id: 'occ-r1-1', name: 'أ/ فهد — أبو خالد (GM Fahed)', role: 'المالك والمدير العام GM', phone: 'تحويلة 100' }],
     wallJacks: [
       { id: 'wj-r1-1', jackCode: 'PP1-01', ipAddress: '192.168.10.11', switchPort: 1, vlanId: 10, deviceLabel: 'نقطة مكتب الإدارة الرئيسي' },
       { id: 'wj-r1-2', jackCode: 'PP1-02', ipAddress: '192.168.10.12', switchPort: 2, vlanId: 10, deviceLabel: 'شاشة العرض 65" داشبورد مشاوير' },
     ],
-    deskPhones: [{ id: 'dp-r1-1', ext: '101', model: 'Grandstream GRP2614 PoE', ipAddress: '192.168.30.101', switchPort: 13 }],
+    deskPhones: [{ id: 'dp-r1-1', ext: '100', model: 'Grandstream Wave / UCM6304A', ipAddress: '192.168.30.100', switchPort: 15 }],
   },
   {
     id: 'room-2-finance',
@@ -60,11 +60,11 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'أرشيف الفواتير الضريبية ETA',
       'كاميرا CAM-02 (زرقاء)',
     ],
-    occupants: [{ id: 'occ-r2-1', name: 'أ/ هاني', role: 'المدير المالي CFO', phone: 'تحويلة 103' }],
+    occupants: [{ id: 'occ-r2-1', name: 'أ/ هاني', role: 'المدير المالي CFO', phone: 'قطاع 2xx (قيد التسكين)' }],
     wallJacks: [
       { id: 'wj-r2-1', jackCode: 'PP1-03', ipAddress: '192.168.10.14', switchPort: 3, vlanId: 10, deviceLabel: 'جهاز الإدارة المالية' },
     ],
-    deskPhones: [{ id: 'dp-r2-1', ext: '103', model: 'Grandstream IP Phone', ipAddress: '192.168.30.103', switchPort: 15 }],
+    deskPhones: [],
   },
   {
     id: 'room-3-legal',
@@ -87,11 +87,11 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'هاتف IP مكتبي',
       'كاميرا CAM-03 (زرقاء)',
     ],
-    occupants: [{ id: 'occ-r3-1', name: 'أ/ محمد مصطفى', role: 'المستشار القانوني', phone: 'تحويلة 104' }],
+    occupants: [{ id: 'occ-r3-1', name: 'أ/ محمد مصطفى', role: 'المستشار القانوني (Layer)', phone: 'تحويلة 300' }],
     wallJacks: [
       { id: 'wj-r3-1', jackCode: 'PP1-04', ipAddress: '192.168.10.13', switchPort: 4, vlanId: 10, deviceLabel: 'محطة الشؤون القانونية' },
     ],
-    deskPhones: [{ id: 'dp-r3-1', ext: '104', model: 'Grandstream IP Phone', ipAddress: '192.168.30.104', switchPort: 15 }],
+    deskPhones: [{ id: 'dp-r3-1', ext: '300', model: 'Grandstream Wave / UCM6304A', ipAddress: '192.168.30.30', switchPort: 15 }],
   },
   {
     id: 'room-4-ops',
@@ -115,16 +115,16 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'كاميرا CAM-04 (برتقالية صوت وصورة)',
     ],
     occupants: [
-      { id: 'occ-r4-1', name: 'أ/ موفق', role: 'مدير العمليات الميدانية', phone: 'تحويلة 105' },
-      { id: 'occ-r4-2', name: 'أ/ عمرو', role: 'تشغيل 4B والتسويق الفني', phone: 'تحويلة 106' },
+      { id: 'occ-r4-1', name: 'أ/ عمرو السيد', role: 'Operation Manager — تشغيل 4B', phone: 'تحويلة 700' },
+      { id: 'occ-r4-2', name: 'أ/ موفق صقر', role: 'مدير العمليات الميدانية والكباتن', phone: 'تحويلة 701' },
     ],
     wallJacks: [
       { id: 'wj-r4-1', jackCode: 'PP1-05', ipAddress: '192.168.10.15', switchPort: 5, vlanId: 10, deviceLabel: 'جهاز العمليات 1' },
       { id: 'wj-r4-2', jackCode: 'PP1-06', ipAddress: '192.168.10.16', switchPort: 6, vlanId: 10, deviceLabel: 'شاشة الخرائط والعمليات 2' },
     ],
     deskPhones: [
-      { id: 'dp-r4-1', ext: '105', model: 'Grandstream IP Phone', ipAddress: '192.168.30.105', switchPort: 15 },
-      { id: 'dp-r4-2', ext: '106', model: 'Grandstream IP Phone', ipAddress: '192.168.30.106', switchPort: 15 },
+      { id: 'dp-r4-1', ext: '700', model: 'Grandstream Wave / UCM6304A', ipAddress: '192.168.30.70', switchPort: 15 },
+      { id: 'dp-r4-2', ext: '701', model: 'Grandstream Wave / UCM6304A', ipAddress: '192.168.30.71', switchPort: 15 },
     ],
   },
   {
@@ -149,16 +149,14 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'كاميرات CAM-05, CAM-06, CAM-15 (باب الطوارئ الخلفي)',
     ],
     occupants: [
-      { id: 'occ-oh-1', name: 'طاقم الكول سنتر (5 موظفين)', role: 'دعم الركاب والكباتن وSOS', phone: 'تحويلات 107–111' },
-      { id: 'occ-oh-2', name: 'فريق الدعاية والتطوير', role: 'محطات القاعة المفتوحة', phone: 'تحويلات 112–116' },
+      { id: 'occ-oh-1', name: 'طاقم الكول سنتر (جاري الاستكمال)', role: 'دعم الركاب والكباتن وSOS', phone: 'جاري الإضافة ضمن قطاع 7xx' },
+      { id: 'occ-oh-2', name: 'فريق الدعاية والتطوير', role: 'محطات القاعة المفتوحة', phone: 'جاري الإضافة حسب القطاع' },
     ],
     wallJacks: [
       { id: 'wj-oh-1', jackCode: 'PP1-09..12', ipAddress: '192.168.15.21-37', switchPort: 9, vlanId: 15, deviceLabel: 'أسطول 17 محطة عمل + Dell OptiPlex' },
       { id: 'wj-oh-2', jackCode: 'PP2-21', ipAddress: '192.168.40.10', switchPort: 31, vlanId: 40, deviceLabel: 'Ceiling Wi-Fi AP' },
     ],
-    deskPhones: [
-      { id: 'dp-oh-1', ext: '107–111', model: '5× Grandstream IP Phone', ipAddress: '192.168.30.107-111', switchPort: 16 },
-    ],
+    deskPhones: [],
   },
   {
     id: 'room-corridor',
@@ -202,8 +200,9 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'كاميرا CAM-07 (برتقالية صوت وصورة)',
     ],
     occupants: [
-      { id: 'occ-r5-1', name: 'م/ سامح', role: 'مدير الفرع والمسؤول الأول وCTO', phone: 'تحويلة 101 / 01007500500' },
-      { id: 'occ-r5-2', name: 'م/ عماد', role: 'مهندس البنية التحتية والشبكات', phone: 'تحويلة 102' },
+      { id: 'occ-r5-1', name: 'م/ سامح يس', role: 'مدير الفرع والمسؤول الأول وCTO', phone: 'تحويلة 400 / 01007500500' },
+      { id: 'occ-r5-2', name: 'م/ عماد', role: 'مهندس البنية التحتية والشبكات', phone: 'قطاع 4xx — قيد التسكين' },
+      { id: 'occ-r5-3', name: 'م/ أحمد عبيد', role: 'الدعم التقني IT2', phone: 'تحويلة 401' },
     ],
     wallJacks: [
       { id: 'wj-r5-1', jackCode: 'PP1-07', ipAddress: '192.168.10.45', switchPort: 7, vlanId: 10, deviceLabel: 'طابعة HP LaserJet Pro M404n' },
@@ -211,7 +210,8 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       { id: 'wj-r5-3', jackCode: 'PP2-13', ipAddress: '192.168.10.21', switchPort: 30, vlanId: 10, deviceLabel: 'HP Z440 #2 (NOC 3x22")' },
     ],
     deskPhones: [
-      { id: 'dp-r5-1', ext: '101–102', model: 'Grandstream GRP2614 PoE', ipAddress: '192.168.30.102', switchPort: 14 },
+      { id: 'dp-r5-1', ext: '400', model: 'Grandstream Wave (Sameh Yassin)', ipAddress: '192.168.30.40', switchPort: 14 },
+      { id: 'dp-r5-2', ext: '401', model: 'Grandstream Wave (Ahmed ebied)', ipAddress: '192.168.30.41', switchPort: 14 },
     ],
   },
   {
@@ -263,18 +263,16 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     powerOutlets: 6,
     doorSide: 'top',
     equipment: [
-      'كونتر استقبال + هاتف استعلامات/فاكس أنالوج (FXS-1, تحويلة 100)',
+      'كونتر استقبال + منفذ طوارئ أنالوج (FXS-1)',
       'جهاز البصمة ZKTeco Biometric (192.168.10.88:4370)',
       'لوحة إنذار الحريق Honeywell 8 Zones',
       'CAM-10 (برتقالية صوت + Face Detection) + CAM-16 (زرقاء خارجية)',
     ],
-    occupants: [{ id: 'occ-ent-1', name: 'الاستقبال والأمن', role: 'استقبال الزوار والبصمة', phone: 'تحويلة 100' }],
+    occupants: [{ id: 'occ-ent-1', name: 'الاستقبال والأمن', role: 'استقبال الزوار والبصمة', phone: 'FXS-1 طوارئ (100 مخصص لـ GM Fahed)' }],
     wallJacks: [
       { id: 'wj-ent-1', jackCode: 'PP1-08', ipAddress: '192.168.10.88', switchPort: 8, vlanId: 10, deviceLabel: 'جهاز البصمة ZKTeco :4370' },
     ],
-    deskPhones: [
-      { id: 'dp-ent-1', ext: '100', model: 'Analog FXS-1 (طوارئ)', ipAddress: '604A FXS-1', switchPort: null },
-    ],
+    deskPhones: [],
   },
   {
     id: 'room-wc-1',
@@ -333,7 +331,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     ],
     uncertainNote: 'تشغيل التكييف المخصص 24/7 غير مؤكد — برجاء العودة لـ م/ سامح.',
     occupants: [
-      { id: 'occ-srv-1', name: 'م/ عماد', role: 'تشغيل ومراقبة السيرفرات (إشراف م/ سامح)', phone: 'تحويلة 102' },
+      { id: 'occ-srv-1', name: 'م/ عماد', role: 'تشغيل ومراقبة السيرفرات (إشراف م/ سامح)', phone: 'قطاع 4xx' },
     ],
     wallJacks: [
       { id: 'wj-srv-1', jackCode: 'RACK-CORE', ipAddress: '192.168.10.1 / .2', switchPort: 49, vlanId: 10, deviceLabel: 'ER8411 + Cisco 3850 10G Trunk' },
@@ -364,21 +362,19 @@ export const MAADI_FLOORPLAN_CAMERAS: FloorPlanCamera[] = [
 ];
 
 export const MAADI_FLOORPLAN_VOIP: FloorPlanVoipPoint[] = [
-  { id: 'voip-ext-100', ext: 'EXT 100', roomId: 'room-entrance', label: 'تليفون/فاكس الاستقبال (FXS-1)', x: 635, y: 525, model: 'Analog FXS-1', vlanPort: '604A FXS-1 (يعمل عند انقطاع الشبكة)' },
-  { id: 'voip-ext-101-102', ext: 'EXT 101-102', roomId: 'room-5-cto', label: 'هاتف مكتب 5 (م/ سامح وم/ عماد)', x: 195, y: 515, model: 'Grandstream (GRP2614 / GXP1625؟)', vlanPort: 'PP1-14 · Cisco Gi1/0/14 PoE+', uncertainNote: 'غير مؤكد: هل الموديل المستلم GRP2614 أم GXP1625؟ وتوزيع 101–116 الدقيق.' },
-  { id: 'voip-ext-exec', ext: 'EXT 10x', roomId: 'room-1-exec', label: 'هاتف IP الإدارة العليا', x: 890, y: 170, model: 'Grandstream IP Phone', vlanPort: 'PP1 Ports 13-18 / VLAN 30' },
-  { id: 'voip-ext-103', ext: 'EXT 103', roomId: 'room-2-finance', label: 'هاتف المالية (أ/ هاني)', x: 735, y: 175, model: 'Grandstream IP Phone', vlanPort: 'PP1-15 · VLAN 30 PoE+' },
-  { id: 'voip-ext-104', ext: 'EXT 104', roomId: 'room-3-legal', label: 'هاتف القانونية (أ/ محمد مصطفى)', x: 660, y: 175, model: 'Grandstream IP Phone', vlanPort: 'PP1-15 · VLAN 30 PoE+' },
-  { id: 'voip-ext-105-106', ext: 'EXT 105-106', roomId: 'room-4-ops', label: 'هاتفا العمليات (موفق وعمرو)', x: 545, y: 175, model: 'Grandstream IP Phone', vlanPort: 'PP1-15 · VLAN 30 PoE+' },
-  { id: 'voip-ext-107-111', ext: 'EXT 107-111 (5×)', roomId: 'room-open-hall', label: '5 هواتف كول سنتر VLAN 30', x: 185, y: 315, model: 'Grandstream IP Phone ×5', vlanPort: 'PP1-16 · Cisco Gi1/0/16 PoE+' },
-  { id: 'voip-ext-112-116', ext: 'EXT 112-116', roomId: 'room-7-qa', label: 'تحويلات QA / Backend', x: 360, y: 545, model: 'Grandstream IP Phone', vlanPort: 'VLAN 30 PoE+' },
+  { id: 'voip-ext-100', ext: 'EXT 100', roomId: 'room-1-exec', label: 'GM Fahed (أ/ فهد — أبو خالد)', x: 890, y: 170, model: 'Grandstream Wave (Enterprise | GM)', vlanPort: 'قطاع 1xx · VLAN 30 / Wave' },
+  { id: 'voip-ext-300', ext: 'EXT 300', roomId: 'room-3-legal', label: 'Mohamed Mostafa (أ/ محمد مصطفى)', x: 660, y: 175, model: 'Grandstream Wave / UCM6304A (Layer)', vlanPort: 'قطاع 3xx · PP1-15 · VLAN 30' },
+  { id: 'voip-ext-400', ext: 'EXT 400', roomId: 'room-5-cto', label: 'Sameh Yassin (م/ سامح يس — IT)', x: 195, y: 515, model: 'Grandstream Wave Desktop/Mobile', vlanPort: 'قطاع 4xx · PP1-14 · Cisco Gi1/0/14 PoE+' },
+  { id: 'voip-ext-401', ext: 'EXT 401', roomId: 'room-5-cto', label: 'Ahmed ebied (م/ أحمد عبيد — IT2)', x: 195, y: 575, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 4xx · PP1-14 · VLAN 30' },
+  { id: 'voip-ext-700', ext: 'EXT 700', roomId: 'room-4-ops', label: 'Amr Elsayed (أ/ عمرو السيد — Ops)', x: 525, y: 175, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 7xx · PP1-15 · VLAN 30' },
+  { id: 'voip-ext-701', ext: 'EXT 701', roomId: 'room-4-ops', label: 'Mowafak Sqr (أ/ موفق صقر)', x: 580, y: 175, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 7xx · PP1-15 · VLAN 30' },
 ];
 
 export const MAADI_FLOORPLAN_DEVICES: FloorPlanDeviceNode[] = [
   { id: 'fp-27u-rack', roomId: 'room-server', label: '27U RACK (Perla)', kind: 'rack', x: 780, y: 650, colorHex: '#f59e0b', ip: '192.168.10.1 / .2', invoiceRef: 'RedLine #15947 + QTS #1172', detail: 'TP-Link ER8411 + Grandstream 604A + Cisco 3850 + 2× Patch Panel 24P — انقر لفتح جرافيك الراك 27U مباشرة', opensRackView: true },
   { id: 'fp-dell-r640', roomId: 'room-server', label: 'Dell R640 Platinum', kind: 'server', x: 820, y: 650, colorHex: '#06b6d4', ip: '192.168.10.10 (iDRAC .9)', invoiceRef: 'QTS #1169 (54,000 ج.م)', detail: '2× Xeon 8160 + 64GB ECC + 4× LACP + iDRAC9 Enterprise', opensRackView: true },
   { id: 'fp-nvr-16ch', roomId: 'room-server', label: 'NVR 16ch + 4TB Purple', kind: 'nvr', x: 860, y: 650, colorHex: '#6366f1', ip: '192.168.20.100', invoiceRef: 'عرض الأصدقاء (55,050 ج.م)', detail: 'Hikvision DS-7616NI-I2/16P + قرص WD Purple 4TB', opensRackView: true },
-  { id: 'fp-wan-lines', roomId: 'room-server', label: 'WAN1 WE + WAN2 VF 5G + PSTN 2', kind: 'wan', x: 912, y: 650, colorHex: '#10b981', ip: 'WAN1 / WAN2 / FXO-1', invoiceRef: 'WE ADSL + Vodafone #748994 + PSTN', detail: 'خط أرضي 1 WE ADSL → ER8411 WAN1 | شريحة/راوتر Vodafone 5G → ER8411 WAN2 | خط أرضي 2 PSTN → Grandstream 604A FXO-1' },
+  { id: 'fp-wan-lines', roomId: 'room-server', label: 'WAN1 WE (0227549801) + VF 5G + FXO 0225177224', kind: 'wan', x: 912, y: 650, colorHex: '#10b981', ip: 'WAN1 / WAN2 / FXO-1', invoiceRef: 'WE 0227549801 & 0225177224 + VF #748994', detail: 'خط أرضي 1 WE ADSL (0227549801 · 162911334@tedata.net.eg) → ER8411 WAN1 | Vodafone 5G → WAN2 | خط أرضي 2 PSTN (0225177224 · 162892788@tedata.net.eg) → Grandstream 604A FXO-1' },
   { id: 'fp-z440-1', roomId: 'room-5-cto', label: 'HP Z440 #1', kind: 'workstation', x: 100, y: 570, colorHex: '#6366f1', ip: '192.168.10.20', invoiceRef: 'QTS #1169', detail: 'HP Workstation Z440 (Proxmox VE 8.x) + شاشات' },
   { id: 'fp-z440-2', roomId: 'room-5-cto', label: 'HP Z440 #2 (3×22")', kind: 'workstation', x: 140, y: 570, colorHex: '#6366f1', ip: '192.168.10.21', invoiceRef: 'QTS #1169', detail: 'محطة مراقبة وتطوير بـ 3 شاشات HP 22" + لابتوب HP ZBook' },
   { id: 'fp-printer-m404n', roomId: 'room-5-cto', label: 'HP LaserJet M404n', kind: 'printer', x: 195, y: 635, colorHex: '#f59e0b', ip: '192.168.10.45', invoiceRef: 'أصل مكتبي', detail: 'طابعة الشبكة المربوطة على المنفذ PP1-07 وCisco Gi1/0/7', opensRackView: true },

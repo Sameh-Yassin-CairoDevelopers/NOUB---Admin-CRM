@@ -520,13 +520,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 </div>
                 <div>
                   <label htmlFor="perm-voip-ext" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                    تحويلة السنترال 604A
+                    تحويلة السنترال UCM6304A
                   </label>
                   <input
                     id="perm-voip-ext"
                     type="text"
                     dir="ltr"
-                    placeholder="100 - 116"
+                    placeholder="100 / 300 / 400 / 700"
                     value={draft.voipExt || ''}
                     onChange={(e) => setDraft({ ...draft, voipExt: e.target.value })}
                     className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"

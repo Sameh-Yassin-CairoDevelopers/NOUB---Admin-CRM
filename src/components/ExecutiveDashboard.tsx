@@ -36,6 +36,7 @@ import {
   getTaskAssignmentsLocal,
   listDueRows,
   listTableRows,
+  loadMarketingAppProgress,
   loadMeshawirTasks,
   loadTaskAssignments,
   updateMeshawirTaskStatus,
@@ -50,6 +51,7 @@ import {
 import type {
   AnyRecord,
   AppRecord,
+  AppUserAccount,
   DeliverableRecord,
   DueRow,
   MarketingAppProgressRecord,
@@ -60,6 +62,7 @@ import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 
 interface ExecutiveDashboardProps {
   sectionMode?: 'overview' | 'alerts' | 'charts';
+  currentUser?: AppUserAccount;
   onSelectApp: (appId: string) => void;
   canAccessView?: (view: ViewId) => boolean;
   canViewAdminDetails?: boolean;
@@ -78,6 +81,7 @@ const CAT_COLORS: Record<string, string> = {
 
 export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   sectionMode = 'overview',
+  currentUser,
   onSelectApp,
   canAccessView,
   canViewCosts = true,
@@ -86,6 +90,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   onOpenSettings,
   onNavigateView,
 }) => {
+  const isSamehUser = currentUser?.id === 'acc-admin';
   const [dueRows, setDueRows] = useState<DueRow[]>([]);
   const [apps, setApps] = useState<AppRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
@@ -118,7 +123,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [dueData, appsData, dlData, domainsData, paymentsData, mTasksData, assignData] =
+      const [dueData, appsData, dlData, domainsData, paymentsData, mTasksData, assignData, mktProgData] =
         await Promise.all([
           listDueRows(),
           listTableRows('apps'),
@@ -127,6 +132,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           listTableRows('payments'),
           loadMeshawirTasks(),
           loadTaskAssignments(),
+          loadMarketingAppProgress(),
         ]);
       setDueRows(dueData);
       setApps(appsData as AppRecord[]);
@@ -135,7 +141,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       setPayments(paymentsData);
       setMeshawirTasks(mTasksData);
       setTaskAssignments(assignData);
-      setMktProgress(getMarketingAppProgressLocal());
+      setMktProgress(mktProgData);
     } catch (err: any) {
       setError(err?.message || 'تعذر تحميل بيانات الملخص.');
     } finally {
@@ -160,7 +166,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     });
     const activeDomainEntriesOnly = activeDomains.filter((d) => d.kind === 'دومين').length;
     const totalPaymentsAmount = payments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
-    const pendingMeshawirCount = meshawirTasks.filter((t) => t.status === 'pending').length;
+    const visibleMeshawirTasks = meshawirTasks.filter(
+      (t) => isSamehUser || (t.assigned_to !== 'م/ سامح فقط' && t.id !== 't-14' && t.id !== 't-15')
+    );
+    const pendingMeshawirCount = visibleMeshawirTasks.filter((t) => t.status === 'pending').length;
     const pendingJointCount = taskAssignments.filter((t) => t.status !== 'مكتمل').length;
     const pendingTasksCount = pendingMeshawirCount + pendingJointCount;
 
@@ -178,7 +187,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       pendingMeshawirCount,
       pendingJointCount,
     };
-  }, [dueRows, domains, payments, meshawirTasks, taskAssignments, alertLeadDays]);
+  }, [dueRows, domains, payments, meshawirTasks, taskAssignments, alertLeadDays, isSamehUser]);
 
   const categoryBreakdown = useMemo(() => {
     const map: Record<string, { amount: number; count: number }> = {};
@@ -247,6 +256,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       left < 0 ? 'overdue' : left <= alertLeadDays ? 'near' : 'scheduled';
 
     meshawirTasks.forEach((t) => {
+      if (!isSamehUser && (t.assigned_to === 'م/ سامح فقط' || t.id === 't-14' || t.id === 't-15')) return;
       if (t.status === 'completed' || !t.due_date) return;
       const left = daysLeft(t.due_date);
       if (left === null) return;
@@ -303,7 +313,23 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     });
 
     return items.sort((a, b) => a.days_left - b.days_left);
-  }, [meshawirTasks, deliverables, appNameById, alertLeadDays]);
+  }, [meshawirTasks, deliverables, appNameById, alertLeadDays, isSamehUser]);
+
+  const samehPersonalPriorities = useMemo(
+    () =>
+      isSamehUser
+        ? meshawirTasks.filter(
+            (t) => t.assigned_to === 'م/ سامح فقط' || t.id === 't-14' || t.id === 't-15'
+          )
+        : [],
+    [isSamehUser, meshawirTasks]
+  );
+
+  const handleTogglePersonalPriority = async (task: ProjectTaskItem) => {
+    const nextStatus = task.status === 'completed' ? 'pending' : 'completed';
+    const updated = await updateMeshawirTaskStatus(task.id, nextStatus);
+    setMeshawirTasks(updated);
+  };
 
   const alertCounts = useMemo(() => {
     const overdue = taskAlerts.filter((t) => t.urgency === 'overdue').length;
@@ -488,6 +514,73 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       {/* SECTION: OVERVIEW KPIs */}
       {sectionMode === 'overview' && (
         <>
+          {isSamehUser && samehPersonalPriorities.length > 0 && (
+            <section className="card-2027 p-5 border-r-4 border-r-amber-500 bg-amber-500/5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <h2 className="text-sm font-bold text-[var(--app-text)]">
+                    أولوياتي اليوم — 29/11/2026 (خاصة بـ م/ سامح)
+                  </h2>
+                </div>
+                <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300">
+                  {samehPersonalPriorities.filter((t) => t.status !== 'completed').length} معلقة من{' '}
+                  {samehPersonalPriorities.length}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {samehPersonalPriorities.map((task, idx) => {
+                  const isDone = task.status === 'completed';
+                  return (
+                    <div
+                      key={task.id}
+                      className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 transition-colors ${
+                        isDone
+                          ? 'border-emerald-500/35 bg-emerald-500/8'
+                          : 'border-amber-400/45 bg-[var(--app-surface)]'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 text-[11px] font-mono text-[var(--app-muted)]">
+                          <span className="font-bold text-amber-700 dark:text-amber-300">
+                            أولوية #{idx + 1}
+                          </span>
+                          <span>·</span>
+                          <span dir="ltr">{task.due_date || '2026-11-29'}</span>
+                        </div>
+                        <p
+                          className={`text-xs sm:text-sm font-bold leading-snug ${
+                            isDone ? 'line-through text-[var(--app-muted)]' : 'text-[var(--app-text)]'
+                          }`}
+                        >
+                          {task.title}
+                        </p>
+                        <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">
+                          {task.description}
+                        </p>
+                      </div>
+
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePersonalPriority(task)}
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                            isDone
+                              ? 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-muted)]'
+                              : 'border-emerald-500/40 bg-emerald-600 hover:bg-emerald-700 text-white'
+                          }`}
+                        >
+                          {isDone ? 'إعادة فتح' : 'تم التنفيذ'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div
               className={`card-2027 p-5 ${

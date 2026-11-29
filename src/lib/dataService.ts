@@ -34,7 +34,7 @@ import type {
 } from '../types/crm';
 
 export const APP_PASSCODE = '12345678';
-export const SEED_SYNC_VERSION = '2026-11-28-v9';
+export const SEED_SYNC_VERSION = '2026-11-29-v10';
 const FLOORPLAN_CACHE_KEY = 'noub_maadi_floorplan_v1';
 const QUESTIONS_100_CACHE_KEY = 'noub_questions_100_v1';
 const TASK_ASSIGNMENTS_CACHE_KEY = 'noub_task_assignments_v1';
@@ -179,22 +179,22 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
 
   return {
     hardware_assets: [
-      { id: 'hw-1', created_at: now, asset_code: 'SRV-01', name: 'Dell PowerEdge R640 (Dual Xeon + iDRAC9)', category: 'سيرفر', serial_number: 'QTS-1169-R640', specs: '2× Xeon Gold · 128GB RAM · SAS 1.2TB/2TB · 4×1GbE LACP', ip_address: '192.168.40.10 / iDRAC 192.168.90.10', location_room: 'غرفة السيرفرات (Perla 27U U16-17)', assigned_to: 'م/ عماد + م/ سامح', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', purchase_cost: 96295.8, invoice_ref: 'ETA QTS #1169 + المنشاوي', status: 'يعمل بالموقع', notes: 'السيرفر الرئيسي لتطبيقات المعادي وخدمات الاختبار' },
-      { id: 'hw-2', created_at: now, asset_code: 'WKS-01', name: 'HP Z440 Workstation #1 (Proxmox VE 8.x)', category: 'سيرفر', serial_number: 'QTS-1169-Z440-1', specs: 'Xeon E5 · 64GB RAM · SSD NVMe + SAS', ip_address: '192.168.10.20', location_room: 'غرفة السيرفرات (Perla 27U U12-15)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'يشغّل OPNsense المساند وخزنة النسخ الاحتياطي' },
-      { id: 'hw-3', created_at: now, asset_code: 'WKS-02', name: 'HP Z440 Workstation #2', category: 'كمبيوتر PC / Workstation', serial_number: 'QTS-1169-Z440-2', specs: 'Xeon E5 · 32GB RAM · SSD', ip_address: '192.168.10.21', location_room: 'غرفة السيرفرات / مكتب التطوير', assigned_to: 'م/ أحمد عبيد', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'محطة عمل هندسية وتطوير محلي' },
-      { id: 'hw-4', created_at: now, asset_code: 'NET-SW1', name: 'Cisco Catalyst 3850-48P PoE+ (Switch)', category: 'شبكة وسويتش / راوتر', serial_number: 'QTS-1172-C3850', specs: '48×1GbE PoE+ · 4×10G SFP+', ip_address: '192.168.10.2', location_room: 'Perla 27U (U25)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-28', purchase_cost: 11970, invoice_ref: 'ETA QTS #1172', status: 'يعمل بالموقع', notes: 'السويتش المركزي لـ VLAN 10/20/30/40/50' },
-      { id: 'hw-5', created_at: now, asset_code: 'NET-GW1', name: 'TP-Link Omada ER8411 (Enterprise Router/VPN)', category: 'شبكة وسويتش / راوتر', specs: 'Dual WAN (WE ADSL + VF 5G) · WireGuard · SFP+ 10G', ip_address: '192.168.10.1', location_room: 'Perla 27U (U21)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', status: 'يعمل بالموقع', notes: 'بوابة الإنترنت الرئيسية وWireGuard لـ 30 موظفاً عن بُعد' },
-      { id: 'hw-6', created_at: now, asset_code: 'PBX-01', name: 'Grandstream UCM6304A (604A IP-PBX)', category: 'هاتف IP / سنترال', specs: '4 FXO + 4 FXS · VLAN 30 VoIP · Wave Mobile/Desktop', ip_address: '192.168.30.1', location_room: 'Perla 27U (U19)', assigned_to: 'م/ عماد + الكول سنتر', status: 'يعمل بالموقع', notes: 'يدير التحويلات الداخلية 100–116 وخط أرضي 2' },
-      { id: 'hw-7', created_at: now, asset_code: 'SEC-NVR', name: 'Hikvision DS-7716NI-K4 NVR 4K + 16 Cameras', category: 'كاميرا / NVR', specs: '16ch PoE (6 كاميرات صوت + 10 عادية) · تخزين 28-30 يوم', ip_address: '192.168.20.10', location_room: 'Perla 27U (U10) + المقر كاملاً', assigned_to: 'م/ سامح + م/ عماد', status: 'يعمل بالموقع', notes: 'VLAN 20 معزول بدون إنترنت مباشر' },
-      { id: 'hw-8', created_at: now, asset_code: 'PC-D01', name: 'حزمة 3 أجهزة Dell + 3 شاشات HP (تكنو ستورز)', category: 'كمبيوتر PC / Workstation', specs: '3× Dell Desktop + 3× HP Monitor', location_room: 'القاعة الكبرى / المكاتب', assigned_to: 'فريق التشغيل والكول سنتر', custody_date: '2026-06-09', purchase_cost: 39901.14, invoice_ref: 'ETA Techno Stores', status: 'عهدة موظف', notes: 'يُفصل كل جهاز لسجل مستقل عند حصر السيريالات النهائي' },
-      { id: 'hw-9', created_at: now, asset_code: 'PRT-01', name: 'HP LaserJet Pro M404n Network Printer', category: 'طابعة / سكانر', specs: 'Monochrome Laser · 1GbE LAN (Gi1/0/7 · PP1-07)', ip_address: '192.168.10.45', location_room: 'الردهة الإدارية بالمقر', assigned_to: 'إدارة المعادي', status: 'يعمل بالموقع', notes: 'طابعة المقر المركزية VLAN 10' },
-      { id: 'hw-10', created_at: now, asset_code: 'SEC-BIO', name: 'جهاز الحضور والانصراف بالبصمة (ZKTeco)', category: 'بصمة / أمن', ip_address: '192.168.10.50', location_room: 'مدخل مقر المعادي', assigned_to: 'أ/ سارة حسن (HR)', status: 'يعمل بالموقع', notes: 'مرتبط بملف الحضور اليومي للموظفين' },
+      { id: 'hw-1', created_at: now, asset_code: 'SRV-01', name: 'Dell PowerEdge R640 (Dual Xeon + iDRAC9)', category: 'سيرفر', serial_number: 'QTS-1169-R640', specs: '2× Xeon Platinum 8160 · 64GB ECC RAM · 2×256GB SSD + 3×1.2TB SAS · 4×1GbE LACP', ip_address: '192.168.10.10 / iDRAC 192.168.10.9', location_room: 'غرفة السيرفرات (Perla 27U U24)', assigned_to: 'م/ عماد + م/ سامح', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', purchase_cost: 96295.8, invoice_ref: 'ETA QTS #1169 + المنشاوي', status: 'يعمل بالموقع', notes: 'السيرفر الرئيسي لتطبيقات المعادي وخدمات الاختبار' },
+      { id: 'hw-2', created_at: now, asset_code: 'WKS-01', name: 'HP Z440 Workstation #1 (Proxmox VE 8.x)', category: 'سيرفر', serial_number: 'QTS-1169-Z440-1', specs: 'Xeon E5-2697 v4 · 64GB ECC · 2×1TB NVMe + 4TB HDD', ip_address: '192.168.10.20', location_room: 'غرفة السيرفرات (Perla 27U U23-U24)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'يشغّل OPNsense المساند وخزنة النسخ الاحتياطي' },
+      { id: 'hw-3', created_at: now, asset_code: 'WKS-02', name: 'HP Z440 Workstation #2', category: 'كمبيوتر PC / Workstation', serial_number: 'QTS-1169-Z440-2', specs: 'Xeon E5-2697 v4 · 16GB RAM · 3× HP 22" Monitors', ip_address: '192.168.10.21', location_room: 'مكتب 5 (غرفة التقنية)', assigned_to: 'م/ سامح + م/ أحمد عبيد', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'محطة عمل هندسية ومراقبة بمكتب 5' },
+      { id: 'hw-4', created_at: now, asset_code: 'NET-SW1', name: 'Cisco Catalyst 3850-48P PoE+ (Switch)', category: 'شبكة وسويتش / راوتر', serial_number: 'QTS-1172-C3850', specs: '48×1GbE PoE+ · Dual 715W PSU · 4×10G SFP+', ip_address: '192.168.10.2', location_room: 'Perla 27U (U26)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-28', purchase_cost: 11970, invoice_ref: 'ETA QTS #1172', status: 'يعمل بالموقع', notes: 'السويتش المركزي لـ VLAN 10/20/30/40/50' },
+      { id: 'hw-5', created_at: now, asset_code: 'NET-GW1', name: 'TP-Link Omada ER8411 (Enterprise Router/VPN)', category: 'شبكة وسويتش / راوتر', specs: 'Dual WAN (WE ADSL 0227549801 + VF 5G) · WireGuard · SFP+ 10G', ip_address: '192.168.10.1', location_room: 'Perla 27U (U18)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', status: 'يعمل بالموقع', notes: 'بوابة الإنترنت الرئيسية وWireGuard لـ 30 موظفاً عن بُعد' },
+      { id: 'hw-6', created_at: now, asset_code: 'PBX-01', name: 'Grandstream UCM6304A (604A IP-PBX)', category: 'هاتف IP / سنترال', specs: '4 FXO (الخط 0225177224 على FXO-1) + 4 FXS · VLAN 30 VoIP · Wave Desktop/Mobile', ip_address: '192.168.30.1', location_room: 'Perla 27U (U19)', assigned_to: 'م/ سامح + م/ عماد', status: 'يعمل بالموقع', notes: 'تحويلات القطاعات النشطة حالياً: 100, 300, 400-401, 700-701 والخط الأرضي 0225177224' },
+      { id: 'hw-7', created_at: now, asset_code: 'SEC-NVR', name: 'Hikvision DS-7616NI-I2/16P NVR 4K + 16 Cameras', category: 'كاميرا / NVR', specs: '16ch PoE (4 كاميرات صوت + 12 عادية 5MP · هارد 4TB WD Purple)', ip_address: '192.168.20.100', location_room: 'Perla 27U (U20) + المقر كاملاً', assigned_to: 'م/ سامح + م/ عماد', status: 'يعمل بالموقع', notes: 'VLAN 20 معزول بدون إنترنت مباشر' },
+      { id: 'hw-8', created_at: now, asset_code: 'PC-D01', name: 'حزمة 3 أجهزة Dell + 3 شاشات HP (تكنو ستورز)', category: 'كمبيوتر PC / Workstation', specs: '3× Dell Desktop Core i5 Gen10 + 3× HP 22" Monitor', location_room: 'القاعة الكبرى / المكاتب', assigned_to: 'فريق التشغيل والكول سنتر', custody_date: '2026-06-09', purchase_cost: 39901.14, invoice_ref: 'ETA Techno Stores', status: 'عهدة موظف', notes: 'يُفصل كل جهاز لسجل مستقل عند حصر السيريالات النهائي' },
+      { id: 'hw-9', created_at: now, asset_code: 'PRT-01', name: 'HP LaserJet Pro M404n Network Printer', category: 'طابعة / سكانر', specs: 'Monochrome Laser · 1GbE LAN (Gi1/0/7 · PP1-07)', ip_address: '192.168.10.45', location_room: 'مكتب 5 — م/ سامح وم/ عماد', assigned_to: 'إدارة المعادي', status: 'يعمل بالموقع', notes: 'طابعة المقر المركزية VLAN 10' },
+      { id: 'hw-10', created_at: now, asset_code: 'SEC-BIO', name: 'جهاز الحضور والانصراف بالبصمة (ZKTeco)', category: 'بصمة / أمن', ip_address: '192.168.10.88:4370', location_room: 'مدخل مقر المعادي', assigned_to: 'أ/ سارة حسن (HR)', status: 'يعمل بالموقع', notes: 'مرتبط بملف الحضور اليومي للموظفين' },
     ],
     telecom_lines: [
-      { id: 'tel-1', created_at: now, name: 'خط أرضي 1 (إنترنت WE ADSL على TP-Link ER8411 WAN1)', kind: 'أرضي', number: 'خط أرضي 1 — المعادي', service: 'مربوط فعلياً بـ TP-Link ER8411 WAN1 + Static Public IP معتمد', provider: 'المصرية للاتصالات WE', cycle: 'شهري', amount: 500 },
-      { id: 'tel-2', created_at: now, name: 'خط أرضي 2 (راكب على سنترال Grandstream 604A FXO-1)', kind: 'أرضي', number: 'خط أرضي 2 — المعادي', service: 'مربوط فعلياً بـ Grandstream 604A للعملاء والكباتن', provider: 'المصرية للاتصالات WE', cycle: 'شهري', amount: 250 },
+      { id: 'tel-1', created_at: now, name: 'خط أرضي 1 (إنترنت WE ADSL على TP-Link ER8411 WAN1)', kind: 'أرضي', number: '0227549801 · 162911334@tedata.net.eg', service: 'مربوط فعلياً بـ TP-Link ER8411 WAN1 + Static Public IP معتمد (حساب WE E6248558)', provider: 'المصرية للاتصالات WE', cycle: 'شهري', amount: 500 },
+      { id: 'tel-2', created_at: now, name: 'خط أرضي 2 (راكب على سنترال Grandstream 604A FXO-1)', kind: 'أرضي', number: '0225177224 · 162892788@tedata.net.eg', service: 'مربوط فعلياً بـ Grandstream 604A FXO-1 للعملاء والكباتن', provider: 'المصرية للاتصالات WE', cycle: 'شهري', amount: 250 },
       { id: 'tel-3', created_at: now, name: 'راوتر Vodafone 5G + H153-381 (WAN2 على TP-Link ER8411)', kind: 'محمول', number: 'فاتورة 748994 + باقة 5G', service: 'إنترنت عالي السرعة مدمج مع ER8411 فعلياً', provider: 'فودافون مصر', plan: 'Vodafone 5G + باقة 520', cycle: 'شهري', amount: 750 },
-      { id: 'tel-4', created_at: now, name: 'خط تجميع فايبر WE L3VPN (24Mbps + 6 فروع 4Mbps)', kind: 'أرضي', number: 'TE-CAI-4B-PRI-4821', service: 'ربط مباشر مع القرية الذكية < 5ms (PO #6078927)', provider: 'المصرية للاتصالات WE', cycle: 'ربع سنوي', amount: 90000 },
+      { id: 'tel-4', created_at: now, name: 'خط تجميع فايبر WE L3VPN (24Mbps + 6 فروع 4Mbps)', kind: 'أرضي', number: 'TE-CAI-4B-PRI-4821', service: 'ربط مباشر مع القرية الذكية < 5ms (PO #6078927 · حساب E6248558)', provider: 'المصرية للاتصالات WE', cycle: 'ربع سنوي', amount: 90000 },
       { id: 'tel-5', created_at: now, name: 'شريحة أورنج 4G + شرائح OTP (BroadNet & Twilio)', kind: 'محمول', service: 'طوارئ الشبكة ورسائل التحقق OTP', provider: 'أورنج بيزنس / فودافون', cycle: 'شهري' },
     ],
     domains: [
@@ -207,11 +207,11 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'wd-3', created_at: now, name: 'daro.eg', ext: '.eg', provider: 'المصرية EC', priority: 'عالية', status: 'متاح', project: 'DARO', notes: 'النطاق الرسمي لسوبر آب الزوار العرب والسياح (مؤجل)' },
     ],
     providers: [
-      { id: 'prv-1', created_at: now, name: 'المصرية للاتصالات (WE Cloud & WAF)', category: 'سحابة / متاجر', site: '4B', login_url: 'https://cloud.te.eg/portal', username: 'mashweer_telecom_admin', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 201874, cycle: 'ربع سنوي', owner: 'م/ عماد + م/ سامح', notes: 'PO #6078933 بإجمالي 807,496 ج.م/سنة' },
-      { id: 'prv-2', created_at: now, name: 'المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://cloud.te.eg/portal', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 90000, cycle: 'ربع سنوي', owner: 'م/ عماد + م/ أحمد محرم', notes: 'PO #6078927 بإجمالي 360,000 ج.م/سنة' },
+      { id: 'prv-1', created_at: now, name: 'المصرية للاتصالات (WE Cloud & WAF)', category: 'سحابة / متاجر', site: '4B', login_url: 'https://cloud.te.eg/portal', username: 'mashweer_telecom_admin · حساب #E6248558', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 201874, cycle: 'ربع سنوي', owner: 'م/ عماد + م/ سامح', notes: 'PO #6078933 بإجمالي 807,496 ج.م/سنة + PO 1 SSL VPN (8,958 ج.م/سنة ex-VAT) + Ubuntu 19.37 Mbps (8/11)' },
+      { id: 'prv-2', created_at: now, name: 'المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://cloud.te.eg/portal', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 90000, cycle: 'ربع سنوي', owner: 'م/ عماد + م/ أحمد محرم', notes: 'PO #6078927 بإجمالي 360,000 ج.م/سنة · حساب WE E6248558' },
       { id: 'prv-3', created_at: now, name: 'Google Cloud & Maps', category: 'خرائط', site: 'عدة تطبيقات', login_url: 'https://console.cloud.google.com', username: 'admin@mashweer.com.eg', pwd_type: 'جوجل لوجن', funding: 'حسب الاستخدام', cycle: 'حسب الاستخدام', owner: 'م/ سامح + أ/ هاني' },
       { id: 'prv-4', created_at: now, name: 'Cloudinary', category: 'وسائط', site: '4B', login_url: 'https://cloudinary.com', username: 'mashweer-cloud', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'م/ سامح' },
-      { id: 'prv-5', created_at: now, name: 'BroadNet SMS', category: 'رسائل / إشعارات', site: '4B', login_url: 'https://broadnetme.com/portal/login', username: 'mashawer', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'م/ عماد + م/ سامح' },
+      { id: 'prv-5', created_at: now, name: 'BroadNet SMS', category: 'رسائل / إشعارات', site: '4B', login_url: 'https://gwe2s.broadnet.me:8443/websmpp/', username: 'mashawer (Client #219197 · SMPP 196.204.229.70:8899)', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', amount: 5399.04, cycle: 'حسب الباقة', owner: 'م/ عماد + م/ سامح', notes: '20,000 SMS (10k OTP + 10k Bulk) · فاتورة ETA SA/2026/668 · InstaPay #901178292895 · Senders: 4B / Daro / Wikala / EPL / BROADNET' },
       { id: 'prv-6', created_at: now, name: 'Twilio', category: 'رسائل / إشعارات', site: 'WIKALA', login_url: 'https://console.twilio.com', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'م/ عماد + م/ سامح' },
       { id: 'prv-7', created_at: now, name: 'Fawry Enterprise', category: 'دفع', site: '4B', login_url: 'https://fawry.com', username: 'FAWRY_MERCHANT_CODE_MASHWEER', pwd_type: 'برايفت (الماستر)', funding: 'حسب الاستخدام', owner: 'أ/ هاني' },
       { id: 'prv-8', created_at: now, name: 'Supabase Cloud', category: 'قواعد بيانات', site: 'عدة تطبيقات', login_url: 'https://supabase.com/dashboard', username: 'salkyuytjvjxspxbawzg', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', owner: 'م/ سامح' },
@@ -219,14 +219,14 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
     ],
     api_keys: [
       { id: 'api-1', created_at: now, provider: 'Google Maps', service: 'Maps / Places / Directions', site: '4B', env: 'Production', key_label: '4B_SERVER_MAPS_KEY', secret_location: 'خزنة الأسرار الإدارية / .env', billing: 'حسب الاستخدام' },
-      { id: 'api-2', created_at: now, provider: 'BroadNet', service: 'OTP SMS Gateway', site: '4B', env: 'Production', key_label: 'BROADNET_API_KEY', secret_location: 'خزنة الأسرار الإدارية', billing: 'رصيد مسبق' },
+      { id: 'api-2', created_at: now, provider: 'BroadNet', service: 'OTP & Bulk SMS Gateway (20,000 SMS)', site: '4B', env: 'Production', key_label: 'BROADNET_API_KEY (Client #219197)', secret_location: 'خزنة الأسرار الإدارية', billing: 'رصيد مسبق' },
       { id: 'api-3', created_at: now, provider: 'Cloudinary', service: 'Signed Media Storage', site: '4B', env: 'Production', key_label: 'CLOUDINARY_API_SECRET', secret_location: 'خزنة الأسرار الإدارية', billing: 'رصيد مسبق' },
       { id: 'api-4', created_at: now, provider: 'Fawry', service: 'Payment & Wallet Webhook', site: '4B', env: 'Test', key_label: 'FAWRY_MERCHANT_CODE_MASHWEER', secret_location: 'خزنة الإدارة المالية', billing: 'حسب الاستخدام' },
     ],
     sites: [
-      { id: 'site-1', created_at: now, name: 'راوتر وفايروول TP-Link ER8411 (رئيسي)', url: 'https://192.168.10.1', purpose: 'إدارة خط WE ADSL + Static Public IP + Vodafone 5G + WireGuard VPN', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
-      { id: 'site-2', created_at: now, name: 'سنترال Grandstream UCM6304A (604A)', url: 'https://192.168.30.1:8089', purpose: 'التحويلات 100-116 وWave عن بُعد (25–30 مستخدماً عبر WireGuard VLAN 30)', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
-      { id: 'site-3', created_at: now, name: 'بوابة WE Cloud & F5 WAF', url: 'https://cloud.te.eg/portal', purpose: 'إدارة خوادم 4B السحابية وجدار F5 WAF', providers: 'المصرية للاتصالات WE', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
+      { id: 'site-1', created_at: now, name: 'راوتر وفايروول TP-Link ER8411 (رئيسي)', url: 'https://192.168.10.1', purpose: 'إدارة خط WE ADSL (0227549801) + Static Public IP + Vodafone 5G + WireGuard VPN', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
+      { id: 'site-2', created_at: now, name: 'سنترال Grandstream UCM6304A (604A)', url: 'https://192.168.30.1:8089', purpose: 'نظام القطاعات (100 GM · 300 قانونية · 400-401 IT · 700-701 تشغيل) + Wave عبر WireGuard VLAN 30 + الخط 0225177224', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
+      { id: 'site-3', created_at: now, name: 'بوابة WE Cloud & F5 WAF', url: 'https://cloud.te.eg/portal', purpose: 'إدارة خوادم 4B السحابية وجدار F5 WAF (حساب E6248558)', providers: 'المصرية للاتصالات WE', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
       { id: 'site-4', created_at: now, name: 'لوحة EC للنطاقات والاستضافة', url: 'https://clients.ec.com.eg/clientarea.php', purpose: 'إدارة DNS وتجديد mashawer.com.eg', providers: 'EC Egypt', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
       { id: 'site-5', created_at: now, name: 'لوحة Proxmox VE 8.x (Z440 #1)', url: 'https://192.168.10.20:8006', purpose: 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
     ],
@@ -241,6 +241,7 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'pay-8', created_at: now, paid_on: '2026-08-11', item: 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', amount: 2508, method: 'تحويل بنكي', ref: 'EC #1331' },
       { id: 'pay-9', created_at: now, paid_on: '2026-08-09', item: 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', amount: 1254, method: 'تحويل بنكي', ref: 'EC #1325' },
       { id: 'pay-10', created_at: now, paid_on: '2026-11-27', item: 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', amount: 45000, method: 'تحويل بنكي', ref: 'عقد دعاية 12 شهر', notes: 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WIKALA ثم DARO واستدامة عام كامل)' },
+      { id: 'pay-11', created_at: now, paid_on: '2026-11-12', item: 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS: 10k OTP + 10k Bulk)', amount: 5399.04, method: 'InstaPay #901178292895 (5,400 ج.م في 2026-11-09 لـ CIB 100035518268)', ref: 'ETA SA/2026/668 · Client #219197', notes: 'UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · Senders: 4B / Daro / Wikala / EPL / BROADNET' },
     ],
     apps: INITIAL_APPS.map((a) => ({ ...a, created_at: now })),
     deliverables,
@@ -273,15 +274,28 @@ function mergeSeedRowsById(existing: AnyRecord[], seedRows: AnyRecord[]): AnyRec
     seen.add(row.id);
     const canonical = seedMap.get(row.id);
     if (!canonical) return row;
-    // Refresh canonical metadata while keeping user status/acceptance/notes if modified
+    // Refresh canonical metadata while keeping user status/acceptance if modified
     return {
       ...canonical,
       ...row,
       name: canonical.name ?? row.name,
       description: canonical.description ?? row.description,
       platforms: canonical.platforms ?? row.platforms,
+      specs: canonical.specs ?? row.specs,
+      ip_address: canonical.ip_address ?? row.ip_address,
+      location_room: canonical.location_room ?? row.location_room,
+      number: canonical.number ?? row.number,
       service: canonical.service ?? row.service,
-      due_date: row.due_date || canonical.due_date,
+      purpose: canonical.purpose ?? row.purpose,
+      notes: canonical.notes ?? row.notes,
+      provider: canonical.provider ?? row.provider,
+      invoice_ref: canonical.invoice_ref ?? row.invoice_ref,
+      login_url: canonical.login_url ?? row.login_url,
+      username: canonical.username ?? row.username,
+      method: canonical.method ?? row.method,
+      ref: canonical.ref ?? row.ref,
+      assigned_to: canonical.assigned_to ?? row.assigned_to,
+      due_date: canonical.due_date ?? row.due_date,
       amount: canonical.amount ?? row.amount,
     };
   });
@@ -372,6 +386,42 @@ function ensureLatestSeedSync(): void {
   ]);
   syncById<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED, ['status', 'notes']);
   seedJointTasksIntoTaskAssignments();
+
+  // Refresh FloorPlan VoIP sector points & seed room phones/WAN line labels while preserving custom user rooms/devices
+  try {
+    const rawFloor = window.localStorage.getItem(FLOORPLAN_CACHE_KEY);
+    if (rawFloor) {
+      const parsedFloor = JSON.parse(rawFloor) as Partial<FloorPlanState>;
+      const seedRoomById = new Map(INITIAL_MAADI_FLOORPLAN_STATE.rooms.map((r) => [r.id, r]));
+      const seedDevById = new Map(INITIAL_MAADI_FLOORPLAN_STATE.devices.map((d) => [d.id, d]));
+      const refreshedRooms = Array.isArray(parsedFloor.rooms)
+        ? parsedFloor.rooms.map((r) => {
+            const seedR = seedRoomById.get(r.id);
+            if (!seedR) return r;
+            return {
+              ...r,
+              equipment: seedR.equipment ?? r.equipment,
+              occupants: seedR.occupants ?? r.occupants,
+              deskPhones: seedR.deskPhones ?? r.deskPhones,
+            };
+          })
+        : INITIAL_MAADI_FLOORPLAN_STATE.rooms;
+      const refreshedDevices = Array.isArray(parsedFloor.devices)
+        ? parsedFloor.devices.map((d) => (d.id === 'fp-wan-lines' && seedDevById.get(d.id) ? seedDevById.get(d.id)! : d))
+        : INITIAL_MAADI_FLOORPLAN_STATE.devices;
+      window.localStorage.setItem(
+        FLOORPLAN_CACHE_KEY,
+        JSON.stringify({
+          rooms: refreshedRooms,
+          cameras: Array.isArray(parsedFloor.cameras) ? parsedFloor.cameras : INITIAL_MAADI_FLOORPLAN_STATE.cameras,
+          voipPoints: INITIAL_MAADI_FLOORPLAN_STATE.voipPoints,
+          devices: refreshedDevices,
+        })
+      );
+    }
+  } catch {
+    // Ignore malformed floorplan cache
+  }
 
   window.localStorage.setItem(SEED_VERSION_KEY, SEED_SYNC_VERSION);
 }
@@ -839,27 +889,35 @@ export async function updateVerificationItem(
 }
 
 export async function loadMarketingTopics(): Promise<MarketingTopicItem[]> {
-  const cached = readMeshawirCache<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED);
+  const cached = readMeshawirCache<MarketingTopicItem>(
+    'marketing_topics',
+    MARKETING_PENDING_TOPICS_SEED
+  ).filter((t) => !String(t.id || '').startsWith('mkt-prog-') && Number(t.topicNumber) >= 0);
   try {
     if (!(await isSupabaseTableReady('marketing_topics'))) return cached;
     const sb = getSupabaseClient();
     const { data, error } = await sb
       .from('marketing_topics')
       .select('*')
+      .gte('topic_number', 0)
       .order('topic_number', { ascending: true });
-    if (!error && Array.isArray(data) && data.length > 0) {
-      const mapped: MarketingTopicItem[] = data.map((row: any) => ({
-        id: row.id,
-        topicNumber: Number(row.topic_number),
-        title: row.title,
-        targetApp: row.target_app,
-        rolloutMonth: row.rollout_month,
-        owner: row.owner,
-        status: row.status as MarketingTopicItem['status'],
-        notes: row.notes || '',
-      }));
-      writeMeshawirCache('marketing_topics', mapped);
-      return mapped;
+    if (!error && Array.isArray(data)) {
+      const mapped: MarketingTopicItem[] = data
+        .filter((row: any) => !String(row.id || '').startsWith('mkt-prog-'))
+        .map((row: any) => ({
+          id: row.id,
+          topicNumber: Number(row.topic_number),
+          title: row.title,
+          targetApp: row.target_app,
+          rolloutMonth: row.rollout_month,
+          owner: row.owner,
+          status: row.status as MarketingTopicItem['status'],
+          notes: row.notes || '',
+        }));
+      if (mapped.length > 0) {
+        writeMeshawirCache('marketing_topics', mapped);
+        return mapped;
+      }
     }
   } catch {
     // fallback cleanly
@@ -868,7 +926,10 @@ export async function loadMarketingTopics(): Promise<MarketingTopicItem[]> {
 }
 
 export async function saveMarketingTopic(topic: MarketingTopicItem): Promise<MarketingTopicItem[]> {
-  const current = readMeshawirCache<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED);
+  const current = readMeshawirCache<MarketingTopicItem>(
+    'marketing_topics',
+    MARKETING_PENDING_TOPICS_SEED
+  ).filter((t) => !String(t.id || '').startsWith('mkt-prog-'));
   const exists = current.some((t) => t.id === topic.id);
   const next = (exists ? current.map((t) => (t.id === topic.id ? topic : t)) : [...current, topic]).sort(
     (a, b) => a.topicNumber - b.topicNumber
@@ -941,6 +1002,22 @@ export const MARKETING_APP_PROGRESS_SEED: MarketingAppProgressRecord[] = [
   },
 ];
 
+function serializeMarketingProgressRow(record: MarketingAppProgressRecord) {
+  const topicNum =
+    record.id === 'mkt-prog-4b' ? -1 : record.id === 'mkt-prog-wikala' ? -2 : -3;
+  return {
+    id: record.id,
+    topic_number: topicNum,
+    title: `__PROGRESS__${record.appCode}`,
+    target_app: record.appCode,
+    rollout_month: 'تقرير مباشر',
+    owner: record.updatedBy || 'أ/ محمد محسن',
+    status: 'جاري التجهيز',
+    notes: JSON.stringify(record),
+    updated_at: record.updatedAt || new Date().toISOString(),
+  };
+}
+
 export function getMarketingAppProgressLocal(): MarketingAppProgressRecord[] {
   if (typeof window === 'undefined') return MARKETING_APP_PROGRESS_SEED;
   try {
@@ -961,6 +1038,45 @@ export function getMarketingAppProgressLocal(): MarketingAppProgressRecord[] {
   }
 }
 
+export async function loadMarketingAppProgress(): Promise<MarketingAppProgressRecord[]> {
+  const local = getMarketingAppProgressLocal();
+  try {
+    if (!(await isSupabaseTableReady('marketing_topics'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('marketing_topics')
+      .select('*')
+      .like('id', 'mkt-prog-%');
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const byId = new Map<string, MarketingAppProgressRecord>();
+      local.forEach((item) => byId.set(item.id, item));
+      data.forEach((row: any) => {
+        try {
+          const parsed = JSON.parse(String(row.notes || '{}')) as Partial<MarketingAppProgressRecord>;
+          const seed = MARKETING_APP_PROGRESS_SEED.find((s) => s.id === row.id);
+          if (parsed && parsed.appCode) {
+            byId.set(row.id, {
+              ...(seed || local[0]),
+              ...parsed,
+              id: row.id,
+            } as MarketingAppProgressRecord);
+          }
+        } catch {
+          // ignore malformed JSON row
+        }
+      });
+      const ordered = MARKETING_APP_PROGRESS_SEED.map((seed) => byId.get(seed.id) || seed);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(MARKETING_APP_PROGRESS_CACHE_KEY, JSON.stringify(ordered));
+      }
+      return ordered;
+    }
+  } catch {
+    // fallback cleanly to local cache
+  }
+  return local;
+}
+
 export async function saveMarketingAppProgress(
   record: MarketingAppProgressRecord
 ): Promise<MarketingAppProgressRecord[]> {
@@ -973,6 +1089,16 @@ export async function saveMarketingAppProgress(
     : [...current, nextRecord];
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(MARKETING_APP_PROGRESS_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('marketing_topics')) {
+      const sb = getSupabaseClient();
+      await sb
+        .from('marketing_topics')
+        .upsert(serializeMarketingProgressRow(nextRecord), { onConflict: 'id' });
+    }
+  } catch {
+    // Saved locally even if offline
   }
   return next;
 }
@@ -1926,10 +2052,25 @@ export interface GlobalSupabaseSyncResult {
   missingTables: string[];
   failedTables: Array<{ table: string; error: string }>;
   syncedRowsCount: number;
+  schemaUpgradeRecommended?: boolean;
   message: string;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isMissingSupabaseTableError(
+  error: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!error) return false;
+  const msg = String(error.message || '');
+  return (
+    error.code === 'PGRST205' ||
+    error.code === '42P01' ||
+    msg.includes('404') ||
+    msg.includes('Could not find the table') ||
+    msg.includes('does not exist')
+  );
+}
 
 export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSyncResult> {
   resetSupabaseSchemaCache();
@@ -1941,14 +2082,25 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
   const missingTables: string[] = [];
   const failedTables: Array<{ table: string; error: string }> = [];
   let syncedRowsCount = 0;
+  let schemaUpgradeRecommended = false;
 
   const isReady = (tableName: string) => tables === null || tables.has(tableName);
+  const recordTableFailure = (table: string, error: { code?: string; message?: string }) => {
+    if (isMissingSupabaseTableError(error)) {
+      missingTables.push(table);
+    } else {
+      failedTables.push({ table, error: error.message || 'خطأ غير معروف' });
+    }
+  };
 
-  // 1) app_users (17 role accounts + inline renames)
+  // 1) app_users (19 role accounts; gracefully compatible with both 15-col and 22-col schemas)
   const usersRes = await syncAllAppUsersToSupabase();
   if (usersRes.ok) {
     syncedTables.push('app_users');
     syncedRowsCount += usersRes.count;
+    if (usersRes.schemaUpgradeRecommended) {
+      schemaUpgradeRecommended = true;
+    }
   } else if (usersRes.missing) {
     missingTables.push('app_users');
   } else if (usersRes.error) {
@@ -1983,8 +2135,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
       { onConflict: 'id' }
     );
     if (error) {
-      if (error.message.includes('404') || error.code === '42P01') missingTables.push('approval_requests');
-      else failedTables.push({ table: 'approval_requests', error: error.message });
+      recordTableFailure('approval_requests', error);
     } else {
       syncedTables.push('approval_requests');
       syncedRowsCount += approvals.length;
@@ -2014,7 +2165,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
         })),
         { onConflict: 'id' }
       );
-      if (error) failedTables.push({ table: 'task_assignments', error: error.message });
+      if (error) recordTableFailure('task_assignments', error);
       else {
         syncedTables.push('task_assignments');
         syncedRowsCount += assignments.length;
@@ -2024,13 +2175,17 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     }
   }
 
-  // 4) marketing_topics
+  // 4) marketing_topics (+ 3-app marketing progress tracker rows)
   if (!isReady('marketing_topics')) {
     missingTables.push('marketing_topics');
   } else {
-    const topics = readMeshawirCache<MarketingTopicItem>('marketing_topics', MARKETING_PENDING_TOPICS_SEED);
-    const { error } = await sb.from('marketing_topics').upsert(
-      topics.map((t) => ({
+    const topics = readMeshawirCache<MarketingTopicItem>(
+      'marketing_topics',
+      MARKETING_PENDING_TOPICS_SEED
+    ).filter((t) => !String(t.id || '').startsWith('mkt-prog-'));
+    const progressRows = getMarketingAppProgressLocal().map(serializeMarketingProgressRow);
+    const allTopicPayloads = [
+      ...topics.map((t) => ({
         id: t.id,
         topic_number: t.topicNumber,
         title: t.title,
@@ -2041,12 +2196,15 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
         notes: t.notes,
         updated_at: now,
       })),
-      { onConflict: 'id' }
-    );
-    if (error) failedTables.push({ table: 'marketing_topics', error: error.message });
+      ...progressRows,
+    ];
+    const { error } = await sb
+      .from('marketing_topics')
+      .upsert(allTopicPayloads, { onConflict: 'id' });
+    if (error) recordTableFailure('marketing_topics', error);
     else {
       syncedTables.push('marketing_topics');
-      syncedRowsCount += topics.length;
+      syncedRowsCount += allTopicPayloads.length;
     }
   }
 
@@ -2067,16 +2225,16 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
       answered: q.answered,
       updated_at: q.updated_at || now,
     }));
-    let qErr: string | null = null;
+    let qErr: { code?: string; message?: string } | null = null;
     for (let i = 0; i < payload.length; i += 100) {
       const chunk = payload.slice(i, i + 100);
       const { error } = await sb.from('dashboard_questions').upsert(chunk, { onConflict: 'id' });
       if (error) {
-        qErr = error.message;
+        qErr = error;
         break;
       }
     }
-    if (qErr) failedTables.push({ table: 'dashboard_questions', error: qErr });
+    if (qErr) recordTableFailure('dashboard_questions', qErr);
     else {
       syncedTables.push('dashboard_questions');
       syncedRowsCount += payload.length;
@@ -2104,7 +2262,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
       })),
       { onConflict: 'id' }
     );
-    if (error) failedTables.push({ table: 'project_tasks', error: error.message });
+    if (error) recordTableFailure('project_tasks', error);
     else {
       syncedTables.push('project_tasks');
       syncedRowsCount += tasks.length;
@@ -2117,7 +2275,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
   } else {
     const inqs = readMeshawirCache<SystemInquiryItem>('system_inquiries', MESHAWIR_INQUIRIES);
     const { error } = await sb.from('system_inquiries').upsert(inqs, { onConflict: 'id' });
-    if (error) failedTables.push({ table: 'system_inquiries', error: error.message });
+    if (error) recordTableFailure('system_inquiries', error);
     else {
       syncedTables.push('system_inquiries');
       syncedRowsCount += inqs.length;
@@ -2142,7 +2300,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
       })),
       { onConflict: 'id' }
     );
-    if (error) failedTables.push({ table: 'meshawir_verification_checks', error: error.message });
+    if (error) recordTableFailure('meshawir_verification_checks', error);
     else {
       syncedTables.push('meshawir_verification_checks');
       syncedRowsCount += checks.length;
@@ -2155,7 +2313,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
   } else {
     const devices = readMeshawirCache<RackDevice>('rack_devices', MESHAWIR_RACK_DEVICES);
     const { error } = await sb.from('meshawir_rack_devices').upsert(devices, { onConflict: 'id' });
-    if (error) failedTables.push({ table: 'meshawir_rack_devices', error: error.message });
+    if (error) recordTableFailure('meshawir_rack_devices', error);
     else {
       syncedTables.push('meshawir_rack_devices');
       syncedRowsCount += devices.length;
@@ -2167,7 +2325,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
   } else {
     const ports = readMeshawirCache<RackPort>('rack_ports', MESHAWIR_RACK_PORTS);
     const { error } = await sb.from('meshawir_rack_ports').upsert(ports, { onConflict: 'id' });
-    if (error) failedTables.push({ table: 'meshawir_rack_ports', error: error.message });
+    if (error) recordTableFailure('meshawir_rack_ports', error);
     else {
       syncedTables.push('meshawir_rack_ports');
       syncedRowsCount += ports.length;
@@ -2201,7 +2359,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
       })),
       { onConflict: 'id' }
     );
-    if (error) failedTables.push({ table: 'meshawir_joint_tasks', error: error.message });
+    if (error) recordTableFailure('meshawir_joint_tasks', error);
     else {
       syncedTables.push('meshawir_joint_tasks');
       syncedRowsCount += jointTasks.length;
@@ -2229,7 +2387,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     const rows = (localDb[tbl] || []).filter((r) => UUID_REGEX.test(String(r.id || '')));
     if (rows.length > 0) {
       const { error } = await sb.from(tbl).upsert(rows, { onConflict: 'id' });
-      if (error) failedTables.push({ table: tbl, error: error.message });
+      if (error) recordTableFailure(tbl, error);
       else {
         syncedTables.push(tbl);
         syncedRowsCount += rows.length;
@@ -2242,10 +2400,13 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
   const ok = failedTables.length === 0 && syncedTables.length > 0;
   let message = `تم ترحيل ومزامنة ${syncedTables.length} جدولاً (${syncedRowsCount.toLocaleString('en-US')} سجلاً) مع Supabase بنجاح.`;
   if (missingTables.length > 0) {
-    message += ` · جداول تحتاج تشغيل SQL لإنشائها: ${missingTables.join(', ')}`;
+    message += ` · جداول تحتاج تشغيل كود SQL المحدث لإنشائها: ${missingTables.join(', ')}`;
+  }
+  if (schemaUpgradeRecommended) {
+    message += ' · (تمت مزامنة app_users عبر الأعمدة الأساسية؛ شغّل كود SQL المحدث لإضافة الأعمدة الجديدة job_title وvoip_ext وغيرها)';
   }
   if (failedTables.length > 0) {
-    message += ` · أخطاء جزئية في: ${failedTables.map((f) => f.table).join(', ')}`;
+    message += ` · أخطاء جزئية في: ${failedTables.map((f) => `${f.table} (${f.error})`).join(', ')}`;
   }
 
   return {
@@ -2254,6 +2415,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     missingTables,
     failedTables,
     syncedRowsCount,
+    schemaUpgradeRecommended,
     message,
   };
 }
@@ -2297,7 +2459,9 @@ export function subscribeToSupabaseRealtime(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'marketing_topics' },
         () => {
-          loadMarketingTopics().then(() => onTablesChanged('marketing_topics'));
+          Promise.all([loadMarketingTopics(), loadMarketingAppProgress()]).then(() =>
+            onTablesChanged('marketing_topics')
+          );
         }
       )
       .on(

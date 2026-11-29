@@ -227,7 +227,7 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   'eco-infra': {
     title: 'السحابة والشبكات والعتاد (20 بوابة)',
-    subtitle: 'Static Public IP، WireGuard، GPS Integrity، Firebase، 16 كاميرا، 12 تحويلة، و20 بوابة',
+    subtitle: 'Static Public IP، WireGuard، GPS Integrity، Firebase، 16 كاميرا، 6 تحويلات قطاعية (1xx–7xx)، و20 بوابة',
   },
   'eco-finance': {
     title: 'فواتير ETA الضريبية وعقود WE',
@@ -890,7 +890,9 @@ function MainApp() {
         {globalSyncBanner && (
           <div
             className={`mb-5 p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
-              globalSyncBanner.ok && globalSyncBanner.missingTables.length === 0
+              globalSyncBanner.ok &&
+              globalSyncBanner.missingTables.length === 0 &&
+              !globalSyncBanner.schemaUpgradeRecommended
                 ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300'
             }`}
@@ -910,6 +912,7 @@ function MainApp() {
           {activeView === 'dash' && canUserAccessView(currentUser, 'dash') && (
             <ExecutiveDashboard
               sectionMode="overview"
+              currentUser={currentUser}
               onSelectApp={handleSelectAppFromDashboard}
               canAccessView={(v) => canUserAccessView(currentUser, v)}
               canViewAdminDetails={canViewAdminDetails}
@@ -942,6 +945,7 @@ function MainApp() {
           {activeView === 'dash-alerts' && canUserAccessView(currentUser, 'dash-alerts') && (
             <ExecutiveDashboard
               sectionMode="alerts"
+              currentUser={currentUser}
               onSelectApp={handleSelectAppFromDashboard}
               canAccessView={(v) => canUserAccessView(currentUser, v)}
               canViewAdminDetails={canViewAdminDetails}
@@ -956,6 +960,7 @@ function MainApp() {
           {activeView === 'dash-charts' && canUserAccessView(currentUser, 'dash-charts') && (
             <ExecutiveDashboard
               sectionMode="charts"
+              currentUser={currentUser}
               onSelectApp={handleSelectAppFromDashboard}
               canAccessView={(v) => canUserAccessView(currentUser, v)}
               canViewAdminDetails={canViewAdminDetails}

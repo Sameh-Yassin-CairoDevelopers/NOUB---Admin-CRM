@@ -91,25 +91,25 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     id: 4,
     service: 'بوابة سحابة المصرية للاتصالات (WE Cloud)',
     url: 'https://cloud.te.eg/portal',
-    username: 'mashweer_telecom_admin',
+    username: 'mashweer_telecom_admin · حساب WE #E6248558',
     contact: 'م/ أحمد غريب (01000000009 / cloud-sales@te.eg) وم/ أحمد محرم',
-    handoverDetails: 'باسورد البورتال + صلاحيات الخوادم الـ 3 + F5 WAF + أوامر الشراء 6078927 و6078933',
+    handoverDetails: 'باسورد البورتال + صلاحيات الخوادم الـ 3 + F5 WAF + أوامر الشراء 6078927 و6078933 + أرضي 0227549801 و 0225177224',
   },
   {
     id: 5,
     service: 'نفق الوصول الآمن لـ WE (SSL VPN)',
-    url: 'بوابة FortiClient / SSL VPN (PO 6078933)',
-    username: '7 حسابات SSL VPN للمديرين والمطورين',
+    url: 'بوابة FortiClient / SSL VPN (حساب WE #E6248558)',
+    username: '7 حسابات SSL VPN للمديرين والمطورين (PO 6078933)',
     contact: 'م/ أحمد محرم وم/ أحمد غريب (WE)',
-    handoverDetails: 'ملف العميل + بيانات الـ 7 رخص وتفعيل رخصة م/ عماد وتوثيق توزيع الـ 6 الباقية',
+    handoverDetails: 'ملف العميل + بيانات الـ 7 رخص (سعر الرخصة 8,958 ج.م/سنة ex-VAT وفق PO_Mashawer_1SSL_VPN) وتوثيق التوزيع',
   },
   {
     id: 6,
     service: 'بوابة الرسائل النصية المحلية (BroadNet SMS)',
-    url: 'https://broadnetme.com/portal/login',
-    username: 'mashawer (Sender ID: GoRide / Mashawer)',
-    contact: 'مهندسة الدعم الفني بـ BroadNet',
-    handoverDetails: 'باسورد البورتال + مفتاح API + أرقام شرائح فودافون للـ OTP وشحن الرصيد',
+    url: 'https://gwe2s.broadnet.me:8443/websmpp/',
+    username: 'mashawer (Client #219197 · SMPP 196.204.229.70:8899)',
+    contact: 'فريق دعم BroadNet + فاتورة ETA SA/2026/668',
+    handoverDetails: 'ممول بـ 20,000 SMS (10k OTP + 10k Bulk) بمبلغ 5,399.04 ج.م · Sender IDs: 4B / Daro / Wikala / EPL / BROADNET',
   },
   {
     id: 7,
@@ -223,13 +223,13 @@ export const ZOHO_EMAILS: EmailAccountItem[] = [
 ];
 
 export const PBX_EXTENSIONS: PbxExtension[] = [
-  { ext: '100', department: 'الاستقبال والفاكس', location: 'خط أنالوج FXS-1', notes: 'يعمل مباشرة حتى عند انقطاع الشبكة' },
-  { ext: '101 - 102', department: 'مكتب 5 — م/ سامح (مدير الفرع وCTO) وم/ عماد', location: 'مكتب 5 (101 عماد · 102 سامح)', notes: 'Grandstream GRP2614 PoE' },
-  { ext: '103', department: 'الإدارة المالية', location: 'مكتب 2/3 (أ/ هاني)', notes: 'Grandstream GRP2614 PoE' },
-  { ext: '104', department: 'الشؤون القانونية', location: 'مكتب 4/6 (أ/ محمد مصطفى)', notes: 'Grandstream GRP2614 PoE' },
-  { ext: '105 - 106', department: 'قيادة عمليات 4B', location: 'مكتب العمليات (م/ موفق وم/ عمرو)', notes: 'Grandstream GRP2614 PoE' },
-  { ext: '107 - 111', department: 'الكول سنتر وخدمة العملاء (5 مقاعد)', location: 'القاعة المفتوحة', notes: 'طابور المكالمات Call Queue' },
-  { ext: '112 - 116', department: 'تحويلات احتياطية', location: 'الاجتماعات / HR / البرمجة QA (مكتب 7)', notes: 'قابلة للتوسع' },
+  { ext: '100', department: 'GM Fahed — الإدارة العليا (Enterprise Contacts | GM)', location: 'مكتب 1 — أ/ فهد (أبو خالد)', notes: 'قطاع 1xx · Grandstream Wave' },
+  { ext: '300', department: 'Mohamed Mostafa — الشؤون القانونية (Enterprise Contacts | Layer)', location: 'مكتب 3/4 — أ/ محمد مصطفى', notes: 'قطاع 3xx · Grandstream Wave / UCM6304A' },
+  { ext: '400', department: 'Sameh Yassin — إدارة الفرع وCTO (Enterprise Contacts | IT)', location: 'مكتب 5 — م/ سامح يس', notes: 'قطاع 4xx · Grandstream Wave Desktop/Mobile' },
+  { ext: '401', department: 'Ahmed ebied — الدعم التقني IT2 (Enterprise Contacts | IT2)', location: 'مكتب 5 — م/ أحمد عبيد', notes: 'قطاع 4xx · Grandstream Wave / UCM6304A' },
+  { ext: '700', department: 'Amr Elsayed — مدير التشغيل (Enterprise Contacts | operation manager)', location: 'مكتب 4 — أ/ عمرو السيد', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
+  { ext: '701', department: 'Mowafak Sqr — العمليات الميدانية (Enterprise Contacts)', location: 'مكتب 4 — أ/ موفق صقر', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
+  { ext: '2xx / 702+', department: 'قطاعات التوسعة المخططة (المالية 2xx · الكول سنتر 702+)', location: 'قيد الاستكمال على UCM6304A', notes: 'لم يتم إضافة سوى الـ 6 جهات اتصال الأولى حالياً' },
 ];
 
 export const RACK_ASSETS: RackAsset[] = [
@@ -283,7 +283,7 @@ export const HANDOVER_CHECKLIST: HandoverChecklistStep[] = [
   {
     id: 'chk-3',
     title: 'مكالمة اختبار على السنترال Grandstream UCM',
-    detail: 'اتصال خارجي على الخط الأرضي، سماع IVR، التحويل لعدة GRP2614، وتسجيل المكالمة والاستماع لها.',
+    detail: 'اتصال خارجي على الخط الأرضي 0225177224 (FXO-1)، سماع IVR، التحويل عبر Grandstream Wave (100 / 300 / 400-401 / 700-701)، وتسجيل المكالمة والاستماع لها.',
   },
   {
     id: 'chk-4',
