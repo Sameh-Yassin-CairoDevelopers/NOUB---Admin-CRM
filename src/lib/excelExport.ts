@@ -31,8 +31,20 @@ import {
   type RackPort,
   type VerificationMatrixItem,
 } from '../data/meshawirMasterData';
+import { normalizeUnifiedTaskStatus } from '../data/qbitOperationalSeeds';
+import { ARCHIVED_QUESTIONS } from '../data/questions100';
 import { getAppUsers } from './authPermissions';
-import { getQuestions100Local, getTaskAssignmentsLocal } from './dataService';
+import {
+  getBackupJobsLocal,
+  getDecisionsLogLocal,
+  getInvoicesLocal,
+  getMasterRegistryLocal,
+  getPaymentScheduleLocal,
+  getQuestions100Local,
+  getSlaAgreementsLocal,
+  getSuppliersLocal,
+  getTaskAssignmentsLocal,
+} from './dataService';
 import type { AnyRecord, MarketingTopicItem, TableId } from '../types/crm';
 
 export interface ExcelBuildInput {
@@ -43,6 +55,7 @@ export interface ExcelBuildInput {
   rackPorts?: RackPort[];
   verification30?: VerificationMatrixItem[];
   marketingTopics?: MarketingTopicItem[];
+  canViewCosts?: boolean;
 }
 
 function appendRtlSheet(
@@ -81,10 +94,14 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
   const rackPorts = input.rackPorts || MESHAWIR_RACK_PORTS;
   const ver30 = input.verification30 || VERIFICATION_MATRIX_30;
 
-  // 1. Projects Summary (9)
+  const canViewCosts = input.canViewCosts !== false;
+  const maskCost = (val: unknown) =>
+    canViewCosts ? (val ?? '') : 'مخفي حسب الصلاحية';
+
+  // 1. Projects Summary
   appendRtlSheet(
     wb,
-    'ملخص المشاريع (9)',
+    `ملخص المشاريع (${MESHAWIR_PROJECTS.length})`,
     MESHAWIR_PROJECTS.map((p) => ({
       الكود: p.code,
       اسم_المشروع: p.name,
@@ -126,7 +143,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       المزود: r.provider || '',
       الباقة: r.plan || '',
       دورة_السداد: r.cycle || '',
-      المبلغ_ج_م: r.amount ?? '',
+      المبلغ_ج_م: maskCost(r.amount),
       تاريخ_الاستحقاق: r.due_date || '',
       ملاحظات: r.notes || '',
     }))
@@ -169,7 +186,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       المزود: d.provider || '',
       تاريخ_الاشتراك: d.start_date || '',
       الدورة: d.cycle || '',
-      المبلغ_ج_م: d.amount ?? '',
+      المبلغ_ج_م: maskCost(d.amount),
       التجديد_القادم: d.due_date || '',
       تجديد_تلقائي: d.auto_renew ? 'نعم' : 'لا',
       ملاحظات: d.notes || '',
@@ -192,7 +209,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       الاسم_المقترح: w.name || '',
       الامتداد: w.ext || '',
       المزود: w.provider || '',
-      السعر_السنوي: w.price ?? '',
+      السعر_السنوي: maskCost(w.price),
       الأولوية: w.priority || '',
       الحالة: w.status || '',
       المشروع: w.project || '',
@@ -200,10 +217,10 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
     }))
   );
 
-  // 5. Service Providers (20 Official Portals & Partners)
+  // 5. Service Providers
   appendRtlSheet(
     wb,
-    'مزودو الخدمات والبوابات (20)',
+    `مزودو الخدمات (${MESHAWIR_PROVIDERS.length})`,
     MESHAWIR_PROVIDERS.map((p) => ({
       المزود: p.name,
       التصنيف: p.category,
@@ -211,7 +228,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       اسم_المستخدم: p.username,
       رابط_الدخول: p.portal_url,
       الحالة: p.status,
-      التكلفة_أو_الخطة: p.cost_or_plan,
+      التكلفة_أو_الخطة: canViewCosts ? p.cost_or_plan : 'مخفي حسب الصلاحية',
       الاعتماد: p.official_badge,
       الخدمات_النشطة: p.active_services.join(' · '),
     }))
@@ -295,22 +312,22 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       رقم_المرجع: q.quote_number,
       البيان: q.title,
       التاريخ: q.submission_date,
-      قبل_الضريبة_ج_م: q.subtotal_egp,
-      الضريبة_ج_م: q.vat_egp,
-      الإجمالي_ج_م: q.total_egp,
+      قبل_الضريبة_ج_م: maskCost(q.subtotal_egp),
+      الضريبة_ج_م: maskCost(q.vat_egp),
+      الإجمالي_ج_م: maskCost(q.total_egp),
       طريقة_السداد_أو_ETA: q.is_tax_invoice ? `ETA: ${q.eta_uuid || 'ضريبية'}` : 'غير ضريبي',
-      الحالة: q.status,
+      الحالة: 'قيد التسليم',
     })),
     ...paymentRows.map((p) => ({
       المصدر: 'سجل السداد والعقود',
       رقم_المرجع: p.ref || '—',
       البيان: p.item || '',
       التاريخ: p.paid_on || '',
-      قبل_الضريبة_ج_م: p.amount ?? 0,
-      الضريبة_ج_م: 0,
-      الإجمالي_ج_م: p.amount ?? 0,
+      قبل_الضريبة_ج_م: maskCost(p.amount ?? 0),
+      الضريبة_ج_م: canViewCosts ? 0 : 'مخفي حسب الصلاحية',
+      الإجمالي_ج_م: maskCost(p.amount ?? 0),
       طريقة_السداد_أو_ETA: p.method || '—',
-      الحالة: p.notes || 'مسدد / معتمد',
+      الحالة: p.notes || 'قيد التسليم',
     })),
   ];
   appendRtlSheet(wb, 'الفواتير والسداد والعقود', combinedFinanceRows);
@@ -372,22 +389,22 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       المحور: t.category,
       العنوان: t.title,
       الأولوية: t.priority,
-      الحالة: t.status === 'completed' ? 'تم' : t.status === 'in_progress' ? 'جاري التنفيذ' : 'لم يتم',
+      الحالة: normalizeUnifiedTaskStatus(t.status),
       تاريخ_الاستحقاق: t.due_date || '—',
       المسؤول: t.assigned_to,
       التفاصيل: t.description,
     }))
   );
 
-  // 12. Joint Tasks (105)
+  // 12. Joint Tasks
   appendRtlSheet(
     wb,
-    'المهام المشتركة (105)',
+    `المهام المشتركة (${jointTasks.length})`,
     jointTasks.map((jt) => ({
       رقم_البند: jt.id,
       القسم: jt.section,
       البند: jt.title,
-      الحالة: jt.status,
+      الحالة: normalizeUnifiedTaskStatus(jt.status),
       المسؤول: jt.owner,
     }))
   );
@@ -473,17 +490,20 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
     }))
   );
 
-  // 16. Master Registry (450)
+  // 16. Master Registry (with Verification Status)
+  const masterReg = getMasterRegistryLocal().length > 0 ? getMasterRegistryLocal() : MASTER_REGISTRY;
   appendRtlSheet(
     wb,
-    'السجل الشامل (450)',
-    MASTER_REGISTRY.map((r) => ({
+    `السجل الشامل (${masterReg.length})`,
+    masterReg.map((r) => ({
       رقم_البند: r.id,
       القسم: r.category,
       النوع: r.kind,
       البيان: r.title,
       المسؤول: r.owners,
       الحالة: r.status,
+      تم_التوثيق: r.verified ? 'نعم' : 'لا',
+      الموثق: r.verified_by || '—',
     }))
   );
 
@@ -580,8 +600,8 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       البند: l.item,
       التصنيف_أو_المواصفة: l.specs,
       التفاصيل: l.notes,
-      الإجراء_أو_القيمة_السنوية_ج_م: l.annualEgp,
-      الربع_سنوية_ج_م: l.quarterlyEgp,
+      الإجراء_أو_القيمة_السنوية_ج_م: maskCost(l.annualEgp),
+      الربع_سنوية_ج_م: maskCost(l.quarterlyEgp),
     })),
     ...WE_CLOUD_AND_FIBER_BREAKDOWN.maadiCircuits.map((c) => ({
       القسم: 'دوائر ربط مقر المعادي (L3VPN/DR)',
@@ -589,8 +609,8 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       البند: `${c.provider} (${c.ip})`,
       التصنيف_أو_المواصفة: `Port ${c.port}`,
       التفاصيل: c.role,
-      الإجراء_أو_القيمة_السنوية_ج_م: c.monthlyEgp > 0 ? c.monthlyEgp * 12 : 0,
-      الربع_سنوية_ج_م: c.monthlyEgp > 0 ? c.monthlyEgp * 3 : 0,
+      الإجراء_أو_القيمة_السنوية_ج_م: c.monthlyEgp > 0 ? maskCost(c.monthlyEgp * 12) : 0,
+      الربع_سنوية_ج_م: c.monthlyEgp > 0 ? maskCost(c.monthlyEgp * 3) : 0,
     })),
   ];
   appendRtlSheet(wb, 'تسليم 4B وتفصيل WE', techAndWeRows);
@@ -607,18 +627,19 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       المكلف: a.assigneeName,
       المسؤول_المسند: a.assignedBy,
       الأولوية: a.priority,
-      الحالة: a.status,
+      الحالة: normalizeUnifiedTaskStatus(a.status),
       ملاحظة_الإشعار: a.notificationNote,
       تاريخ_الإسناد: a.createdAt,
     }))
   );
 
-  // 22. 100 Discovery Questions
+  // 22. Open Strategic Questions (86 Q26)
   const questions100 = getQuestions100Local();
   appendRtlSheet(
     wb,
-    'الأسئلة الاستكشافية (100)',
+    `الأسئلة المفتوحة (${questions100.length})`,
     questions100.map((q) => ({
+      المعرف: q.id,
       رقم: q.number,
       المحور: q.category,
       السؤال: q.question,
@@ -627,6 +648,120 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
       نص_حر_إضافي: q.customAnswer || '—',
       تمت_الإجابة: q.answered ? 'نعم' : 'لا',
     }))
+  );
+
+  // 23. 36 Protected Key Decisions Log
+  const decisions36 = getDecisionsLogLocal();
+  appendRtlSheet(
+    wb,
+    'سجل القرارات (36)',
+    decisions36.map((d) => ({
+      المعرف: d.id,
+      السؤال_الأصلي: d.legacy_question_id || '',
+      رقم: d.question_num,
+      المحور: d.category,
+      نص_السؤال_وقت_القرار: d.question_text,
+      القرار_المختار: d.selected_option,
+      نص_إضافي: d.custom_answer || '—',
+      يحتاج_مراجعة: d.needs_review ? 'نعم' : 'لا',
+      ملاحظة_التدقيق: d.review_note || '—',
+      صاحب_القرار: d.decided_by,
+      التاريخ: d.decided_at,
+    }))
+  );
+
+  // 24. Archived Questions
+  appendRtlSheet(
+    wb,
+    'الأسئلة المؤرشفة',
+    ARCHIVED_QUESTIONS.map((a) => ({
+      المعرف: a.id,
+      السؤال_الأصلي: a.original_id,
+      التصنيف: a.category,
+      نص_السؤال: a.question,
+      سبب_الأرشفة: a.archive_reason,
+    }))
+  );
+
+  // 25. Invoices (Locked to قيد التسليم)
+  const invoices = getInvoicesLocal();
+  appendRtlSheet(
+    wb,
+    'الفواتير (قيد التسليم)',
+    invoices.map((inv) => ({
+      رقم_الفاتورة: inv.invoice_no,
+      البيان: inv.title,
+      التاريخ: inv.issue_date || '—',
+      قبل_الضريبة: maskCost(inv.subtotal),
+      الضريبة: maskCost(inv.vat),
+      الإجمالي: maskCost(inv.total),
+      ضريبية_ETA: inv.is_tax_invoice ? inv.eta_uuid || 'نعم' : 'لا',
+      حالة_التسليم: 'قيد التسليم',
+      ملاحظات: inv.notes || '—',
+    }))
+  );
+
+  // 26. Suppliers
+  const suppliers = getSuppliersLocal();
+  appendRtlSheet(
+    wb,
+    `الموردون (${suppliers.length})`,
+    suppliers.map((s) => ({
+      المعرف: s.id,
+      الاسم: s.name,
+      الرقم_الضريبي: s.tax_id || '—',
+      التصنيف: s.category,
+      المسؤول: s.contact_name || '—',
+      الهاتف: s.phone || '—',
+      البريد: s.email || '—',
+      ملاحظات: s.notes || '—',
+    }))
+  );
+
+  // 27. Payment Schedule (WE Quarterly)
+  const paySchedule = getPaymentScheduleLocal();
+  appendRtlSheet(
+    wb,
+    'جدول الدفعات WE',
+    paySchedule.map((p) => ({
+      المعرف: p.id,
+      المورد: p.vendor,
+      المرجع: p.reference,
+      البند: p.title,
+      القسط_ج_م: maskCost(p.installment_amount),
+      الدورة: p.cycle,
+      تاريخ_الاستحقاق: p.due_date || 'غير محدد (يلزم تفعيل فعلي)',
+      الحالة: p.status,
+      ملاحظات: p.notes || '—',
+    }))
+  );
+
+  // 28. SLA Agreements & Backup Jobs
+  const slas = getSlaAgreementsLocal();
+  const backups = getBackupJobsLocal();
+  appendRtlSheet(
+    wb,
+    'SLA والنسخ الاحتياطي',
+    [
+      ...slas.map((s) => ({
+        النوع: 'اتفاقية مستوى الخدمة SLA',
+        الجهة_أو_الوظيفة: `${s.provider_name} — ${s.service_name}`,
+        المؤشر_أو_الجدولة: s.uptime_target_pct ? `${s.uptime_target_pct}% Uptime` : '—',
+        الاستجابة_أو_الاحتفاظ: s.response_target_minutes ? `${s.response_target_minutes} دقيقة` : '—',
+        الحالة: s.contract_ref || 'مجدول',
+        الموقع_أو_الشرط: s.penalty_clause || '—',
+        ملاحظات: s.notes || '—',
+      })),
+      ...backups.map((b) => ({
+        النوع: 'خطة نسخ احتياطي',
+        الجهة_أو_الوظيفة: `${b.job_name} (${b.target_system})`,
+        المؤشر_أو_الجدولة: b.schedule_cron,
+        الاستجابة_أو_الاحتفاظ: `${b.retention_days} يوم`,
+        الحالة: b.last_status,
+        الموقع_أو_الشرط: b.storage_location,
+        ملاحظات: b.notes || '—',
+      })),
+    ]
   );
 
   return wb;

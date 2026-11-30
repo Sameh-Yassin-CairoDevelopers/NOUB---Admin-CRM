@@ -117,13 +117,15 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
     };
   }, [onApprovalsChanged]);
 
+  const canViewCosts = Boolean(currentUser.canViewCosts);
+
   const isApprover = useMemo(() => {
     if (currentUser.id === 'acc-admin') return true;
     return (
       ['cfo', 'accounting', 'gm', 'finance'].includes(currentUser.rolePreset) ||
-      Boolean(currentUser.canViewCosts && canEdit)
+      Boolean(canViewCosts && canEdit)
     );
-  }, [currentUser, canEdit]);
+  }, [currentUser, canEdit, canViewCosts]);
 
   const kpis = useMemo(() => {
     const pending = rows.filter((r) => r.status === 'في انتظار الموافقة');
@@ -228,7 +230,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
           r.businessUnit,
           r.requestType,
           r.title,
-          r.amountEgp,
+          canViewCosts ? r.amountEgp : 'مخفي حسب الصلاحية',
           r.requesterName,
           r.targetApproverRole,
           r.status,
@@ -259,7 +261,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
               {kpis.pendingCount}
             </span>
             <span className="text-xs font-mono tabular-nums text-[var(--app-muted)]">
-              {kpis.pendingSum.toLocaleString('en-US')} ج.م
+              {canViewCosts ? `${kpis.pendingSum.toLocaleString('en-US')} ج.م` : 'مقيد بصلاحية التكاليف'}
             </span>
           </div>
         </div>
@@ -270,7 +272,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
               {kpis.approvedCount}
             </span>
             <span className="text-xs font-mono tabular-nums text-[var(--app-muted)]">
-              {kpis.approvedSum.toLocaleString('en-US')} ج.م
+              {canViewCosts ? `${kpis.approvedSum.toLocaleString('en-US')} ج.م` : 'مقيد بصلاحية التكاليف'}
             </span>
           </div>
         </div>
@@ -541,7 +543,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
                     >
                       {req.status}
                     </span>
-                    {req.amountEgp > 0 && (
+                    {canViewCosts && req.amountEgp > 0 && (
                       <span className="text-sm font-bold font-mono tabular-nums text-[var(--app-text)]">
                         {req.amountEgp.toLocaleString('en-US')} ج.م
                       </span>

@@ -22,6 +22,7 @@ import {
   saveTaskAssignmentsBatch,
   updateTaskAssignmentStatus,
 } from '../lib/dataService';
+import { UNIFIED_TASK_STATUSES, normalizeUnifiedTaskStatus } from '../data/qbitOperationalSeeds';
 import type { AppUserAccount, TaskAssignmentRecord } from '../types/crm';
 
 interface TaskRoutingViewProps {
@@ -53,9 +54,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('الكل');
   const [onlyUnassigned, setOnlyUnassigned] = useState(true);
-  const [activeSubTab, setActiveSubTab] = useState<'inbox' | 'assign'>(
-    isExecutiveOrAdmin ? 'inbox' : 'inbox'
-  );
+  const [activeSubTab, setActiveSubTab] = useState<'inbox' | 'assign'>('inbox');
   const [partnerFilterId, setPartnerFilterId] = useState<string>(
     isExecutiveOrAdmin ? 'all' : currentUser.id
   );
@@ -95,7 +94,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   }, [assignments]);
 
   const receivedJointCount = JOINT_TASKS_DATA.length;
-  const totalMasterCount = MASTER_REGISTRY.length; // 450
+  const totalMasterCount = MASTER_REGISTRY.length;
   const explicitAssignedCount = assignedRegistryIds.size;
   const remainingUnassignedCount = Math.max(
     0,
@@ -149,7 +148,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         assigneeName: targetUser.displayLabel,
         assignedBy: currentUser.displayLabel,
         priority,
-        status: 'مُرسل',
+        status: 'لم يبدأ',
         notificationNote:
           notificationNote.trim() || `مهمة مشتركة مسندة من ${currentUser.displayLabel} للمتابعة.`,
         createdAt: now,
@@ -182,7 +181,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       assigneeName: targetUser.displayLabel,
       assignedBy: currentUser.displayLabel,
       priority: customPriority,
-      status: 'مُرسل',
+      status: 'لم يبدأ',
       notificationNote:
         customNote.trim() || `مهمة مشتركة موجهة من ${currentUser.displayLabel} إلى ${targetUser.displayLabel}.`,
       createdAt: now,
@@ -247,7 +246,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       if (isExecutiveOrAdmin && partnerFilterId !== 'all' && a.assigneeUserId !== partnerFilterId) {
         return false;
       }
-      if (statusFilter !== 'all' && a.status !== statusFilter) return false;
+      if (statusFilter !== 'all' && normalizeUnifiedTaskStatus(a.status) !== statusFilter) return false;
       if (!term) return true;
       return (
         a.taskTitle.toLowerCase().includes(term) ||
@@ -268,9 +267,15 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     [assignments, isExecutiveOrAdmin, partnerFilterId, currentUser.id]
   );
 
-  const pendingCount = scopedForStats.filter((a) => a.status !== 'مكتمل').length;
-  const newAlertsCount = scopedForStats.filter((a) => a.status === 'مُرسل').length;
-  const doneCount = scopedForStats.filter((a) => a.status === 'مكتمل').length;
+  const pendingCount = scopedForStats.filter(
+    (a) => normalizeUnifiedTaskStatus(a.status) !== 'مكتمل' && normalizeUnifiedTaskStatus(a.status) !== 'ملغي'
+  ).length;
+  const newAlertsCount = scopedForStats.filter(
+    (a) => normalizeUnifiedTaskStatus(a.status) === 'لم يبدأ'
+  ).length;
+  const doneCount = scopedForStats.filter(
+    (a) => normalizeUnifiedTaskStatus(a.status) === 'مكتمل'
+  ).length;
 
   return (
     <div className="space-y-5">
@@ -298,7 +303,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           <p className="text-[11px] text-[var(--app-muted)] mt-1">منجز منها: {doneCount} مهمة</p>
         </div>
         <div className="card-2027 p-4">
-          <p className="text-[11px] font-semibold text-[var(--app-muted)]">المتبقي من السجل العام (450)</p>
+          <p className="text-[11px] font-semibold text-[var(--app-muted)]">المتبقي من السجل العام ({totalMasterCount})</p>
           <p className="text-2xl font-extrabold tabular-nums text-[var(--app-accent)] mt-1">
             {remainingUnassignedCount}
           </p>
@@ -337,7 +342,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
               }`}
             >
               <Send className="w-3.5 h-3.5" />
-              <span>توزيع من السجل الـ 450 ({filteredRegistry.length})</span>
+              <span>توزيع من السجل العام ({filteredRegistry.length})</span>
             </button>
           )}
         </div>
@@ -515,13 +520,15 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
               />
             </div>
 
-            <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5 gap-0.5">
+            <div className="inline-flex flex-wrap rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5 gap-0.5">
               {(
                 [
                   { id: 'all', label: 'الكل' },
-                  { id: 'مُرسل', label: 'جديدة (إشعار)' },
-                  { id: 'قيد التنفيذ', label: 'قيد التنفيذ' },
+                  { id: 'لم يبدأ', label: 'لم يبدأ' },
+                  { id: 'جاري', label: 'جاري' },
+                  { id: 'متوقف', label: 'متوقف' },
                   { id: 'مكتمل', label: 'مكتمل' },
+                  { id: 'ملغي', label: 'ملغي' },
                 ] as const
               ).map((opt) => (
                 <button
@@ -546,7 +553,9 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                 لا توجد مهام مطابقة للفلاتر الحالية.
               </div>
             ) : (
-              visibleInboxTasks.map((a) => (
+              visibleInboxTasks.map((a) => {
+                const currentStatus = normalizeUnifiedTaskStatus(a.status);
+                return (
                 <div
                   key={a.id}
                   className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-[var(--app-surface-2)]/50"
@@ -572,18 +581,19 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <select
-                      value={a.status}
+                      value={currentStatus}
                       onChange={(e) =>
                         handleStatusChange(a.id, e.target.value as TaskAssignmentRecord['status'])
                       }
                       className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs font-semibold bg-[var(--app-surface)]"
                     >
-                      <option value="مُرسل">جديدة (في الإشعارات)</option>
-                      <option value="تم الاطلاع">تم الاطلاع</option>
-                      <option value="قيد التنفيذ">قيد التنفيذ</option>
-                      <option value="مكتمل">مكتمل</option>
+                      {UNIFIED_TASK_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
                     </select>
-                    {a.status === 'مكتمل' ? (
+                    {currentStatus === 'مكتمل' ? (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     ) : (
                       <Clock className="w-4 h-4 text-amber-500" />
@@ -600,7 +610,8 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                     )}
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

@@ -44,14 +44,12 @@ import {
   MESHAWIR_ENTERPRISE,
   MESHAWIR_FACILITY_ZONES,
   MESHAWIR_HARDWARE,
-  MESHAWIR_KAGGLE,
   MESHAWIR_LEASED_LINES,
   MESHAWIR_LEGAL_DOSSIERS,
   MESHAWIR_MILESTONES,
   MESHAWIR_PROJECTS,
   MESHAWIR_PROVIDERS,
   MESHAWIR_QUOTATIONS,
-  MESHAWIR_SUBSIDIARY,
   MESHAWIR_TEAM_PROFILES,
   MESHAWIR_VOIP_EXTENSIONS,
   NETWORK_VPN_WAVE_SPEC,
@@ -70,12 +68,26 @@ import {
 } from '../data/meshawirMasterData';
 import {
   answerSystemInquiry,
+  loadBackupJobs,
+  loadInvoices,
   loadMeshawirTasks,
+  loadPaymentSchedule,
+  loadSlaAgreements,
+  loadSuppliers,
   loadSystemInquiries,
   loadVerificationMatrix,
+  normalizeUnifiedTaskStatus,
   updateMeshawirTaskStatus,
   updateVerificationItem,
 } from '../lib/dataService';
+import {
+  UNIFIED_TASK_STATUSES,
+  type BackupJobRecord,
+  type InvoiceRecord,
+  type PaymentScheduleRecord,
+  type SlaAgreementRecord,
+  type SupplierRecord,
+} from '../types/crm';
 import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 
 export type EcosystemSectionMode =
@@ -88,7 +100,7 @@ export type EcosystemSectionMode =
 
 const STATUS_TEXT_CLASS: Record<KnowledgeStatus, string> = {
   'مؤكد': 'text-emerald-600 dark:text-emerald-400',
-  'قيد التنفيذ': 'text-blue-600 dark:text-blue-400',
+  'جاري': 'text-blue-600 dark:text-blue-400',
   'مؤجل': 'text-[var(--app-muted)]',
   'مقترح': 'text-amber-600 dark:text-amber-400',
   'يحتاج تحققاً': 'text-red-600 dark:text-red-400',
@@ -96,7 +108,7 @@ const STATUS_TEXT_CLASS: Record<KnowledgeStatus, string> = {
 
 const STATUS_BORDER_CLASS: Record<KnowledgeStatus, string> = {
   'مؤكد': 'border-r-emerald-600',
-  'قيد التنفيذ': 'border-r-blue-600',
+  'جاري': 'border-r-blue-600',
   'مؤجل': 'border-r-slate-400',
   'مقترح': 'border-r-amber-500',
   'يحتاج تحققاً': 'border-r-red-600',
@@ -134,6 +146,13 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
   const [copiedPortal, setCopiedPortal] = useState<string | null>(null);
   const [inspector, setInspector] = useState<InspectorPayload | null>(null);
 
+  // Operational Live Seed States
+  const [backupJobs, setBackupJobs] = useState<BackupJobRecord[]>([]);
+  const [slaAgreements, setSlaAgreements] = useState<SlaAgreementRecord[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
+  const [paymentSchedule, setPaymentSchedule] = useState<PaymentScheduleRecord[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+
   // Interactive 4B Prepaid Trips B2B Estimator
   const [b2bBudget, setB2bBudget] = useState<number>(100000);
   const [b2bCoupons, setB2bCoupons] = useState<number>(1000);
@@ -143,19 +162,31 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([loadMeshawirTasks(), loadSystemInquiries(), loadVerificationMatrix()]).then(
-      ([tRows, qRows, vRows]) => {
-        if (!mounted) return;
-        setTasks(tRows);
-        setInquiries(qRows);
-        setVerificationItems(vRows);
-        const drafts: Record<string, string> = {};
-        vRows.forEach((v) => {
-          drafts[v.id] = v.verificationNote || '';
-        });
-        setNoteDrafts(drafts);
-      }
-    );
+    Promise.all([
+      loadMeshawirTasks(),
+      loadSystemInquiries(),
+      loadVerificationMatrix(),
+      loadBackupJobs(),
+      loadSlaAgreements(),
+      loadSuppliers(),
+      loadPaymentSchedule(),
+      loadInvoices(),
+    ]).then(([tRows, qRows, vRows, bRows, sRows, supRows, pRows, iRows]) => {
+      if (!mounted) return;
+      setTasks(tRows);
+      setInquiries(qRows);
+      setVerificationItems(vRows);
+      setBackupJobs(bRows);
+      setSlaAgreements(sRows);
+      setSuppliers(supRows);
+      setPaymentSchedule(pRows);
+      setInvoices(iRows);
+      const drafts: Record<string, string> = {};
+      vRows.forEach((v) => {
+        drafts[v.id] = v.verificationNote || '';
+      });
+      setNoteDrafts(drafts);
+    });
     return () => {
       mounted = false;
     };
@@ -204,7 +235,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
   const verificationStats = useMemo(() => {
     const counts: Record<KnowledgeStatus, number> = {
       'مؤكد': 0,
-      'قيد التنفيذ': 0,
+      'جاري': 0,
       'مؤجل': 0,
       'مقترح': 0,
       'يحتاج تحققاً': 0,
@@ -741,38 +772,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div className="card-2027 p-5 space-y-2.5">
-              <div className="flex items-center gap-2">
-                <Lightbulb className="w-4 h-4 text-amber-500" />
-                <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  {MESHAWIR_SUBSIDIARY.proposal_title}
-                </h3>
-              </div>
-              <p className="text-[var(--app-muted)]">
-                المستثمر: <strong className="text-[var(--app-text)]">{MESHAWIR_SUBSIDIARY.recipient_investor}</strong> · المقدم:{' '}
-                <strong className="text-[var(--app-text)]">{MESHAWIR_SUBSIDIARY.proposed_by}</strong>
-              </p>
-              <p className="text-[var(--app-accent)] font-semibold">{MESHAWIR_SUBSIDIARY.structure}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[var(--app-text)] pt-1">
-                {MESHAWIR_SUBSIDIARY.strategic_objectives.map((obj) => (
-                  <div key={obj} className="px-2.5 py-1.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)]">
-                    {obj}
-                  </div>
-                ))}
-              </div>
-            </div>
 
-            <div className="card-2027 p-5 space-y-2">
-              <h3 className="text-sm font-bold text-[var(--app-text)]">{MESHAWIR_KAGGLE.paper_title}</h3>
-              <p className="text-xs text-[var(--app-accent)] font-semibold">
-                {MESHAWIR_KAGGLE.track_name} · الموعد: {MESHAWIR_KAGGLE.deadline_date} · المؤلف:{' '}
-                {MESHAWIR_KAGGLE.primary_author}
-              </p>
-              <p className="text-xs font-mono text-[var(--app-muted)]">{MESHAWIR_KAGGLE.framework_model}</p>
-              <p className="text-xs text-[var(--app-text)] leading-relaxed">{MESHAWIR_KAGGLE.abstract_text}</p>
-            </div>
-          </div>
 
           {/* Google Drive 5-Folder Master Archive */}
           <div className="card-2027 p-5 space-y-3 text-xs">
@@ -1848,6 +1848,103 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               })}
             </div>
           </div>
+
+          {/* Backup Jobs & Disaster Recovery */}
+          <div className="card-2027 overflow-hidden space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[var(--app-accent)]" />
+                <h3 className="text-sm font-bold text-[var(--app-text)]">
+                  مهام النسخ الاحتياطي وخطط الطوارئ (Backup & Disaster Recovery Jobs)
+                </h3>
+              </div>
+              <span className="text-xs font-mono text-[var(--app-muted)]">
+                {backupJobs.length} مهام مجدولة
+              </span>
+            </div>
+
+            {backupJobs.some((b) => b.last_status === 'never_run') && (
+              <div className="p-3.5 rounded-xl border border-red-500/40 bg-red-500/10 text-xs text-red-700 dark:text-red-300 flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
+                <div>
+                  <strong className="block font-bold">تنبيه أمان تشغيلي عاجل:</strong>
+                  توجد مهام نسخ احتياطي لم تعمل بعد (&quot;never_run&quot;)؛ يجب تشغيل وتأكيد السحب الآلي لقواعد البيانات ونسخ التخزين البارد فور استلام واستقرار بيئة الخوادم.
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              {backupJobs.map((b) => (
+                <div
+                  key={b.id}
+                  className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[var(--app-text)]">{b.job_name}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        b.last_status === 'never_run'
+                          ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      {b.last_status === 'never_run' ? 'لم ينفذ بعد (never_run)' : b.last_status}
+                    </span>
+                  </div>
+                  <p className="text-[var(--app-muted)] text-[11px]">
+                    الهدف: <strong className="text-[var(--app-text)]">{b.target_system}</strong> · الوجهة: {b.storage_location}
+                  </p>
+                  <p className="text-[11px] font-mono text-[var(--app-muted)]">
+                    الجدولة: {b.schedule_cron} · الاحتفاظ: {b.retention_days} يوماً
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* SLA Agreements */}
+          <div className="card-2027 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[var(--app-text)]">
+                اتفاقيات مستوى الخدمة الرسمية (SLA Agreements)
+              </h3>
+              <span className="text-xs text-[var(--app-muted)]">{slaAgreements.length} اتفاقيات موثقة</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                  <tr>
+                    <th className="py-2.5 px-4 text-right">المزود والخدمة</th>
+                    <th className="py-2.5 px-4 text-right">نسبة التوفر المستهدفة (Uptime)</th>
+                    <th className="py-2.5 px-4 text-right">زمن الاستجابة للخلل</th>
+                    <th className="py-2.5 px-4 text-right">آلية الدعم والمتابعة</th>
+                    <th className="py-2.5 px-4 text-right">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--app-border)]">
+                  {slaAgreements.map((sla) => (
+                    <tr key={sla.id} className="hover:bg-[var(--app-surface-2)]/60">
+                      <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">
+                        {sla.provider_name} — {sla.service_name}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
+                        {sla.uptime_target_pct != null ? `${sla.uptime_target_pct}%` : '—'}
+                      </td>
+                      <td className="py-2.5 px-4 text-[var(--app-muted)]">
+                        {sla.response_target_minutes != null ? `${sla.response_target_minutes} دقيقة` : '—'}
+                      </td>
+                      <td className="py-2.5 px-4 text-[var(--app-text)]">{sla.notes || sla.penalty_clause || 'دعم متواصل'}</td>
+                      <td className="py-2.5 px-4">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                          {sla.contract_ref || 'ساري'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1876,9 +1973,9 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
 
-            <div className="card-2027 p-3.5 text-xs text-[var(--app-text)] border-r-4 border-r-amber-500">
-              <strong>فصل الذمة المالية الكامل: </strong>
-              كافة التوريدات والأصول والبنود الخاصة بمطعم العجوزة تُدار مالياً بشكل منفصل تماماً تحت إشراف الأستاذ هاني (CFO) وأ/ أبو خالد ولا تُخلط بحسابات شركة مشاوير أو 4B.
+            <div className="card-2027 p-3.5 text-xs text-[var(--app-text)] border-r-4 border-r-blue-500 bg-blue-500/5">
+              <strong>حالة أرشفة الفواتير: </strong>
+              كافة فواتير التوريدات والعتاد والخدمات في وضع <strong>&quot;قيد التسليم&quot;</strong> لأرشفتها الخاصة من قبل م/ سامح، بانتظار تسليمها رسمياً للمدير المالي (أ/ هاني) والحسابات (أ/ أشرف) للمراجعة والاعتماد النهائي.
             </div>
 
             <div className="card-2027 overflow-hidden">
@@ -1906,14 +2003,15 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                           setInspector({
                             title: `${inv.quote_number} — ${inv.title}`,
                             subtitle: inv.submission_date,
-                            statusLabel: inv.status,
-                            statusTone: 'ok',
+                            statusLabel: 'قيد التسليم',
+                            statusTone: 'warn',
                             fields: [
                               { label: 'رقم المرجع', value: inv.quote_number, dir: 'ltr' },
                               { label: 'التاريخ', value: inv.submission_date, dir: 'ltr' },
                               { label: 'الإجمالي', value: `${inv.total_egp.toLocaleString('en-US')} ج.م` },
                               { label: 'ETA UUID', value: inv.eta_uuid || '—', dir: 'ltr' },
                               { label: 'البيان الكامل', value: inv.title, fullWidth: true },
+                              { label: 'حالة التسليم', value: 'قيد التسليم (أرشفة م/ سامح قبل تسليم المالية)' },
                             ],
                           })
                         }
@@ -1934,7 +2032,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                         <td className="py-3 px-4 font-mono text-[11px] text-[var(--app-muted)]" dir="ltr">
                           {inv.eta_uuid || '—'}
                         </td>
-                        <td className="py-3 px-4 font-semibold text-emerald-600 dark:text-emerald-400">{inv.status}</td>
+                        <td className="py-3 px-4 font-semibold text-amber-600 dark:text-amber-400">قيد التسليم</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1997,6 +2095,152 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </table>
               </div>
             </div>
+
+            {/* CFO Operational Card: Subscriptions & Commissions */}
+            <div className="card-2027 p-5 space-y-3 border-r-4 border-r-emerald-500 bg-emerald-500/5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2.5">
+                <div className="flex items-center gap-2">
+                  <Scale className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <h3 className="text-sm font-bold text-[var(--app-text)]">
+                    لوحة متابعة المدير المالي (أ/ هاني) — الاشتراكات والعمولات والتسويات
+                  </h3>
+                </div>
+                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  تطبيقات مشاوير الـ 3 (4B الموحد · وكالة · داره)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1">
+                  <span className="font-bold text-[var(--app-text)]">متابعة اشتراكات الكباتن (4B)</span>
+                  <p className="text-[var(--app-muted)]">
+                    نموذج الاشتراكات الأسبوعية / الشهرية للكباتن وباقات الرحلات المدفوعة مقدماً، مع مراقبة التدفقات النقدية اللحظية للمحفظة.
+                  </p>
+                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    مستهدف: 3 باقات اشتراك (أسبوعي/شهري/سنوي)
+                  </span>
+                </div>
+                <div className="p-3 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1">
+                  <span className="font-bold text-[var(--app-text)]">تسوية العمولات ومستحقات الشركاء</span>
+                  <p className="text-[var(--app-muted)]">
+                    تتبع نسب عمولة المنصة (15% - 20%) واقتطاعات الدفع الإلكتروني (Paymob/Fawry) وجدولة التسويات البنكية الأسبوعية مع السائقين.
+                  </p>
+                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300">
+                    تكامل المحافظ البنكية الآلي
+                  </span>
+                </div>
+                <div className="p-3 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1">
+                  <span className="font-bold text-[var(--app-text)]">الرقابة المالية والموازنة التشغيلية</span>
+                  <p className="text-[var(--app-muted)]">
+                    ربط تكاليف السيرفرات وشبكة WE وخطوط الفايبر بموازنة كل تطبيق على حدة، وضمان استقلالية الذمة المالية بين التطبيقات الثلاثة.
+                  </p>
+                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300">
+                    المراجعة الدورية مع المحاسبة
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Payment Schedule (WE Fiber & Cloud Quarterly) */}
+            <div className="card-2027 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Receipt className="w-4 h-4 text-[var(--app-accent)]" />
+                  <h3 className="text-sm font-bold text-[var(--app-text)]">
+                    جدول الدفعات المجدولة والالتزامات الدورية (Payment Schedule)
+                  </h3>
+                </div>
+                <span className="text-xs text-[var(--app-muted)]">
+                  {paymentSchedule.length} التزامات ربع سنوية وسنوية
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                    <tr>
+                      <th className="py-2.5 px-4 text-right">البند والجهة</th>
+                      <th className="py-2.5 px-4 text-right">الفئة</th>
+                      <th className="py-2.5 px-4 text-right">المبلغ ربع السنوي (ج.م)</th>
+                      <th className="py-2.5 px-4 text-right">المبلغ السنوي (ج.م)</th>
+                      <th className="py-2.5 px-4 text-right">تاريخ الاستحقاق القادم</th>
+                      <th className="py-2.5 px-4 text-right">الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--app-border)]">
+                    {paymentSchedule.map((p) => (
+                      <tr key={p.id} className="hover:bg-[var(--app-surface-2)]/60">
+                        <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{p.title}</td>
+                        <td className="py-2.5 px-4 text-[var(--app-muted)]">{p.vendor}</td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-[var(--app-accent)]">
+                          {p.installment_amount != null ? p.installment_amount.toLocaleString('en-US') : '—'}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono text-[var(--app-text)]">
+                          {p.installment_amount != null ? (p.installment_amount * 4).toLocaleString('en-US') : '—'}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono text-[var(--app-muted)]" dir="ltr">
+                          {p.due_date || 'معلق حتى التفعيل الرسمي'}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              !p.due_date
+                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            {!p.due_date ? 'بانتظار تفعيل الخدمة' : p.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Suppliers Registry (11 Official Suppliers) */}
+            <div className="card-2027 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-[var(--app-accent)]" />
+                  <h3 className="text-sm font-bold text-[var(--app-text)]">
+                    سجل الموردين ومزودي الخدمات الرسميين ({suppliers.length} موردين معتمدين)
+                  </h3>
+                </div>
+                <span className="text-xs text-[var(--app-muted)]">بيانات الضرائب والتعاقدات الرسمية</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                    <tr>
+                      <th className="py-2.5 px-4 text-right">اسم المورد</th>
+                      <th className="py-2.5 px-4 text-right">التصنيف</th>
+                      <th className="py-2.5 px-4 text-right">السجل / البطاقة الضريبية</th>
+                      <th className="py-2.5 px-4 text-right">شروط السداد</th>
+                      <th className="py-2.5 px-4 text-right">مسؤول التواصل</th>
+                      <th className="py-2.5 px-4 text-right">الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--app-border)]">
+                    {suppliers.map((s) => (
+                      <tr key={s.id} className="hover:bg-[var(--app-surface-2)]/60">
+                        <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{s.name}</td>
+                        <td className="py-2.5 px-4 text-[var(--app-muted)]">{s.category}</td>
+                        <td className="py-2.5 px-4 font-mono text-[var(--app-muted)]" dir="ltr">
+                          {s.tax_id || '—'}
+                        </td>
+                        <td className="py-2.5 px-4 text-[var(--app-text)]">{s.notes || 'سداد رسمي'}</td>
+                        <td className="py-2.5 px-4 text-[var(--app-muted)]">{s.contact_name || s.phone || '—'}</td>
+                        <td className="py-2.5 px-4">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                            معتمد
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="card-2027 p-8 text-center space-y-2">
@@ -2014,7 +2258,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
         <div className="space-y-6">
           {/* 5 Status Summary Filter Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {(['مؤكد', 'قيد التنفيذ', 'يحتاج تحققاً', 'مؤجل', 'مقترح'] as KnowledgeStatus[]).map((st) => (
+            {(['مؤكد', 'جاري', 'يحتاج تحققاً', 'مؤجل', 'مقترح'] as KnowledgeStatus[]).map((st) => (
               <button
                 key={st}
                 type="button"
@@ -2297,13 +2541,15 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                   <select
                     aria-label={`حالة المهمة ${t.task_number}`}
                     disabled={!canEdit}
-                    value={t.status}
+                    value={normalizeUnifiedTaskStatus(t.status)}
                     onChange={(e) => handleTaskStatusChange(t.id, e.target.value)}
                     className="px-3 py-1.5 text-xs font-bold border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] shrink-0 disabled:opacity-70"
                   >
-                    <option value="completed">تم التنفيذ (completed)</option>
-                    <option value="in_progress">جاري التنفيذ (in_progress)</option>
-                    <option value="pending">قيد الانتظار (pending)</option>
+                    {UNIFIED_TASK_STATUSES.map((st: string) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
                   </select>
                 </div>
               ))}

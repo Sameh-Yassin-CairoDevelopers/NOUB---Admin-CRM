@@ -1,6 +1,7 @@
-import { DEFAULT_APP_USERS } from '../lib/authPermissions';
+import { DEFAULT_APP_USERS, PURGED_USER_IDS } from '../lib/authPermissions';
 import { ZOHO_EMAILS } from './handoverData';
 import { JOINT_TASKS_DATA } from './jointTasks';
+import { MASTER_REGISTRY } from './masterRegistry';
 import {
   MARKETING_PENDING_TOPICS_SEED,
   MESHAWIR_CCTV_CAMERAS,
@@ -8,7 +9,6 @@ import {
   MESHAWIR_FACILITY_ZONES,
   MESHAWIR_HARDWARE,
   MESHAWIR_INQUIRIES,
-  MESHAWIR_KAGGLE,
   MESHAWIR_LEASED_LINES,
   MESHAWIR_LEGAL_DOSSIERS,
   MESHAWIR_MILESTONES,
@@ -18,12 +18,21 @@ import {
   MESHAWIR_RACK_DEVICES,
   MESHAWIR_RACK_META,
   MESHAWIR_RACK_PORTS,
-  MESHAWIR_SUBSIDIARY,
   MESHAWIR_TASKS,
   MESHAWIR_TEAM_PROFILES,
   MESHAWIR_VOIP_EXTENSIONS,
   VERIFICATION_MATRIX_30,
 } from './meshawirMasterData';
+import {
+  BACKUP_JOBS_SEED,
+  DECISIONS_36_SEED,
+  INVOICES_SEED,
+  normalizeUnifiedTaskStatus,
+  PAYMENT_SCHEDULE_SEED,
+  SLA_AGREEMENTS_SEED,
+  SUPPLIERS_SEED,
+} from './qbitOperationalSeeds';
+import { ARCHIVED_QUESTIONS, QUESTIONS_100_SEED } from './questions100';
 
 const sqlStr = (val: string | null | undefined): string => {
   if (val === null || val === undefined) return 'NULL';
@@ -90,7 +99,7 @@ export function buildLatestUnifiedSupabaseSql(): string {
 
   const quotationRows = MESHAWIR_QUOTATIONS.map(
     (q) =>
-      `(${sqlStr(q.id)}, ${sqlStr(q.provider_id)}, ${sqlStr(q.quote_number)}, ${sqlStr(q.title)}, ${sqlStr(q.submission_date)}, ${sqlNum(q.subtotal_egp)}, ${sqlNum(q.vat_egp)}, ${sqlNum(q.total_egp)}, ${sqlBool(q.is_tax_invoice)}, ${sqlStr(q.eta_uuid)}, ${sqlStr(q.status)})`
+      `(${sqlStr(q.id)}, ${sqlStr(q.provider_id)}, ${sqlStr(q.quote_number)}, ${sqlStr(q.title)}, ${sqlStr(q.submission_date)}, ${sqlNum(q.subtotal_egp)}, ${sqlNum(q.vat_egp)}, ${sqlNum(q.total_egp)}, ${sqlBool(q.is_tax_invoice)}, ${sqlStr(q.eta_uuid)}, ${sqlStr('قيد التسليم')})`
   ).join(',\n');
 
   const zoneRows = MESHAWIR_FACILITY_ZONES.map(
@@ -110,7 +119,7 @@ export function buildLatestUnifiedSupabaseSql(): string {
 
   const taskRows = MESHAWIR_TASKS.map(
     (t) =>
-      `(${sqlStr(t.id)}, ${sqlNum(t.task_number)}, ${sqlStr(t.project_id)}, ${sqlStr(t.category)}, ${sqlStr(t.title)}, ${sqlStr(t.description)}, ${sqlStr(t.priority)}, ${sqlStr(t.status)}, ${sqlStr(t.due_date || null)}, ${sqlStr(t.assigned_to)})`
+      `(${sqlStr(t.id)}, ${sqlNum(t.task_number)}, ${sqlStr(t.project_id)}, ${sqlStr(t.category)}, ${sqlStr(t.title)}, ${sqlStr(t.description)}, ${sqlStr(t.priority)}, ${sqlStr(normalizeUnifiedTaskStatus(t.status))}, ${sqlStr(t.due_date || null)}, ${sqlStr(t.assigned_to)})`
   ).join(',\n');
 
   const inquiryRows = MESHAWIR_INQUIRIES.map(
@@ -125,32 +134,31 @@ export function buildLatestUnifiedSupabaseSql(): string {
 
   const jointTaskRows = JOINT_TASKS_DATA.map(
     (jt) =>
-      `(${sqlNum(jt.id)}, ${sqlStr(jt.section)}, ${sqlStr(jt.title)}, ${sqlStr(jt.status)}, ${sqlStr(jt.owner)})`
+      `(${sqlNum(jt.id)}, ${sqlStr(jt.section)}, ${sqlStr(jt.title)}, ${sqlStr(normalizeUnifiedTaskStatus(jt.status))}, ${sqlStr(jt.owner)})`
   ).join(',\n');
 
   const resolveSqlJointCollaborator = (id: number, owner: string): [string, string] => {
-    if (owner.includes('أبو خالد')) return ['acc-user10', 'أ/ فهد (أبو خالد) — المالك والمستثمر'];
+    if (owner.includes('أبو خالد') || owner.includes('فهد')) return ['acc-user10', 'أ/ فهد (أبو خالد) — المالك والمدير العام (GM)'];
     if (owner.includes('هاني')) return ['acc-user9', 'أ/ هاني — المدير المالي (CFO)'];
     if (owner.includes('عماد')) return ['acc-user6', 'م/ عماد — البنية التحتية والـ IT'];
-    if (owner.includes('عبيد')) return ['acc-user7', 'م/ أحمد عبيد — الدعم الفني والـ IT'];
-    if (owner.includes('موفق')) return ['acc-user13', 'أ/ موفق — قيادة التشغيل والكول سنتر (4B)'];
-    if (owner.includes('عمرو')) return ['acc-user8', 'أ/ عمرو — التشغيل والأسطول (4B)'];
+    if (owner.includes('عبيد')) return ['acc-user7', 'م/ أحمد عبيد — الدعم الفني والـ IT2'];
+    if (owner.includes('موفق')) return ['acc-user13', 'أ/ موفق صقر — العمليات والكابتن (4B)'];
+    if (owner.includes('عمرو')) return ['acc-user8', 'أ/ عمرو السيد — مدير التشغيل والأسطول (4B)'];
     if (owner.includes('محمد مصطفى') || owner.includes('المحامي')) {
       return ['acc-user18', 'أ/ محمد مصطفى — المستشار القانوني والتراخيص'];
     }
-    if (owner.includes('علي QA')) return ['acc-user5', 'م/ علي QA — الجودة والاختبارات (مكتب 7)'];
-    if (owner.includes('أشرف')) return ['acc-user17', 'أ/ أشرف — المتابعة التنفيذية والعمليات'];
+    if (owner.includes('أشرف')) return ['acc-user17', 'أ/ أشرف — المحاسبة والمراجعة المالية'];
+    if (owner.includes('محسن')) return ['acc-user1', 'أ/ محمد محسن — قيادة الدعاية والتسويق'];
     if (id <= 46 || id >= 104) return ['acc-user6', 'م/ عماد — البنية التحتية والـ IT'];
-    return ['acc-admin', 'م/ سامح — مدير فرع المعادي وCTO'];
+    return ['acc-admin', 'م/ سامح ياسين — مدير فرع المعادي وCTO'];
   };
 
   const taskAssignmentRows = JOINT_TASKS_DATA.map((jt) => {
     const [assigneeId, assigneeName] = resolveSqlJointCollaborator(jt.id, jt.owner || '');
-    const mappedStatus =
-      jt.status === 'تم' ? 'مكتمل' : jt.status === 'جاري التنفيذ' ? 'قيد التنفيذ' : 'مُرسل';
-    const priority = jt.status === 'لم يتم' ? 'عالية' : 'متوسطة';
+    const mappedStatus = normalizeUnifiedTaskStatus(jt.status);
+    const priority = mappedStatus === 'لم يبدأ' ? 'عالية' : 'متوسطة';
     const note = `مهمة مشتركة (${jt.section}) — المسؤول: ${jt.owner}`;
-    return `(${sqlStr(`joint-${jt.id}`)}, ${sqlNum(jt.id)}, ${sqlStr(jt.title)}, ${sqlStr(jt.section)}, ${sqlStr(assigneeId)}, ${sqlStr(assigneeName)}, ${sqlStr('م/ سامح — مدير فرع المعادي وCTO')}, ${sqlStr(priority)}, ${sqlStr(mappedStatus)}, ${sqlStr(note)})`;
+    return `(${sqlStr(`joint-${jt.id}`)}, ${sqlNum(jt.id)}, ${sqlStr(jt.title)}, ${sqlStr(jt.section)}, ${sqlStr(assigneeId)}, ${sqlStr(assigneeName)}, ${sqlStr('م/ سامح ياسين — مدير فرع المعادي وCTO')}, ${sqlStr(priority)}, ${sqlStr(mappedStatus)}, ${sqlStr(note)})`;
   }).join(',\n');
 
   const appUserRows = DEFAULT_APP_USERS.map((u) => {
@@ -161,22 +169,70 @@ export function buildLatestUnifiedSupabaseSql(): string {
     return `(${sqlStr(u.id)}, ${sqlStr(u.username)}, ${sqlStr(u.password)}, ${sqlStr(u.displayLabel)}, ${sqlStr(u.adminNote)}, ${sqlStr(u.jobTitle || '')}, ${sqlStr(u.department || '')}, ${sqlStr(u.zohoEmail || '')}, ${sqlStr(u.phone || '')}, ${sqlStr(u.voipExt || '')}, ${sqlStr(u.assignedDevice || '')}, ${sqlStr(u.rolePreset)}, ${sqlBool(u.active)}, ${sqlJson(u.allowedViews)}, ${sqlJson(u.exportableViews || [])}, ${sqlBool(u.canAdd)}, ${sqlBool(u.canEdit)}, ${sqlBool(u.canExport)}, ${sqlBool(u.canViewCosts)}, ${sqlBool(u.canViewAdminDetails)}, ${sqlJson(encodedVp)})`;
   }).join(',\n');
 
+  const purgedUserIdList = Array.from(PURGED_USER_IDS).map((id) => sqlStr(id)).join(', ');
+
   const marketingTopicRows = MARKETING_PENDING_TOPICS_SEED.map(
     (t) =>
       `(${sqlStr(t.id)}, ${sqlNum(t.topicNumber)}, ${sqlStr(t.title)}, ${sqlStr(t.targetApp)}, ${sqlStr(t.rolloutMonth)}, ${sqlStr(t.owner)}, ${sqlStr(t.status)}, ${sqlStr(t.notes)})`
   ).join(',\n');
 
+  const activeQuestionIdList = QUESTIONS_100_SEED.map((q) => sqlStr(q.id)).join(', ');
+  const questionSeedRows = QUESTIONS_100_SEED.map(
+    (q) =>
+      `(${sqlStr(q.id)}, ${sqlNum(q.num)}, ${sqlStr(q.category)}, ${sqlStr(q.question)}, ${sqlJson(q.options)}, ${sqlStr(q.suggestedOption)}, '', '', FALSE)`
+  ).join(',\n');
+
+  const decisionLogRows = DECISIONS_36_SEED.map(
+    (d) =>
+      `(${sqlStr(d.id)}, ${sqlStr(d.legacy_question_id || null)}, ${sqlNum(d.question_num)}, ${sqlStr(d.category)}, ${sqlStr(d.question_text)}, ${sqlJson(d.options)}, ${sqlStr(d.suggested_option)}, ${sqlStr(d.selected_option)}, ${sqlJson(d.selected_options)}, ${sqlStr(d.custom_answer)}, ${sqlStr(d.resolution_status || 'answered')}, ${sqlStr(d.assigned_to || '')}, ${sqlStr(d.decided_by)}, ${sqlStr(d.decided_at)}, ${sqlBool(d.needs_review)}, ${sqlStr(d.review_note)}, ${sqlStr(d.source_version)})`
+  ).join(',\n');
+
+  const supplierRows = SUPPLIERS_SEED.map(
+    (s) =>
+      `(${sqlStr(s.id)}, ${sqlStr(s.name)}, ${sqlStr(s.tax_id)}, ${sqlStr(s.category)}, ${sqlStr(s.contact_name)}, ${sqlStr(s.phone)}, ${sqlStr(s.email)}, ${sqlStr(s.notes)})`
+  ).join(',\n');
+
+  const invoiceRows = INVOICES_SEED.map(
+    (inv) =>
+      `(${sqlStr(inv.id)}, ${sqlStr(inv.supplier_id)}, ${sqlStr(inv.invoice_no)}, ${sqlStr(inv.eta_uuid)}, ${sqlStr(inv.issue_date)}, ${sqlNum(inv.subtotal)}, ${sqlNum(inv.vat)}, ${sqlNum(inv.total)}, ${sqlBool(inv.is_tax_invoice)}, ${sqlStr('قيد التسليم')}, ${sqlStr(inv.title)}, ${sqlStr(inv.notes)}, ${sqlStr(inv.last_verified_at || null)})`
+  ).join(',\n');
+
+  const paymentScheduleRows = PAYMENT_SCHEDULE_SEED.map(
+    (ps) =>
+      `(${sqlStr(ps.id)}, ${sqlStr(ps.vendor)}, ${sqlStr(ps.reference)}, ${sqlStr(ps.title)}, ${sqlNum(ps.installment_amount)}, ${sqlStr(ps.cycle)}, ${sqlStr(ps.due_date)}, ${sqlStr(ps.status)}, ${sqlStr(ps.notes)})`
+  ).join(',\n');
+
+  const slaRows = SLA_AGREEMENTS_SEED.map(
+    (sla) =>
+      `(${sqlStr(sla.id)}, ${sqlStr(sla.provider_name)}, ${sqlStr(sla.service_name)}, ${sqlNum(sla.uptime_target_pct)}, ${sqlNum(sla.response_target_minutes)}, ${sqlStr(sla.penalty_clause)}, ${sqlStr(sla.contract_ref)}, ${sqlStr(sla.notes)})`
+  ).join(',\n');
+
+  const backupJobRows = BACKUP_JOBS_SEED.map(
+    (b) =>
+      `(${sqlStr(b.id)}, ${sqlStr(b.job_name)}, ${sqlStr(b.target_system)}, ${sqlStr(b.schedule_cron)}, ${sqlNum(b.retention_days)}, ${sqlStr(b.last_run_at)}, ${sqlStr(b.last_status)}, ${sqlStr(b.storage_location)}, ${sqlStr(b.notes)})`
+  ).join(',\n');
+
+  const masterRegistryRows = MASTER_REGISTRY.map(
+    (r) =>
+      `(${sqlNum(r.id)}, ${sqlStr(r.category)}, ${sqlStr(r.kind)}, ${sqlStr(r.title)}, ${sqlStr(r.owners)}, ${sqlStr(r.status)}, ${sqlBool(Boolean(r.verified))}, ${sqlStr(r.verified_by || '')}, ${sqlStr(r.verified_at || null)})`
+  ).join(',\n');
+
+  const archivedQuestionRows = ARCHIVED_QUESTIONS.map(
+    (aq) =>
+      `(${sqlStr(aq.id)}, ${sqlStr(aq.original_id)}, ${sqlStr(aq.category)}, ${sqlStr(aq.question)}, ${sqlStr(aq.archive_reason)}, ${sqlStr(aq.archived_at)})`
+  ).join(',\n');
+
   return `-- ==============================================================================
 -- NOUB CRM + MESHAWIR DIGITAL PLATFORMS — LATEST UNIFIED IDEMPOTENT SUPABASE SQL
--- Version: 2026-11-29 (Zero-Conflict Upsert for Existing & Fresh Databases)
+-- Version: 2026-11-30 (Zero-Conflict Upsert + Protected 36 Decisions + Clean Operational Tables)
 -- Includes:
---   1. All 10 NOUB CRM tables (UUID safe upsert + Marketing 45,000 EGP Contract)
---   2. View public.v_due (upcoming/overdue financial & domain obligations)
---   3. RBAC Permissions table (public.app_users: 19 named accounts + mandatory password change)
---   4. task_assignments (105 Joint Tasks Notifications), approval_requests & Marketing Topics
---   5. All Meshawir tables (Projects, 4B/WIKALA/DARO, Rack 27U + 58 Ports,
---      Leased Lines, 16 CCTV, 6 Active Sector VoIP Contacts, Zoho Emails, 14 ETA Invoices/POs,
---      10 Facility Zones, Hardware, 4 Legal Dossiers, 15 Tasks + due_date, Verification 30, Joint Tasks 105)
+--   1. Core 10 NOUB CRM tables + Unified 3 Apps Only (4B, WIKALA, DARO)
+--   2. Operational Tables: decisions_log (36 protected), suppliers (11), invoices (13 قيد التسليم),
+--      payment_schedule (WE Fiber & Cloud), sla_agreements, backup_jobs, audit_log, master_registry, archived_questions
+--   3. View public.v_due (telecom, domains, providers & scheduled payments)
+--   4. RBAC Permissions table (public.app_users: ${DEFAULT_APP_USERS.length} verified accounts + purge of fictitious users)
+--   5. Unified Task Statuses ('لم يبدأ', 'جاري', 'مكتمل', 'متوقف', 'ملغي')
+--   6. Clean Meshawir tables (6 Projects, Rack 27U, Leased Lines, 16 CCTV, 6 Active Sector VoIP Contacts)
 -- Run directly in Supabase > SQL Editor > Run
 -- ==============================================================================
 
@@ -360,15 +416,7 @@ DO $$ DECLARE t TEXT; BEGIN
   END LOOP;
 END $$;
 
-CREATE OR REPLACE VIEW public.v_due WITH (security_invoker = true) AS
-  SELECT 'الاتصالات' AS cat, name AS item, amount, due_date, (due_date - CURRENT_DATE) AS days_left
-  FROM public.telecom_lines WHERE due_date IS NOT NULL
-  UNION ALL
-  SELECT 'الدومينات والاستضافة', name, amount, due_date, (due_date - CURRENT_DATE)
-  FROM public.domains WHERE due_date IS NOT NULL
-  UNION ALL
-  SELECT 'مزودو الخدمات', name, amount, due_date, (due_date - CURRENT_DATE)
-  FROM public.providers WHERE due_date IS NOT NULL;
+-- v_due will be created after payment_schedule is declared in Part 2
 
 -- Safe UUID-preserving Sync for the 10 NOUB CRM tables (Zero conflicts & zero duplicates)
 DO $$
@@ -553,7 +601,7 @@ BEGIN
       ('سنترال Grandstream UCM6304A (604A)', 'https://192.168.30.1:8089', 'نظام القطاعات (100 GM · 300 قانونية · 400-401 IT · 700-701 تشغيل) + Wave عبر WireGuard VLAN 30 + الخط 0225177224', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد'),
       ('بوابة WE Cloud & F5 WAF', 'https://cloud.te.eg/portal', 'إدارة خوادم 4B السحابية وجدار F5 WAF (حساب E6248558)', 'المصرية للاتصالات WE', 'برايفت (الماستر)', 'م/ عماد'),
       ('لوحة EC للنطاقات والاستضافة', 'https://clients.ec.com.eg/clientarea.php', 'إدارة DNS وتجديد mashawer.com.eg', 'EC Egypt', 'برايفت (الماستر)', 'م/ عماد'),
-      ('لوحة Proxmox VE 8.x (Z440 #1)', 'https://192.168.10.20:8006', 'إدارة الأجهزة الافتراضية وOPNsense المساند وخزنة الباك أب', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد')
+      ('لوحة Proxmox VE 8.x (Z440 #1)', 'https://192.168.10.20:8006', 'إدارة الأجهزة الافتراضية وخزنة النسخ الاحتياطي', 'مقر المعادي', 'برايفت (الماستر)', 'م/ عماد')
     ) AS v(name, url, purpose, providers, pwd_type, it_owner)
   LOOP
     UPDATE public.sites
@@ -615,34 +663,54 @@ BEGIN
     SELECT 1 FROM public.deliverables d WHERE d.app_id = a.id AND d.item = v.i
   );
 
-  -- Mark completed Planning/Design stages for 4B & Captain only when still untouched ('لم يبدأ')
+  -- Normalize any legacy deliverable statuses ('قيد التنفيذ' -> 'جاري')
+  UPDATE public.deliverables
+  SET status = 'جاري'
+  WHERE status IN ('قيد التنفيذ', 'جاري التنفيذ');
+
+  -- Mark completed Planning/Design stages for 4B only when still untouched ('لم يبدأ')
   UPDATE public.deliverables
   SET status = 'تم الاستلام', acceptance = 'اجتاز', owner = COALESCE(owner, 'م/ سامح')
   WHERE app_id IN (v_app_4b, v_app_cap)
     AND stage IN ('التخطيط والمتطلبات', 'التصميم')
     AND status = 'لم يبدأ';
 
-  -- 10) Team (NOUB CRM table — Includes 4 Marketing Team Members)
+  -- Clean up fictitious / unconfirmed team records from public.team
+  DELETE FROM public.team
+  WHERE person ILIKE '%شاكر%'
+     OR person ILIKE '%سارة حسن%'
+     OR person ILIKE '%علي (QA%'
+     OR person ILIKE '%علي QA%'
+     OR person ILIKE '%مساعد تسويق%'
+     OR person ILIKE '%حاتم%'
+     OR person ILIKE '%عناد%'
+     OR person ILIKE '%مهند هشام%';
+
+  UPDATE public.team
+  SET duties = 'الإدارة المالية، فوري، الفواتير الضريبية ETA، والرقابة المالية للمنظومة'
+  WHERE person = 'أ/ هاني' AND duties ILIKE '%العجوزة%';
+
+  -- 10) Team (NOUB CRM table — Verified Team Members Only + 3 Vacant Marketing Slots)
   INSERT INTO public.team (app_id, level, title, person, party, job_status, reports_to, duties)
   SELECT v.app_id, v.level, v.title, v.person, v.party, v.job_status, v.reports_to, v.duties
   FROM (VALUES
-    (v_app_4b, 'الإدارة العليا', 'مدير فرع المعادي والمسؤول الأول وCTO', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'مدير الفرع والمسؤول الأول، الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية'),
-    (v_app_4b, 'الإدارة العليا', 'مهندس البنية التحتية والشبكات (مستلم مفاتيح الوصول)', 'م/ عماد', 'استشاري', 'معيّن', 'م/ سامح', 'إدارة البنية التحتية بالمقر، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي تحت إشراف م/ سامح'),
-    (v_app_4b, 'الإدارة العليا', 'المالك والمستثمر', 'أ/ أبو خالد', 'شركتنا', 'معيّن', NULL, 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام'),
-    (v_app_4b, 'الإدارة العليا', 'الإدارة المالية', 'أ/ هاني', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'الإدارة المالية، فوري، الفواتير الضريبية ETA، ومطعم العجوزة'),
-    (v_app_4b, 'إدارة المنتج والمشروع', 'غرفة عمليات النقل', 'أ/ موفق و أ/ عمرو', 'شركتنا', 'معيّن', 'م/ سامح', 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير'),
-    (v_app_4b, 'الهندسة والتطوير', 'شركة التطوير البرمجي', 'قيمة تك (ValueTech)', 'مقاول خارجي', 'معيّن', 'م/ سامح', 'تطوير تطبيقات 4B وكابتن مشاوير ووكالة ودارو ولوحات الإدارة'),
-    (v_app_4b, 'الهندسة والتطوير', 'مساعد تقني وبرمجيات', 'م/ أحمد عبيد', 'شركتنا', 'معيّن', 'م/ سامح', 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر تحت إشراف م/ سامح وم/ عماد'),
-    (v_app_4b, 'الجودة', 'ضمان الجودة (QA)', 'م/ علي (QA مكتب 7)', 'شركتنا', 'معيّن', 'م/ سامح', 'اختبار التطبيقات ومطابقة فيجما وتقارير الباجز على هواتف حقيقية'),
-    (v_app_4b, 'الأعمال والدعم', 'المستشار القانوني', 'أ/ محمد مصطفى', 'استشاري', 'معيّن', 'أ/ أبو خالد', 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية'),
-    (v_app_4b, 'الأعمال والدعم', 'الموارد البشرية (HR)', 'أ/ سارة حسن', 'شركتنا', 'معيّن', 'م/ سامح', 'شؤون الموظفين، جهاز البصمة، وعهدة الأجهزة'),
-    (v_app_cap, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA'),
-    (v_app_wikala, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'استلام الكود والـ Keystore (التشغيل مؤجل لما بعد 4B)'),
-    (v_app_daro, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح', 'شركتنا', 'معيّن', 'أ/ أبو خالد', 'إدارة حصر عيوب Figma الـ 8 (التنفيذ مؤجل لما بعد 4B)'),
+    (v_app_4b, 'الإدارة العليا', 'مدير فرع المعادي والمسؤول الأول وCTO', 'م/ سامح ياسين', 'شركتنا', 'معيّن', 'أ/ فهد (أبو خالد)', 'مدير الفرع والمسؤول الأول، الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية'),
+    (v_app_4b, 'الإدارة العليا', 'مهندس البنية التحتية والشبكات (مستلم مفاتيح الوصول)', 'م/ عماد', 'استشاري', 'معيّن', 'م/ سامح ياسين', 'إدارة البنية التحتية بالمقر، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي تحت إشراف م/ سامح'),
+    (v_app_4b, 'الإدارة العليا', 'المالك والمدير العام (GM)', 'أ/ فهد (أبو خالد)', 'شركتنا', 'معيّن', NULL, 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام'),
+    (v_app_4b, 'الإدارة العليا', 'المدير المالي (CFO)', 'أ/ هاني', 'شركتنا', 'معيّن', 'أ/ فهد (أبو خالد)', 'الإدارة المالية، فوري، الفواتير الضريبية ETA، والرقابة المالية للمنظومة'),
+    (v_app_4b, 'الإدارة العليا', 'المحاسبة والمراجعة المالية', 'أ/ أشرف', 'شركتنا', 'معيّن', 'أ/ هاني', 'مراجعة الفواتير والتسويات المحاسبية تحت إشراف أ/ هاني'),
+    (v_app_4b, 'إدارة المنتج والمشروع', 'غرفة عمليات النقل', 'أ/ عمرو السيد و أ/ موفق صقر', 'شركتنا', 'معيّن', 'م/ سامح ياسين', 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير'),
+    (v_app_4b, 'الهندسة والتطوير', 'شركة التطوير البرمجي', 'قيمة تك (ValueTech)', 'مقاول خارجي', 'معيّن', 'م/ سامح ياسين', 'تطوير تطبيقات 4B ووكالة ودارو ولوحات الإدارة'),
+    (v_app_4b, 'الهندسة والتطوير', 'مساعد تقني وبرمجيات (IT2)', 'م/ أحمد عبيد', 'شركتنا', 'معيّن', 'م/ سامح ياسين', 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر تحت إشراف م/ سامح وم/ عماد'),
+    (v_app_4b, 'الجودة', 'ضمان الجودة (QA)', 'شاغر — قيد التعيين', 'شركتنا', 'شاغر', 'م/ سامح ياسين', 'اختبار التطبيقات ومطابقة فيجما وتقارير الباجز'),
+    (v_app_4b, 'الأعمال والدعم', 'المستشار القانوني', 'أ/ محمد مصطفى', 'استشاري', 'معيّن', 'أ/ فهد (أبو خالد)', 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية'),
+    (v_app_wikala, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح ياسين', 'شركتنا', 'معيّن', 'أ/ فهد (أبو خالد)', 'استلام الكود والـ Keystore وإدخال حساب المطور (التشغيل مؤجل لما بعد 4B)'),
+    (v_app_daro, 'الإدارة العليا', 'إدارة المشروعات الرقمية', 'م/ سامح ياسين', 'شركتنا', 'معيّن', 'أ/ فهد (أبو خالد)', 'إدارة حصر عيوب Figma الـ 8 والتنسيق مع أ/ كريم لشركات السياحة (التنفيذ مؤجل لما بعد 4B)'),
+    (v_app_daro, 'الأعمال والدعم', 'تنسيق شركات السياحة والفنادق', 'أ/ كريم', 'شركتنا', 'معيّن', 'م/ سامح ياسين', 'التعاقدات المبدئية مع شركات السياحة والفنادق لدارو'),
     (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد محسن', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام'),
-    (v_app_4b, 'الدعاية والتسويق', 'مسؤول دعاية وتسويق', 'أ/ محمد شاكر', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'الإدارة', 'نشر أسماء التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام'),
-    (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق', 'مساعد تسويق 1', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'أ/ محمد محسن', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة'),
-    (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق', 'مساعد تسويق 2', 'فريق الدعاية (عقد سنوي)', 'معيّن', 'أ/ محمد شاكر', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة')
+    (v_app_4b, 'الدعاية والتسويق', 'عضو دعاية وتسويق (شاغر 1)', 'شاغر 1 (قيد التعيين)', 'فريق الدعاية (عقد سنوي)', 'شاغر', 'أ/ محمد محسن', 'استكمال فريق الدعاية المكون من 4 أفراد'),
+    (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق (شاغر 2)', 'شاغر 2 (قيد التعيين)', 'فريق الدعاية (عقد سنوي)', 'شاغر', 'أ/ محمد محسن', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة'),
+    (v_app_4b, 'الدعاية والتسويق', 'مساعد دعاية وتسويق (شاغر 3)', 'شاغر 3 (قيد التعيين)', 'فريق الدعاية (عقد سنوي)', 'شاغر', 'أ/ محمد محسن', 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة')
   ) AS v(app_id, level, title, person, party, job_status, reports_to, duties)
   WHERE v.app_id IS NOT NULL
     AND NOT EXISTS (
@@ -699,9 +767,9 @@ CREATE TABLE IF NOT EXISTS public.task_assignments (
   category TEXT NOT NULL,
   assignee_user_id TEXT NOT NULL,
   assignee_name TEXT NOT NULL,
-  assigned_by TEXT DEFAULT 'م/ سامح',
+  assigned_by TEXT DEFAULT 'م/ سامح ياسين',
   priority TEXT NOT NULL DEFAULT 'عالية',
-  status TEXT NOT NULL DEFAULT 'مُرسل',
+  status TEXT NOT NULL DEFAULT 'لم يبدأ',
   notification_note TEXT DEFAULT '',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -778,7 +846,7 @@ CREATE TABLE IF NOT EXISTS public.projects (
   code TEXT NOT NULL UNIQUE,
   category TEXT NOT NULL DEFAULT 'مشاوير',
   status TEXT NOT NULL DEFAULT 'نشط',
-  knowledge_status TEXT DEFAULT 'قيد التنفيذ',
+  knowledge_status TEXT DEFAULT 'جاري',
   priority_tier TEXT DEFAULT 'عام',
   figma_completion_pct INT DEFAULT 0,
   description TEXT,
@@ -793,7 +861,7 @@ CREATE TABLE IF NOT EXISTS public.projects (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
-ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS knowledge_status TEXT DEFAULT 'قيد التنفيذ';
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS knowledge_status TEXT DEFAULT 'جاري';
 ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS priority_tier TEXT DEFAULT 'عام';
 
 CREATE TABLE IF NOT EXISTS public.meshawir_project_milestones (
@@ -803,7 +871,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_project_milestones (
   title TEXT NOT NULL,
   target_date DATE,
   completion_percentage INT DEFAULT 0,
-  status TEXT DEFAULT 'قيد التنفيذ',
+  status TEXT DEFAULT 'جاري',
   deliverables_summary TEXT,
   sign_off_by TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
@@ -856,7 +924,7 @@ CREATE TABLE IF NOT EXISTS public.meshawir_quotations (
   total_egp NUMERIC(12,2),
   is_tax_invoice BOOLEAN DEFAULT FALSE,
   eta_uuid TEXT,
-  status TEXT DEFAULT 'معتمد ومسدد',
+  status TEXT DEFAULT 'قيد التسليم',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -987,7 +1055,7 @@ CREATE TABLE IF NOT EXISTS public.project_tasks (
   title TEXT NOT NULL,
   description TEXT,
   priority TEXT NOT NULL DEFAULT 'متوسطة',
-  status TEXT NOT NULL DEFAULT 'قيد التنفيذ',
+  status TEXT NOT NULL DEFAULT 'جاري',
   risk_level TEXT DEFAULT 'safe',
   due_date TEXT,
   assigned_to TEXT,
@@ -1047,15 +1115,8 @@ CREATE TABLE IF NOT EXISTS public.system_inquiries (
   answer TEXT
 );
 
-CREATE TABLE IF NOT EXISTS public.meshawir_subsidiary_proposals (
-  id TEXT PRIMARY KEY,
-  proposal_title TEXT NOT NULL,
-  recipient_investor TEXT DEFAULT 'أ/ أبو خالد',
-  proposed_by TEXT DEFAULT 'م/ سامح',
-  strategic_objectives JSONB DEFAULT '[]'::jsonb,
-  corporate_structure JSONB DEFAULT '[]'::jsonb,
-  status TEXT DEFAULT 'معروض للنقاش'
-);
+DROP TABLE IF EXISTS public.meshawir_subsidiary_proposals;
+DROP TABLE IF EXISTS public.meshawir_kaggle_research;
 
 CREATE TABLE IF NOT EXISTS public.meshawir_general_ledger (
   id TEXT PRIMARY KEY,
@@ -1065,19 +1126,8 @@ CREATE TABLE IF NOT EXISTS public.meshawir_general_ledger (
   detail TEXT,
   amount_egp NUMERIC(12,2) DEFAULT 0,
   invoice_ref TEXT,
-  status TEXT DEFAULT 'معتمد',
+  status TEXT DEFAULT 'قيد التسليم',
   date_recorded DATE
-);
-
-CREATE TABLE IF NOT EXISTS public.meshawir_kaggle_research (
-  id TEXT PRIMARY KEY,
-  paper_title TEXT NOT NULL,
-  track_name TEXT DEFAULT 'Kaggle Paper Track ($100,000)',
-  deadline_date DATE DEFAULT '2026-10-17',
-  primary_author TEXT DEFAULT 'م/ سامح',
-  abstract_text TEXT,
-  framework_model TEXT DEFAULT 'UCP-LLM (25 Sections) + Gemma 4 LoRA/Unsloth + Eve v1.1.0',
-  submission_status TEXT DEFAULT 'جاري التنفيذ حتى 17 أكتوبر'
 );
 
 CREATE TABLE IF NOT EXISTS public.meshawir_verification_checks (
@@ -1095,13 +1145,149 @@ CREATE TABLE IF NOT EXISTS public.meshawir_joint_tasks (
   id INT PRIMARY KEY,
   section TEXT NOT NULL,
   title TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'لم يتم',
+  status TEXT NOT NULL DEFAULT 'لم يبدأ',
   owner TEXT NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Protected Operational Tables (36 Decisions, Suppliers, Invoices قيد التسليم, Payment Schedule, SLA, Backups, Audit, Master Registry)
+CREATE TABLE IF NOT EXISTS public.decisions_log (
+  id TEXT PRIMARY KEY,
+  legacy_question_id TEXT,
+  question_num INT NOT NULL,
+  category TEXT NOT NULL,
+  question_text TEXT NOT NULL,
+  options JSONB DEFAULT '[]'::jsonb,
+  suggested_option TEXT DEFAULT '',
+  selected_option TEXT DEFAULT '',
+  selected_options JSONB DEFAULT '[]'::jsonb,
+  custom_answer TEXT DEFAULT '',
+  resolution_status TEXT DEFAULT 'answered',
+  assigned_to TEXT DEFAULT '',
+  decided_by TEXT NOT NULL,
+  decided_at TIMESTAMPTZ NOT NULL,
+  needs_review BOOLEAN DEFAULT FALSE,
+  review_note TEXT DEFAULT '',
+  source_version TEXT DEFAULT 'v2026-11-29-json',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.suppliers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  tax_id TEXT,
+  category TEXT NOT NULL,
+  contact_name TEXT,
+  phone TEXT,
+  email TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.invoices (
+  id TEXT PRIMARY KEY,
+  supplier_id TEXT REFERENCES public.suppliers(id) ON DELETE SET NULL,
+  invoice_no TEXT NOT NULL,
+  eta_uuid TEXT,
+  issue_date DATE,
+  subtotal NUMERIC(12,2) DEFAULT 0,
+  vat NUMERIC(12,2) DEFAULT 0,
+  total NUMERIC(12,2) DEFAULT 0,
+  is_tax_invoice BOOLEAN DEFAULT FALSE,
+  delivery_status TEXT NOT NULL DEFAULT 'قيد التسليم',
+  title TEXT NOT NULL,
+  notes TEXT,
+  last_verified_at DATE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.payment_schedule (
+  id TEXT PRIMARY KEY,
+  vendor TEXT NOT NULL,
+  reference TEXT NOT NULL,
+  title TEXT NOT NULL,
+  installment_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  cycle TEXT NOT NULL,
+  due_date DATE,
+  status TEXT NOT NULL DEFAULT 'مجدول',
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.sla_agreements (
+  id TEXT PRIMARY KEY,
+  provider_name TEXT NOT NULL,
+  service_name TEXT NOT NULL,
+  uptime_target_pct NUMERIC(5,2),
+  response_target_minutes INT,
+  penalty_clause TEXT,
+  contract_ref TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.backup_jobs (
+  id TEXT PRIMARY KEY,
+  job_name TEXT NOT NULL,
+  target_system TEXT NOT NULL,
+  schedule_cron TEXT NOT NULL,
+  retention_days INT NOT NULL DEFAULT 30,
+  last_run_at TIMESTAMPTZ,
+  last_status TEXT NOT NULL DEFAULT 'never_run',
+  storage_location TEXT NOT NULL,
+  notes TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.audit_log (
+  id TEXT PRIMARY KEY,
+  table_name TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  old_values JSONB,
+  new_values JSONB,
+  changed_by TEXT NOT NULL,
+  changed_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.master_registry (
+  id INT PRIMARY KEY,
+  category TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  owners TEXT NOT NULL,
+  status TEXT NOT NULL,
+  verified BOOLEAN DEFAULT FALSE,
+  verified_by TEXT DEFAULT '',
+  verified_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.archived_questions (
+  id TEXT PRIMARY KEY,
+  original_id TEXT NOT NULL,
+  category TEXT NOT NULL,
+  question TEXT NOT NULL,
+  archive_reason TEXT NOT NULL,
+  archived_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE OR REPLACE VIEW public.v_due WITH (security_invoker = true) AS
+  SELECT 'الاتصالات' AS cat, name AS item, amount, due_date, (due_date - CURRENT_DATE) AS days_left
+  FROM public.telecom_lines WHERE due_date IS NOT NULL
+  UNION ALL
+  SELECT 'الدومينات والاستضافة', name, amount, due_date, (due_date - CURRENT_DATE)
+  FROM public.domains WHERE due_date IS NOT NULL
+  UNION ALL
+  SELECT 'مزودو الخدمات', name, amount, due_date, (due_date - CURRENT_DATE)
+  FROM public.providers WHERE due_date IS NOT NULL
+  UNION ALL
+  SELECT 'جدول الدفعات WE', title, installment_amount, due_date,
+    CASE WHEN due_date IS NOT NULL THEN (due_date - CURRENT_DATE) ELSE NULL END AS days_left
+  FROM public.payment_schedule WHERE due_date IS NOT NULL OR status = 'مجدول';
+
 -- ==============================================================================
--- PART 3: LATEST DATA UPSERTS (IDEMPOTENT ON CONFLICT DO UPDATE)
+-- PART 3: LATEST DATA UPSERTS & OUT-OF-SCOPE CLEANUP
 -- ==============================================================================
 
 -- 1. Enterprise
@@ -1130,7 +1316,9 @@ ON CONFLICT (id) DO UPDATE SET
   cto_name = EXCLUDED.cto_name,
   updated_at = NOW();
 
--- 2. All 9 Projects (Including 4B, Captain Mashawir, Deferred Daro & WIKALA, Maadi HQ, NOC, Kaggle, Agouza, Subsidiary)
+-- 2. Strictly Active Projects (6 Clean Projects: 4B Unified, WIKALA, DARO, Maadi HQ, NOC, Marketing)
+DELETE FROM public.projects WHERE id IN ('proj-kaggle-ucp', 'proj-agouza-restaurant', 'proj-app4-future');
+
 INSERT INTO public.projects (id, enterprise_id, name, code, category, status, knowledge_status, priority_tier, figma_completion_pct, description, repo_url, figma_url, live_url, apk_files, context_hints, db_info)
 VALUES
 ${projectRows}
@@ -1298,7 +1486,15 @@ ON CONFLICT (id) DO UPDATE SET
   status = EXCLUDED.status,
   notes = EXCLUDED.notes;
 
--- 11. Quotations & ETA Tax Invoices (14 Items)
+-- Clean obsolete team profiles & providers
+DELETE FROM public.meshawir_team_profiles
+WHERE id IN ('tm-ali-qa', 'tm-sara-hr', 'tm-shaker-mkt', 'tm-mkt-1', 'tm-mkt-2', 'tm-hatem', 'tm-enad', 'tm-mohanad');
+
+DELETE FROM public.meshawir_rack_devices WHERE id ILIKE '%opnsense%' OR name ILIKE '%OPNsense%';
+
+-- 11. Quotations & ETA Tax Invoices (Locked to 'قيد التسليم')
+UPDATE public.meshawir_quotations SET status = 'قيد التسليم' WHERE status <> 'قيد التسليم';
+
 INSERT INTO public.meshawir_quotations (id, provider_id, quote_number, title, submission_date, subtotal_egp, vat_egp, total_egp, is_tax_invoice, eta_uuid, status)
 VALUES
 ${quotationRows}
@@ -1307,7 +1503,7 @@ ON CONFLICT (id) DO UPDATE SET
   vat_egp = EXCLUDED.vat_egp,
   total_egp = EXCLUDED.total_egp,
   eta_uuid = EXCLUDED.eta_uuid,
-  status = EXCLUDED.status;
+  status = 'قيد التسليم';
 
 -- 12. Facility Zones (10 Maadi HQ Zones)
 INSERT INTO public.meshawir_facility_zones (id, zone_name, allocated_purpose, dimensions_text, capacity_people, workstation_ports_count, cctv_cameras_count, assigned_staff, notes)
@@ -1318,7 +1514,7 @@ ON CONFLICT (id) DO UPDATE SET
   assigned_staff = EXCLUDED.assigned_staff,
   notes = EXCLUDED.notes;
 
--- 13. Hardware Inventory (8 Core Assets)
+-- 13. Hardware Inventory (Core Assets)
 INSERT INTO public.hardware_inventory (id, name, role, specs, location, invoice_ref, vendor, status)
 VALUES
 ${hardwareRows}
@@ -1327,7 +1523,7 @@ ON CONFLICT (id) DO UPDATE SET
   specs = EXCLUDED.specs,
   status = EXCLUDED.status;
 
--- 14. Legal Dossiers, Subsidiary Proposal & Kaggle Research
+-- 14. Legal Dossiers
 INSERT INTO public.meshawir_legal_dossiers (id, dossier_title, authority_name, case_reference, lead_counsel, status, action_required)
 VALUES
 ${legalRows}
@@ -1335,38 +1531,9 @@ ON CONFLICT (id) DO UPDATE SET
   status = EXCLUDED.status,
   action_required = EXCLUDED.action_required;
 
-INSERT INTO public.meshawir_subsidiary_proposals (id, proposal_title, recipient_investor, proposed_by, strategic_objectives, corporate_structure, status)
-VALUES (
-  ${sqlStr(MESHAWIR_SUBSIDIARY.id)},
-  ${sqlStr(MESHAWIR_SUBSIDIARY.proposal_title)},
-  ${sqlStr(MESHAWIR_SUBSIDIARY.recipient_investor)},
-  ${sqlStr(MESHAWIR_SUBSIDIARY.proposed_by)},
-  ${sqlJson(MESHAWIR_SUBSIDIARY.strategic_objectives)},
-  ${sqlJson({ summary: MESHAWIR_SUBSIDIARY.structure })},
-  ${sqlStr(MESHAWIR_SUBSIDIARY.status)}
-)
-ON CONFLICT (id) DO UPDATE SET
-  proposal_title = EXCLUDED.proposal_title,
-  corporate_structure = EXCLUDED.corporate_structure,
-  status = EXCLUDED.status,
-  strategic_objectives = EXCLUDED.strategic_objectives;
+-- 15. Executive Project Tasks (Purge obsolete t-12/t-13 + Normalize Unified Statuses)
+DELETE FROM public.project_tasks WHERE id IN ('t-12', 't-13');
 
-INSERT INTO public.meshawir_kaggle_research (id, paper_title, track_name, deadline_date, primary_author, abstract_text, framework_model, submission_status)
-VALUES (
-  ${sqlStr(MESHAWIR_KAGGLE.id)},
-  ${sqlStr(MESHAWIR_KAGGLE.paper_title)},
-  ${sqlStr(MESHAWIR_KAGGLE.track_name)},
-  ${sqlStr(MESHAWIR_KAGGLE.deadline_date)},
-  ${sqlStr(MESHAWIR_KAGGLE.primary_author)},
-  ${sqlStr(MESHAWIR_KAGGLE.abstract_text)},
-  ${sqlStr(MESHAWIR_KAGGLE.framework_model)},
-  ${sqlStr(MESHAWIR_KAGGLE.submission_status)}
-)
-ON CONFLICT (id) DO UPDATE SET
-  paper_title = EXCLUDED.paper_title,
-  submission_status = EXCLUDED.submission_status;
-
--- 15. Executive Project Tasks (15 Tasks with Due Dates + Personal 29/11 Priorities)
 INSERT INTO public.project_tasks (id, task_number, project_id, category, title, description, priority, status, due_date, assigned_to)
 VALUES
 ${taskRows}
@@ -1380,27 +1547,27 @@ ON CONFLICT (id) DO UPDATE SET
   assigned_to = EXCLUDED.assigned_to,
   updated_at = NOW();
 
--- 16. General Ledger Summary (12 Items including BroadNet ETA SA/2026/668)
+-- 16. General Ledger Summary (All Invoice/PO rows locked to 'قيد التسليم' until CFO handover)
 INSERT INTO public.meshawir_general_ledger (id, item_number, category, title, detail, amount_egp, invoice_ref, status, date_recorded)
 VALUES
-('gl-01', 1, 'servers_hw', 'فاتورة QTS #1169 (R640 + 2x Z440)', 'سيرفر ديل بلاتينيوم + محطتا عمل HP Z440 شاملة الضريبة', 96295.80, '7ZYZDKGHRVSDN70R4SP81F3M10', 'مدفوعة', '2026-09-26'),
-('gl-02', 2, 'network_hw', 'فاتورة QTS #1172 (Cisco 3850 48P)', 'سويتش سيسكو 48 منفذ PoE+ بباور مزدوج شاملة الضريبة', 11970.00, 'K1G9T4WV39B521M0EYV8EM3M10', 'مدفوعة', '2026-09-28'),
-('gl-03', 3, 'workstations', 'فاتورة تكنو ستورز الدقي', '3 أجهزة Dell i5 الجيل 10 + 3 شاشات HP بكاميرا + ملحقات', 39901.14, '2YMG3N8EF4WVMEB3V67G7PTK10', 'مدفوعة', '2026-06-09'),
-('gl-04', 4, 'rack_cabling', 'فاتورة رد لاين البستان #15947', 'راك بيرلا 27U عمق 1000 + I-Pook PK65H + أدوات كبس', 18550.00, '6T3HM2FA86TEDZEBQHYPFWMK10', 'مدفوعة', '2026-03-29'),
-('gl-05', 5, 'storage_cables', 'إذن المنشاوي النقدي #001096 (مؤقت)', 'هاردات HP SAS 1.2TB/2TB وكابلات (بانتظار تحويله لفاتورة ضريبية)', 8510.00, '#001096', 'مدفوعة - مؤقتة', '2026-09-28'),
-('gl-06', 6, 'telecom', 'فاتورة فودافون صقر قريش #748994', 'راوتر H153-381 + شريحة + باقة 520 ج.م', 3326.46, '#748994', 'مدفوعة', '2026-09-28'),
-('gl-07', 7, 'furniture', 'فاتورة طيبة رنين الفسطاط', 'سلم 6 درجات + 4 كراسي راتان + طاولة', 2951.00, '34GAMWHCFDFNTGX5QWDGJ8PK10', 'مدفوعة', '2026-03-26'),
-('gl-08', 8, 'domains_hosting', 'فواتير EC (#1331 و #1325)', 'استضافة Host1 (2,508 ج.م) + دومين mashawer.com.eg (1,254 ج.م)', 3762.00, 'TX-43672852285', 'مدفوعة حتى 2027', '2026-08-11'),
-('gl-09', 9, 'cctv', 'عرض الأصدقاء (كاميرات المعادي)', '16 كاميرا Hikvision + NVR 4K + 4TB Purple + تمديدات', 55050.00, 'PO-FRIENDS-55050', 'معتمد وقيد التعديل', '2026-09-24'),
-('gl-10', 10, 'we_telecom', 'أمر شراء WE L3VPN (order#6078927)', 'فايبر 24Mbps للمقر + 6 فروع محافظات 4Mbps (سنوي · E6248558)', 360000.00, 'order#6078927', 'معتمد وموقع', '2026-09-29'),
-('gl-11', 11, 'we_cloud', 'أمر شراء WE Cloud & WAF (order#6078933)', '3 خوادم 4B + 20Mbps + F5 WAF + 7 SSL VPN + باك أب 30 يوم (سنوي · E6248558)', 807496.00, 'order#6078933', 'معتمد وموقع', '2026-09-29'),
-('gl-12', 12, 'sms_gateway', 'فاتورة BroadNet الضريبية SA/2026/668', '20,000 SMS (10k OTP + 10k Bulk) · Client #219197 · InstaPay #901178292895', 5399.04, '15XYS9GFWGF1964VCZ4ZH77M10', 'مدفوعة ومعتمدة ETA', '2026-11-12')
+('gl-01', 1, 'servers_hw', 'فاتورة QTS #1169 (R640 + 2x Z440)', 'سيرفر ديل بلاتينيوم + محطتا عمل HP Z440 شاملة الضريبة', 96295.80, '7ZYZDKGHRVSDN70R4SP81F3M10', 'قيد التسليم', '2026-09-26'),
+('gl-02', 2, 'network_hw', 'فاتورة QTS #1172 (Cisco 3850 48P)', 'سويتش سيسكو 48 منفذ PoE+ بباور مزدوج شاملة الضريبة', 11970.00, 'K1G9T4WV39B521M0EYV8EM3M10', 'قيد التسليم', '2026-09-28'),
+('gl-03', 3, 'workstations', 'فاتورة تكنو ستورز الدقي', '3 أجهزة Dell i5 الجيل 10 + 3 شاشات HP بكاميرا + ملحقات', 39901.14, '2YMG3N8EF4WVMEB3V67G7PTK10', 'قيد التسليم', '2026-06-09'),
+('gl-04', 4, 'rack_cabling', 'فاتورة رد لاين البستان #15947', 'راك بيرلا 27U عمق 1000 + I-Pook PK65H + أدوات كبس', 18550.00, '6T3HM2FA86TEDZEBQHYPFWMK10', 'قيد التسليم', '2026-03-29'),
+('gl-05', 5, 'storage_cables', 'إذن المنشاوي النقدي #001096 (قيد المراجعة)', 'هاردات HP SAS 1.2TB/2TB وكابلات (بانتظار مراجعة q-024)', 8510.00, '#001096', 'قيد التسليم', '2026-09-28'),
+('gl-06', 6, 'telecom', 'فاتورة فودافون صقر قريش #748994', 'راوتر H153-381 + شريحة + باقة 520 ج.م', 3326.46, '#748994', 'قيد التسليم', '2026-09-28'),
+('gl-07', 7, 'furniture', 'فاتورة طيبة رنين الفسطاط', 'سلم 6 درجات + 4 كراسي راتان + طاولة', 2951.00, '34GAMWHCFDFNTGX5QWDGJ8PK10', 'قيد التسليم', '2026-03-26'),
+('gl-08', 8, 'domains_hosting', 'فواتير EC (#1331 و #1325)', 'استضافة Host1 (2,508 ج.م) + دومين mashawer.com.eg (1,254 ج.م)', 3762.00, 'TX-43672852285', 'قيد التسليم', '2026-08-11'),
+('gl-09', 9, 'cctv', 'عرض الأصدقاء (كاميرات المعادي)', '16 كاميرا Hikvision + NVR 4K + 4TB Purple + تمديدات', 55050.00, 'PO-FRIENDS-55050', 'قيد التسليم', '2026-09-24'),
+('gl-10', 10, 'we_telecom', 'أمر شراء WE L3VPN (order#6078927)', 'فايبر 24Mbps للمقر + 6 فروع محافظات 4Mbps (سنوي · E6248558)', 360000.00, 'order#6078927', 'قيد التسليم', '2026-09-29'),
+('gl-11', 11, 'we_cloud', 'أمر شراء WE Cloud & WAF (order#6078933)', '3 خوادم 4B + 20Mbps + F5 WAF + 7 SSL VPN + باك أب 30 يوم (سنوي · E6248558)', 807496.00, 'order#6078933', 'قيد التسليم', '2026-09-29'),
+('gl-12', 12, 'sms_gateway', 'فاتورة BroadNet الضريبية SA/2026/668', '20,000 SMS (10k OTP + 10k Bulk) · Client #219197 · InstaPay #901178292895', 5399.04, '15XYS9GFWGF1964VCZ4ZH77M10', 'قيد التسليم', '2026-11-12')
 ON CONFLICT (id) DO UPDATE SET
   title = EXCLUDED.title,
   detail = EXCLUDED.detail,
   amount_egp = EXCLUDED.amount_egp,
   invoice_ref = EXCLUDED.invoice_ref,
-  status = EXCLUDED.status;
+  status = 'قيد التسليم';
 
 -- 17. Strategic Inquiries (11 Decisions including Unconfirmed Conflicts & Open Proposals)
 INSERT INTO public.system_inquiries (id, question, context, category, urgency, options, answered, answer)
@@ -1413,7 +1580,9 @@ ON CONFLICT (id) DO UPDATE SET
   answered = EXCLUDED.answered,
   answer = EXCLUDED.answer;
 
--- 18. 30-Point Verification Matrix
+-- 18. Verification Matrix (Purge v-29 & Update Active Checks)
+DELETE FROM public.meshawir_verification_checks WHERE id = 'v-29';
+
 INSERT INTO public.meshawir_verification_checks (id, num, category, title, status, context_note, verification_note)
 VALUES
 ${verificationRows}
@@ -1424,7 +1593,7 @@ ON CONFLICT (id) DO UPDATE SET
   context_note = EXCLUDED.context_note,
   updated_at = NOW();
 
--- 19. All 105 Joint Work Items (Eng. Emad & Eng. Sameh)
+-- 19. All Joint Work Items (Normalized Statuses)
 INSERT INTO public.meshawir_joint_tasks (id, section, title, status, owner)
 VALUES
 ${jointTaskRows}
@@ -1435,7 +1604,9 @@ ON CONFLICT (id) DO UPDATE SET
   owner = EXCLUDED.owner,
   updated_at = NOW();
 
--- 20. RBAC Accounts (19 Named Accounts with Zoho Mail, initial password 12345678, mandatory first-login change & granular permissions)
+-- 20. RBAC Accounts (Purge fictitious users & Upsert ${DEFAULT_APP_USERS.length} Verified Accounts)
+DELETE FROM public.app_users WHERE id IN (${purgedUserIdList});
+
 INSERT INTO public.app_users (id, username, password_key, display_label, admin_note, job_title, department, zoho_email, phone, voip_ext, assigned_device, role_preset, active, allowed_views, exportable_views, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, view_permissions)
 VALUES
 ${appUserRows}
@@ -1478,7 +1649,19 @@ ON CONFLICT (id) DO UPDATE SET
   END,
   updated_at = NOW();
 
--- 21. Joint Tasks Notification Routing Seed (105 Collaborative Items Preserving Any Existing Custom Status)
+-- 21. Joint Tasks Notification Routing Seed + Unified Status Normalization
+DELETE FROM public.task_assignments WHERE assignee_user_id IN (${purgedUserIdList});
+
+UPDATE public.task_assignments
+SET status = CASE
+  WHEN status IN ('مكتمل', 'تم') THEN 'مكتمل'
+  WHEN status IN ('جاري', 'جاري التنفيذ', 'قيد التنفيذ', 'تم الاطلاع') THEN 'جاري'
+  WHEN status IN ('متوقف', 'معلق') THEN 'متوقف'
+  WHEN status IN ('ملغي') THEN 'ملغي'
+  ELSE 'لم يبدأ'
+END
+WHERE status IN ('مُرسل', 'تم الاطلاع', 'قيد التنفيذ', 'جاري التنفيذ', 'تم', 'لم يتم', 'معلق');
+
 INSERT INTO public.task_assignments (id, source_registry_id, task_title, category, assignee_user_id, assignee_name, assigned_by, priority, status, notification_note)
 VALUES
 ${taskAssignmentRows}
@@ -1497,16 +1680,122 @@ ON CONFLICT (id) DO UPDATE SET
   notes = EXCLUDED.notes,
   updated_at = NOW();
 
--- Disable RLS across all Meshawir, RBAC, Task Assignments, Questions & Marketing tables
+-- 23. Focused Open Question Bank (Q26-001 .. Q26-086) — Prune Obsolete Unanswered Rows
+DELETE FROM public.dashboard_questions
+WHERE id NOT IN (${activeQuestionIdList})
+  AND COALESCE(answered, false) = false
+  AND COALESCE(trim(selected_option), '') = ''
+  AND COALESCE(trim(custom_answer), '') = '';
+
+INSERT INTO public.dashboard_questions (id, question_number, category, question, options, suggested_option, selected_option, custom_answer, answered)
+VALUES
+${questionSeedRows}
+ON CONFLICT (id) DO UPDATE SET
+  question_number = EXCLUDED.question_number,
+  category = EXCLUDED.category,
+  question = EXCLUDED.question,
+  options = EXCLUDED.options,
+  suggested_option = EXCLUDED.suggested_option;
+
+-- 24. Protected 36 Key Decisions (decisions_log — NEVER overwritten by reset/sync)
+INSERT INTO public.decisions_log (id, legacy_question_id, question_num, category, question_text, options, suggested_option, selected_option, selected_options, custom_answer, resolution_status, assigned_to, decided_by, decided_at, needs_review, review_note, source_version)
+VALUES
+${decisionLogRows}
+ON CONFLICT (id) DO NOTHING;
+
+-- 25. Suppliers (11 Verified Suppliers)
+INSERT INTO public.suppliers (id, name, tax_id, category, contact_name, phone, email, notes)
+VALUES
+${supplierRows}
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  category = EXCLUDED.category,
+  contact_name = EXCLUDED.contact_name,
+  phone = EXCLUDED.phone,
+  notes = EXCLUDED.notes;
+
+-- 26. Invoices (13 Records — Locked strictly to 'قيد التسليم' until CFO handover)
+UPDATE public.invoices SET delivery_status = 'قيد التسليم' WHERE delivery_status <> 'قيد التسليم';
+
+INSERT INTO public.invoices (id, supplier_id, invoice_no, eta_uuid, issue_date, subtotal, vat, total, is_tax_invoice, delivery_status, title, notes, last_verified_at)
+VALUES
+${invoiceRows}
+ON CONFLICT (id) DO UPDATE SET
+  supplier_id = EXCLUDED.supplier_id,
+  invoice_no = EXCLUDED.invoice_no,
+  eta_uuid = EXCLUDED.eta_uuid,
+  issue_date = EXCLUDED.issue_date,
+  subtotal = EXCLUDED.subtotal,
+  vat = EXCLUDED.vat,
+  total = EXCLUDED.total,
+  is_tax_invoice = EXCLUDED.is_tax_invoice,
+  delivery_status = 'قيد التسليم',
+  title = EXCLUDED.title,
+  notes = EXCLUDED.notes,
+  last_verified_at = EXCLUDED.last_verified_at;
+
+-- 27. Payment Schedule (WE Fiber & Cloud — Unscheduled activation dates)
+INSERT INTO public.payment_schedule (id, vendor, reference, title, installment_amount, cycle, due_date, status, notes)
+VALUES
+${paymentScheduleRows}
+ON CONFLICT (id) DO UPDATE SET
+  vendor = EXCLUDED.vendor,
+  reference = EXCLUDED.reference,
+  title = EXCLUDED.title,
+  installment_amount = EXCLUDED.installment_amount,
+  cycle = EXCLUDED.cycle,
+  status = EXCLUDED.status,
+  notes = EXCLUDED.notes;
+
+-- 28. SLA Agreements
+INSERT INTO public.sla_agreements (id, provider_name, service_name, uptime_target_pct, response_target_minutes, penalty_clause, contract_ref, notes)
+VALUES
+${slaRows}
+ON CONFLICT (id) DO UPDATE SET
+  provider_name = EXCLUDED.provider_name,
+  service_name = EXCLUDED.service_name,
+  penalty_clause = EXCLUDED.penalty_clause,
+  contract_ref = EXCLUDED.contract_ref,
+  notes = EXCLUDED.notes;
+
+-- 29. Backup Jobs (Preserve last_run_at & last_status if updated in production)
+INSERT INTO public.backup_jobs (id, job_name, target_system, schedule_cron, retention_days, last_run_at, last_status, storage_location, notes)
+VALUES
+${backupJobRows}
+ON CONFLICT (id) DO NOTHING;
+
+-- 30. Master Registry (450 items — Preserving verified / verified_by / verified_at)
+INSERT INTO public.master_registry (id, category, kind, title, owners, status, verified, verified_by, verified_at)
+VALUES
+${masterRegistryRows}
+ON CONFLICT (id) DO UPDATE SET
+  category = EXCLUDED.category,
+  kind = EXCLUDED.kind,
+  title = EXCLUDED.title,
+  owners = EXCLUDED.owners,
+  status = EXCLUDED.status;
+
+-- 31. Archived Questions Reference Log
+INSERT INTO public.archived_questions (id, original_id, category, question, archive_reason, archived_at)
+VALUES
+${archivedQuestionRows}
+ON CONFLICT (id) DO UPDATE SET
+  category = EXCLUDED.category,
+  question = EXCLUDED.question,
+  archive_reason = EXCLUDED.archive_reason;
+
+-- Disable RLS across all Meshawir, RBAC, Operational, Questions & Marketing tables
 DO $$ DECLARE t TEXT; BEGIN
   FOREACH t IN ARRAY ARRAY[
     'app_users','marketing_topics','task_assignments','approval_requests','dashboard_questions',
+    'decisions_log','suppliers','invoices','payment_schedule','sla_agreements','backup_jobs',
+    'audit_log','master_registry','archived_questions',
     'meshawir_enterprises','projects','meshawir_project_milestones','meshawir_team_profiles',
     'service_providers','meshawir_quotations','meshawir_server_racks','meshawir_rack_devices',
     'meshawir_rack_ports','meshawir_4b_leased_lines','meshawir_cctv_cameras','meshawir_voip_extensions',
     'mashweer_emails','meshawir_domains','project_tasks','meshawir_facility_zones',
-    'hardware_inventory','meshawir_legal_dossiers','system_inquiries','meshawir_subsidiary_proposals',
-    'meshawir_general_ledger','meshawir_kaggle_research','meshawir_verification_checks','meshawir_joint_tasks'
+    'hardware_inventory','meshawir_legal_dossiers','system_inquiries',
+    'meshawir_general_ledger','meshawir_verification_checks','meshawir_joint_tasks'
   ] LOOP
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name=t) THEN
       EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', t);

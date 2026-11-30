@@ -14,16 +14,20 @@ import {
   RotateCcw,
   CloudUpload,
   KeyRound,
+  History,
 } from 'lucide-react';
 import { changeOwnPassword } from '../lib/authPermissions';
-import type { AppUserAccount } from '../types/crm';
+import type { AppUserAccount, AuditLogRecord } from '../types/crm';
 import { THEME_OPTIONS, type ThemeId } from '../lib/theme';
 import { LATEST_UNIFIED_SUPABASE_SQL } from '../data/latestUnifiedSql';
 import { JOINT_TASKS_DATA, type JointTaskItem } from '../data/jointTasks';
 import {
   forceSyncCachesWithLatestSeed,
   getFullLocalSnapshot,
+  loadAuditLogs,
+  normalizeUnifiedTaskStatus,
   pushAllBrowserDataToSupabase,
+  rollbackAuditLog,
   testDirectSupabaseConnection,
   type GlobalSupabaseSyncResult,
 } from '../lib/dataService';
@@ -88,7 +92,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onCacheSynced,
   onAlertDaysChanged,
 }) => {
-  const [activeTab, setActiveTab] = useState<'appearance' | 'sync' | 'alerts'>('appearance');
+  const [activeTab, setActiveTab] = useState<'appearance' | 'sync' | 'alerts' | 'audit'>('appearance');
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -103,6 +107,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [testingDb, setTestingDb] = useState(false);
   const [pushingAll, setPushingAll] = useState(false);
   const [pushResult, setPushResult] = useState<GlobalSupabaseSyncResult | null>(null);
+
+  // Audit Log & Rollback state (Admin only)
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+  const [rollingBackId, setRollingBackId] = useState<string | null>(null);
+  const [auditActionMsg, setAuditActionMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const fetchAuditLogs = async () => {
+    setLoadingAudit(true);
+    const logs = await loadAuditLogs();
+    setAuditLogs(logs);
+    setLoadingAudit(false);
+  };
+
+  useEffect(() => {
+    if (activeTab === 'audit') {
+      fetchAuditLogs();
+    }
+  }, [activeTab]);
+
+  const handleRollback = async (entry: AuditLogRecord) => {
+    setRollingBackId(entry.id);
+    const res = await rollbackAuditLog(entry);
+    setRollingBackId(null);
+    if (res.ok) {
+      setAuditActionMsg({ ok: true, text: res.message });
+      await fetchAuditLogs();
+      onCacheSynced?.();
+    } else {
+      setAuditActionMsg({ ok: false, text: res.message });
+    }
+    setTimeout(() => setAuditActionMsg(null), 3500);
+  };
 
   // Alert Lead Days & Email Digest state
   const [leadDays, setLeadDays] = useState<number>(() => getAlertLeadDays());
@@ -130,7 +167,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
     const list: CriticalDigestItem[] = [];
     tasks.forEach((t) => {
-      if (t.status === 'completed' || !t.due_date) return;
+      const normalized = normalizeUnifiedTaskStatus(t.status);
+      if (normalized === 'مكتمل' || normalized === 'ملغي' || !t.due_date) return;
       const d = daysLeft(t.due_date);
       if (d === null) return;
       list.push({
@@ -139,7 +177,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         title: t.title,
         category: t.category,
         owner: t.assigned_to,
-        statusLabel: t.status === 'in_progress' ? 'جاري التنفيذ' : 'لم يتم',
+        statusLabel: normalized,
         dueDate: t.due_date,
         daysLeft: d,
         urgency: d < 0 ? 'overdue' : d <= leadDays ? 'near' : 'scheduled',
@@ -179,6 +217,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         rackPorts: snap.rackPorts,
         verification30: snap.verification30,
         marketingTopics: snap.marketingTopics,
+        canViewCosts: Boolean(currentUser?.canViewCosts),
       });
     } finally {
       setDownloadingXlsx(false);
@@ -326,6 +365,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <BellRing className="w-3.5 h-3.5" />
             <span>تنبيهات المهام والبريد</span>
           </button>
+          {currentUser?.id === 'acc-admin' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('audit')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                activeTab === 'audit'
+                  ? 'bg-[var(--app-accent)] text-white'
+                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>سجل التغييرات والتراجع</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -454,11 +507,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="flex items-center gap-2">
                   <CloudUpload className="w-4 h-4 text-[var(--app-accent)]" />
                   <h4 className="text-sm font-bold">
-                    ترحيل ومزامنة جميع بيانات المتصفح إلى Supabase الآن (بضغطة واحدة)
+                    مزامنة وتحديث مباشر لكافة بيانات المتصفح مع Supabase الآن
                   </h4>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يرحل فوراً إجابات الـ 725 سؤالاً، الحسابات الـ 19، دورة الموافقات والاعتماد المالي، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك بدون إعادة نسخ SQL يدوياً.
+                  يحدّث ويزامن فوراً إجابات بنك القرارات المحمية (36 قراراً محورياً)، الحسابات الـ 19، دورة الموافقات والاعتماد المالي، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك مباشرة إلى Supabase بدون الحاجة لترحيل يدوي.
                 </p>
               </div>
               <button
@@ -468,7 +521,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-accent)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer shrink-0"
               >
                 <CloudUpload className="w-4 h-4" />
-                <span>{pushingAll ? 'جاري الترحيل السحابي...' : 'ترحيل ومزامنة المتصفح → Supabase'}</span>
+                <span>{pushingAll ? 'جاري التحديث والمزامنة...' : 'مزامنة وتحديث مباشر مع Supabase'}</span>
               </button>
             </div>
 
@@ -519,7 +572,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div className="flex items-center gap-2">
                     <Database className="w-4 h-4 text-[var(--app-accent)]" />
                     <h4 className="text-sm font-bold">
-                      1) كود SQL الموحد لـ Supabase (صفر تعارضات · يشمل 19 دوراً ودورة الاعتماد والـ 725 سؤالاً)
+                      1) كود SQL الموحد لـ Supabase (صفر تعارضات · يشمل 19 دوراً ودورة الاعتماد والقرارات الـ 36)
                     </h4>
                   </div>
                   <span className="text-[11px] font-mono text-[var(--app-muted)]" dir="ltr">
@@ -573,7 +626,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يصدر البيانات الحية الحالية شاملة 4B الموحد، فريق الدعاية (4 أفراد)، جدول توزيع وإسناد المهام، والأسئلة الاستكشافية (725) وصلاحيات الحسابات (19).
+                  يصدر البيانات الحية الحالية شاملة 4B الموحد، فريق الدعاية (4 أفراد)، جدول توزيع وإسناد المهام، وبنك القرارات المعلّقة (36) وصلاحيات الحسابات (19).
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -805,6 +858,132 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Tab 4: Audit Log & Rollback (Admin Only) */}
+      {activeTab === 'audit' && currentUser?.id === 'acc-admin' && (
+        <div className="card-2027 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--app-border)]">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <History className="w-5 h-5 text-[var(--app-accent)]" />
+                <h4 className="text-base font-bold">سجل التغييرات والتدقيق والتراجع المباشر (Audit Log & Rollback)</h4>
+              </div>
+              <p className="text-xs text-[var(--app-muted)]">
+                سجل رقابي يحفظ كافة التعديلات وعمليات التحديث على السجلات، مع إمكانية التراجع الفوري عن أي إجراء خاطئ دون فقدان البيانات (مخصص للإدارة العليا).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchAuditLogs}
+              disabled={loadingAudit}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold hover:bg-[var(--app-surface)] cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingAudit ? 'animate-spin' : ''}`} />
+              <span>تحديث السجل</span>
+            </button>
+          </div>
+
+          {auditActionMsg && (
+            <div
+              className={`p-3 rounded-lg border text-xs font-semibold ${
+                auditActionMsg.ok
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300'
+              }`}
+            >
+              {auditActionMsg.text}
+            </div>
+          )}
+
+          {loadingAudit ? (
+            <div className="py-12 text-center text-xs text-[var(--app-muted)] flex items-center justify-center gap-2">
+              <RefreshCw className="w-4 h-4 animate-spin text-[var(--app-accent)]" />
+              <span>جاري تحميل سجل التدقيق...</span>
+            </div>
+          ) : auditLogs.length === 0 ? (
+            <div className="py-12 text-center text-xs text-[var(--app-muted)]">
+              لا توجد عمليات مسجلة في سجل التدقيق حالياً.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">التاريخ والوقت</th>
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">المنفذ</th>
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">العملية</th>
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">الجدول / الكيان</th>
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">التفاصيل والتغييرات</th>
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">الحالة</th>
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap text-center">إجراء التراجع</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--app-border)]">
+                  {auditLogs.map((log) => {
+                    return (
+                      <tr
+                        key={log.id}
+                        className="hover:bg-[var(--app-surface-2)]/60 transition-colors"
+                      >
+                        <td className="py-2.5 px-3 whitespace-nowrap font-mono" dir="ltr">
+                          {log.changed_at}
+                        </td>
+                        <td className="py-2.5 px-3 font-semibold whitespace-nowrap">
+                          {log.changed_by}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              log.action === 'DELETE'
+                                ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                : log.action === 'INSERT'
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                            }`}
+                          >
+                            {log.action}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px]">
+                          {log.table_name} · {log.record_id}
+                        </td>
+                        <td
+                          className="py-2.5 px-3 max-w-xs truncate"
+                          title={JSON.stringify(log.new_values || log.old_values || {})}
+                        >
+                          {log.new_values ? JSON.stringify(log.new_values) : log.old_values ? JSON.stringify(log.old_values) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>مسجل بالتدقيق</span>
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap text-center">
+                          {log.old_values != null ? (
+                            <button
+                              type="button"
+                              disabled={rollingBackId === log.id}
+                              onClick={() => handleRollback(log)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-50"
+                              title="استعادة الحالة السابقة المسجلة في السجل فوراً"
+                            >
+                              <RotateCcw className={`w-3 h-3 ${rollingBackId === log.id ? 'animate-spin' : ''}`} />
+                              <span>{rollingBackId === log.id ? 'جاري...' : 'تراجع (Rollback)'}</span>
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-[var(--app-muted)]">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,0 +1,393 @@
+مذكرة فنية للمطوّر: استعادة إجابات الأسئلة وإعادة تنظيم قاعدة بيانات NOUB CRM
+إعداد: Claude (مساعد ذكاء اصطناعي من Anthropic) بتكليف من صاحب المشروع — 30 نوفمبر 2026
+0. من أنا، وما حدود ما أعرفه
+أنا Claude. صاحب المشروع راجع معي مشروع NOUB CRM في هذه المحادثة وطلب مني كتابة هذه المذكرة لك، لتفهم كل ما فهمته أنا وتعالجه.
+ما قرأته فعلاً:
+• المستودع على GitHub (آخر commit: 457f7b3): كود React/Vite/Express، وخاصة src/lib/dataService.ts وsrc/data/questions100.ts.
+• ملف meshawir_noub_crm_latest.sql (1,854 سطراً، 40 جدولاً).
+• ملف Excel NOUB_CRM_Meshawir_Latest (2) (22 ورقة)، وهو آخر تصدير من الواجهة صباح اليوم بحسب صاحب المشروع.
+• ملف meshawir_36_key_decisions.json (إجابات الأسئلة الناجية).
+• ملف QBit v1.7.0 (تطبيق بايثون قديم لصاحب المشروع، قرأته للاستفادة من أفكاره).
+ما لم أفعله: لم أتصل بقاعدة Supabase الحية ولا أملك أي صلاحية عليها. كل ما أقوله عن حالتها الحالية استنتاج من الكود والملفات ومن كلام صاحب المشروع، وحيث أستنتج أكتب «استنتاج». لو خالفت القاعدة الفعلية كلامي فالقاعدة هي الصح، وأخبرنا.
+1. الخلاصة في 6 نقاط
+1.  إجابات الأسئلة اتمسحت من جدول dashboard_questions، وحسب صاحب المشروع القاعدة الآن فارغة منها.
+2.  السبب الأرجح (استنتاج من الكود): دالة المزامنة الجماعية ترفع كل الأسئلة بـ upsert وبقيم الإجابات من النسخة المحلية في المتصفح، وهذه النسخة كانت فارغة، فكتبت الفراغ فوق الإجابات.
+3.  الإجابات ظهرت لي في ثلاث صور مختلفة ومتضاربة (قسم 2). الناجي الوحيد ملف JSON فيه 36 قراراً.
+4.  هذه الـ 36 إجابة تخص مجموعة أسئلة قديمة. نفس الـ id (q-001...) صار في الكود الحالي لسؤال آخر في 30 من 36. الاستعادة بالـ id ستربط إجابات بأسئلة غلط (قسم 3).
+5.  الـ 725 سؤال يمكن اختصارها إلى نحو 80–120، لأن مواضيع كثيرة اتقفلت (قسم 7).
+6.  هناك جداول مكررة ومتداخلة (قسم 5)، وأفكار مفيدة من QBit (قسم 8)، وقائمة تصحيح بيانات (قسم 9)، ومعيار قبول (قسم 10).
+2. ما حدث، والأدلة
+ثلاث صور للأسئلة، ولا واحدة مكتملة:
+• ملف SQL: 37 صفاً فقط في dashboard_questions، كلها selected_option = '' وanswered = FALSE. وجملة ON CONFLICT الخاصة بها تحدّث السؤال والخيارات فقط ولا تلمس الإجابات (وهذا سليم).
+• ملف Excel: ورقة «الأسئلة الاستكشافية (100)» فيها فعلياً 725 صفاً (والاسم غلط). كلها تمت_الإجابة = لا وعمود الإجابة —. أي أن التصدير خرج بدون الإجابات.
+• كود البذور: src/data/questions100.ts فيها كل الأسئلة بإجابات فارغة (selectedOption: '' وanswered: false).
+• ملف JSON: 36 قراراً (من q-001 إلى q-036): 32 مجاباً و3 ملغاة بعبارة «معلومة خاطئة» وواحد مُسند. آخر تحديث لها 29 نوفمبر بين 18:44 و20:14.
+الآلية المرجّحة (استنتاج): في src/lib/dataService.ts حوالي السطور 2211–2240، دالة المزامنة الجماعية تأخذ الأسئلة من getQuestions100Local() وتنفذ sb.from('dashboard_questions').upsert(chunk, { onConflict: 'id' }) مع selected_option وcustom_answer وanswered كلها من النسخة المحلية. فإذا كان localStorage فارغاً أو أعاد الكود ضبطه (انظر SEED_VERSION_KEY وforceSyncCachesWithLatestSeed) فستُكتب قيم فارغة فوق الإجابات على السيرفر. دالة syncAllQuestionsToSupabase (حوالي السطر 1455) فيها النمط نفسه.
+هذا النمط ليس خاصاً بالأسئلة. دوال المزامنة لباقي الجداول (app_users وmarketing_topics وproject_tasks...) كلها ترفع النسخة المحلية فوق البعيدة. وملف الـ SQL نفسه فيه UPDATE ... SET على صفوف مثل telecom_lines تكتب قيم البذور (الاسم والرقم والمبلغ) فوق ما عدّله المستخدم من الواجهة. وهذا غالباً سبب «رجعت بيانات قديمة» التي حدثت صباح اليوم.
+أول خطوة: راجع Supabase ← Database ← Backups (إن كانت الخطة تدعمها) وسجلات الـ API لوقت الحادثة. لو في نسخة سابقة لـ 29 نوفمبر 20:14 فهي أفضل من أي استعادة يدوية.
+3. اكتشاف خطير: الـ id تغيّر معناه
+قارنت الـ 36 قراراً بالأسئلة الحالية (من الـ Excel) بنفس الرقم:
+• النص متطابق في 6 فقط (من q-001 إلى q-006).
+• النص مختلف في 30 سؤالاً.
+• التصنيف مختلف في الـ 36 كلها. التصنيفات القديمة (4): «إطلاق 4B والمتاجر» 14، «المقر والبنية التحتية» 8، «المالية والعقود» 7، «التشغيل والحوكمة» 7. والحالية 14 محوراً.
+مثال: في ملف القرارات q-007 هو «التاريخ المستهدف للتشغيل التجريبي المغلق…»، وفي الـ 725 الحالية q-007 هو «موقع تشغيل محرك التحقق من الوجه CompreFace». وq-008 في القرارات عن استلام السورس كود من قيمة تك، وفي الحالية عن تأمين روابط مستندات الكباتن على Cloudinary.
+النتيجة: لو حقنت الإجابات الـ 36 في dashboard_questions بالـ id فستلتصق 30 إجابة بأسئلة لا تخصها، وبشكل صامت. القاعدة: الإجابة تُربط بنص السؤال وقت القرار، وليس بالـ id. الحل في قسم 6.
+4. قواعد ملزمة
+1.  لا تشغّل meshawir_noub_crm_latest.sql الحالي على القاعدة الحية. فيه UPDATE على صفوف حية.
+2.  لا DROP TABLE ولا TRUNCATE ولا DELETE بدون شرط، ولا إعادة إنشاء جداول. التغييرات بـ CREATE TABLE IF NOT EXISTS وALTER TABLE ... ADD COLUMN IF NOT EXISTS فقط.
+3.  البذور بـ INSERT ... ON CONFLICT DO NOTHING فقط. ممنوع DO UPDATE على أعمدة أدخلها مستخدم (إجابات، حالات، مبالغ، أرقام).
+4.  لا توجد دالة «رفع من المتصفح إلى السيرفر» تكتب فوق صفوف موجودة. استخدم upsert(rows, { onConflict: 'id', ignoreDuplicates: true }) أو أرسل أعمدة محددة. وتعديل الإجابة يكون update لصف واحد من إجراء المستخدم نفسه.
+5.  افصل ملف الـ SQL إلى schema.sql (هيكل فقط، قابل للتكرار) وseed.sql (بيانات أولية، DO NOTHING).
+6.  قبل أي تغيير: صدّر Excel من الواجهة وCSV لكل جدول من Supabase، واحفظها بالتاريخ.
+7.  قرار صاحب المشروع: سوبر بيز هو المصدر الوحيد للحقيقة بعد نقل البيانات الحقيقية أول الشهر. فيُعطَّل دمج البذور (mergeSeedRowsById وsyncById وseedJointTasksIntoTaskAssignments...) ولا يبقى إلا ملف بذور للتثبيت الأول.
+8.  الأمان مؤجّل بقرار صاحب المشروع: لا تفعّل RLS ولا تغيّر نظام الدخول الآن. هو سيفعّله بنفسه حين تستقر النسخة. لكن لا تضع أسراراً في أي سجل جديد (انظر استثناء app_users في قسم 8).
+5. خريطة الجداول المتداخلة
+لكل مجموعة: المشكلة ثم المطلوب.
+1.  الأسئلة (مخزنان): dashboard_questions (أعمدة selected_option وanswered) وsystem_inquiries (أعمدة answer وanswered، وid مثل inq-01). المطلوب: dashboard_questions للأسئلة المفتوحة، وجدول decisions_log للقرارات (قسم 6)، وsystem_inquiries يُدمج أو يُوقف بقرار مكتوب.
+2.  العتاد: hardware_assets (uuid وserial_number وwarranty_until وpurchase_cost وinvoice_ref) وhardware_inventory (id نصي وrole وvendor وinvoice_ref). المطلوب: جدول واحد hardware_assets، وvendor يتحول إلى supplier_id، وrole إلى category.
+3.  الدومينات: domains (uuid وdue_date وamount وauto_renew) وmeshawir_domains (domain_name فريد وexpiry_date وregistrar). المطلوب: جدول واحد domains مع unique(name) وعمود project_id.
+4.  الأشخاص (ثلاث قوائم): team (مربوط بـ apps.id) وmeshawir_team_profiles وapp_users. المطلوب: جدول people واحد بمعرّف ثابت، وapp_users.person_id يشير إليه. هذا يحل: «علي» اثنان مختلفان (مهندس شركة الأصدقاء غير م/ علي QA)، وأشرف عنده حساب وليس في الهيكل، وحاتم وعناد والكول سنتر في الهيكل بلا حسابات، و9 من 18 رقم تليفون وهمي (0100000000X).
+5.  المزودون: providers (uuid وdue_date وamount) وservice_providers (وcost_or_plan نص!). المطلوب: جدول واحد، والتكلفة numeric.
+6.  المال: payments وmeshawir_general_ledger وورقة الفواتير في الـ Excel (كل فاتورة تظهر مرتين: في قسم الفواتير وفي سجل السداد، فجمع العمود يضاعف المبلغ). المطلوب: invoices + payments مرتبطان بـ invoice_id (قسم 8). لم أفحص meshawir_general_ledger بالتفصيل، فراجعه.
+7.  المهام (ثلاثة جداول): project_tasks (15) وmeshawir_joint_tasks (105) وtask_assignments (109). الفرق 4 مهام دخلت التوزيع من الأسئلة #366 و#189 و#185 و#178. ومفردات الحالة مختلفة («لم يتم / جاري التنفيذ / تم» مقابل «مُرسل / قيد التنفيذ / مكتمل»). وكل الـ 109 إسناداً لها 5 قيم created_at فقط (دفعة واحدة يوم 28/11). المطلوب: مفردات موحّدة (قسم 8) ومفتاح source_registry_id واضح.
+8.  التطبيقات: apps + deliverables (93 بند استلام) وprojects (9 مشاريع) وmeshawir_project_milestones، بلا ربط بينها. المطلوب: apps.project_id يربطها، وتواريخ المراحل تُحدَّث (قسم 6).
+9.  البريد: جدول mashweer_emails، وكل الإيميلات على @mashweer.com.eg بينما الدومين المسجل والمدفوع mashawer.com.eg (36 ذكراً في الـ SQL مقابل 28). التفاصيل في قسم 9.
+10.  التسمية: بادئة meshawir_ على نصف الجداول، وmashweer_ على جدول واحد، وجداول بلا بادئة. لا تغيّر الأسماء الآن لأن الكود يعتمد عليها؛ يتم ذلك لاحقاً مع تحديث الكود معاً.
+11.  جداول تُؤرشف حسب قرارات صاحب المشروع: meshawir_kaggle_research (موضوع كاجل والمسابقة اتقفل)، وبيانات مطعم العجوزة (القرار #29: فصل تام عن الـ CRM). الأرشفة = تصدير ثم حذف بعد موافقته الصريحة، وليس حذفاً مباشراً. أما meshawir_subsidiary_proposals فمقترحات غير معتمدة، فاتركها حتى يقرر.
+12.  أنواع بيانات خاطئة: project_tasks.due_date نص بدل date، وservice_providers.cost_or_plan نص بدل numeric.
+6. استعادة الإجابات الـ 36 وحمايتها
+الملف: meshawir_36_key_decisions.json (يرسله لك صاحب المشروع). لا تحقنه في dashboard_questions بالـ id. خزّنه في جدول مستقل يحمل نص السؤال وقت القرار:
+create table if not exists public.decisions_log (
+  id uuid primary key default gen_random_uuid(),
+  legacy_question_id text,          -- q-001 .. q-036: للرجوع فقط، لا يُستخدم للربط
+  category text not null,
+  question_text text not null,      -- نص السؤال وقت اتخاذ القرار
+  options jsonb not null default '[]'::jsonb,
+  selected_options jsonb not null default '[]'::jsonb,
+  custom_answer text not null default '',
+  resolution_status text not null
+    check (resolution_status in ('answered','cancelled','assigned','deferred')),
+  assigned_to text not null default '',
+  needs_review boolean not null default false,
+  review_note text not null default '',
+  decided_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (question_text)
+);
+
+insert into public.decisions_log
+  (legacy_question_id, category, question_text, options, selected_options,
+   custom_answer, resolution_status, assigned_to, needs_review, review_note, decided_at)
+select j.id, j.category, j.question, coalesce(j.options, '[]'::jsonb),
+  case
+    when jsonb_array_length(coalesce(j."selectedOptions", '[]'::jsonb)) > 0 then j."selectedOptions"
+    when coalesce(j."selectedOption", '') <> '' and j."selectedOption" not like '[قرار:%'
+      then jsonb_build_array(j."selectedOption")
+    else '[]'::jsonb
+  end,
+  coalesce(j."customAnswer", ''), j."resolutionStatus", coalesce(j."assignedTo", ''),
+  (j.id in ('q-004','q-016','q-022') or j."resolutionStatus" = 'cancelled'),
+  case
+    when j.id in ('q-004','q-016','q-022') then 'اختياران متعارضان: راجع مع صاحب المشروع'
+    when j."resolutionStatus" = 'cancelled' then 'ملغى بعبارة: معلومة خاطئة. لا تحذف بيانات مرتبطة قبل التأكيد'
+    else ''
+  end,
+  j.updated_at
+from jsonb_to_recordset($json$ ...الصق هنا محتوى ملف JSON كما هو... $json$::jsonb)
+  as j(id text, category text, question text, options jsonb,
+       "selectedOption" text, "selectedOptions" jsonb, "customAnswer" text,
+       "resolutionStatus" text, "assignedTo" text, updated_at timestamptz)
+on conflict (question_text) do nothing;
+ست قرارات تحتاج مراجعة قبل الاعتماد (needs_review):
+• ملغاة بعبارة «معلومة خاطئة»: #1 (الاسم الرسمي لـ 4B)، #21 (دائرة Orange Microwave وOPNsense)، #24 (فاتورة المنشاوي 8,510 ج.م). لا تحذف أي بيانات مرتبطة بها قبل أن يؤكد صاحب المشروع أن «ملغي» معناها «البند نفسه غلط». دائرة Orange Microwave (4,200 ج.م/شهر) ما زالت في الشيت والـ SQL.
+• متعارضة داخلياً (اختيار الخيارين معاً): #4 («BroadNet للـ SMS/OTP فقط» مع «BroadNet + WhatsApp Cloud API»)، #16 («مكتملة» و«جزئية» معاً)، #22 (دومين البريد: mashawer.com.eg وmashweer.com.eg معاً). توجّهي في #22 أن mashawer.com.eg هو الأقوى لأنه المسجل في الفواتير وهو ما قرر صاحب المشروع تجديده سنتين (#29)، لكن القرار له.
+قرارات تغيّر البيانات نفسها (نفّذها بعد تأكيد صاحب المشروع):
+• #29: فصل مطعم العجوزة تماماً عن الـ CRM. فمشروع AGOUZA-REST ومهامه وعتاده (14 كاميرا) تُؤرشف.
+• #25: مواعيد أقساط WE تُحسب من تاريخ التفعيل الفعلي وتراجعها أ/ هاني. ليست 29/9 (تاريخ أمر الشراء). انظر payment_schedule في قسم 8.
+• #28: عقد الدعاية 45,000 ج.م أتعاب فقط، والإعلانات بميزانية شهرية منفصلة.
+• #26: لا دفعات فورية لقيمة تك، والقادم مربوط بمحاضر الاستلام. و#8: السورس كود لم يُسلَّم كاملاً بعد.
+• #7: بيتا مغلقة منتصف ديسمبر 2026 وإطلاق عام يناير 2027. فحدّث تواريخ المراحل M1–M5 (حالياً 25/9 إلى 23/10 وكلها فاتت، بينما M3–M5 عند 10–20% وحالتها «مخطط»).
+• قرارات تقنية: Google Maps كامل (4 مفاتيح)، Fawry فقط للدفع، Agora مركز ألمانيا قبل الإطلاق، BroadNet.
+حماية الإجابات مستقبلاً (طبقة قاعدة بيانات تعمل حتى لو أخطأ الكود):
+alter table public.dashboard_questions
+  add column if not exists topic text,
+  add column if not exists status text not null default 'open',
+  add column if not exists source_version text default 'v2026-12',
+  add column if not exists merged_from jsonb not null default '[]'::jsonb;
+
+create or replace function public.protect_question_answers()
+returns trigger language plpgsql as $$
+begin
+  -- لا يُسمح لتحديث فارغ بمسح إجابة موجودة، إلا بتصفير صريح: status = 'reset'
+  if coalesce(old.answered, false)
+     and not coalesce(new.answered, false)
+     and coalesce(new.selected_option, '') = ''
+     and coalesce(new.custom_answer, '') = ''
+     and new.status is distinct from 'reset' then
+    new.selected_option := old.selected_option;
+    new.custom_answer   := old.custom_answer;
+    new.answered        := old.answered;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_protect_question_answers on public.dashboard_questions;
+create trigger trg_protect_question_answers
+  before update on public.dashboard_questions
+  for each row execute function public.protect_question_answers();
+هذا لا يغني عن تصحيح كود المزامنة (قسم 4، البند 4). هو شبكة أمان فقط.
+7. تقليص الـ 725 سؤالاً
+التركيبة الحالية (من الـ Excel): 450 «تدقيق السجل الشامل» (سؤال لكل سطر في السجل)، و60 «هيكلة الـ CRM بنظام 2027»، و25 «تنظيف البيانات وحذف التكرار»، و25 «توحيد التواريخ والأرقام»، و165 موزعة على 10 محاور (حسم المقر 25، بريد زوهو 25، 4B 20، مقر المعادي والراك 20، WIKALA وDARO 15، السحابة والشبكات 15، حصر الأجهزة 15، الحوكمة 12، الدعاية 10، المالية 8).
+قواعد الحذف (من صاحب المشروع): مواضيع كثيرة اتقفلت، والباقي حي هو 3 تطبيقات ومقر المعادي والبنية. لذلك:
+1.  احذف كل ما يخص المسابقة/كاجل/UCP/Gemma. بحث الكلمات المفتاحية يلقط نحو 20 سؤالاً (17 منها داخل الـ 450).
+2.  احذف ما يخص مطعم العجوزة (القرار #29)، نحو 18 سؤالاً.
+3.  احذف الأسئلة المحسومة في الـ 36 قراراً: الاسم الرسمي لـ 4B، بوابة الدفع (Fawry)، SMS/OTP (BroadNet)، خرائط Google وسقفها، Agora، تخزين مستندات الكباتن (Cloudinary)، CompreFace، الاختبار والنسخ الاحتياطي لـ PostgreSQL، موعد البيتا، استلام السورس، حسابات المتاجر، LTRA.
+4.  ادمج الأسئلة التي تدور حول المحور نفسه في سؤال واحد، واحذف الأسئلة التفصيلية الدقيقة داخل أي موضوع (تُقرَّر تقنياً).
+5.  الـ 450 (تدقيق السجل): احذفها كلها كأسئلة. سؤال لكل سطر ضجيج. استبدلها بأعمدة verified وverified_by وverified_at على جدول السجل نفسه، فيراجع صاحب المشروع السجل مباشرة.
+6.  الـ 50 (تنظيف + توحيد): هذه تعليمات للمطور وليست قرارات. انقلها لقائمة قسم 9 ونفّذها بلا أسئلة.
+7.  الـ 60 (هيكلة CRM 2027): قرّر أنت الهيكل التقني، واعرض على صاحب المشروع من 5 إلى 8 قرارات كبرى فقط.
+الهدف: من 725 إلى نحو 80–120 سؤالاً. الفلترة الآلية بالكلمات المفتاحية وحدها تُنزل المجموعة غير-السجل من 275 إلى نحو 196 تقريباً (تقدير، وقد يحتوي بعض النتائج الخاطئة)، والباقي دمج يدوي.
+اختبار بقاء السؤال (يجب أن يجتاز الأربعة):
+• قرار حقيقي وليس تنظيف بيانات.
+• موضوعه حي (3 تطبيقات، المقر، البنية).
+• غير مكرر في الـ 36 قراراً.
+• لا يستطيع المطور أو الفريق التقني حسمه بنفسه.
+إجراءات:
+• أرقام جديدة غير قابلة للالتباس: Q26-001 وما بعدها. ممنوع إعادة استخدام q-001…q-725. وعمود merged_from يحفظ أرقام الأسئلة المدمجة.
+• قبل حذف أي سؤال: تأكد أنه لا توجد مهمة في task_assignments بـ source_registry_id يشير إليه (مثل الأسئلة #366 و#189 و#185 و#178 التي ظهرت كمصدر لمهام التوزيع الأربع الزائدة).
+• صدّر الأسئلة المحذوفة في ملف منفصل (ورقة archived_questions) ولا تمسحها نهائياً.
+8. طلبات التنفيذ المأخوذة من QBit
+QBit تطبيق Tkinter/SQLite قديم لصاحب المشروع (24 جدولاً و19 widget لإدارة الـ IT). لا تنقل الكود، نقل الأفكار فقط. قارنتها بالـ CRM الحالي، ولا يوجد فيه جدول لسجل التغييرات ولا النسخ الاحتياطي ولا SLA ولا حقول طلب التغيير. نفّذ الكتل بالترتيب. كلها قابلة للتكرار ولا تلمس أي بيانات موجودة.
+8.1 سجل التغييرات (الأعلى أولوية، ويعالج مشكلة اليوم)
+يحفظ القيمة القديمة والجديدة لكل تعديل، فتسترجع أي شيء اتمسح. قبل تفعيل تسجيل الدخول الحقيقي سيكون actor فارغاً، لكن القيم القديمة تُحفظ وهذا كافٍ للتراجع.
+create table if not exists public.audit_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  actor text,
+  table_name text not null,
+  row_id text,
+  action text not null check (action in ('INSERT','UPDATE','DELETE')),
+  old_values jsonb,
+  new_values jsonb
+);
+create index if not exists audit_log_row_idx
+  on public.audit_log (table_name, row_id, at desc);
+
+create or replace function public.fn_audit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare rid text;
+begin
+  if tg_op = 'UPDATE' and to_jsonb(new) = to_jsonb(old) then return new; end if;
+  rid := coalesce(to_jsonb(new)->>'id', to_jsonb(old)->>'id');
+  insert into public.audit_log (actor, table_name, row_id, action, old_values, new_values)
+  values (
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'email',
+    tg_table_name, rid, tg_op,
+    case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) end,
+    case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) end);
+  return coalesce(new, old);
+end $$;
+الربط بالجداول في 8.7 (بعد إنشاء كل الجداول الجديدة). استثناء مهم: لا تربطه بـ app_users، لأن كلمات السر فيه نص صريح حالياً وكانت ستُنسخ إلى السجل. واستبعد أي جدول فيه عمود سري (راجع api_keys).
+8.2 الموردون والفواتير وجدول المستحقات (يعالج تكرار الفواتير وأقساط WE)
+الموردون الآن نص داخل بيان الفاتورة (QTS ورد لاين وتكنو ستورز والمنشاوي والأصدقاء...). أنشئ جدولهم واربطه بالفواتير:
+create table if not exists public.suppliers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  kind text,
+  contact_person text, phone text, email text, address text, tax_id text, notes text,
+  created_at timestamptz not null default now()
+);
+
+-- الأسماء من بيان الفواتير: طابقها مع الفواتير الأصلية قبل التشغيل
+insert into public.suppliers (name, kind) values
+  ('QTS','مورد عتاد'), ('رد لاين البستان','مورد عتاد'), ('تكنو ستورز الدقي','مورد عتاد'),
+  ('طيبة رنين الفسطاط','تجهيزات'), ('المنشاوي البستان','مورد عتاد (غير ضريبي)'),
+  ('فودافون صقر قريش','اتصالات'), ('EC Egypt','دومين واستضافة'), ('BroadNet','SMS/OTP'),
+  ('شركة الأصدقاء (م/ علي)','كاميرات وتجهيزات'), ('المصرية للاتصالات WE','اتصالات وسحابة'),
+  ('قيمة تك','تطوير برمجيات')
+on conflict (name) do nothing;
+
+create table if not exists public.invoices (
+  id uuid primary key default gen_random_uuid(),
+  supplier_id uuid references public.suppliers(id),
+  ref_no text not null,
+  issue_date date,
+  subtotal numeric not null default 0 check (subtotal >= 0),
+  vat numeric not null default 0 check (vat >= 0),
+  total numeric generated always as (subtotal + vat) stored,
+  eta_uuid text,
+  tax_status text not null default 'ضريبية ETA'
+    check (tax_status in ('ضريبية ETA','غير ضريبية','بانتظار فاتورة ضريبية')),
+  description text,
+  project_id text,
+  created_at timestamptz not null default now(),
+  unique (supplier_id, ref_no)
+);
+
+alter table public.payments
+  add column if not exists invoice_id uuid references public.invoices(id);
+
+create table if not exists public.payment_schedule (
+  id uuid primary key default gen_random_uuid(),
+  item text not null,
+  supplier_id uuid references public.suppliers(id),
+  contract_ref text,
+  amount numeric not null check (amount >= 0),
+  frequency text check (frequency in ('شهري','ربع سنوي','سنوي','مرة واحدة')),
+  activation_date date,   -- القرار #25: الاستحقاق من تاريخ التفعيل الفعلي
+  due_date date,          -- NULL حتى يُعرف تاريخ التفعيل
+  paid_on date,
+  status text not null default 'مجدول' check (status in ('مجدول','مدفوع','متأخر','ملغي')),
+  notes text
+);
+
+insert into public.payment_schedule (item, amount, frequency, notes)
+select v.item, v.amount, v.frequency, v.notes from (values
+  ('عقد WE: فايبر المقر + 6 فروع', 90000::numeric, 'ربع سنوي',
+   'أمر شراء 29/9/2026. الاستحقاق من تاريخ التفعيل الفعلي (#25)'),
+  ('عقد WE: سحابة 4B (3 خوادم + F5 WAF + 7 SSL VPN)', 201874::numeric, 'ربع سنوي',
+   'أمر شراء 29/9/2026. الاستحقاق من تاريخ التفعيل الفعلي (#25)')
+) as v(item, amount, frequency, notes)
+where not exists (select 1 from public.payment_schedule p where p.item = v.item);
+قاعدة: كل فاتورة تُسجَّل مرة واحدة فقط في invoices، وكل سداد صف في payments بـ invoice_id. وهذا ينهي تكرار الفاتورة بين قسمي الورقة. وإجمالي القسطين 291,874 ج.م ربع سنوياً لا يظهر في أي تنبيه اليوم لأن v_due لا يقرأ payments. ستظهر بعد 8.5.
+8.3 اتفاقيات مستوى الخدمة (SLA)
+مناسبة لعقود WE (ضمان التوفر) ولقيمة تك (شروط الاستلام #36). لا تملأ قيماً من عندك: اترك NULL حتى تُراجع العقود.
+create table if not exists public.sla_agreements (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  supplier_id uuid references public.suppliers(id),
+  service text,
+  response_target_minutes int check (response_target_minutes >= 0),
+  resolution_target_hours int check (resolution_target_hours >= 0),
+  uptime_target_pct numeric(5,2) check (uptime_target_pct between 0 and 100),
+  start_date date,
+  end_date date,
+  notes text
+);
+8.4 متابعة النسخ الاحتياطي
+يخدم قرار #13 (نسخة يومية + اختبار استعادة لـ PostgreSQL) ومهمة «سكربت النسخ التلقائي» التي حالتها «لم يتم». أسماء السيرفرات أدناه مبدئية.
+create table if not exists public.backup_jobs (
+  id uuid primary key default gen_random_uuid(),
+  server_name text not null,
+  database_name text,
+  backup_type text check (backup_type in ('full','incremental','snapshot','export')),
+  location text,
+  schedule text,
+  last_run_at timestamptz,
+  last_status text not null default 'never'
+    check (last_status in ('success','failed','running','never')),
+  last_restore_test_at timestamptz,
+  max_age_hours int not null default 24 check (max_age_hours > 0),
+  notes text,
+  unique (server_name, database_name, backup_type)
+);
+
+insert into public.backup_jobs (server_name, database_name, backup_type, schedule, notes) values
+  ('4B-Cloud-DB', 'postgres + PostGIS', 'full', 'يومي', 'قرار #13: نسخة يومية + اختبار استعادة'),
+  ('Proxmox-Z440', 'VMs', 'snapshot', 'ليلي + أسبوعي إضافي', 'خزنة النسخ الاحتياطي الليلي'),
+  ('Supabase-CRM', 'NOUB CRM', 'export', 'يومي', 'تصدير Excel/CSV من الواجهة أو pg_dump')
+on conflict (server_name, database_name, backup_type) do nothing;
+قاعدة التحذير في الـ widget: أحمر لو last_status = 'failed' أو last_run_at فارغ أو مضى على آخر تشغيل أكثر من max_age_hours.
+8.5 توسيع التنبيهات v_due
+الـ view الحالي يقرأ telecom_lines وdomains وproviders فقط. راجع تعريفه أولاً (select pg_get_viewdef('public.v_due')) وأضف الفروع الجديدة بنفس أسماء الأعمدة وأنواعها. أسماء الأعمدة هنا افتراضية:
+create or replace view public.v_due with (security_invoker = true) as
+  select 'الاتصالات'::text as cat, name as item, amount, due_date,
+         (due_date - current_date) as days_left
+    from public.telecom_lines where due_date is not null
+  union all select 'الدومينات والاستضافة', name, amount, due_date, (due_date - current_date)
+    from public.domains where due_date is not null
+  union all select 'مزودو الخدمات', name, amount, due_date, (due_date - current_date)
+    from public.providers where due_date is not null
+  union all select 'أقساط عقود', item, amount, due_date, (due_date - current_date)
+    from public.payment_schedule where status = 'مجدول' and due_date is not null
+  union all select 'ضمان عتاد', name, null::numeric, warranty_until, (warranty_until - current_date)
+    from public.hardware_assets where warranty_until is not null
+  union all select 'نهاية SLA', name, null::numeric, end_date, (end_date - current_date)
+    from public.sla_agreements where end_date is not null;
+والأقساط التي due_date فيها NULL تظهر في widget منفصل اسمه «مستحقات بلا تاريخ». وهذا أهم تنبيه عندنا اليوم.
+8.6 حقول طلب التغيير والمفردات الموحّدة
+بدل جدول جديد، أضف الحقول لشاشة الموافقات الموجودة (مفيدة لتغييرات البنية مثل Proxmox مقابل Ubuntu):
+alter table public.approval_requests
+  add column if not exists change_impact text,
+  add column if not exists risk_level text check (risk_level in ('low','medium','high')),
+  add column if not exists rollback_plan text,
+  add column if not exists planned_downtime_minutes int check (planned_downtime_minutes >= 0),
+  add column if not exists affected_systems text;
+مفردات حالة موحّدة للمهام: لم يبدأ / جاري / مكتمل / متوقف / ملغي. التحويل: «لم يتم» و«مُرسل» ← «لم يبدأ»، و«جاري التنفيذ» و«قيد التنفيذ» ← «جاري»، و«تم» و«مكتمل» ← «مكتمل». نفّذ التحويل بعد تفعيل audit_log وأخذ نسخة. ثم القيد (مثال لجدول واحد):
+alter table public.task_assignments
+  add constraint chk_task_assignments_status
+  check (status in ('لم يبدأ','جاري','مكتمل','متوقف','ملغي')) not valid;
+-- بعد توحيد القيم الموجودة وتحديث القيم المكتوبة في كود الواجهة:
+alter table public.task_assignments validate constraint chk_task_assignments_status;
+تحذير: القيد (حتى NOT VALID) يرفض أي كتابة جديدة بقيمة خارج القائمة. فحدّث نصوص الحالة في الواجهة قبل إضافته وإلا ستتعطل شاشة المهام.
+8.7 تفعيل التدقيق على الجداول
+شغّلها بعد إنشاء كل الجداول أعلاه:
+do $$
+declare t text;
+begin
+  foreach t in array array['dashboard_questions','decisions_log','payments','telecom_lines',
+    'domains','providers','hardware_assets','approval_requests','task_assignments',
+    'project_tasks','deliverables','apps','invoices','payment_schedule','suppliers',
+    'backup_jobs','sla_agreements'] loop
+    execute format('drop trigger if exists trg_audit on public.%I', t);
+    execute format('create trigger trg_audit after insert or update or delete on public.%I
+                    for each row execute function public.fn_audit()', t);
+  end loop;
+end $$;
+8.8 مواصفات الـ widgets في الداشبورد
+• Quick Actions: أضف مهمة، أضف فاتورة، أضف استحقاق، سجّل نسخة احتياطية، سجّل قراراً.
+• مستحقات بلا تاريخ: payment_schedule حيث due_date is null and status = 'مجدول'.
+• النسخ الاحتياطي: صف لكل backup_jobs بلون حسب قاعدة 8.4.
+• آخر التغييرات: آخر 10 صفوف من audit_log، وزر «عرض القيمة القديمة» (يعرض old_values ويطلب تأكيداً قبل أي استرجاع).
+• قرارات تحتاج مراجعة: decisions_log حيث needs_review.
+• ضمان وSLA: تظهر تلقائياً عبر v_due بعد 8.5.
+8.9 لاحقاً (بعد استقرار النسخة وتفعيل الدخول الحقيقي)
+• جدول user_dashboard_layouts (user_id, view_name, widgets jsonb, updated_at) لفيو داشبورد لكل دور (المالك، المحاسب، الـ IT). في QBit كل مستخدم يرتب الـ widgets بنفسه.
+• لوحة حوادث وطلبات خدمة (Incidents) حين يبدأ تشغيل 4B ونوبات الـ NOC.
+8.10 لا تنقله من QBit
+• أدوات ping وport scan: المتصفح لا يستطيع تنفيذها. للمراقبة استخدم Uptime Kuma على الـ R640.
+• الأسهم والطقس والـ RSS ومؤشرات موارد الجهاز: لا علاقة لها بالمشروع.
+• منطق الدخول في QBit: أدمن افتراضي password123 وتشفير SHA-256 بلا salt. لا تنقل شيئاً منه.
+9. قائمة تصحيح البيانات
+هذه نتيجة فحصي للشيت والـ SQL. صاحب المشروع قال إن البيانات الحالية تجريبية وسيدخل الحقيقية مدققة أول الشهر من الواجهة، فالمطلوب هنا أن تكون الهيكلة والقواعد جاهزة لاستقبالها، وأن تُصحَّح البذور حيث تظهر.
+أ. تضاربات تحتاج تصحيحاً أو قراراً
+1.  دومين البريد: الدومين المسجل والمدفوع mashawer.com.eg، وكل الإيميلات @mashweer.com.eg، ولا توجد فاتورة أو سجل لـ mashweer.com.eg. إما أن البريد على دومين غير مسجل عندهم أو الإملاء غلط في الداتا. (راجع #22 في قسم 6.) وmashweer.net حالته «محجوز» ومقترح تجديده، فأكّد هل هو ملكهم.
+2.  تواريخ فاتت وحالاتها لم تتحدّث (اليوم 30/11/2026): كاجل 17/10 ما زال «جاري التنفيذ» (إن كان الموضوع اتقفل فيُؤرشف)، ومراحل قيمة تك M1–M5 (25/9 إلى 23/10)، و8 مهام تنفيذية استحقاقها قبل اليوم وحالتها «جاري» أو «لم يتم». أضف عمود last_verified_at لكل بند حتى يظهر القديم.
+3.  4B: 95% مقابل 79 من 93 «لم يبدأ». الأول اكتمال تصميم والثاني بنود كود. فافصل عمودين design_pct وbuild_pct بدل رقم واحد مضلل.
+4.  105 مقابل 109 مهمة (4 مهام دخلت من الأسئلة)، ومفردات الحالة مختلفة، وتواريخ الإسناد الخمسة في دفعة واحدة (قسم 5 بند 7).
+5.  الأشخاص: 18 في الهيكل مقابل 19 حساباً، و«علي» اثنان، وأرقام وهمية (9 من 18)، وإيميلات مشتركة (admin وsupport وoperation) مسجلة على أكثر من شخص (قسم 5 بند 4).
+6.  الفواتير: كل فاتورة مرتين (قسم 5 بند 6). الحسابات نفسها سليمة: الضريبة 14% والمجاميع ما فيها خطأ. عقد الدعاية 45,000 عمود حالته وصف وليس حالة، فلا يُعرف هل دُفع. وفاتورة المنشاوي 8,510 نقداً بلا فاتورة ضريبية، لكن القرار #24 «ملغي»: لا تعدّلها قبل تأكيد صاحب المشروع.
+7.  أقساط WE: تاريخ الاستحقاق من التفعيل الفعلي (#25)، وتدخل في payment_schedule.
+8.  أسماء وتصنيفات: ورقة «الأسئلة الاستكشافية (100)» فيها 725 صفاً (يُلغى الرقم من الاسم بعد التقليص). وتصنيفات الأسئلة القديمة والجديدة مختلفة (قسم 3).
+9.  الراك والشبكة: فحصت IP المكررة فلم أجد تعارضاً حقيقياً (التكرارات LACP على الـ R640 ونفس الوصلة موصوفة من الجهتين). لا يلزم تصحيح.
+ب. نواقص (تُترك NULL وليست «—» ولا أرقاماً وهمية)
+• الاتصالات: 8 صفوف كلها بلا due_date، و4 بلا مبلغ. وخطوط الموبايل الثلاثة وشريحة أورنج/OTP ناقصة (الرقم والمزود والباقة والمبلغ ويوم الاستحقاق). صاحب المشروع سيستكملها من الواجهة، فلا تعوّض أنت بقيم افتراضية.
+• تليفونات الموظفين: 9 وهمية و6 «—» وواحد حقيقي (المرشح).
+• مصفوفة التحقق (30 بنداً): 13 «يحتاج تحققاً» و4 مؤكدة، وعمود ملاحظة_التحقق فارغ في الكل.
+• سعر الدومينات المطلوبة: فارغ في الثلاثة.
+• قرارات معلقة: التضاربات السبعة الأصلية (موديل سويتش Cisco، كاميرات الصوت، رامات الـ R640، IP السنترال...) و8 مقترحات بلا رد.
+ج. ملاحظة هندسية (ليست بيانات)
+القرار #20: تسجيل 15 يوماً على NVR بسعة 4TB. تقديري أن 16 كاميرا 5MP بمعدل 3–4 ميجابت/ث على تسجيل مستمر تملأ 4TB في نحو 6–8 أيام. 15 يوماً ممكنة فقط بالتسجيل عند الحركة أو معدل بت أقل. تقدير بافتراضاتي، فراجعه مع م/ عماد قبل الاعتماد.
+10. معيار القبول
+عند الانتهاء: صدّر Excel من الواجهة (بما فيه الأسئلة بإجاباتها)، وCSV لكل من decisions_log وdashboard_questions وaudit_log، وأرسلها لصاحب المشروع. هو سيعرضها على Claude مع هذه المذكرة، وسأراجعها على القائمة التالية وأقول هل هي سليمة أم فيها ملاحظات.
+الأسئلة والقرارات
+[ ] جدول القرارات فيه الـ 36 بنصوصها وحالاتها، و6 منها needs_review.
+[ ] لا إعادة استخدام لـ q-001…q-725، والمعرّفات الجديدة Q26-xxx.
+[ ] عدد الأسئلة بين 80 و120 (أو تبرير مكتوب)، وورقة archived_questions بالمحذوف.
+[ ] ملف التصدير يُظهر الإجابة_المختارة وتمت_الإجابة للأسئلة المجابة.
+الأمان من تكرار الحادثة (اختبارات عملية)
+[ ] أجب سؤالاً، ثم شغّل «مزامنة الكل» من متصفح جديد فارغ (نافذة خاصة). الإجابة تبقى.
+[ ] شغّل seed.sql مرتين. لا يتغير أي صف (قارن عدد الصفوف، ولا يوجد UPDATE في audit_log).
+[ ] audit_log يسجل تعديلاً تجريبياً بالقيمة القديمة والجديدة.
+[ ] الـ trigger يمنع مسح الإجابة بتحديث فارغ، ويسمح بالتصفير الصريح status = 'reset'.
+[ ] دمج البذور معطّل في الكود، ولا توجد دالة ترفع النسخة المحلية فوق البعيدة.
+البيانات
+[ ] دومين واحد في كل مكان (حسب قرار صاحب المشروع).
+[ ] كل فاتورة مرة واحدة، ومجموع invoices.total يطابق الإجمالي المعتمد.
+[ ] الناقص NULL وليس «—» ولا أرقاماً وهمية.
+[ ] مفردات حالة موحدة، وفرق 105/109 في المهام مفسَّر.
+[ ] كل صف اتصالات له due_date أو سبب مكتوب، وpayment_schedule فيه قسطا WE (تاريخ التفعيل بعد تأكيد أ/ هاني).
+[ ] جدول واحد لكل من العتاد والدومينات والمزودين والأشخاص، أو خطة نقل مكتوبة وموقّتة.
+[ ] مطعم العجوزة خارج الـ CRM (أو مؤرشف بموافقة صريحة).
+[ ] لا اسم جدول تغيّر بدون تحديث الكود في نفس الإصدار.
+قبل أي خطوة: نسخة احتياطية (Excel من الواجهة + CSV لكل جدول)، ثم نفّذ التغييرات بالترتيب: قسم 6 ثم 8.1 ثم 8.2–8.7. وفي حال شككت في أي نقطة في هذه المذكرة فاسأل صاحب المشروع قبل التنفيذ، ولا تفترض.

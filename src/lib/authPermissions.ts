@@ -32,16 +32,16 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   { id: 'handover', label: 'حزمة تسليم مفاتيح م/ عماد', group: 'مقر المعادي والبنية التحتية' },
 
   // 3. منظومة مشاوير والتطبيقات الثلاثة
-  { id: 'eco-overview', label: 'نبذة عن المشاريع الثلاثة والأرشيف', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
+  { id: 'eco-overview', label: 'نبذة عن التطبيقات الثلاثة والأرشيف', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-4b', label: 'تطبيق 4B الموحد (العملاء + الكباتن)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-wikala-daro', label: 'تطبيقا WIKALA و DARO', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-infra', label: 'السحابة والشبكات (20 بوابة)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-verification', label: 'مراجعة التضاربات والتنظيف (أدمن)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
-  { id: 'questions-100', label: 'بنك أسئلة الهيكلة والتنظيف (أدمن)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
+  { id: 'questions-100', label: 'بنك الأسئلة المفتوحة والقرارات (Q26)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'app-workspace', label: 'مسار استلام التطبيقات الثلاثة والهيكل', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
 
   // 4. الدعاية والتسويق
-  { id: 'marketing', label: 'إدارة الحملات وفريق الدعاية (4)', group: 'الدعاية والتسويق' },
+  { id: 'marketing', label: 'إدارة الحملات وفريق الدعاية', group: 'الدعاية والتسويق' },
   { id: 'marketing-budget', label: 'ميزانية وتكاليف الدعاية (مدير فقط)', group: 'الدعاية والتسويق' },
 
   // 5. الاشتراكات والمالية
@@ -52,10 +52,10 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   { id: 'api_keys', label: 'مفاتيح API', group: 'الاشتراكات والمالية' },
   { id: 'sites', label: 'المواقع والروابط التقنية', group: 'الاشتراكات والمالية' },
   { id: 'payments', label: 'سجل السداد والعقود', group: 'الاشتراكات والمالية' },
-  { id: 'eco-finance', label: 'فواتير ETA الضريبية وعقود WE', group: 'الاشتراكات والمالية' },
+  { id: 'eco-finance', label: 'الفواتير (قيد التسليم) وعقود WE', group: 'الاشتراكات والمالية' },
 
   // 6. الإدارة والنظام
-  { id: 'master-registry', label: 'السجل المرجعي الشامل (450)', group: 'الإدارة والنظام' },
+  { id: 'master-registry', label: 'السجل المرجعي الشامل', group: 'الإدارة والنظام' },
   { id: 'permissions', label: 'إدارة الصلاحيات والأدوار', group: 'الإدارة والنظام' },
   { id: 'settings', label: 'إعدادات النظام والمظهر والتصدير', group: 'الإدارة والنظام' },
 ];
@@ -319,6 +319,18 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
 };
 
+export const PURGED_USER_IDS = new Set([
+  'acc-user2',
+  'acc-user3',
+  'acc-user4',
+  'acc-user5',
+  'acc-user11',
+  'acc-user12',
+  'acc-user14',
+  'acc-user15',
+  'acc-user16',
+]);
+
 export const DEFAULT_APP_USERS: AppUserAccount[] = [
   {
     id: 'acc-admin',
@@ -326,11 +338,11 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: false,
     displayLabel: 'م/ سامح — مدير فرع المعادي وCTO',
-    adminNote: 'الحساب القيادي الأول لمدير الفرع وCTO — يرى كافة الشاشات والتكاليف والصلاحيات وإدارة الحسابات',
-    jobTitle: 'مدير الفرع و CTO',
+    adminNote: 'الحساب القيادي الأول لمدير الفرع وCTO (Ext 400 — قطاع IT) — يرى كافة الشاشات والتكاليف والصلاحيات وإدارة الحسابات',
+    jobTitle: 'مدير الفرع و CTO (IT)',
     department: 'الإدارة العليا والتكنولوجيا',
     zohoEmail: 'sameh@mashawer.com.eg',
-    phone: '01000000001',
+    phone: '',
     voipExt: '400',
     assignedDevice: 'Dell Precision / MacBook Pro',
     rolePreset: 'admin',
@@ -348,10 +360,11 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'fahd',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ فهد (أبو خالد) — المالك والمستثمر',
-    adminNote: 'حساب المالك والمستثمر: يتابع تقارير التسويق، تقدم البرمجة مع م/ سامح، البنية التحتية مع م/ عماد، وحسابات المالية مع أ/ هاني',
-    jobTitle: 'المالك والمستثمر (GM Fahed)',
+    displayLabel: 'أ/ فهد (أبو خالد) — المالك والمدير العام (GM)',
+    adminNote: 'حساب المالك والمدير العام (Ext 100 — قطاع GM): يتابع تقارير التسويق، تقدم التطبيقات الثلاثة مع م/ سامح، البنية التحتية مع م/ عماد، والمالية مع أ/ هاني',
+    jobTitle: 'المالك والمدير العام (GM Fahed)',
     department: 'الإدارة العليا',
+    phone: '',
     voipExt: '100',
     rolePreset: 'owner_exec',
     active: true,
@@ -373,6 +386,7 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     jobTitle: 'مهندس البنية التحتية والشبكات',
     department: 'IT والبنية التحتية',
     zohoEmail: 'emad@mashawer.com.eg',
+    phone: '',
     voipExt: '',
     rolePreset: 'it',
     active: true,
@@ -389,11 +403,12 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'obeid',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'م/ أحمد عبيد — الدعم الفني والـ IT',
-    adminNote: 'المخطط والراك والعُهد والمهام المشتركة تحت إشراف م/ سامح وم/ عماد',
+    displayLabel: 'م/ أحمد عبيد — الدعم الفني والـ IT2',
+    adminNote: 'المخطط والراك والعُهد والمهام المشتركة تحت إشراف م/ سامح وم/ عماد (Ext 401 — IT2)',
     jobTitle: 'مهندس مساعد تقني (IT2)',
     department: 'IT والبنية التحتية',
     zohoEmail: 'support@mashweer.com.eg',
+    phone: '',
     voipExt: '401',
     rolePreset: 'it',
     active: true,
@@ -409,11 +424,12 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'amr',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ عمرو السيد — التشغيل والأسطول (4B)',
-    adminNote: 'تشغيل 4B والأسطول والكول سنتر ورفع طلبات التشغيل ومهامه المشتركة',
+    displayLabel: 'أ/ عمرو السيد — مدير التشغيل والأسطول (4B)',
+    adminNote: 'تشغيل 4B والأسطول والكول سنتر ورفع طلبات التشغيل ومهامه المشتركة (Ext 700 — operation manager)',
     jobTitle: 'Operation Manager — تشغيل 4B',
     department: 'تشغيل 4B',
     zohoEmail: 'operation@mashweer.com.eg',
+    phone: '',
     voipExt: '700',
     rolePreset: 'ops',
     active: true,
@@ -430,10 +446,11 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
     displayLabel: 'أ/ موفق صقر — قيادة التشغيل والكول سنتر (4B)',
-    adminNote: 'إدارة تشغيل الكباتن واختبارات الميدان لـ 4B ورفع طلبات التشغيل',
+    adminNote: 'إدارة تشغيل الكباتن واختبارات الميدان لـ 4B ورفع طلبات التشغيل (Ext 701 — قطاع العمليات)',
     jobTitle: 'مدير العمليات الميدانية والكول سنتر (4B)',
     department: 'تشغيل 4B',
     zohoEmail: 'operation@mashweer.com.eg',
+    phone: '',
     voipExt: '701',
     rolePreset: 'app_4b_ops',
     active: true,
@@ -450,10 +467,11 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
     displayLabel: 'أ/ هاني — المدير المالي (CFO)',
-    adminNote: 'الاعتماد المالي لطلبات الدعاية والتطبيقات والـ IT + سجل السداد وفواتير ETA وعقود WE',
+    adminNote: 'الاعتماد المالي لطلبات الدعاية والتطبيقات والـ IT + متابعة الاشتراكات وسجل السداد والفواتير (قيد التسليم) وعقود WE',
     jobTitle: 'المدير المالي CFO',
     department: 'الإدارة المالية',
     zohoEmail: 'finance@mashweer.com.eg',
+    phone: '',
     voipExt: '',
     rolePreset: 'cfo',
     active: true,
@@ -470,11 +488,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'mohsen',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ محمد محسن — رئيس الدعاية والتسويق',
-    adminNote: 'مدير فريق الدعاية — إدارة الحملات وتحديث نسب تقدم 4B وWIKALA وDARO وعقد الـ 45 ألف',
+    displayLabel: 'أ/ محمد محسن — مدير الدعاية والتسويق',
+    adminNote: 'مدير الدعاية والتسويق — إدارة الحملات وتحديث نسب تقدم 4B وWIKALA وDARO وعقد الـ 45 ألف',
     jobTitle: 'مدير الدعاية والتسويق',
     department: 'الدعاية والتسويق',
     zohoEmail: 'marketing@mashawer.com.eg',
+    phone: '',
+    voipExt: '',
     rolePreset: 'marketing_head',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.marketing_head.allowedViews,
@@ -494,6 +514,8 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     adminNote: 'حساب متابعة تنفيذية وطلبات ومهام مشتركة (يمكن تخصيص صلاحياته وإدارته من شاشة الصلاحيات)',
     jobTitle: 'مسؤول المتابعة التنفيذية',
     department: 'الإدارة والتنفيذ',
+    phone: '',
+    voipExt: '',
     rolePreset: 'ops',
     active: true,
     allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'eco-overview', 'eco-4b', 'settings'],
@@ -504,183 +526,16 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     canViewAdminDetails: false,
   },
   {
-    id: 'acc-user2',
-    username: 'shaker',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'أ/ محمد شاكر — نائب رئيس الدعاية والتسويق',
-    adminNote: 'نائب مدير الدعاية — إدخال تقارير الحملات والمواضيع وخطة الـ 12 شهراً بدون رؤية التكاليف',
-    jobTitle: 'نائب مدير الدعاية',
-    department: 'الدعاية والتسويق',
-    rolePreset: 'marketing_sub',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.marketing_sub.allowedViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user3',
-    username: 'mkt1',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'مساعد تسويق 1 (قيد التسمية)',
-    adminNote: 'فريق الدعاية — مساعد أول (إدخال بيانات الحملات بدون رؤية التكاليف)',
-    jobTitle: 'مساعد دعاية وتسويق 1',
-    department: 'الدعاية والتسويق',
-    rolePreset: 'marketing_sub',
-    active: true,
-    allowedViews: ['task-routing', 'marketing', 'settings'],
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user4',
-    username: 'mkt2',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'مساعد تسويق 2 (قيد التسمية)',
-    adminNote: 'فريق الدعاية — مساعد ثانٍ (إدخال بيانات الحملات بدون رؤية التكاليف)',
-    jobTitle: 'مساعد دعاية وتسويق 2',
-    department: 'الدعاية والتسويق',
-    rolePreset: 'marketing_sub',
-    active: true,
-    allowedViews: ['task-routing', 'marketing', 'settings'],
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user5',
-    username: 'ali',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'م/ علي QA — الجودة والاختبارات (مكتب 7)',
-    adminNote: 'متابعة استلام التطبيقات الثلاثة ومسار الجودة والتحقق على الهواتف الحقيقية',
-    jobTitle: 'مهندس ضمان الجودة QA',
-    department: 'الجودة والاختبارات',
-    rolePreset: 'apps',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.apps.allowedViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user11',
-    username: 'accounting',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'مدير الحسابات (قيد التسمية)',
-    adminNote: 'المراجعة المحاسبية، اعتماد الصرف والفواتير الضريبية ETA وسداد الاشتراكات',
-    jobTitle: 'مدير الحسابات',
-    department: 'الإدارة المالية',
-    rolePreset: 'accounting',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.accounting.allowedViews,
-    exportableViews: ROLE_PRESET_TEMPLATES.accounting.exportableViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: true,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user12',
-    username: 'lead4b',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'مدير تطبيق 4B الموحد (قيد التسمية)',
-    adminNote: 'المسؤول الأول لوحدة أعمال 4B (العملاء + الكابتن) ومتابعة استلام M1–M5 ورفع طلبات 4B',
-    jobTitle: 'مدير التطبيق الأول — 4B',
-    department: 'وحدة تطبيق 4B',
-    rolePreset: 'app_4b_lead',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.app_4b_lead.allowedViews,
-    exportableViews: ROLE_PRESET_TEMPLATES.app_4b_lead.exportableViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user14',
-    username: 'wikala',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'مدير تطبيق WIKALA (قيد التسمية)',
-    adminNote: 'المسؤول الأول لوحدة سوق وكالة الإلكتروني (بيع/مزاد/مقايضة) وطلبات تفعيلها',
-    jobTitle: 'مدير التطبيق — WIKALA',
-    department: 'وحدة تطبيق WIKALA',
-    rolePreset: 'app_wikala_lead',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.app_wikala_lead.allowedViews,
-    exportableViews: ROLE_PRESET_TEMPLATES.app_wikala_lead.exportableViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user15',
-    username: 'daro',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'مدير تطبيق DARO (قيد التسمية)',
-    adminNote: 'المسؤول الأول لوحدة سوبر آب دارو (الزوار والسياح) ومتابعة حل ملاحظات Figma',
-    jobTitle: 'مدير التطبيق — DARO',
-    department: 'وحدة تطبيق DARO',
-    rolePreset: 'app_daro_lead',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.app_daro_lead.allowedViews,
-    exportableViews: ROLE_PRESET_TEMPLATES.app_daro_lead.exportableViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user16',
-    username: 'sara',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'أ/ سارة حسن — الموارد البشرية والعُهد HR',
-    adminNote: 'إدارة ملفات الموظفين وعهدة الأجهزة واللابتوبات وطلبات التعيين',
-    jobTitle: 'مسؤول الموارد البشرية والشؤون الإدارية',
-    department: 'الموارد البشرية HR',
-    zohoEmail: 'info@mashweer.com.eg',
-    voipExt: '',
-    rolePreset: 'hr',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.hr.allowedViews,
-    exportableViews: ROLE_PRESET_TEMPLATES.hr.exportableViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
     id: 'acc-user18',
     username: 'legal',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
     displayLabel: 'أ/ محمد مصطفى — المستشار القانوني والتراخيص',
-    adminNote: 'ملف تراخيص LTRA، الملكية الفكرية ITIDA، وعقود شركة قيمة تك والشركات',
+    adminNote: 'ملف تراخيص LTRA، الملكية الفكرية ITIDA، وعقود شركة قيمة تك والشركات (Ext 300 — Layer)',
     jobTitle: 'المستشار القانوني (Layer)',
     department: 'الشؤون القانونية',
+    zohoEmail: 'legal@mashawer.com.eg',
+    phone: '',
     voipExt: '300',
     rolePreset: 'legal',
     active: true,
@@ -694,8 +549,8 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
   },
 ];
 
-const USERS_CACHE_KEY = 'noub_crm_app_users_v4';
-const LEGACY_CACHE_KEYS = ['noub_crm_app_users_v3', 'noub_crm_app_users_v2'];
+const USERS_CACHE_KEY = 'noub_crm_app_users_v5';
+const LEGACY_CACHE_KEYS = ['noub_crm_app_users_v4', 'noub_crm_app_users_v3', 'noub_crm_app_users_v2'];
 const ACTIVE_USER_ID_KEY = 'noub_crm_active_user_id_v1';
 const LEGACY_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
 
@@ -812,8 +667,37 @@ function isMissingColumnError(error: { code?: string; message?: string } | null 
   );
 }
 
+function sanitizePhoneVal(rawPhone: unknown): string {
+  const s = String(rawPhone ?? '').trim();
+  if (!s || /^010000000\d{2}$/.test(s) || s === '—' || s === '-') return '';
+  return s;
+}
+
 function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAccount): AppUserAccount {
-  const base = fallback || DEFAULT_APP_USERS[DEFAULT_APP_USERS.length - 1];
+  const customBaseline = {
+    id: raw.id || `acc-${Date.now()}`,
+    username: String(raw.username || 'user').trim(),
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: String(raw.displayLabel || 'حساب مخصص').trim(),
+    adminNote: '',
+    jobTitle: '',
+    department: '',
+    zohoEmail: '',
+    phone: '',
+    voipExt: '',
+    assignedDevice: '',
+    rolePreset: 'custom' as RolePreset,
+    active: true,
+    allowedViews: ['dash', 'task-routing', 'settings'] as ViewId[],
+    exportableViews: [] as ViewId[],
+    canAdd: false,
+    canEdit: false,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+  };
+  const base = fallback || customBaseline;
   const views = Array.isArray(raw.allowedViews)
     ? migrateLegacyViewIds(raw.allowedViews as string[])
     : base.allowedViews;
@@ -862,7 +746,6 @@ function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAcc
     'acc-user7': '103',
     'acc-user9': '104',
     'acc-user8': '105',
-    'acc-user16': '106',
   };
   const resolvedExt =
     fallback && legacyExtMap[base.id] && rawExt === legacyExtMap[base.id]
@@ -888,7 +771,7 @@ function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAcc
     jobTitle: String(raw.jobTitle ?? rawMeta.jobTitle ?? base.jobTitle ?? '').trim(),
     department: String(raw.department ?? rawMeta.department ?? base.department ?? '').trim(),
     zohoEmail: String(raw.zohoEmail ?? rawMeta.zohoEmail ?? base.zohoEmail ?? '').trim(),
-    phone: String(raw.phone ?? rawMeta.phone ?? base.phone ?? '').trim(),
+    phone: sanitizePhoneVal(raw.phone ?? rawMeta.phone ?? base.phone),
     voipExt: resolvedExt,
     assignedDevice: String(raw.assignedDevice ?? rawMeta.assignedDevice ?? base.assignedDevice ?? '').trim(),
     rolePreset: normalizedPreset,
@@ -922,9 +805,8 @@ function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAcc
 export function getAppUsers(): AppUserAccount[] {
   if (typeof window === 'undefined') return DEFAULT_APP_USERS;
   try {
-    let raw = window.localStorage.getItem(USERS_CACHE_KEY);
+    const raw = window.localStorage.getItem(USERS_CACHE_KEY);
     if (!raw) {
-      // Carry forward any custom accounts + updated non-legacy passwords from v3/v2 while upgrading canonical named accounts
       const extrasMap = new Map<string, AppUserAccount>();
       const preservedById = new Map<string, Partial<AppUserAccount>>();
       for (const legacyKey of LEGACY_CACHE_KEYS) {
@@ -934,10 +816,12 @@ export function getAppUsers(): AppUserAccount[] {
           const prevParsed = JSON.parse(prevRaw) as Partial<AppUserAccount>[];
           if (!Array.isArray(prevParsed)) continue;
           prevParsed.forEach((u) => {
-            if (!u.id) return;
+            if (!u.id || PURGED_USER_IDS.has(u.id)) return;
             const def = DEFAULT_APP_USERS.find((d) => d.id === u.id);
             if (!def) {
-              if (!extrasMap.has(u.id)) extrasMap.set(u.id, normalizeUserRecord(u));
+              if (!extrasMap.has(u.id) && !String(u.displayLabel || '').includes('قيد التسمية')) {
+                extrasMap.set(u.id, normalizeUserRecord(u));
+              }
             } else if (!preservedById.has(u.id)) {
               preservedById.set(u.id, u);
             }
@@ -959,13 +843,19 @@ export function getAppUsers(): AppUserAccount[] {
       window.localStorage.setItem(USERS_CACHE_KEY, JSON.stringify(DEFAULT_APP_USERS));
       return DEFAULT_APP_USERS;
     }
-    const byId = new Map(parsed.map((u) => [u.id, u]));
+    const cleanParsed = parsed.filter((u) => u.id && !PURGED_USER_IDS.has(u.id));
+    const byId = new Map(cleanParsed.map((u) => [u.id, u]));
     const defaultsMerged = DEFAULT_APP_USERS.map((def) => {
       const existing = byId.get(def.id);
       return existing ? normalizeUserRecord(existing, def) : def;
     });
-    const customExtras = parsed
-      .filter((u) => u.id && !DEFAULT_APP_USERS.some((d) => d.id === u.id))
+    const customExtras = cleanParsed
+      .filter(
+        (u) =>
+          u.id &&
+          !DEFAULT_APP_USERS.some((d) => d.id === u.id) &&
+          !String(u.displayLabel || '').includes('قيد التسمية')
+      )
       .map((u) => normalizeUserRecord(u));
     return [...defaultsMerged, ...customExtras];
   } catch {
@@ -974,12 +864,13 @@ export function getAppUsers(): AppUserAccount[] {
 }
 
 export function saveAppUsersLocal(users: AppUserAccount[]): AppUserAccount[] {
-  const byId = new Map(users.map((u) => [u.id, u]));
+  const cleanUsers = users.filter((u) => u.id && !PURGED_USER_IDS.has(u.id));
+  const byId = new Map(cleanUsers.map((u) => [u.id, u]));
   const canonicalMerged = DEFAULT_APP_USERS.map((def) => {
     const found = byId.get(def.id);
     return found ? normalizeUserRecord(found, def) : def;
   });
-  const customExtras = users
+  const customExtras = cleanUsers
     .filter((u) => u.id && !DEFAULT_APP_USERS.some((d) => d.id === u.id))
     .map((u) => normalizeUserRecord(u));
   const normalized = [...canonicalMerged, ...customExtras];
@@ -1003,6 +894,7 @@ export async function loadAppUsersFromSupabase(): Promise<AppUserAccount[]> {
       const localById = new Map(local.map((u) => [u.id, u]));
       const remoteById = new Map<string, AppUserAccount>();
       data.forEach((row: any) => {
+        if (!row?.id || PURGED_USER_IDS.has(row.id)) return;
         const def = DEFAULT_APP_USERS.find((d) => d.id === row.id);
         const normalized = normalizeUserRecord(
           {
@@ -1125,42 +1017,79 @@ export async function toggleUserActiveStatus(
   });
 }
 
-export async function syncAllAppUsersToSupabase(): Promise<{
+export async function syncMissingAppUsersOnlyToSupabase(): Promise<{
   ok: boolean;
-  count: number;
   missing?: boolean;
+  count: number;
   schemaUpgradeRecommended?: boolean;
   error?: string;
 }> {
-  const users = getAppUsers();
   try {
     const tables = await getSupabaseAvailableTables();
     if (tables !== null && !tables.has('app_users')) {
-      return { ok: false, count: 0, missing: true, error: 'جدول app_users غير منشأ بعد' };
+      return { ok: false, missing: true, count: 0 };
     }
     const sb = getSupabaseClient();
     const now = new Date().toISOString();
-    const fullPayload = users.map((user) => buildFullSupabaseUserRow(user, now));
-    const { error } = await sb.from('app_users').upsert(fullPayload, { onConflict: 'id' });
-    if (error) {
-      if (error.code === 'PGRST205' || error.code === '42P01' || error.message?.includes('Could not find the table')) {
-        return { ok: false, count: 0, missing: true, error: error.message };
-      }
-      if (isMissingColumnError(error)) {
-        const corePayload = users.map((user) => buildCoreSupabaseUserRow(user, now));
-        const { error: fallbackErr } = await sb
-          .from('app_users')
-          .upsert(corePayload, { onConflict: 'id' });
-        if (!fallbackErr) {
-          return { ok: true, count: corePayload.length, schemaUpgradeRecommended: true };
-        }
-        return { ok: false, count: 0, error: fallbackErr.message };
-      }
-      return { ok: false, count: 0, error: error.message };
+
+    const purgedIds = Array.from(PURGED_USER_IDS);
+    if (purgedIds.length > 0) {
+      await sb.from('app_users').delete().in('id', purgedIds);
     }
-    return { ok: true, count: fullPayload.length };
+
+    const { data: existingRows, error: fetchErr } = await sb
+      .from('app_users')
+      .select('id');
+
+    if (fetchErr) {
+      const msg = String(fetchErr.message || '');
+      if (
+        fetchErr.code === 'PGRST205' ||
+        fetchErr.code === '42P01' ||
+        msg.includes('404') ||
+        msg.includes('does not exist')
+      ) {
+        return { ok: false, missing: true, count: 0 };
+      }
+      return { ok: false, count: 0, error: msg || 'تعذر قراءة app_users' };
+    }
+
+    const remoteIds = new Set(
+      (Array.isArray(existingRows) ? existingRows : []).map((r: any) => String(r.id))
+    );
+    const localUsers = getAppUsers().filter((u) => !PURGED_USER_IDS.has(u.id));
+    const missingUsers = localUsers.filter((u) => !remoteIds.has(u.id));
+
+    let schemaUpgradeRecommended = false;
+    if (missingUsers.length > 0) {
+      const fullPayload = missingUsers.map((u) => buildFullSupabaseUserRow(u, now));
+      const { error: upsertErr } = await sb
+        .from('app_users')
+        .upsert(fullPayload, { onConflict: 'id' });
+      if (upsertErr) {
+        if (isMissingColumnError(upsertErr)) {
+          schemaUpgradeRecommended = true;
+          const corePayload = missingUsers.map((u) => buildCoreSupabaseUserRow(u, now));
+          const { error: coreErr } = await sb
+            .from('app_users')
+            .upsert(corePayload, { onConflict: 'id' });
+          if (coreErr) {
+            return { ok: false, count: 0, error: coreErr.message };
+          }
+        } else {
+          return { ok: false, count: 0, error: upsertErr.message };
+        }
+      }
+    }
+
+    const refreshed = await loadAppUsersFromSupabase();
+    return {
+      ok: true,
+      count: refreshed.length,
+      schemaUpgradeRecommended,
+    };
   } catch (err: any) {
-    return { ok: false, count: 0, error: err?.message || 'تعذر مزامنة app_users' };
+    return { ok: false, count: 0, error: err?.message || 'خطأ في مزامنة المستخدمين' };
   }
 }
 

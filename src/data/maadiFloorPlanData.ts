@@ -241,12 +241,12 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     h: 245,
     dimensionsText: '1.98m × 7.39m',
     areaSqm: 14.6,
-    owner: 'مهندس جودة التطبيقات QA (غير مؤكد)',
+    owner: 'مكتب جودة التطبيقات (شاغر / قيد التعيين)',
     networkDrops: 4,
     powerOutlets: 6,
     doorSide: 'top',
     equipment: ['معمل هواتف اختبار Android/iOS', 'كاميرا CAM-09 (زرقاء)'],
-    uncertainNote: 'تسمية شاغل الغرفة النهائية غير مؤكدة — برجاء العودة لـ م/ سامح كي لا يُخلط مع علي صاحب شركة الأصدقاء للكاميرات.',
+    uncertainNote: 'المكتب مخصص لاختبارات الجودة وتعيين الفريق لاحقاً؛ علي المذكور بمورد الكاميرات هو بشمهندس علي (شركة الأصدقاء للأنظمة الأمنية) كمقاول خارجي فقط.',
   },
   {
     id: 'room-entrance',
@@ -373,14 +373,14 @@ export const MAADI_FLOORPLAN_VOIP: FloorPlanVoipPoint[] = [
 export const MAADI_FLOORPLAN_DEVICES: FloorPlanDeviceNode[] = [
   { id: 'fp-27u-rack', roomId: 'room-server', label: '27U RACK (Perla)', kind: 'rack', x: 780, y: 650, colorHex: '#f59e0b', ip: '192.168.10.1 / .2', invoiceRef: 'RedLine #15947 + QTS #1172', detail: 'TP-Link ER8411 + Grandstream 604A + Cisco 3850 + 2× Patch Panel 24P — انقر لفتح جرافيك الراك 27U مباشرة', opensRackView: true },
   { id: 'fp-dell-r640', roomId: 'room-server', label: 'Dell R640 Platinum', kind: 'server', x: 820, y: 650, colorHex: '#06b6d4', ip: '192.168.10.10 (iDRAC .9)', invoiceRef: 'QTS #1169 (54,000 ج.م)', detail: '2× Xeon 8160 + 64GB ECC + 4× LACP + iDRAC9 Enterprise', opensRackView: true },
-  { id: 'fp-nvr-16ch', roomId: 'room-server', label: 'NVR 16ch + 4TB Purple', kind: 'nvr', x: 860, y: 650, colorHex: '#6366f1', ip: '192.168.20.100', invoiceRef: 'عرض الأصدقاء (55,050 ج.م)', detail: 'Hikvision DS-7616NI-I2/16P + قرص WD Purple 4TB', opensRackView: true },
+  { id: 'fp-nvr-16ch', roomId: 'room-server', label: 'NVR 16ch + 4TB Purple', kind: 'nvr', x: 860, y: 650, colorHex: '#6366f1', ip: '192.168.20.100', invoiceRef: 'عرض الأصدقاء (55,050 ج.م)', detail: 'Hikvision DS-7616NI-I2/16P + قرص WD Purple 4TB (ملاحظة هندسية: سعة 4TB لـ 16 كاميرا 5MP تكفي ~6–8 أيام مستمراً 3-4Mbps أو 15 يوماً فقط بـ Motion Detection / Bitrate مخفض — يلزم التحقق مع م/ عماد)', opensRackView: true },
   { id: 'fp-wan-lines', roomId: 'room-server', label: 'WAN1 WE (0227549801) + VF 5G + FXO 0225177224', kind: 'wan', x: 912, y: 650, colorHex: '#10b981', ip: 'WAN1 / WAN2 / FXO-1', invoiceRef: 'WE 0227549801 & 0225177224 + VF #748994', detail: 'خط أرضي 1 WE ADSL (0227549801 · 162911334@tedata.net.eg) → ER8411 WAN1 | Vodafone 5G → WAN2 | خط أرضي 2 PSTN (0225177224 · 162892788@tedata.net.eg) → Grandstream 604A FXO-1' },
   { id: 'fp-z440-1', roomId: 'room-5-cto', label: 'HP Z440 #1', kind: 'workstation', x: 100, y: 570, colorHex: '#6366f1', ip: '192.168.10.20', invoiceRef: 'QTS #1169', detail: 'HP Workstation Z440 (Proxmox VE 8.x) + شاشات' },
   { id: 'fp-z440-2', roomId: 'room-5-cto', label: 'HP Z440 #2 (3×22")', kind: 'workstation', x: 140, y: 570, colorHex: '#6366f1', ip: '192.168.10.21', invoiceRef: 'QTS #1169', detail: 'محطة مراقبة وتطوير بـ 3 شاشات HP 22" + لابتوب HP ZBook' },
   { id: 'fp-printer-m404n', roomId: 'room-5-cto', label: 'HP LaserJet M404n', kind: 'printer', x: 195, y: 635, colorHex: '#f59e0b', ip: '192.168.10.45', invoiceRef: 'أصل مكتبي', detail: 'طابعة الشبكة المربوطة على المنفذ PP1-07 وCisco Gi1/0/7', opensRackView: true },
   { id: 'fp-dell-optiplex-3', roomId: 'room-open-hall', label: '3× Dell OptiPlex 3090 + 3×22"', kind: 'workstation', x: 230, y: 240, colorHex: '#6366f1', ip: '192.168.15.21-23', invoiceRef: 'تكنو ستورز الدقي (39,901 ج.م)', detail: '3× Dell Core i5 Gen 10 + 3× شاشات HP 22" بكاميرا مدمجة ضمن أسطول 17 محطة عمل' },
   { id: 'fp-wifi-ap', roomId: 'room-open-hall', label: 'Ceiling Wi-Fi AP', kind: 'wifi', x: 280, y: 150, colorHex: '#38bdf8', ip: '192.168.40.10', detail: 'نقطة بث لاسلكي سقفية — VLAN 40 (PP2-21..24)' },
-  { id: 'fp-zkteco', roomId: 'room-entrance', label: 'ZKTeco البصمة', kind: 'biometric', x: 560, y: 655, colorHex: '#e11d48', ip: '192.168.10.88:4370', detail: 'جهاز البصمة عند مدخل المعادي (متابعة سارة HR وم/ سامح)' },
+  { id: 'fp-zkteco', roomId: 'room-entrance', label: 'ZKTeco البصمة', kind: 'biometric', x: 560, y: 655, colorHex: '#e11d48', ip: '192.168.10.88:4370', detail: 'جهاز البصمة عند مدخل المعادي (متابعة الإدارة وشؤون المقر وم/ سامح)' },
   { id: 'fp-fire-panel', roomId: 'room-entrance', label: 'Honeywell 8-Zone إنذار حريق', kind: 'fire', x: 645, y: 655, colorHex: '#e11d48', detail: 'لوحة إنذار الحريق الرئيسية بالاستقبال' },
 ];
 

@@ -1440,7 +1440,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
                       </span>
                     </div>
                     <span className="text-[10px] font-mono text-slate-300 bg-slate-950 px-2 py-0.5 rounded border border-slate-700">
-                      192.168.10.1 · OPNsense مساند على Z440
+                      192.168.10.1 · Gateway &amp; Multi-WAN Firewall
                     </span>
                   </div>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">

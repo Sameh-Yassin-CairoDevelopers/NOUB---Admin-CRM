@@ -2,7 +2,7 @@ import type { FieldDef, TableDef } from '../types/crm';
 
 export const PWD_TYPES = ['برايفت (الماستر)', 'بابليك', 'جوجل لوجن'];
 export const CYCLES = ['شهري', 'ربع سنوي', 'نصف سنوي', 'سنوي'];
-export const DELIVERABLE_STATUSES = ['تم الاستلام', 'قيد التنفيذ', 'لم يبدأ', 'يحتاج تعديل'];
+export const DELIVERABLE_STATUSES = ['تم الاستلام', 'جاري', 'لم يبدأ', 'يحتاج تعديل'];
 export const PRIORITIES = ['عالية', 'متوسطة', 'منخفضة'];
 export const SITES_LIST = ['WIKALA', 'DARO', '4B', 'عدة تطبيقات', 'أخرى'];
 export const BILLING_TYPES = ['اشتراك ثابت', 'حسب الاستخدام', 'رصيد مسبق', 'مجاني'];
@@ -229,7 +229,7 @@ export const TABLES: TableDef[] = [
       f('start_date', 'بداية المشروع', 'date'),
       f('launch_date', 'الإطلاق المستهدف', 'date'),
       f('status', 'الحالة', 'list', {
-        options: ['لم يبدأ', 'قيد التنفيذ', 'في الفترة التجريبية', 'تم الإطلاق', 'متوقف'],
+        options: ['لم يبدأ', 'جاري', 'في الفترة التجريبية', 'تم الإطلاق', 'مكتمل', 'متوقف', 'ملغي'],
         bold: true,
         filterable: true,
       }),

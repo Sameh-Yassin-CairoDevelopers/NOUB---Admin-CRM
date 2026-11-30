@@ -52,7 +52,7 @@ export const HANDOVER_PHASES = [
     phase: 'المرحلة الثالثة',
     title: 'تسليم صلاحيات الشبكة والسحابة مع WE والمزودين',
     detail:
-      'تفعيل حساب SSL VPN الخاص بـ م/ عماد وتجربة الدخول الفعلي على سيرفرات السحابة وOPNsense وProxmox وiDRAC9 وإبلاغ جهات الاتصال الرسمية بالتنسيق مع م/ سامح.',
+      'تفعيل حساب SSL VPN الخاص بـ م/ عماد وتجربة الدخول الفعلي على سيرفرات السحابة وTP-Link ER8411 وProxmox وiDRAC9 وإبلاغ جهات الاتصال الرسمية بالتنسيق مع م/ سامح.',
   },
   {
     phase: 'المرحلة الرابعة',
@@ -92,7 +92,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'بوابة سحابة المصرية للاتصالات (WE Cloud)',
     url: 'https://cloud.te.eg/portal',
     username: 'mashweer_telecom_admin · حساب WE #E6248558',
-    contact: 'م/ أحمد غريب (01000000009 / cloud-sales@te.eg) وم/ أحمد محرم',
+    contact: 'م/ أحمد غريب (cloud-sales@te.eg) وم/ أحمد محرم (01555053555)',
     handoverDetails: 'باسورد البورتال + صلاحيات الخوادم الـ 3 + F5 WAF + أوامر الشراء 6078927 و6078933 + أرضي 0227549801 و 0225177224',
   },
   {
@@ -213,13 +213,6 @@ export const ZOHO_EMAILS: EmailAccountItem[] = [
     quota: '5 GB',
     status: 'نشط — مخصص للأستاذ هاني (CFO)',
   },
-  {
-    id: 6,
-    email: 'hr@mashweer.com.eg',
-    role: 'الموارد البشرية (أ/ سارة حسن)',
-    quota: '—',
-    status: 'ملغي ومستبعد للاكتفاء بالباقة المجانية (5 حسابات)',
-  },
 ];
 
 export const PBX_EXTENSIONS: PbxExtension[] = [
@@ -238,7 +231,7 @@ export const RACK_ASSETS: RackAsset[] = [
   { device: 'HP Z440 #1 (Proxmox VE)', location: 'رف U22 (Gi1/0/30..32)', ip: 'https://192.168.10.20:8006', credentialsScope: 'باسورد Proxmox + صلاحيات VMs وDocker' },
   { device: 'HP Z440 #2 (المراقبة والعمليات)', location: 'غرفة 5 (3 شاشات HP)', ip: 'وصول محلي مباشر', credentialsScope: 'حساب الدخول للويندوز/اللينكس وشاشات المراقبة' },
   { device: 'Cisco Catalyst 3850 (48P)', location: 'راك U26 (أعلى الراك)', ip: '192.168.10.2 (SSH:22)', credentialsScope: 'باسورد الدخول + enable secret + 8 VLANs' },
-  { device: 'TP-Link ER8411 Router & Firewall (رئيسي)', location: 'راك U18 (مُشغّل)', ip: 'https://192.168.10.1:443', credentialsScope: 'يدير خط أرضي WE ADSL (WAN1) + Vodafone 5G (WAN2) + مساند بـ OPNsense VM على Z440' },
+  { device: 'TP-Link ER8411 Router & Firewall (رئيسي)', location: 'راك U18 (مُشغّل)', ip: 'https://192.168.10.1:443', credentialsScope: 'يدير خط أرضي WE ADSL (WAN1) + Vodafone 5G (WAN2) + WireGuard VPN' },
   { device: 'Grandstream UCM6304A ("604A") IP PBX', location: 'راك U19 (Gi1/0/13)', ip: 'https://192.168.30.1:8089', credentialsScope: 'admin + PIN الشاشة + الخط الأرضي الثاني راكب على FXO-1' },
   { device: 'Hikvision NVR 16ch (4TB)', location: 'راك U20 (Gi1/0/17)', ip: '192.168.20.100:8000', credentialsScope: 'باسورد admin + رمز Hik-Connect للموبايل' },
   { device: 'HP LaserJet M404n', location: 'مكتب 5 (PP1-07 · Gi1/0/7)', ip: '192.168.10.45', credentialsScope: 'باسورد الويب للطابعة وتعريفات الشبكة' },
@@ -273,7 +266,7 @@ export const HANDOVER_CHECKLIST: HandoverChecklistStep[] = [
   {
     id: 'chk-1',
     title: 'تجربة الدخول من جهاز م/ عماد وتفعيل 2FA على رقمه',
-    detail: 'الدخول على WE وEC/cPanel وZoho وGitHub وSupabase وProxmox وiDRAC9 وOPNsense وسيسكو وNVR والسنترال.',
+    detail: 'الدخول على WE وEC/cPanel وZoho وGitHub وSupabase وProxmox وiDRAC9 وER8411 وسيسكو وNVR والسنترال.',
   },
   {
     id: 'chk-2',
@@ -293,6 +286,6 @@ export const HANDOVER_CHECKLIST: HandoverChecklistStep[] = [
   {
     id: 'chk-5',
     title: 'إرسال إيميل انتقال الصلاحية الرسمي من admin@mashweer.com.eg',
-    detail: 'إخطار أبو خالد، أ/ هاني، المحامي، موفق، عمرو، أحمد عبيد، سارة حسن، مهندسي WE، علي الأصدقاء، ومحمد الحلو EC.',
+    detail: 'إخطار أبو خالد، أ/ هاني، المحامي، موفق، عمرو، أحمد عبيد، مهندسي WE، علي الأصدقاء، ومحمد الحلو EC.',
   },
 ];

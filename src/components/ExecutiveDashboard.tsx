@@ -36,9 +36,13 @@ import {
   getTaskAssignmentsLocal,
   listDueRows,
   listTableRows,
+  loadBackupJobs,
+  loadDecisionsLog,
   loadMarketingAppProgress,
   loadMeshawirTasks,
+  loadPaymentSchedule,
   loadTaskAssignments,
+  normalizeUnifiedTaskStatus,
   updateMeshawirTaskStatus,
 } from '../lib/dataService';
 import {
@@ -52,9 +56,12 @@ import type {
   AnyRecord,
   AppRecord,
   AppUserAccount,
+  BackupJobRecord,
+  DecisionRecord,
   DeliverableRecord,
   DueRow,
   MarketingAppProgressRecord,
+  PaymentScheduleRecord,
   TaskAssignmentRecord,
   ViewId,
 } from '../types/crm';
@@ -103,6 +110,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const [mktProgress, setMktProgress] = useState<MarketingAppProgressRecord[]>(() =>
     getMarketingAppProgressLocal()
   );
+  const [backupJobs, setBackupJobs] = useState<BackupJobRecord[]>([]);
+  const [paymentSchedule, setPaymentSchedule] = useState<PaymentScheduleRecord[]>([]);
+  const [decisionsLog, setDecisionsLog] = useState<DecisionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [alertLeadDays] = useState<number>(() => getAlertLeadDays());
@@ -123,7 +133,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [dueData, appsData, dlData, domainsData, paymentsData, mTasksData, assignData, mktProgData] =
+      const [dueData, appsData, dlData, domainsData, paymentsData, mTasksData, assignData, mktProgData, bJobsData, pSchedData, decLogData] =
         await Promise.all([
           listDueRows(),
           listTableRows('apps'),
@@ -133,6 +143,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           loadMeshawirTasks(),
           loadTaskAssignments(),
           loadMarketingAppProgress(),
+          loadBackupJobs(),
+          loadPaymentSchedule(),
+          loadDecisionsLog(),
         ]);
       setDueRows(dueData);
       setApps(appsData as AppRecord[]);
@@ -142,6 +155,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       setMeshawirTasks(mTasksData);
       setTaskAssignments(assignData);
       setMktProgress(mktProgData);
+      setBackupJobs(bJobsData);
+      setPaymentSchedule(pSchedData);
+      setDecisionsLog(decLogData);
     } catch (err: any) {
       setError(err?.message || 'تعذر تحميل بيانات الملخص.');
     } finally {
@@ -169,8 +185,12 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     const visibleMeshawirTasks = meshawirTasks.filter(
       (t) => isSamehUser || (t.assigned_to !== 'م/ سامح فقط' && t.id !== 't-14' && t.id !== 't-15')
     );
-    const pendingMeshawirCount = visibleMeshawirTasks.filter((t) => t.status === 'pending').length;
-    const pendingJointCount = taskAssignments.filter((t) => t.status !== 'مكتمل').length;
+    const pendingMeshawirCount = visibleMeshawirTasks.filter(
+      (t) => normalizeUnifiedTaskStatus(t.status) !== 'مكتمل'
+    ).length;
+    const pendingJointCount = taskAssignments.filter(
+      (t) => normalizeUnifiedTaskStatus(t.status) !== 'مكتمل'
+    ).length;
     const pendingTasksCount = pendingMeshawirCount + pendingJointCount;
 
     return {
@@ -257,7 +277,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
     meshawirTasks.forEach((t) => {
       if (!isSamehUser && (t.assigned_to === 'م/ سامح فقط' || t.id === 't-14' || t.id === 't-15')) return;
-      if (t.status === 'completed' || !t.due_date) return;
+      const normalizedStatus = normalizeUnifiedTaskStatus(t.status);
+      if (normalizedStatus === 'مكتمل' || normalizedStatus === 'ملغي' || !t.due_date) return;
       const left = daysLeft(t.due_date);
       if (left === null) return;
       items.push({
@@ -267,7 +288,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         title: t.title,
         category: t.category,
         owner: t.assigned_to,
-        statusLabel: t.status === 'in_progress' ? 'جاري التنفيذ' : 'معلقة',
+        statusLabel: normalizedStatus,
         due_date: t.due_date,
         days_left: left,
         urgency: classify(left),
@@ -326,10 +347,26 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   );
 
   const handleTogglePersonalPriority = async (task: ProjectTaskItem) => {
-    const nextStatus = task.status === 'completed' ? 'pending' : 'completed';
+    const isDone = normalizeUnifiedTaskStatus(task.status) === 'مكتمل';
+    const nextStatus = isDone ? 'لم يبدأ' : 'مكتمل';
     const updated = await updateMeshawirTaskStatus(task.id, nextStatus);
     setMeshawirTasks(updated);
   };
+
+  const unrunBackupJobs = useMemo(
+    () => backupJobs.filter((b) => b.last_status === 'never_run'),
+    [backupJobs]
+  );
+
+  const pendingQuarterlyPayments = useMemo(
+    () => paymentSchedule.filter((p) => !p.due_date),
+    [paymentSchedule]
+  );
+
+  const pendingDecisionsReviewCount = useMemo(
+    () => decisionsLog.filter((d) => d.needs_review).length,
+    [decisionsLog]
+  );
 
   const alertCounts = useMemo(() => {
     const overdue = taskAlerts.filter((t) => t.urgency === 'overdue').length;
@@ -442,7 +479,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   };
 
   const handleCompleteTaskAlert = async (taskId: string) => {
-    const updated = await updateMeshawirTaskStatus(taskId, 'completed');
+    const updated = await updateMeshawirTaskStatus(taskId, 'مكتمل');
     setMeshawirTasks(updated);
   };
 
@@ -511,6 +548,104 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* CRITICAL OPERATIONAL BANNERS: BACKUP & WE SCHEDULE & DECISIONS */}
+      <div className="space-y-3">
+        {unrunBackupJobs.length > 0 && (
+          <div className="card-2027 p-4 border-r-4 border-r-red-600 bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-red-600 text-white shrink-0 mt-0.5">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-red-600 dark:text-red-400">
+                  تنبيه أمان وتشغيل حرج: مهام النسخ الاحتياطي (Backup Jobs) لم يتم تشغيلها قط ({unrunBackupJobs.length} مهام never_run)
+                </h3>
+                <p className="text-xs text-[var(--app-muted)] mt-1">
+                  قواعد البيانات الأساسية ولقطات التخزين السحابي بحاجة لتفعيل الجدولة اليومية الآلية (Automated PG Dumps & Offsite S3/Cold Archive) فور استلام الخوادم.
+                </p>
+              </div>
+            </div>
+            {(!canAccessView || canAccessView('eco-infra')) && (
+              <button
+                type="button"
+                onClick={() => onNavigateView?.('eco-infra')}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
+              >
+                مراجعة خطة الباك أب ←
+              </button>
+            )}
+          </div>
+        )}
+
+        {pendingQuarterlyPayments.length > 0 && (
+          <div className="card-2027 p-4 border-r-4 border-r-amber-500 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-amber-500 text-white shrink-0 mt-0.5">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-amber-700 dark:text-amber-400">
+                  دفعات ربع سنوية معلقة حتى التفعيل الرسمي ({pendingQuarterlyPayments.length} التزامات WE)
+                </h3>
+                <p className="text-xs text-[var(--app-muted)] mt-1">
+                  {pendingQuarterlyPayments.map((p) => p.title).join(' · ')}
+                  {canViewCosts && (
+                    <span className="font-bold mr-1 text-[var(--app-text)]">
+                      {' '}(إجمالي تقديري:{' '}
+                      {formatMoney(
+                        pendingQuarterlyPayments.reduce(
+                          (acc, p) => acc + (p.installment_amount || 0),
+                          0
+                        )
+                      )}{' '}
+                      ج.م / ربع سنوي)
+                    </span>
+                  )}
+                  {' — '}
+                  تستحق الدفعة الأولى فور تفعيل الخط والربط السحابي مع المصرية للاتصالات.
+                </p>
+              </div>
+            </div>
+            {(!canAccessView || canAccessView('eco-finance')) && (
+              <button
+                type="button"
+                onClick={() => onNavigateView?.('eco-finance')}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-500/40 bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
+              >
+                جدول دفعات WE ←
+              </button>
+            )}
+          </div>
+        )}
+
+        {pendingDecisionsReviewCount > 0 && (
+          <div className="card-2027 p-4 border-r-4 border-r-blue-600 bg-blue-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-blue-600 text-white shrink-0 mt-0.5">
+                <Receipt className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-blue-600 dark:text-blue-400">
+                  سجل القرارات والأسئلة: {pendingDecisionsReviewCount} قرارات بحاجة لمراجعة وتأكيد إداري (needs_review)
+                </h3>
+                <p className="text-xs text-[var(--app-muted)] mt-1">
+                  تتضمن استفسارات الفايبر وسعة الـ NVR (4TB) واعتمادات المطورين قبل الإغلاق النهائي.
+                </p>
+              </div>
+            </div>
+            {(!canAccessView || canAccessView('questions-100')) && (
+              <button
+                type="button"
+                onClick={() => onNavigateView?.('questions-100')}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
+              >
+                مراجعة الـ 36 قرار والأسئلة ←
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* SECTION: OVERVIEW KPIs */}
       {sectionMode === 'overview' && (
         <>
@@ -524,14 +659,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   </h2>
                 </div>
                 <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300">
-                  {samehPersonalPriorities.filter((t) => t.status !== 'completed').length} معلقة من{' '}
+                  {samehPersonalPriorities.filter((t) => normalizeUnifiedTaskStatus(t.status) !== 'مكتمل').length} معلقة من{' '}
                   {samehPersonalPriorities.length}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {samehPersonalPriorities.map((task, idx) => {
-                  const isDone = task.status === 'completed';
+                  const isDone = normalizeUnifiedTaskStatus(task.status) === 'مكتمل';
                   return (
                     <div
                       key={task.id}

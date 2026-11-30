@@ -45,12 +45,15 @@ export interface DueRow {
 export interface AppRecord {
   id: string;
   created_at?: string;
+  project_id?: string | null;
   name: string;
   description: string | null;
   platforms: string | null;
   start_date: string | null;
   launch_date: string | null;
   status: string | null;
+  design_pct?: number;
+  build_pct?: number;
 }
 
 export interface DeliverableRecord {
@@ -289,27 +292,21 @@ export type QuestionResolutionStatus =
   | 'cancelled'
   | 'postponed'
   | 'invalid_question'
-  | 'assigned';
+  | 'assigned'
+  | 'reset';
+
+export type QuestionDbStatus = 'open' | 'answered' | 'deferred' | 'reset';
 
 export interface Question100Item {
   id: string;
   num: number;
   number: number;
   category:
-    | '4B الموحد (العملاء والكباتن)'
-    | 'WIKALA و DARO'
-    | 'مقر المعادي والراك 27U'
-    | 'السحابة والشبكات والدومينات'
-    | 'الحوكمة والقانونية والصلاحيات'
-    | 'فريق الدعاية والتسويق'
-    | 'المالية والفواتير والأولويات'
-    | 'تنظيف البيانات وحذف التكرار'
-    | 'هيكلة الـ CRM بنظام 2027'
-    | 'توحيد التواريخ والأرقام الحقيقية'
-    | 'حسم المقر والتشغيل النهائي'
-    | 'بريد زوهو وصلاحيات الإدارة العليا'
-    | 'حصر الأجهزة والعُهد والتقارير'
-    | 'تدقيق السجل الشامل الـ 450';
+    | 'إطلاق 4B والمتاجر'
+    | 'المقر والبنية التحتية'
+    | 'المالية والعقود'
+    | 'التشغيل والحوكمة';
+  topic?: string;
   question: string;
   options: string[];
   suggestedOption: string;
@@ -317,10 +314,123 @@ export interface Question100Item {
   selectedOptions?: string[];
   customAnswer: string;
   resolutionStatus?: QuestionResolutionStatus;
+  status?: QuestionDbStatus;
+  source_version?: string;
+  merged_from?: string[];
   assignedTo?: string;
   answered: boolean;
+  last_verified_at?: string;
   updated_at?: string;
 }
+
+export interface DecisionLogRecord {
+  id: string;
+  legacy_question_id?: string;
+  question_num: number;
+  category: string;
+  question_text: string;
+  options: string[];
+  suggested_option: string;
+  selected_option: string;
+  selected_options: string[];
+  custom_answer: string;
+  resolution_status?: 'answered' | 'cancelled' | 'assigned' | 'deferred';
+  assigned_to?: string;
+  decided_by: string;
+  decided_at: string;
+  needs_review: boolean;
+  review_note: string;
+  source_version: string;
+  updated_at?: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  table_name: string;
+  record_id: string;
+  action: 'INSERT' | 'UPDATE' | 'DELETE';
+  old_values: Record<string, any> | null;
+  new_values: Record<string, any> | null;
+  changed_by: string;
+  changed_at: string;
+}
+
+export interface SupplierRecord {
+  id: string;
+  name: string;
+  tax_id: string | null;
+  category: string;
+  contact_name: string | null;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+}
+
+export type InvoiceDeliveryStatus = 'قيد التسليم';
+
+export interface InvoiceRecord {
+  id: string;
+  supplier_id: string | null;
+  invoice_no: string;
+  eta_uuid: string | null;
+  issue_date: string | null;
+  subtotal: number;
+  vat: number;
+  total: number;
+  is_tax_invoice: boolean;
+  delivery_status: InvoiceDeliveryStatus;
+  title: string;
+  notes: string | null;
+  last_verified_at?: string | null;
+}
+
+export interface PaymentScheduleRecord {
+  id: string;
+  vendor: string;
+  reference: string;
+  title: string;
+  installment_amount: number;
+  cycle: string;
+  due_date: string | null;
+  status: string;
+  notes: string | null;
+}
+
+export interface SlaAgreementRecord {
+  id: string;
+  provider_name: string;
+  service_name: string;
+  uptime_target_pct: number | null;
+  response_target_minutes: number | null;
+  penalty_clause: string | null;
+  contract_ref: string | null;
+  notes: string | null;
+}
+
+export interface BackupJobRecord {
+  id: string;
+  job_name: string;
+  target_system: string;
+  schedule_cron: string;
+  retention_days: number;
+  last_run_at: string | null;
+  last_status: 'success' | 'failed' | 'never_run';
+  storage_location: string;
+  notes: string | null;
+}
+
+export interface RegistryVerificationRecord {
+  registry_id: number;
+  verified: boolean;
+  verified_by: string;
+  verified_at: string;
+  note?: string;
+}
+
+export type DecisionRecord = DecisionLogRecord;
+
+export type UnifiedTaskStatus = 'لم يبدأ' | 'جاري' | 'مكتمل' | 'متوقف' | 'ملغي';
+export const UNIFIED_TASK_STATUSES: UnifiedTaskStatus[] = ['لم يبدأ', 'جاري', 'مكتمل', 'متوقف', 'ملغي'];
 
 export interface TaskAssignmentRecord {
   id: string;
@@ -331,7 +441,7 @@ export interface TaskAssignmentRecord {
   assigneeName: string;
   assignedBy: string;
   priority: 'حرجة' | 'عالية' | 'متوسطة';
-  status: 'مُرسل' | 'تم الاطلاع' | 'قيد التنفيذ' | 'مكتمل';
+  status: UnifiedTaskStatus;
   notificationNote: string;
   createdAt: string;
   updatedAt?: string;
@@ -389,8 +499,14 @@ export interface ApprovalRequestRecord {
   decisionNote: string;
   decidedBy: string;
   decidedAt?: string;
+  changeImpact?: string;
+  riskLevel?: 'low' | 'medium' | 'high' | 'critical';
+  rollbackPlan?: string;
+  plannedDowntimeMinutes?: number;
+  affectedSystems?: string;
   createdAt: string;
   updatedAt?: string;
 }
+
 
 

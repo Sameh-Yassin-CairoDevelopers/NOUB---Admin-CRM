@@ -58,12 +58,14 @@ import {
   getApprovalRequestsLocal,
   getTaskAssignmentsLocal,
   loadApprovalRequests,
+  loadQuestions100,
   loadTaskAssignments,
   pushAllBrowserDataToSupabase,
   subscribeToSupabaseRealtime,
   updateTaskAssignmentStatus,
   type GlobalSupabaseSyncResult,
 } from './lib/dataService';
+import { normalizeUnifiedTaskStatus } from './data/qbitOperationalSeeds';
 import {
   applyTheme,
   getSavedSidebarCollapsed,
@@ -226,20 +228,20 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'المواصفات المرجعية وتدقيق Figma (مؤجلان رسمياً لحين استلام وتشغيل 4B)',
   },
   'eco-infra': {
-    title: 'السحابة والشبكات والعتاد (20 بوابة)',
-    subtitle: 'Static Public IP، WireGuard، GPS Integrity، Firebase، 16 كاميرا، 6 تحويلات قطاعية (1xx–7xx)، و20 بوابة',
+    title: 'السحابة والشبكات والعتاد والمزودين',
+    subtitle: 'Static Public IP، WireGuard، GPS Integrity، Firebase، 16 كاميرا، التحويلات القطاعية (1xx–7xx)، واتفاقيات SLA والنسخ الاحتياطي',
   },
   'eco-finance': {
-    title: 'فواتير ETA الضريبية وعقود WE',
-    subtitle: 'الفواتير الضريبية الموثقة وتفصيل أوامر التوريد السنوية والربع سنوية (مقيد بصلاحية التكاليف)',
+    title: 'الفواتير الضريبية (قيد التسليم) وعقود WE والمالية',
+    subtitle: 'الفواتير الضريبية الموثقة (قيد التسليم)، الموردين (11)، جدول استحقاقات WE، ومتابعة اشتراكات وتسويات 4B (مقيد بصلاحية التكاليف)',
   },
   'eco-verification': {
     title: 'مراجعة التضاربات وتنظيف البيانات (أدمن فقط)',
-    subtitle: 'فحص النقاط غير المؤكدة وتنظيف البيانات القديمة قبل حذف المكرر نهائياً',
+    subtitle: 'فحص النقاط غير المؤكدة وتنظيف البيانات القديمة مع تحديث ومزامنة مباشرة من الداشبورد',
   },
   'questions-100': {
-    title: 'بنك أسئلة الخبير وتنظيف السجل الشامل (725 سؤال)',
-    subtitle: '5 مجموعات متدرجة باختيار متعدد وEnter للحفظ الفوري واختفاء الكارت — مخصص للأدمن فقط',
+    title: 'الأسئلة المفتوحة (86) وسجل القرارات المعتمدة (36)',
+    subtitle: 'بنك الأسئلة المفتوحة Q26 وسجل الـ 36 قراراً المحسومة المحمية · حفظ ومزامنة مباشرة مع Supabase',
   },
   'app-workspace': {
     title: 'مسار استلام التطبيقات الثلاثة والهيكل الوظيفي',
@@ -254,8 +256,8 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'عقد الدعاية السنوي وتوزيع الربع السنوي والشهري (مقيد بمدير الدعاية والإدارة)',
   },
   'master-registry': {
-    title: 'السجل المرجعي الشامل للمشروع (450 بنداً)',
-    subtitle: 'الأرشيف الكامل للمهام والأفكار والفواتير والأجهزة والقرارات',
+    title: 'السجل المرجعي الشامل للمشروع',
+    subtitle: 'الأرشيف الكامل للبنود الموثقة والمهام والأفكار والفواتير والأجهزة والقرارات مع التوثيق الميداني',
   },
   permissions: {
     title: 'إدارة الصلاحيات والأدوار والمستخدمين',
@@ -325,6 +327,11 @@ function MainApp() {
 
   useEffect(() => {
     if (!currentUser) return;
+    loadQuestions100().catch(() => {});
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    if (!currentUser) return;
     const unsubscribe = subscribeToSupabaseRealtime((changedTable) => {
       if (changedTable === 'approval_requests') {
         setApprovalRequests(getApprovalRequestsLocal());
@@ -390,7 +397,7 @@ function MainApp() {
   }, [taskAssignments, currentUser]);
 
   const myUnreadCount = useMemo(
-    () => myAssignments.filter((a) => a.status === 'مُرسل').length,
+    () => myAssignments.filter((a) => normalizeUnifiedTaskStatus(a.status) === 'لم يبدأ').length,
     [myAssignments]
   );
 
@@ -757,7 +764,7 @@ function MainApp() {
                 type="button"
                 disabled={globalSyncing}
                 onClick={handleGlobalPush}
-                title="ترحيل كافة بيانات المتصفح فوراً إلى Supabase"
+                title="مزامنة كافة بيانات المتصفح فوراً مع Supabase"
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[var(--app-surface)] border border-[var(--app-border)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] rounded-xl whitespace-nowrap cursor-pointer"
               >
                 <CloudUpload className="w-4 h-4 text-[var(--app-accent)]" />
@@ -812,59 +819,59 @@ function MainApp() {
                       ) : (
                         [...myAssignments]
                           .sort((a, b) => {
-                            const rank = (s: TaskAssignmentRecord['status']) =>
-                              s === 'مُرسل' ? 0 : s === 'قيد التنفيذ' ? 1 : s === 'تم الاطلاع' ? 2 : 3;
+                            const rank = (s: TaskAssignmentRecord['status']) => {
+                              const n = normalizeUnifiedTaskStatus(s);
+                              if (n === 'لم يبدأ') return 0;
+                              if (n === 'جاري') return 1;
+                              if (n === 'متوقف') return 2;
+                              if (n === 'مكتمل') return 3;
+                              return 4;
+                            };
                             return rank(a.status) - rank(b.status);
                           })
                           .slice(0, 40)
-                          .map((item) => (
-                            <div key={item.id} className="p-3.5 space-y-2 text-xs">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-[10px] font-bold text-[var(--app-accent)]">
-                                  {item.sourceRegistryId ? `#${item.sourceRegistryId} · ` : ''}
-                                  {item.priority} · {item.category}
-                                </span>
-                                <span className="text-[10px] font-semibold text-[var(--app-muted)]">
-                                  {item.status}
-                                </span>
+                          .map((item) => {
+                            const normStatus = normalizeUnifiedTaskStatus(item.status);
+                            return (
+                              <div key={item.id} className="p-3.5 space-y-2 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-mono text-[10px] font-bold text-[var(--app-accent)]">
+                                    {item.sourceRegistryId ? `#${item.sourceRegistryId} · ` : ''}
+                                    {item.priority} · {item.category}
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-[var(--app-muted)]">
+                                    {normStatus}
+                                  </span>
+                                </div>
+                                <p className="font-bold text-[var(--app-text)] leading-snug">{item.taskTitle}</p>
+                                {item.notificationNote && (
+                                  <p className="text-[11px] text-[var(--app-muted)]">{item.notificationNote}</p>
+                                )}
+                                <div className="flex items-center gap-1.5 pt-1">
+                                  {normStatus !== 'جاري' && normStatus !== 'مكتمل' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleNotificationStatus(item.id, 'جاري')}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
+                                    >
+                                      <Clock className="w-3 h-3 text-amber-600" />
+                                      <span>بدء التنفيذ</span>
+                                    </button>
+                                  )}
+                                  {normStatus !== 'مكتمل' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleNotificationStatus(item.id, 'مكتمل')}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--app-accent)] text-white text-[11px] font-semibold cursor-pointer"
+                                    >
+                                      <CheckCircle2 className="w-3 h-3" />
+                                      <span>إكمال</span>
+                                    </button>
+                                  )}
+                                </div>
                               </div>
-                            <p className="font-bold text-[var(--app-text)] leading-snug">{item.taskTitle}</p>
-                            {item.notificationNote && (
-                              <p className="text-[11px] text-[var(--app-muted)]">{item.notificationNote}</p>
-                            )}
-                            <div className="flex items-center gap-1.5 pt-1">
-                              {item.status === 'مُرسل' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleNotificationStatus(item.id, 'تم الاطلاع')}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
-                                >
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                  <span>تم الاطلاع</span>
-                                </button>
-                              )}
-                              {item.status !== 'قيد التنفيذ' && item.status !== 'مكتمل' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleNotificationStatus(item.id, 'قيد التنفيذ')}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
-                                >
-                                  <Clock className="w-3 h-3 text-amber-600" />
-                                  <span>بدء التنفيذ</span>
-                                </button>
-                              )}
-                              {item.status !== 'مكتمل' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleNotificationStatus(item.id, 'مكتمل')}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--app-accent)] text-white text-[11px] font-semibold cursor-pointer"
-                                >
-                                  <span>إكمال</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ))
+                            );
+                          })
                       )}
                     </div>
                   </div>
@@ -1054,7 +1061,7 @@ function MainApp() {
           )}
 
           {activeView === 'questions-100' && canUserAccessView(currentUser, 'questions-100') && (
-            <Questions100View canEdit={access.edit} />
+            <Questions100View canEdit={access.edit} canExport={canExport} />
           )}
 
           {activeView === 'app-workspace' && canUserAccessView(currentUser, 'app-workspace') && (
@@ -1087,7 +1094,11 @@ function MainApp() {
           )}
 
           {activeView === 'master-registry' && canUserAccessView(currentUser, 'master-registry') && (
-            <MasterRegistryView canExport={canExport} />
+            <MasterRegistryView
+              canExport={canExport}
+              canEdit={access.edit}
+              actorName={currentUser.displayLabel}
+            />
           )}
 
           {activeView === 'permissions' && canUserAccessView(currentUser, 'permissions') && (

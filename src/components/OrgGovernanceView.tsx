@@ -43,12 +43,10 @@ const BUSINESS_UNITS: UnitDefinition[] = [
     targetView: 'approvals',
     userIds: [
       'acc-admin',
+      'acc-user18',
       'acc-user10',
       'acc-user9',
-      'acc-user11',
-      'acc-user18',
       'acc-user17',
-      'acc-user16',
     ],
   },
   {
@@ -57,7 +55,7 @@ const BUSINESS_UNITS: UnitDefinition[] = [
     subtitle: 'الأولوية التشغيلية الأولى: قيادة التطبيق، التنفيذ الميداني، الأسطول والكول سنتر، وQA',
     badgeText: 'تشغيل تجريبي',
     targetView: 'eco-4b',
-    userIds: ['acc-user12', 'acc-user13', 'acc-user8', 'acc-user5'],
+    userIds: ['acc-user13', 'acc-user8'],
   },
   {
     id: 'unit-wikala',
@@ -65,7 +63,7 @@ const BUSINESS_UNITS: UnitDefinition[] = [
     subtitle: 'إدارة التجار، المزادات، الضمان المالي وبوابة الدفع — مؤجل لحين إطلاق 4B',
     badgeText: 'مؤجل لما بعد 4B',
     targetView: 'eco-wikala-daro',
-    userIds: ['acc-user14'],
+    userIds: ['acc-admin', 'acc-user13'],
   },
   {
     id: 'unit-daro',
@@ -73,15 +71,15 @@ const BUSINESS_UNITS: UnitDefinition[] = [
     subtitle: 'حجز الإقامة، السيارات، الطيران الداخلي بمصر، وحصر عيوب Figma — مؤجل لما بعد 4B',
     badgeText: 'مؤجل لما بعد 4B',
     targetView: 'eco-wikala-daro',
-    userIds: ['acc-user15'],
+    userIds: ['acc-admin', 'acc-user13'],
   },
   {
     id: 'unit-marketing',
-    title: 'قطاع الدعاية والتسويق (4 كوادر)',
+    title: 'قطاع الدعاية والتسويق',
     subtitle: 'خطة النشر والاستدامة السنوية للتطبيقات الثلاثة مع فصل صلاحية التكاليف',
     badgeText: 'عقد سنوي 12 شهر',
     targetView: 'marketing',
-    userIds: ['acc-user1', 'acc-user2', 'acc-user3', 'acc-user4'],
+    userIds: ['acc-user1'],
   },
   {
     id: 'unit-infra',
@@ -115,7 +113,7 @@ const SOP_STAGES = [
   {
     step: '04',
     title: 'التنفيذ وصرف العُهد',
-    owner: 'HR (أ/ سارة حسن) وIT (م/ عماد)',
+    owner: 'الموارد البشرية (HR) وIT (م/ عماد)',
     detail: 'تسليم الأجهزة أو تفعيل الصلاحيات/الاشتراكات وتوثيق السيريال في عهدة الموظف.',
   },
   {

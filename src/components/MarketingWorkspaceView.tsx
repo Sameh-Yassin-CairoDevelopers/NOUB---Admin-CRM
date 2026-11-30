@@ -315,7 +315,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           <p className="text-xs text-[var(--app-muted)] font-medium">فريق الدعاية المعيّن</p>
           <p className="text-2xl font-bold mt-1 tabular-nums">{MARKETING_TEAM_MEMBERS.length} أفراد</p>
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">
-            بقيادة أ/ محمد محسن وأ/ محمد شاكر
+            بقيادة أ/ محمد محسن (مدير الدعاية والتسويق)
           </p>
         </div>
 
