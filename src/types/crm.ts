@@ -92,6 +92,7 @@ export type ViewId =
   | 'dash-alerts'
   | 'dash-charts'
   | 'task-routing'
+  | 'documents'
   | 'floorplan'
   | 'rack'
   | 'joint-tasks'
@@ -102,6 +103,9 @@ export type ViewId =
   | 'eco-infra'
   | 'eco-finance'
   | 'eco-verification'
+  | 'legal-workspace'
+  | 'ops-workspace'
+  | 'cs-workspace'
   | 'questions-100'
   | 'app-workspace'
   | 'approvals'
@@ -128,10 +132,39 @@ export type RolePreset =
   | 'it'
   | 'apps'
   | 'ops'
+  | 'cs'
   | 'finance'
   | 'hr'
   | 'legal'
+  | 'external_partner'
   | 'custom';
+
+export type PermissionAction =
+  | 'view'
+  | 'create'
+  | 'edit'
+  | 'delete'
+  | 'approve'
+  | 'reject'
+  | 'assign'
+  | 'export'
+  | 'import'
+  | 'download'
+  | 'upload'
+  | 'print'
+  | 'archive'
+  | 'restore'
+  | 'share'
+  | 'manage_permissions';
+
+export interface PermissionOverrideRule {
+  id?: string;
+  module: string;
+  action: PermissionAction;
+  granted: boolean;
+  expiresAt?: string;
+  reason?: string;
+}
 
 export interface ViewActionAccess {
   view: boolean;
@@ -148,6 +181,10 @@ export interface AppUserAccount {
   adminNote: string;
   jobTitle?: string;
   department?: string;
+  accountType?: 'internal' | 'external_partner';
+  reportsTo?: string;
+  joinedAt?: string;
+  deactivatedAt?: string;
   zohoEmail?: string;
   phone?: string;
   voipExt?: string;
@@ -161,6 +198,9 @@ export interface AppUserAccount {
   canExport: boolean;
   canViewCosts: boolean;
   canViewAdminDetails: boolean;
+  canApproveFinancials?: boolean;
+  granularActions?: PermissionAction[];
+  permissionOverrides?: PermissionOverrideRule[];
   viewPermissions?: Partial<Record<ViewId, ViewActionAccess>>;
   updated_at?: string;
 }
@@ -506,6 +546,86 @@ export interface ApprovalRequestRecord {
   affectedSystems?: string;
   createdAt: string;
   updatedAt?: string;
+}
+
+export type DocumentConfidentiality = 'عام داخلي' | 'مقيد بالقسم' | 'سري إداري' | 'سري للغاية';
+
+export interface DocumentAccessLogEntry {
+  id: string;
+  actorName: string;
+  action: 'رفع' | 'معاينة' | 'تحميل' | 'تعديل إصدار' | 'أرشفة' | 'استعادة';
+  at: string;
+}
+
+export interface DocumentItem {
+  id: string;
+  docCode: string;
+  title: string;
+  category: 'عقد' | 'ترخيص' | 'فاتورة' | 'مذكرة داخلية' | 'خطاب رسمي' | 'ملف فني' | 'مستند مالي';
+  department: string;
+  linkedEntityType?: 'request' | 'task' | 'invoice' | 'contract' | 'project' | 'user' | 'none';
+  linkedEntityRef?: string;
+  confidentiality: DocumentConfidentiality;
+  version: number;
+  fileName: string;
+  mimeType: string;
+  fileSizeLabel: string;
+  contentPreview?: string;
+  dataUrl?: string;
+  uploadedBy: string;
+  uploadedAt: string;
+  updatedAt: string;
+  archived: boolean;
+  accessLog: DocumentAccessLogEntry[];
+}
+
+export type LegalRecordKind = 'عقد' | 'ترخيص LTRA' | 'مذكرة قانونية' | 'خطاب رسمي' | 'قضية / استشارة';
+
+export interface LegalRecordItem {
+  id: string;
+  refCode: string;
+  kind: LegalRecordKind;
+  title: string;
+  counterparty: string;
+  departmentScope: string;
+  issueDate: string;
+  expiryDate?: string;
+  status: 'ساري' | 'قيد المراجعة' | 'بانتظار التوقيع' | 'قريب الانتهاء' | 'مغلق';
+  counselName: string;
+  summary: string;
+  bodyText: string;
+  updatedAt: string;
+}
+
+export interface OperationsCaseItem {
+  id: string;
+  caseCode: string;
+  domain: 'operations' | 'customer_service';
+  category: string;
+  title: string;
+  description: string;
+  priority: 'حرجة' | 'عالية' | 'متوسطة' | 'منخفضة';
+  status: 'جديد' | 'قيد المتابعة' | 'مصعّد' | 'تم الحل' | 'مغلق';
+  assigneeName: string;
+  reporterOrClient: string;
+  slaTargetHours: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LedgerEntryItem {
+  id: string;
+  entryNo: string;
+  entryDate: string;
+  entryType: 'إيراد' | 'مصروف' | 'تسوية' | 'أصل';
+  accountName: string;
+  appScope: '4B' | 'WIKALA' | 'DARO' | 'مشترك';
+  description: string;
+  debitEgp: number;
+  creditEgp: number;
+  invoiceRef?: string;
+  status: 'مرحّل' | 'مراجعة';
+  recordedBy: string;
 }
 
 

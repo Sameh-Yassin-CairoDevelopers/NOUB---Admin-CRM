@@ -61,7 +61,7 @@ const BUDGET_ALLOCATION_ROWS = [
     focus: 'إطلاق أسماء التطبيقات الثلاثة (4B، WIKALA، DARO)',
     monthlyEgp: 3750,
     quarterlyEgp: 11250,
-    owner: 'أ/ محمد محسن (مدير الدعاية)',
+    owner: 'محمد محسن (مسؤول التسويق والدعاية)',
     notes: 'تأسيس الهوية البصرية والحملة التعريفية للـ 3 تطبيقات',
   },
   {
@@ -70,7 +70,7 @@ const BUDGET_ALLOCATION_ROWS = [
     focus: 'تركيز حملات استقطاب العملاء والكباتن لتطبيق 4B الموحد',
     monthlyEgp: 3750,
     quarterlyEgp: 11250,
-    owner: 'أ/ محمد محسن + الفريق',
+    owner: 'محمد محسن + فريق التسويق والدعاية',
     notes: 'استدامة الدعاية وتنشيط التحميلات والأكواد الترويجية',
   },
   {
@@ -79,7 +79,7 @@ const BUDGET_ALLOCATION_ROWS = [
     focus: 'توسيع النطاق وحملات التهيئة التدريجية لـ WIKALA',
     monthlyEgp: 3750,
     quarterlyEgp: 11250,
-    owner: 'أ/ محمد محسن + الفريق',
+    owner: 'محمد محسن + فريق التسويق والدعاية',
     notes: 'مرتبط بجاهزية التشغيل وإقرار الإدارة العليا',
   },
   {
@@ -88,7 +88,7 @@ const BUDGET_ALLOCATION_ROWS = [
     focus: 'استدامة شاملة + حملات DARO للزوار والسياح',
     monthlyEgp: 3750,
     quarterlyEgp: 11250,
-    owner: 'أ/ محمد محسن + الفريق',
+    owner: 'محمد محسن + فريق التسويق والدعاية',
     notes: 'تقييم العائد السنوي وتجديد التعاقد بعد 12 شهراً',
   },
 ];
@@ -114,7 +114,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
   const [newTopicTitle, setNewTopicTitle] = useState('');
   const [newTopicApp, setNewTopicApp] = useState('4B');
   const [newTopicMonth, setNewTopicMonth] = useState('ديسمبر (شهر 12)');
-  const [newTopicOwner, setNewTopicOwner] = useState('أ/ محمد محسن + الفريق');
+  const [newTopicOwner, setNewTopicOwner] = useState('محمد محسن + فريق التسويق والدعاية');
   const [newTopicNotes, setNewTopicNotes] = useState('');
   const [inspected, setInspected] = useState<{
     title: string;
@@ -164,7 +164,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
       title: newTopicTitle.trim(),
       targetApp: newTopicApp,
       rolloutMonth: newTopicMonth.trim() || 'ديسمبر (شهر 12)',
-      owner: newTopicOwner.trim() || 'أ/ محمد محسن',
+      owner: newTopicOwner.trim() || 'محمد محسن',
       status: 'جاري التجهيز',
       notes: newTopicNotes.trim(),
     };
@@ -207,8 +207,8 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           </div>
           <h3 className="text-base font-bold">غير مصرح بالاطلاع على تكاليف وميزانية الدعاية</h3>
           <p className="text-xs text-[var(--app-muted)] max-w-md mx-auto leading-relaxed">
-            هذه الشاشة مخصصة حصرياً لمدير فريق الدعاية (أ/ محمد محسن)، الإدارة المالية (أ/ هاني)، والمالك/المدير العام (أ/ فهد وم/ سامح).
-            يمكن للنواب والمساعدين متابعة خطة النشر والمواضيع المعلقة بدون الأرقام المالية.
+            هذه الشاشة مخصصة حصرياً لمسؤول التسويق والدعاية (محمد محسن)، مدير المالية (هاني)، ومالك الشركة (فهد)، ومسؤول التكنولوجيا (سامح ياسين).
+            يمكن للمساعدين متابعة خطة النشر والمواضيع المعلقة بدون الأرقام المالية.
           </p>
         </div>
       );
@@ -239,7 +239,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           <div className="card-2027 p-5">
             <p className="text-xs text-[var(--app-muted)] font-medium">حالة السداد والتعاقد</p>
             <p className="text-xl font-bold mt-2">ساري · مسجل في سجل السداد</p>
-            <p className="text-xs text-[var(--app-muted)] mt-1">إشراف أ/ محمد محسن + اعتماد مالي أ/ هاني</p>
+            <p className="text-xs text-[var(--app-muted)] mt-1">إشراف محمد محسن + اعتماد مالي هاني</p>
           </div>
         </div>
 
@@ -315,7 +315,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           <p className="text-xs text-[var(--app-muted)] font-medium">فريق الدعاية المعيّن</p>
           <p className="text-2xl font-bold mt-1 tabular-nums">{MARKETING_TEAM_MEMBERS.length} أفراد</p>
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">
-            بقيادة أ/ محمد محسن (مدير الدعاية والتسويق)
+            بقيادة محمد محسن (مسؤول التسويق والدعاية)
           </p>
         </div>
 
@@ -350,7 +350,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             <TrendingUp className="w-4 h-4 text-[var(--app-accent)]" />
             <div>
               <h2 className="text-sm font-bold">
-                تقرير تقدم الحملات للتطبيقات الثلاثة (محدّث للإدارة العليا أ/ فهد وم/ سامح)
+                تقرير تقدم الحملات للتطبيقات الثلاثة (محدّث لمالك الشركة فهد ومسؤول التكنولوجيا سامح ياسين)
               </h2>
               <p className="text-[11px] text-[var(--app-muted)]">
                 يقوم فريق الدعاية بتحديث نسبة التنفيذ وعدد المواد المنشورة والمشتركين لكل تطبيق مباشرة.

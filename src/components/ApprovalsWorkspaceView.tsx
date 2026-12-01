@@ -7,8 +7,10 @@ import {
   Printer,
   RotateCcw,
   Search,
+  ShieldAlert,
   XCircle,
 } from 'lucide-react';
+import { hasUserGranularAction } from '../lib/authPermissions';
 import {
   getApprovalRequestsLocal,
   loadApprovalRequests,
@@ -49,10 +51,10 @@ const REQUEST_TYPES: ApprovalRequestType[] = [
 ];
 
 const TARGET_ROLES: Array<{ value: ApprovalRequestRecord['targetApproverRole']; label: string }> = [
-  { value: 'cfo', label: 'المدير المالي (CFO — أ/ هاني)' },
-  { value: 'accounting', label: 'مدير الحسابات' },
-  { value: 'gm', label: 'المدير العام (GM)' },
-  { value: 'admin', label: 'الإدارة التنفيذية / م/ سامح' },
+  { value: 'cfo', label: 'هاني — مدير المالية' },
+  { value: 'accounting', label: 'أشرف — محاسب مراجعة' },
+  { value: 'gm', label: 'فهد — مالك الشركة' },
+  { value: 'admin', label: 'سامح ياسين — مسؤول التكنولوجيا (مراجعة تقنية فقط)' },
 ];
 
 const STATUS_STYLE: Record<ApprovalStatus, string> = {
@@ -118,14 +120,20 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
   }, [onApprovalsChanged]);
 
   const canViewCosts = Boolean(currentUser.canViewCosts);
+  const canFinancialApprove = hasUserGranularAction(
+    currentUser,
+    'approvals_financial',
+    'approve'
+  );
 
   const isApprover = useMemo(() => {
+    if (canFinancialApprove) return true;
     if (currentUser.id === 'acc-admin') return true;
     return (
-      ['cfo', 'accounting', 'gm', 'finance'].includes(currentUser.rolePreset) ||
+      ['cfo', 'accounting', 'owner_exec', 'gm', 'finance'].includes(currentUser.rolePreset) ||
       Boolean(canViewCosts && canEdit)
     );
-  }, [currentUser, canEdit, canViewCosts]);
+  }, [currentUser, canEdit, canViewCosts, canFinancialApprove]);
 
   const kpis = useMemo(() => {
     const pending = rows.filter((r) => r.status === 'في انتظار الموافقة');
@@ -200,10 +208,18 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
     setSavingNew(false);
   };
 
-  const handleDecision = async (id: string, nextStatus: ApprovalStatus) => {
-    setDecidingId(id);
-    const note = (decisionNotes[id] || '').trim();
-    const next = await updateApprovalDecision(id, nextStatus, currentUser.displayLabel, note);
+  const handleDecision = async (req: ApprovalRequestRecord, nextStatus: ApprovalStatus) => {
+    const isSelfRequest = req.requesterUserId === currentUser.id;
+    const isFinancial = (Number(req.amountEgp) || 0) > 0 || req.requestType === 'ميزانية / مصروف';
+    if (isSelfRequest && (nextStatus === 'معتمد مالياً' || nextStatus === 'معتمد نهائياً')) {
+      return;
+    }
+    if (isFinancial && (nextStatus === 'معتمد مالياً' || nextStatus === 'معتمد نهائياً') && !canFinancialApprove) {
+      return;
+    }
+    setDecidingId(req.id);
+    const note = (decisionNotes[req.id] || '').trim();
+    const next = await updateApprovalDecision(req.id, nextStatus, currentUser.displayLabel, note);
     setRows(next);
     onApprovalsChanged?.(next);
     setDecidingId(null);
@@ -212,7 +228,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
   const handleExportCsv = () => {
     const headers = [
       'الكود',
-      'الوحدة',
+      'الإدارة / القطاع',
       'نوع الطلب',
       'العنوان',
       'القيمة ج.م',
@@ -283,9 +299,24 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
               {kpis.mineCount}
             </span>
             <span className="text-xs text-[var(--app-muted)]">
-              {isApprover ? 'صلاحية اعتماد مفعّلة' : 'صلاحية رفع ومتابعة'}
+              {canFinancialApprove
+                ? 'صلاحية الاعتماد المالي مفعّلة'
+                : isApprover
+                  ? 'صلاحية مراجعة تقنية فقط (بدون اعتماد مالي)'
+                  : 'صلاحية رفع ومتابعة'}
             </span>
           </div>
+        </div>
+      </div>
+
+      {/* Segregation of Duties Banner */}
+      <div className="card-2027 p-3.5 text-xs flex flex-wrap items-center justify-between gap-2 border-r-4 border-r-[var(--app-accent)]">
+        <div className="flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
+          <span>
+            <strong>ضوابط فصل المهام (Segregation of Duties): </strong>
+            يُمنع اعتماد أي طلب ذاتياً بواسطة مقدّمه، كما يُحصر الاعتماد المالي لطلبات الصرف والميزانيات لمدير المالية (هاني) أو مالك الشركة (فهد).
+          </span>
         </div>
       </div>
 
@@ -333,7 +364,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
             onChange={(e) => setUnitFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
           >
-            <option value="الكل">كل الوحدات</option>
+            <option value="الكل">كل القطاعات</option>
             {BUSINESS_UNITS.map((u) => (
               <option key={u} value={u}>
                 {u}
@@ -379,7 +410,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
       {showNewForm && canAdd && (
         <form onSubmit={handleSubmitNew} className="card-2027 p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
-            <h4 className="text-sm font-bold">نموذج رفع طلب اعتماد رسمي (شركة جوه شركة)</h4>
+            <h4 className="text-sm font-bold">نموذج رفع طلب اعتماد رسمي بين الإدارات</h4>
             <span className="text-[11px] text-[var(--app-muted)]">
               مقدم الطلب: {currentUser.displayLabel}
             </span>
@@ -388,7 +419,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
               <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                الوحدة / الشركة الفرعية
+                الإدارة / التطبيق
               </label>
               <select
                 value={businessUnit}
@@ -510,6 +541,11 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
           filteredRows.map((req) => {
             const noteVal = decisionNotes[req.id] ?? req.decisionNote ?? '';
             const busy = decidingId === req.id;
+            const isSelfRequest = req.requesterUserId === currentUser.id;
+            const isFinancialRequest =
+              (Number(req.amountEgp) || 0) > 0 || req.requestType === 'ميزانية / مصروف';
+            const approveBlockedBySoD = isSelfRequest || (isFinancialRequest && !canFinancialApprove);
+
             return (
               <div key={req.id} className="card-2027 p-5 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -571,52 +607,64 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
 
                 {/* Approver Action Controls */}
                 {isApprover && (
-                  <div className="pt-2 border-t border-[var(--app-border)] flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={noteVal}
-                      onChange={(e) =>
-                        setDecisionNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
-                      }
-                      placeholder="ملاحظة مالية أو سبب الإعادة / الرفض..."
-                      className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleDecision(req.id, 'معتمد مالياً')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>اعتماد مالي</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleDecision(req.id, 'معتمد نهائياً')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      <BadgeCheck className="w-3.5 h-3.5" />
-                      <span>اعتماد نهائي</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleDecision(req.id, 'مُعاد للمراجعة')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>إعادة</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleDecision(req.id, 'مرفوض')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs font-semibold cursor-pointer"
-                    >
-                      <XCircle className="w-3.5 h-3.5" />
-                      <span>رفض</span>
-                    </button>
+                  <div className="pt-2 border-t border-[var(--app-border)] space-y-2">
+                    {isSelfRequest && (
+                      <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                        ممنوع الاعتماد الذاتي (فصل المهام): لا يمكن لمقدم الطلب اعتماده.
+                      </p>
+                    )}
+                    {!isSelfRequest && isFinancialRequest && !canFinancialApprove && (
+                      <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                        الاعتماد المالي محصور لمدير المالية (هاني) أو مالك الشركة (فهد).
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={noteVal}
+                        onChange={(e) =>
+                          setDecisionNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
+                        }
+                        placeholder="ملاحظة مالية أو سبب الإعادة / الرفض..."
+                        className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={busy || approveBlockedBySoD}
+                        onClick={() => handleDecision(req, 'معتمد مالياً')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>اعتماد مالي</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || approveBlockedBySoD}
+                        onClick={() => handleDecision(req, 'معتمد نهائياً')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <BadgeCheck className="w-3.5 h-3.5" />
+                        <span>اعتماد نهائي</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || isSelfRequest}
+                        onClick={() => handleDecision(req, 'مُعاد للمراجعة')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>إعادة</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || isSelfRequest}
+                        onClick={() => handleDecision(req, 'مرفوض')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-red-700 dark:text-red-300 text-xs font-semibold cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>رفض</span>
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

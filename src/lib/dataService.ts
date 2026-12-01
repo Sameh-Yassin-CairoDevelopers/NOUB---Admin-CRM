@@ -37,12 +37,17 @@ import type {
   BackupJobRecord,
   DecisionLogRecord,
   DeliverableRecord,
+  DocumentAccessLogEntry,
+  DocumentItem,
   DueRow,
   FloorPlanRoom,
   FloorPlanState,
   InvoiceRecord,
+  LedgerEntryItem,
+  LegalRecordItem,
   MarketingTopicItem,
   MarketingAppProgressRecord,
+  OperationsCaseItem,
   PaymentScheduleRecord,
   Question100Item,
   SlaAgreementRecord,
@@ -52,13 +57,13 @@ import type {
 } from '../types/crm';
 
 export const APP_PASSCODE = '12345678';
-export const SEED_SYNC_VERSION = '2026-11-30-v12';
+export const SEED_SYNC_VERSION = '2026-12-01-v15';
 const ACTIVE_QUESTION_IDS = Q26_ACTIVE_IDS;
 const FLOORPLAN_CACHE_KEY = 'noub_maadi_floorplan_v1';
 const QUESTIONS_100_CACHE_KEY = 'noub_questions_100_v1';
 const QUESTIONS_100_BACKUP_KEY = 'noub_questions_100_backup_v1';
-const TASK_ASSIGNMENTS_CACHE_KEY = 'noub_task_assignments_v1';
-const APPROVAL_REQUESTS_CACHE_KEY = 'noub_approval_requests_v1';
+const TASK_ASSIGNMENTS_CACHE_KEY = 'noub_task_assignments_v2';
+const APPROVAL_REQUESTS_CACHE_KEY = 'noub_approval_requests_v2';
 const MARKETING_APP_PROGRESS_CACHE_KEY = 'noub_marketing_app_progress_v1';
 const DECISIONS_36_CACHE_KEY = 'noub_decisions_36_log_v1';
 const SUPPLIERS_CACHE_KEY = 'noub_suppliers_v1';
@@ -68,6 +73,10 @@ const SLA_AGREEMENTS_CACHE_KEY = 'noub_sla_agreements_v1';
 const BACKUP_JOBS_CACHE_KEY = 'noub_backup_jobs_v1';
 const AUDIT_LOG_CACHE_KEY = 'noub_audit_log_v1';
 const MASTER_REGISTRY_CACHE_KEY = 'noub_master_registry_v1';
+const DOCUMENTS_CACHE_KEY = 'noub_documents_dms_v1';
+const LEGAL_RECORDS_CACHE_KEY = 'noub_legal_records_v1';
+const OPERATIONS_CASES_CACHE_KEY = 'noub_operations_cases_v1';
+const LEDGER_ENTRIES_CACHE_KEY = 'noub_general_ledger_v1';
 const PASSCODE_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
 const LOCAL_DB_KEY = 'noub_crm_local_db_v3';
 const SEED_VERSION_KEY = 'noub_crm_seed_sync_version_v1';
@@ -194,7 +203,7 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
         app_id: app.id,
         stage,
         item,
-        owner: done4B ? 'م/ سامح ياسين' : inProg4B ? 'قيمة تك + م/ سامح ياسين' : null,
+        owner: done4B ? 'سامح ياسين' : inProg4B ? 'قيمة تك + سامح ياسين' : null,
         start_date: null,
         end_date: null,
         received_on: done4B ? '2026-09-25' : null,
@@ -207,16 +216,16 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
 
   return {
     hardware_assets: [
-      { id: 'hw-1', created_at: now, asset_code: 'SRV-01', name: 'Dell PowerEdge R640 (Dual Xeon + iDRAC9)', category: 'سيرفر', serial_number: 'QTS-1169-R640', specs: '2× Xeon Platinum 8160 · 64GB ECC RAM · 2×256GB SSD + 3×1.2TB SAS · 4×1GbE LACP', ip_address: '192.168.10.10 / iDRAC 192.168.10.9', location_room: 'غرفة السيرفرات (Perla 27U U24)', assigned_to: 'م/ عماد + م/ سامح ياسين', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', purchase_cost: 96295.8, invoice_ref: 'ETA QTS #1169 + المنشاوي', status: 'يعمل بالموقع', notes: 'السيرفر الرئيسي لتطبيقات المعادي وخدمات الاختبار' },
-      { id: 'hw-2', created_at: now, asset_code: 'WKS-01', name: 'HP Z440 Workstation #1 (Proxmox VE 8.x)', category: 'سيرفر', serial_number: 'QTS-1169-Z440-1', specs: 'Xeon E5-2697 v4 · 64GB ECC · 2×1TB NVMe + 4TB HDD', ip_address: '192.168.10.20', location_room: 'غرفة السيرفرات (Perla 27U U23-U24)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'خزنة النسخ الاحتياطي وإدارة الأجهزة الافتراضية' },
-      { id: 'hw-3', created_at: now, asset_code: 'WKS-02', name: 'HP Z440 Workstation #2', category: 'كمبيوتر PC / Workstation', serial_number: 'QTS-1169-Z440-2', specs: 'Xeon E5-2697 v4 · 16GB RAM · 3× HP 22" Monitors', ip_address: '192.168.10.21', location_room: 'مكتب 5 (غرفة التقنية)', assigned_to: 'م/ سامح ياسين + م/ أحمد عبيد', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'محطة عمل هندسية ومراقبة بمكتب 5' },
-      { id: 'hw-4', created_at: now, asset_code: 'NET-SW1', name: 'Cisco Catalyst 3850-48P PoE+ (Switch)', category: 'شبكة وسويتش / راوتر', serial_number: 'QTS-1172-C3850', specs: '48×1GbE PoE+ · Dual 715W PSU · 4×10G SFP+', ip_address: '192.168.10.2', location_room: 'Perla 27U (U26)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-28', purchase_cost: 11970, invoice_ref: 'ETA QTS #1172', status: 'يعمل بالموقع', notes: 'السويتش المركزي لـ VLAN 10/20/30/40/50' },
-      { id: 'hw-5', created_at: now, asset_code: 'NET-GW1', name: 'TP-Link Omada ER8411 (Enterprise Router/VPN)', category: 'شبكة وسويتش / راوتر', specs: 'Dual WAN (WE ADSL 0227549801 + VF 5G) · WireGuard · SFP+ 10G', ip_address: '192.168.10.1', location_room: 'Perla 27U (U18)', assigned_to: 'م/ عماد', assigned_email: 'emad@mashawer.com.eg', status: 'يعمل بالموقع', notes: 'بوابة الإنترنت الرئيسية وWireGuard لـ 30 موظفاً عن بُعد' },
-      { id: 'hw-6', created_at: now, asset_code: 'PBX-01', name: 'Grandstream UCM6304A (604A IP-PBX)', category: 'هاتف IP / سنترال', specs: '4 FXO (الخط 0225177224 على FXO-1) + 4 FXS · VLAN 30 VoIP · Wave Desktop/Mobile', ip_address: '192.168.30.1', location_room: 'Perla 27U (U19)', assigned_to: 'م/ سامح ياسين + م/ عماد', status: 'يعمل بالموقع', notes: 'تحويلات القطاعات النشطة حالياً: 100, 300, 400-401, 700-701 والخط الأرضي 0225177224' },
-      { id: 'hw-7', created_at: now, asset_code: 'SEC-NVR', name: 'Hikvision DS-7616NI-I2/16P NVR 4K + 16 Cameras', category: 'كاميرا / NVR', specs: '16ch PoE (كاميرات 5MP · هارد 4TB WD Purple)', ip_address: '192.168.20.100', location_room: 'Perla 27U (U20) + المقر كاملاً', assigned_to: 'م/ سامح ياسين + م/ عماد', status: 'يعمل بالموقع', notes: 'VLAN 20 معزول بدون إنترنت مباشر' },
+      { id: 'hw-1', created_at: now, asset_code: 'SRV-01', name: 'Dell PowerEdge R640 (Dual Xeon + iDRAC9)', category: 'سيرفر', serial_number: 'QTS-1169-R640', specs: '2× Xeon Platinum 8160 · 64GB ECC RAM · 2×256GB SSD + 3×1.2TB SAS · 4×1GbE LACP', ip_address: '192.168.10.10 / iDRAC 192.168.10.9', location_room: 'غرفة السيرفرات (Perla 27U U24)', assigned_to: 'عماد + سامح ياسين', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', purchase_cost: 96295.8, invoice_ref: 'ETA QTS #1169 + المنشاوي', status: 'يعمل بالموقع', notes: 'السيرفر الرئيسي لتطبيقات المعادي وخدمات الاختبار' },
+      { id: 'hw-2', created_at: now, asset_code: 'WKS-01', name: 'HP Z440 Workstation #1 (Proxmox VE 8.x)', category: 'سيرفر', serial_number: 'QTS-1169-Z440-1', specs: 'Xeon E5-2697 v4 · 64GB ECC · 2×1TB NVMe + 4TB HDD', ip_address: '192.168.10.20', location_room: 'غرفة السيرفرات (Perla 27U U23-U24)', assigned_to: 'عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'خزنة النسخ الاحتياطي وإدارة الأجهزة الافتراضية' },
+      { id: 'hw-3', created_at: now, asset_code: 'WKS-02', name: 'HP Z440 Workstation #2', category: 'كمبيوتر PC / Workstation', serial_number: 'QTS-1169-Z440-2', specs: 'Xeon E5-2697 v4 · 16GB RAM · 3× HP 22" Monitors', ip_address: '192.168.10.21', location_room: 'مكتب 5 (غرفة التقنية)', assigned_to: 'سامح ياسين + أحمد عبيد', custody_date: '2026-09-26', invoice_ref: 'ETA QTS #1169', status: 'يعمل بالموقع', notes: 'محطة عمل هندسية ومراقبة بمكتب 5' },
+      { id: 'hw-4', created_at: now, asset_code: 'NET-SW1', name: 'Cisco Catalyst 3850-48P PoE+ (Switch)', category: 'شبكة وسويتش / راوتر', serial_number: 'QTS-1172-C3850', specs: '48×1GbE PoE+ · Dual 715W PSU · 4×10G SFP+', ip_address: '192.168.10.2', location_room: 'Perla 27U (U26)', assigned_to: 'عماد', assigned_email: 'emad@mashawer.com.eg', custody_date: '2026-09-28', purchase_cost: 11970, invoice_ref: 'ETA QTS #1172', status: 'يعمل بالموقع', notes: 'السويتش المركزي لـ VLAN 10/20/30/40/50' },
+      { id: 'hw-5', created_at: now, asset_code: 'NET-GW1', name: 'TP-Link Omada ER8411 (Enterprise Router/VPN)', category: 'شبكة وسويتش / راوتر', specs: 'Dual WAN (WE ADSL 0227549801 + VF 5G) · WireGuard · SFP+ 10G', ip_address: '192.168.10.1', location_room: 'Perla 27U (U18)', assigned_to: 'عماد', assigned_email: 'emad@mashawer.com.eg', status: 'يعمل بالموقع', notes: 'بوابة الإنترنت الرئيسية وWireGuard لـ 30 موظفاً عن بُعد' },
+      { id: 'hw-6', created_at: now, asset_code: 'PBX-01', name: 'Grandstream UCM6304A (604A IP-PBX)', category: 'هاتف IP / سنترال', specs: '4 FXO (الخط 0225177224 على FXO-1) + 4 FXS · VLAN 30 VoIP · Wave Desktop/Mobile', ip_address: '192.168.30.1', location_room: 'Perla 27U (U19)', assigned_to: 'سامح ياسين + عماد', status: 'يعمل بالموقع', notes: 'تحويلات القطاعات النشطة حالياً: 100, 300, 400-401, 700-701 والخط الأرضي 0225177224' },
+      { id: 'hw-7', created_at: now, asset_code: 'SEC-NVR', name: 'Hikvision DS-7616NI-I2/16P NVR 4K + 16 Cameras', category: 'كاميرا / NVR', specs: '16ch PoE (كاميرات 5MP · هارد 4TB WD Purple)', ip_address: '192.168.20.100', location_room: 'Perla 27U (U20) + المقر كاملاً', assigned_to: 'سامح ياسين + عماد', status: 'يعمل بالموقع', notes: 'VLAN 20 معزول بدون إنترنت مباشر' },
       { id: 'hw-8', created_at: now, asset_code: 'PC-D01', name: 'حزمة 3 أجهزة Dell + 3 شاشات HP (تكنو ستورز)', category: 'كمبيوتر PC / Workstation', specs: '3× Dell Desktop Core i5 Gen10 + 3× HP 22" Monitor', location_room: 'القاعة الكبرى / المكاتب', assigned_to: 'فريق التشغيل والكول سنتر', custody_date: '2026-06-09', purchase_cost: 39901.14, invoice_ref: 'ETA Techno Stores', status: 'عهدة موظف', notes: 'يُفصل كل جهاز لسجل مستقل عند حصر السيريالات النهائي' },
-      { id: 'hw-9', created_at: now, asset_code: 'PRT-01', name: 'HP LaserJet Pro M404n Network Printer', category: 'طابعة / سكانر', specs: 'Monochrome Laser · 1GbE LAN (Gi1/0/7 · PP1-07)', ip_address: '192.168.10.45', location_room: 'مكتب 5 — م/ سامح وم/ عماد', assigned_to: 'إدارة المعادي', status: 'يعمل بالموقع', notes: 'طابعة المقر المركزية VLAN 10' },
-      { id: 'hw-10', created_at: now, asset_code: 'SEC-BIO', name: 'جهاز الحضور والانصراف بالبصمة (ZKTeco)', category: 'بصمة / أمن', ip_address: '192.168.10.88:4370', location_room: 'مدخل مقر المعادي', assigned_to: 'م/ سامح + إدارة المقر', status: 'يعمل بالموقع', notes: 'مرتبط بملف الحضور اليومي للموظفين' },
+      { id: 'hw-9', created_at: now, asset_code: 'PRT-01', name: 'HP LaserJet Pro M404n Network Printer', category: 'طابعة / سكانر', specs: 'Monochrome Laser · 1GbE LAN (Gi1/0/7 · PP1-07)', ip_address: '192.168.10.45', location_room: 'مكتب 5 — سامح ياسين وعماد', assigned_to: 'إدارة المعادي', status: 'يعمل بالموقع', notes: 'طابعة المقر المركزية VLAN 10' },
+      { id: 'hw-10', created_at: now, asset_code: 'SEC-BIO', name: 'جهاز الحضور والانصراف بالبصمة (ZKTeco)', category: 'بصمة / أمن', ip_address: '192.168.10.88:4370', location_room: 'مدخل مقر المعادي', assigned_to: 'سامح ياسين + إدارة المقر', status: 'يعمل بالموقع', notes: 'مرتبط بملف الحضور اليومي للموظفين' },
     ],
     telecom_lines: [
       { id: 'tel-1', created_at: now, name: 'خط أرضي 1 (إنترنت WE ADSL على TP-Link ER8411 WAN1)', kind: 'أرضي', number: '0227549801 · 162911334@tedata.net.eg', service: 'مربوط فعلياً بـ TP-Link ER8411 WAN1 + Static Public IP معتمد (حساب WE E6248558)', provider: 'المصرية للاتصالات WE', cycle: 'شهري', amount: 500 },
@@ -226,8 +235,8 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'tel-5', created_at: now, name: 'شريحة أورنج 4G + شرائح OTP (BroadNet & Twilio)', kind: 'محمول', service: 'طوارئ الشبكة ورسائل التحقق OTP', provider: 'أورنج بيزنس / فودافون', cycle: 'شهري' },
     ],
     domains: [
-      { id: 'dom-1', created_at: now, name: 'mashawer.com.eg', kind: 'دومين', provider: 'المصرية EC (م/ محمد الحلو)', start_date: '2026-08-09', cycle: 'سنوي', amount: 1254, due_date: '2027-08-09', auto_renew: false, notes: 'مطلوب التجديد لسنتين قادمتين' },
-      { id: 'dom-2', created_at: now, name: 'استضافة الموقع الرئيسي Host1', kind: 'استضافة', provider: 'المصرية EC (م/ محمد الحلو)', start_date: '2026-08-11', cycle: 'سنوي', amount: 2508, due_date: '2027-08-11', auto_renew: false },
+      { id: 'dom-1', created_at: now, name: 'mashawer.com.eg', kind: 'دومين', provider: 'المصرية EC (محمد الحلو)', start_date: '2026-08-09', cycle: 'سنوي', amount: 1254, due_date: '2027-08-09', auto_renew: false, notes: 'مطلوب التجديد لسنتين قادمتين' },
+      { id: 'dom-2', created_at: now, name: 'استضافة الموقع الرئيسي Host1', kind: 'استضافة', provider: 'المصرية EC (محمد الحلو)', start_date: '2026-08-11', cycle: 'سنوي', amount: 2508, due_date: '2027-08-11', auto_renew: false },
     ],
     wanted_domains: [
       { id: 'wd-1', created_at: now, name: 'mashweer.net', ext: '.net', provider: 'EC / مسجل خارجي', priority: 'عالية', status: 'محجوز', project: 'عدة تطبيقات', notes: 'مقترح تجديده مع mashawer.com.eg' },
@@ -235,15 +244,15 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'wd-3', created_at: now, name: 'daro.eg', ext: '.eg', provider: 'المصرية EC', priority: 'عالية', status: 'متاح', project: 'DARO', notes: 'النطاق الرسمي لسوبر آب الزوار العرب والسياح (مؤجل)' },
     ],
     providers: [
-      { id: 'prv-1', created_at: now, name: 'المصرية للاتصالات (WE Cloud & WAF)', category: 'سحابة / متاجر', site: '4B', login_url: 'https://cloud.te.eg/portal', username: 'mashweer_telecom_admin · حساب #E6248558', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 201874, cycle: 'ربع سنوي', owner: 'م/ عماد + م/ سامح ياسين', notes: 'PO #6078933 بإجمالي 807,496 ج.م/سنة + PO 1 SSL VPN (8,958 ج.م/سنة ex-VAT) + Ubuntu 19.37 Mbps (8/11)' },
-      { id: 'prv-2', created_at: now, name: 'المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://cloud.te.eg/portal', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 90000, cycle: 'ربع سنوي', owner: 'م/ عماد + م/ أحمد محرم', notes: 'PO #6078927 بإجمالي 360,000 ج.م/سنة · حساب WE E6248558' },
-      { id: 'prv-3', created_at: now, name: 'Google Cloud & Maps', category: 'خرائط', site: 'عدة تطبيقات', login_url: 'https://console.cloud.google.com', username: 'admin@mashweer.com.eg', pwd_type: 'جوجل لوجن', funding: 'حسب الاستخدام', cycle: 'حسب الاستخدام', owner: 'م/ سامح ياسين + أ/ هاني' },
-      { id: 'prv-4', created_at: now, name: 'Cloudinary', category: 'وسائط', site: '4B', login_url: 'https://cloudinary.com', username: 'mashweer-cloud', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'م/ سامح ياسين' },
-      { id: 'prv-5', created_at: now, name: 'BroadNet SMS', category: 'رسائل / إشعارات', site: '4B', login_url: 'https://gwe2s.broadnet.me:8443/websmpp/', username: 'mashawer (Client #219197 · SMPP 196.204.229.70:8899)', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', amount: 5399.04, cycle: 'حسب الباقة', owner: 'م/ عماد + م/ سامح ياسين', notes: '20,000 SMS (10k OTP + 10k Bulk) · فاتورة ETA SA/2026/668 · InstaPay #901178292895 · Senders: 4B / Daro / Wikala / EPL / BROADNET' },
-      { id: 'prv-6', created_at: now, name: 'Twilio', category: 'رسائل / إشعارات', site: 'WIKALA', login_url: 'https://console.twilio.com', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'م/ عماد + م/ سامح ياسين' },
-      { id: 'prv-7', created_at: now, name: 'Fawry Enterprise', category: 'دفع', site: '4B', login_url: 'https://fawry.com', username: 'FAWRY_MERCHANT_CODE_MASHWEER', pwd_type: 'برايفت (الماستر)', funding: 'حسب الاستخدام', owner: 'أ/ هاني' },
-      { id: 'prv-8', created_at: now, name: 'Supabase Cloud', category: 'قواعد بيانات', site: 'عدة تطبيقات', login_url: 'https://supabase.com/dashboard', username: 'salkyuytjvjxspxbawzg', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', owner: 'م/ سامح ياسين' },
-      { id: 'prv-9', created_at: now, name: 'Zoho Mail Lite (5 حسابات)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://mail.zoho.com', username: 'admin@mashweer.com.eg', pwd_type: 'برايفت (الماستر)', funding: 'مجاني', owner: 'م/ عماد' },
+      { id: 'prv-1', created_at: now, name: 'المصرية للاتصالات (WE Cloud & WAF)', category: 'سحابة / متاجر', site: '4B', login_url: 'https://cloud.te.eg/portal', username: 'mashweer_telecom_admin · حساب #E6248558', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 201874, cycle: 'ربع سنوي', owner: 'عماد + سامح ياسين', notes: 'PO #6078933 بإجمالي 807,496 ج.م/سنة + PO 1 SSL VPN (8,958 ج.م/سنة ex-VAT) + Ubuntu 19.37 Mbps (8/11)' },
+      { id: 'prv-2', created_at: now, name: 'المصرية للاتصالات (WE Fiber 24Mbps + 6x4Mbps)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://cloud.te.eg/portal', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', amount: 90000, cycle: 'ربع سنوي', owner: 'عماد + أحمد محرم', notes: 'PO #6078927 بإجمالي 360,000 ج.م/سنة · حساب WE E6248558' },
+      { id: 'prv-3', created_at: now, name: 'Google Cloud & Maps', category: 'خرائط', site: 'عدة تطبيقات', login_url: 'https://console.cloud.google.com', username: 'admin@mashweer.com.eg', pwd_type: 'جوجل لوجن', funding: 'حسب الاستخدام', cycle: 'حسب الاستخدام', owner: 'سامح ياسين + هاني' },
+      { id: 'prv-4', created_at: now, name: 'Cloudinary', category: 'وسائط', site: '4B', login_url: 'https://cloudinary.com', username: 'mashweer-cloud', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'سامح ياسين' },
+      { id: 'prv-5', created_at: now, name: 'BroadNet SMS', category: 'رسائل / إشعارات', site: '4B', login_url: 'https://gwe2s.broadnet.me:8443/websmpp/', username: 'mashawer (Client #219197 · SMPP 196.204.229.70:8899)', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', amount: 5399.04, cycle: 'حسب الباقة', owner: 'عماد + سامح ياسين', notes: '20,000 SMS (10k OTP + 10k Bulk) · فاتورة ETA SA/2026/668 · InstaPay #901178292895 · Senders: 4B / Daro / Wikala / EPL / BROADNET' },
+      { id: 'prv-6', created_at: now, name: 'Twilio', category: 'رسائل / إشعارات', site: 'WIKALA', login_url: 'https://console.twilio.com', pwd_type: 'برايفت (الماستر)', funding: 'رصيد مسبق', owner: 'عماد + سامح ياسين' },
+      { id: 'prv-7', created_at: now, name: 'Fawry Enterprise', category: 'دفع', site: '4B', login_url: 'https://fawry.com', username: 'FAWRY_MERCHANT_CODE_MASHWEER', pwd_type: 'برايفت (الماستر)', funding: 'حسب الاستخدام', owner: 'هاني' },
+      { id: 'prv-8', created_at: now, name: 'Supabase Cloud', category: 'قواعد بيانات', site: 'عدة تطبيقات', login_url: 'https://supabase.com/dashboard', username: 'salkyuytjvjxspxbawzg', pwd_type: 'برايفت (الماستر)', funding: 'اشتراك ثابت', owner: 'سامح ياسين' },
+      { id: 'prv-9', created_at: now, name: 'Zoho Mail Lite (5 حسابات)', category: 'أخرى', site: 'عدة تطبيقات', login_url: 'https://mail.zoho.com', username: 'admin@mashweer.com.eg', pwd_type: 'برايفت (الماستر)', funding: 'مجاني', owner: 'عماد' },
     ],
     api_keys: [
       { id: 'api-1', created_at: now, provider: 'Google Maps', service: 'Maps / Places / Directions', site: '4B', env: 'Production', key_label: '4B_SERVER_MAPS_KEY', secret_location: 'خزنة الأسرار الإدارية / .env', billing: 'حسب الاستخدام' },
@@ -252,11 +261,11 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'api-4', created_at: now, provider: 'Fawry', service: 'Payment & Wallet Webhook', site: '4B', env: 'Test', key_label: 'FAWRY_MERCHANT_CODE_MASHWEER', secret_location: 'خزنة الإدارة المالية', billing: 'حسب الاستخدام' },
     ],
     sites: [
-      { id: 'site-1', created_at: now, name: 'راوتر وفايروول TP-Link ER8411 (رئيسي)', url: 'https://192.168.10.1', purpose: 'إدارة خط WE ADSL (0227549801) + Static Public IP + Vodafone 5G + WireGuard VPN', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
-      { id: 'site-2', created_at: now, name: 'سنترال Grandstream UCM6304A (604A)', url: 'https://192.168.30.1:8089', purpose: 'نظام القطاعات (100 GM · 300 قانونية · 400-401 IT · 700-701 تشغيل) + Wave عبر WireGuard VLAN 30 + الخط 0225177224', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
-      { id: 'site-3', created_at: now, name: 'بوابة WE Cloud & F5 WAF', url: 'https://cloud.te.eg/portal', purpose: 'إدارة خوادم 4B السحابية وجدار F5 WAF (حساب E6248558)', providers: 'المصرية للاتصالات WE', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
-      { id: 'site-4', created_at: now, name: 'لوحة EC للنطاقات والاستضافة', url: 'https://clients.ec.com.eg/clientarea.php', purpose: 'إدارة DNS وتجديد mashawer.com.eg', providers: 'EC Egypt', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
-      { id: 'site-5', created_at: now, name: 'لوحة Proxmox VE 8.x (Z440 #1)', url: 'https://192.168.10.20:8006', purpose: 'إدارة الأجهزة الافتراضية وخزنة النسخ الاحتياطي', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'م/ عماد' },
+      { id: 'site-1', created_at: now, name: 'راوتر وفايروول TP-Link ER8411 (رئيسي)', url: 'https://192.168.10.1', purpose: 'إدارة خط WE ADSL (0227549801) + Static Public IP + Vodafone 5G + WireGuard VPN', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'عماد' },
+      { id: 'site-2', created_at: now, name: 'سنترال Grandstream UCM6304A (604A)', url: 'https://192.168.30.1:8089', purpose: 'نظام القطاعات (100 الإدارة · 300 القانونية · 400-401 IT · 700-703 العمليات) + Wave عبر WireGuard VLAN 30 + الخط 0225177224', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'عماد' },
+      { id: 'site-3', created_at: now, name: 'بوابة WE Cloud & F5 WAF', url: 'https://cloud.te.eg/portal', purpose: 'إدارة خوادم 4B السحابية وجدار F5 WAF (حساب E6248558)', providers: 'المصرية للاتصالات WE', pwd_type: 'برايفت (الماستر)', it_owner: 'عماد' },
+      { id: 'site-4', created_at: now, name: 'لوحة EC للنطاقات والاستضافة', url: 'https://clients.ec.com.eg/clientarea.php', purpose: 'إدارة DNS وتجديد mashawer.com.eg', providers: 'EC Egypt', pwd_type: 'برايفت (الماستر)', it_owner: 'عماد' },
+      { id: 'site-5', created_at: now, name: 'لوحة Proxmox VE 8.x (Z440 #1)', url: 'https://192.168.10.20:8006', purpose: 'إدارة الأجهزة الافتراضية وخزنة النسخ الاحتياطي', providers: 'مقر المعادي', pwd_type: 'برايفت (الماستر)', it_owner: 'عماد' },
     ],
     payments: [
       { id: 'pay-1', created_at: now, paid_on: '2026-09-26', item: 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', amount: 96295.8, method: 'تحويل بنكي', ref: 'ETA #1169' },
@@ -268,29 +277,29 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
       { id: 'pay-7', created_at: now, paid_on: '2026-03-26', item: 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', amount: 2951, method: 'نقدي', ref: 'ETA Tiba' },
       { id: 'pay-8', created_at: now, paid_on: '2026-08-11', item: 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', amount: 2508, method: 'تحويل بنكي', ref: 'EC #1331' },
       { id: 'pay-9', created_at: now, paid_on: '2026-08-09', item: 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', amount: 1254, method: 'تحويل بنكي', ref: 'EC #1325' },
-      { id: 'pay-10', created_at: now, paid_on: '2026-11-27', item: 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', amount: 45000, method: 'تحويل بنكي', ref: 'عقد دعاية 12 شهر', notes: 'فريق الدعاية (أ/ محمد محسن + 3 شواغر قيد التعيين لنشر 4B ثم WIKALA ثم DARO)' },
+      { id: 'pay-10', created_at: now, paid_on: '2026-11-27', item: 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', amount: 45000, method: 'تحويل بنكي', ref: 'عقد دعاية 12 شهر', notes: 'فريق الدعاية (محمد محسن + 3 شواغر قيد التعيين لنشر 4B ثم WIKALA ثم DARO)' },
       { id: 'pay-11', created_at: now, paid_on: '2026-11-12', item: 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS: 10k OTP + 10k Bulk)', amount: 5399.04, method: 'InstaPay #901178292895 (5,400 ج.م في 2026-11-09 لـ CIB 100035518268)', ref: 'ETA SA/2026/668 · Client #219197', notes: 'UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · Senders: 4B / Daro / Wikala / EPL / BROADNET' },
     ],
     apps: INITIAL_APPS.map((a) => ({ ...a, created_at: now })),
     deliverables,
     team: [
-      { id: 'tm-1', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'مدير فرع المعادي والمسؤول الأول وCTO', person: 'م/ سامح ياسين', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ فهد (أبو خالد)', duties: 'مدير الفرع والمسؤول الأول، الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية' },
-      { id: 'tm-2', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'مهندس البنية التحتية والشبكات (مستلم مفاتيح الوصول)', person: 'م/ عماد', party: 'استشاري', job_status: 'معيّن', reports_to: 'م/ سامح ياسين', duties: 'إدارة البنية التحتية بالمقر، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي تحت إشراف م/ سامح' },
-      { id: 'tm-3', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'المالك والمدير العام (GM)', person: 'أ/ فهد (أبو خالد)', party: 'شركتنا', job_status: 'معيّن', duties: 'الاعتماد الاستثماري والتعاقدي والاستراتيجي العام' },
-      { id: 'tm-4', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'المدير المالي (CFO)', person: 'أ/ هاني', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ فهد (أبو خالد)', duties: 'الإدارة المالية، فوري، الفواتير الضريبية ETA، والرقابة المالية للمنظومة' },
-      { id: 'tm-18', created_at: now, app_id: 'app-4b', level: 'الإدارة العليا', title: 'المحاسبة والمراجعة المالية', person: 'أ/ أشرف', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ هاني', duties: 'مراجعة الفواتير والتسويات المحاسبية تحت إشراف أ/ هاني' },
-      { id: 'tm-5', created_at: now, app_id: 'app-4b', level: 'إدارة المنتج والمشروع', title: 'غرفة عمليات النقل', person: 'أ/ عمرو السيد و أ/ موفق صقر', party: 'شركتنا', job_status: 'معيّن', reports_to: 'م/ سامح ياسين', duties: 'تشغيل الأسطول، الكباتن، الكول سنتر، والتسعير' },
-      { id: 'tm-6', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'شركة التطوير البرمجي', person: 'قيمة تك (ValueTech)', party: 'مقاول خارجي', job_status: 'معيّن', reports_to: 'م/ سامح ياسين', duties: 'تطوير تطبيقات 4B ووكالة ودارو ولوحات الإدارة' },
-      { id: 'tm-7', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'مساعد تقني وبرمجيات (IT2)', person: 'م/ أحمد عبيد', party: 'شركتنا', job_status: 'معيّن', reports_to: 'م/ سامح ياسين', duties: 'الدعم الهندسي المباشر وصيانة الأنظمة بالمقر تحت إشراف م/ سامح وم/ عماد' },
-      { id: 'tm-9', created_at: now, app_id: 'app-4b', level: 'الأعمال والدعم', title: 'المستشار القانوني', person: 'أ/ محمد مصطفى', party: 'استشاري', job_status: 'معيّن', reports_to: 'أ/ فهد (أبو خالد)', duties: 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية' },
-      { id: 'tm-11', created_at: now, app_id: 'app-4b', level: 'الهندسة والتطوير', title: 'قيادة مسار شق الكابتن (CompreFace & GPS LTRA)', person: 'م/ سامح ياسين', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ فهد (أبو خالد)', duties: 'مراجعة CompreFace وGPS Integrity Test 01 وربط LTRA ضمن تطبيق 4B الموحد' },
-      { id: 'tm-12', created_at: now, app_id: 'app-wikala', level: 'الإدارة العليا', title: 'إدارة المشروعات الرقمية', person: 'م/ سامح ياسين', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ فهد (أبو خالد)', duties: 'استلام الكود والـ Keystore وإدخال حساب المطور (التشغيل مؤجل لما بعد 4B)' },
-      { id: 'tm-13', created_at: now, app_id: 'app-daro', level: 'الإدارة العليا', title: 'إدارة المشروعات الرقمية', person: 'م/ سامح ياسين', party: 'شركتنا', job_status: 'معيّن', reports_to: 'أ/ فهد (أبو خالد)', duties: 'إدارة حصر عيوب Figma الـ 8 والتنسيق مع أ/ كريم لشركات السياحة (التنفيذ مؤجل لما بعد 4B)' },
-      { id: 'tm-19', created_at: now, app_id: 'app-daro', level: 'الأعمال والدعم', title: 'تنسيق شركات السياحة والفنادق', person: 'أ/ كريم', party: 'شركتنا', job_status: 'معيّن', reports_to: 'م/ سامح ياسين', duties: 'التنسيق والتعاقدات المبدئية مع شركات السياحة لتطبيق DARO' },
-      { id: 'tm-14', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مسؤول دعاية وتسويق', person: 'أ/ محمد محسن', party: 'فريق الدعاية (عقد سنوي)', job_status: 'معيّن', reports_to: 'الإدارة', duties: 'نشر أسماء التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام' },
-      { id: 'tm-16', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'عضو دعاية وتسويق (شاغر 1)', person: 'شاغر 1 (قيد التعيين)', party: 'فريق الدعاية (عقد سنوي)', job_status: 'شاغر', reports_to: 'أ/ محمد محسن', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
-      { id: 'tm-20', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مساعد دعاية وتسويق (شاغر 2)', person: 'شاغر 2 (قيد التعيين)', party: 'فريق الدعاية (عقد سنوي)', job_status: 'شاغر', reports_to: 'أ/ محمد محسن', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
-      { id: 'tm-21', created_at: now, app_id: 'app-4b', level: 'الدعاية والتسويق', title: 'مساعد دعاية وتسويق (شاغر 3)', person: 'شاغر 3 (قيد التعيين)', party: 'فريق الدعاية (عقد سنوي)', job_status: 'شاغر', reports_to: 'أ/ محمد محسن', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
+      { id: 'tm-1', created_at: now, app_id: 'app-4b', level: 'الإدارة التنفيذية', title: 'مالك الشركة', person: 'فهد', party: 'شركتنا', job_status: 'معيّن', duties: 'الاعتماد الاستثماري والتعاقدي والمالي العام' },
+      { id: 'tm-2', created_at: now, app_id: 'app-4b', level: 'تكنولوجيا المعلومات', title: 'مسؤول التكنولوجيا', person: 'سامح ياسين', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية والتطبيقات الثلاثة' },
+      { id: 'tm-3', created_at: now, app_id: 'app-4b', level: 'تكنولوجيا المعلومات', title: 'مهندس البنية التحتية والشبكات', person: 'عماد', party: 'شركتنا', job_status: 'معيّن', reports_to: 'سامح ياسين', duties: 'إدارة البنية التحتية بالمقر، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي' },
+      { id: 'tm-4', created_at: now, app_id: 'app-4b', level: 'تكنولوجيا المعلومات', title: 'مساعد الدعم الفني', person: 'أحمد عبيد', party: 'شركتنا', job_status: 'معيّن', reports_to: 'سامح ياسين', duties: 'الدعم الفني المباشر وصيانة وتجهيز محطات العمل والأجهزة بالمقر' },
+      { id: 'tm-5', created_at: now, app_id: 'app-4b', level: 'تكنولوجيا المعلومات', title: 'مطور واجهات ويب', person: 'مهند', party: 'شركتنا', job_status: 'منصب مخطط', reports_to: 'سامح ياسين', duties: 'تطوير واجهات الويب React.js (خبرة سنتين — منصب مخطط)' },
+      { id: 'tm-6', created_at: now, app_id: 'app-4b', level: 'المالية والمحاسبة', title: 'مدير المالية', person: 'هاني', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'الاعتماد المالي، فوري، الفواتير الضريبية ETA، والرقابة المالية' },
+      { id: 'tm-7', created_at: now, app_id: 'app-4b', level: 'المالية والمحاسبة', title: 'محاسب مراجعة', person: 'أشرف', party: 'شركتنا', job_status: 'معيّن', reports_to: 'هاني', duties: 'مراجعة الفواتير والتسويات المحاسبية والدفتر العام' },
+      { id: 'tm-8', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: 'مدير العمليات', person: 'عمرو', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'إدارة العمليات لتطبيق 4B والأسطول والكباتن والتنسيق الميداني' },
+      { id: 'tm-9', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: 'مدير العمليات', person: 'موفق', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'إدارة العمليات الميدانية وغرفة المراقبة وحالات الطوارئ لتطبيق 4B' },
+      { id: 'tm-10', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: 'محلل بيانات العمليات', person: 'عمر', party: 'شركتنا', job_status: 'معيّن', reports_to: 'عمرو', duties: 'تحليل ومراجعة البيانات التشغيلية للرحلات والأداء' },
+      { id: 'tm-11', created_at: now, app_id: 'app-4b', level: 'خدمة العملاء', title: 'قائد فريق خدمة العملاء', person: 'بسام', party: 'شركتنا', job_status: 'معيّن', reports_to: 'عمرو', duties: 'قيادة فريق خدمة العملاء ومتابعة الشكاوى ومستويات الخدمة SLA' },
+      { id: 'tm-12', created_at: now, app_id: 'app-4b', level: 'الشؤون القانونية', title: 'مستشار قانوني', person: 'محمد مصطفى', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية' },
+      { id: 'tm-13', created_at: now, app_id: 'app-4b', level: 'الشؤون القانونية', title: 'مستشار قانوني', person: 'عبد الحليم', party: 'شركتنا', job_status: 'معيّن', reports_to: 'محمد مصطفى', duties: 'صياغة العقود والمذكرات القانونية والمتابعة القضائية' },
+      { id: 'tm-14', created_at: now, app_id: 'app-4b', level: 'التسويق والدعاية', title: 'مسؤول التسويق والدعاية', person: 'محمد محسن', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'نشر التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام' },
+      { id: 'tm-15', created_at: now, app_id: 'app-4b', level: 'جهات خارجية متعاقدة', title: 'محاسب قانوني خارجي', person: 'مكتب محمد زيدان', party: 'جهة خارجية متعاقدة', job_status: 'متعاقد', reports_to: 'هاني', duties: 'المراجعة المحاسبية والضريبية المستقلة' },
+      { id: 'tm-16', created_at: now, app_id: 'app-4b', level: 'جهات خارجية متعاقدة', title: 'جهة تطوير برمجيات متعاقدة', person: 'شركة قيمة تك (ValueTech)', party: 'جهة خارجية متعاقدة', job_status: 'متعاقد', reports_to: 'سامح ياسين', duties: 'تطوير تطبيقات 4B ووكالة ودارو وتسليم الأكواد الموثقة' },
+      { id: 'tm-17', created_at: now, app_id: 'app-4b', level: 'التسويق والدعاية', title: 'مساعد دعاية وتسويق (شاغر 1-3)', person: 'شواغر قيد التعيين (3)', party: 'شركتنا', job_status: 'شاغر', reports_to: 'محمد محسن', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
     ],
   };
 }
@@ -469,6 +478,37 @@ function ensureLatestSeedSync(): void {
     // Ignore malformed floorplan cache
   }
 
+  // Reset V1.2 workspace local caches to clean seeds if no custom user items exist, or normalize honorifics cleanly
+  const cleanWorkspaceTexts = (raw: string): string =>
+    raw
+      .replace(new RegExp('\\u0627\\u0644\\u0623\\u0633\\u062a\\u0627\\u0630\\s+', 'g'), '')
+      .replace(new RegExp('\\u0623\\u0633\\u062a\\u0627\\u0630\\s+', 'g'), '')
+      .replace(new RegExp('\\u0627\\u0644\\u0633\\u064a\\u0627\\u062f\\u064a\\u0629', 'g'), 'المباشرة')
+      .replace(new RegExp('\\u0627\\u0644\\u0633\\u064a\\u0627\\u062f\\u064a', 'g'), 'المباشر')
+      .replace(new RegExp('\\u0633\\u064a\\u0627\\u062f\\u064a\\u0629', 'g'), 'مباشرة')
+      .replace(new RegExp('\\u0633\\u064a\\u0627\\u062f\\u064a', 'g'), 'مباشر')
+      .replace(new RegExp('\\u0645/\\s+', 'g'), '')
+      .replace(new RegExp('\\u0623/\\s+', 'g'), '');
+
+  [
+    DOCUMENTS_CACHE_KEY,
+    LEGAL_RECORDS_CACHE_KEY,
+    OPERATIONS_CASES_CACHE_KEY,
+    LEDGER_ENTRIES_CACHE_KEY,
+    APPROVAL_REQUESTS_CACHE_KEY,
+    DECISIONS_36_CACHE_KEY,
+    TASK_ASSIGNMENTS_CACHE_KEY,
+  ].forEach((cacheKey) => {
+    try {
+      const val = window.localStorage.getItem(cacheKey);
+      if (val) {
+        window.localStorage.setItem(cacheKey, cleanWorkspaceTexts(val));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  });
+
   window.localStorage.setItem(SEED_VERSION_KEY, SEED_SYNC_VERSION);
 }
 
@@ -623,7 +663,7 @@ function getCurrentActorLabel(): string {
   } catch {
     // ignore
   }
-  return 'م/ سامح ياسين (النظام)';
+  return 'سامح ياسين — مسؤول التكنولوجيا (النظام)';
 }
 
 export function getAuditLogsLocal(): AuditLogRecord[] {
@@ -705,6 +745,24 @@ export async function recordAuditLog(params: {
     }
   } catch {
     // local audit log saved
+  }
+  try {
+    if (await isSupabaseTableReady('audit_logs')) {
+      const sb = getSupabaseClient();
+      await sb.from('audit_logs').insert({
+        id: entry.id,
+        actor_name: entry.changed_by,
+        action_type: entry.action,
+        target_table: entry.table_name,
+        target_id: entry.record_id,
+        details: `${entry.action} on ${entry.table_name} (${entry.record_id})`,
+        previous_state: entry.old_values,
+        new_state: entry.new_values,
+        created_at: entry.changed_at,
+      });
+    }
+  } catch {
+    // optional audit_logs sync
   }
   return entry;
 }
@@ -1173,7 +1231,7 @@ export const MARKETING_APP_PROGRESS_SEED: MarketingAppProgressRecord[] = [
     publishedCount: 12,
     activeChannels: 'Facebook · Instagram · TikTok · Google Ads',
     leadsCount: 0,
-    updatedBy: 'أ/ محمد محسن',
+    updatedBy: 'محمد محسن',
     notes: 'الأولوية الأولى في الإطلاق (ديسمبر): فيديوهات توعوية للعملاء وحملة استقطاب الكباتن.',
     updatedAt: '2026-11-28T09:00:00.000Z',
   },
@@ -1186,7 +1244,7 @@ export const MARKETING_APP_PROGRESS_SEED: MarketingAppProgressRecord[] = [
     publishedCount: 4,
     activeChannels: 'Facebook · Instagram · LinkedIn',
     leadsCount: 0,
-    updatedBy: 'أ/ محمد محسن',
+    updatedBy: 'محمد محسن',
     notes: 'تهيئة الهوية الإعلامية وحملة استقطاب التجار الموثقين بالتوازي مع خطة يناير.',
     updatedAt: '2026-11-28T09:00:00.000Z',
   },
@@ -1199,7 +1257,7 @@ export const MARKETING_APP_PROGRESS_SEED: MarketingAppProgressRecord[] = [
     publishedCount: 2,
     activeChannels: 'Instagram · YouTube · Snap · Google Search',
     leadsCount: 0,
-    updatedBy: 'أ/ محمد محسن',
+    updatedBy: 'محمد محسن',
     notes: 'استهداف الزوار العرب والسياح بمحتوى متعدد اللغات وفق خطة فبراير.',
     updatedAt: '2026-11-28T09:00:00.000Z',
   },
@@ -1214,7 +1272,7 @@ function serializeMarketingProgressRow(record: MarketingAppProgressRecord) {
     title: `__PROGRESS__${record.appCode}`,
     target_app: record.appCode,
     rollout_month: 'تقرير مباشر',
-    owner: record.updatedBy || 'أ/ محمد محسن',
+    owner: record.updatedBy || 'محمد محسن',
     status: 'جاري التجهيز',
     notes: JSON.stringify(record),
     updated_at: record.updatedAt || new Date().toISOString(),
@@ -2026,37 +2084,37 @@ function resolveJointTaskCollaborator(jt: JointTaskItem): {
   assigneeName: string;
 } {
   const owner = jt.owner || '';
-  if (owner.includes('أبو خالد') || owner.includes('فهد')) {
-    return { assigneeUserId: 'acc-user10', assigneeName: 'أ/ فهد (أبو خالد) — المالك والمستثمر' };
+  if (owner.includes('فهد')) {
+    return { assigneeUserId: 'acc-user10', assigneeName: 'فهد — مالك الشركة' };
   }
   if (owner.includes('هاني')) {
-    return { assigneeUserId: 'acc-user9', assigneeName: 'أ/ هاني — المدير المالي (CFO)' };
+    return { assigneeUserId: 'acc-user9', assigneeName: 'هاني — مدير المالية' };
   }
   if (owner.includes('عماد')) {
-    return { assigneeUserId: 'acc-user6', assigneeName: 'م/ عماد — البنية التحتية والـ IT' };
+    return { assigneeUserId: 'acc-user6', assigneeName: 'عماد — مهندس البنية التحتية والشبكات' };
   }
   if (owner.includes('عبيد')) {
-    return { assigneeUserId: 'acc-user7', assigneeName: 'م/ أحمد عبيد — الدعم الفني والـ IT' };
+    return { assigneeUserId: 'acc-user7', assigneeName: 'أحمد عبيد — مساعد الدعم الفني' };
   }
   if (owner.includes('موفق')) {
-    return { assigneeUserId: 'acc-user13', assigneeName: 'أ/ موفق — قيادة التشغيل والكول سنتر (4B)' };
+    return { assigneeUserId: 'acc-user13', assigneeName: 'موفق — مدير العمليات' };
   }
   if (owner.includes('عمرو')) {
-    return { assigneeUserId: 'acc-user8', assigneeName: 'أ/ عمرو — التشغيل والأسطول (4B)' };
+    return { assigneeUserId: 'acc-user8', assigneeName: 'عمرو — مدير العمليات' };
   }
   if (owner.includes('محمد محسن')) {
-    return { assigneeUserId: 'acc-user1', assigneeName: 'أ/ محمد محسن — رئيس الدعاية والتسويق' };
+    return { assigneeUserId: 'acc-user1', assigneeName: 'محمد محسن — مسؤول التسويق والدعاية' };
   }
   if (owner.includes('محمد مصطفى') || owner.includes('المحامي')) {
-    return { assigneeUserId: 'acc-user18', assigneeName: 'أ/ محمد مصطفى — المستشار القانوني والتراخيص' };
+    return { assigneeUserId: 'acc-user18', assigneeName: 'محمد مصطفى — مستشار قانوني' };
   }
   if (owner.includes('أشرف')) {
-    return { assigneeUserId: 'acc-user17', assigneeName: 'أ/ أشرف — المتابعة التنفيذية والعمليات' };
+    return { assigneeUserId: 'acc-user17', assigneeName: 'أشرف — محاسب مراجعة' };
   }
   if (jt.id <= 46 || jt.id >= 104) {
-    return { assigneeUserId: 'acc-user6', assigneeName: 'م/ عماد — البنية التحتية والـ IT' };
+    return { assigneeUserId: 'acc-user6', assigneeName: 'عماد — مهندس البنية التحتية والشبكات' };
   }
-  return { assigneeUserId: 'acc-admin', assigneeName: 'م/ سامح — مدير فرع المعادي وCTO' };
+  return { assigneeUserId: 'acc-admin', assigneeName: 'سامح ياسين — مسؤول التكنولوجيا' };
 }
 
 function mapJointStatusToAssignmentStatus(
@@ -2069,7 +2127,9 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
   if (typeof window === 'undefined') return [];
   let existing: TaskAssignmentRecord[] = [];
   try {
-    const raw = window.localStorage.getItem(TASK_ASSIGNMENTS_CACHE_KEY);
+    const raw =
+      window.localStorage.getItem(TASK_ASSIGNMENTS_CACHE_KEY) ||
+      window.localStorage.getItem('noub_task_assignments_v1');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) existing = parsed as TaskAssignmentRecord[];
@@ -2081,7 +2141,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
   const byId = new Map(
     existing
       .filter((t) => !PURGED_USER_IDS.has(t.assigneeUserId))
-      .map((t) => [t.id, { ...t, status: normalizeUnifiedTaskStatus(t.status) }])
+      .map((t) => [t.id, { ...t, status: normalizeUnifiedTaskStatus(t.status), assignedBy: 'سامح ياسين — مسؤول التكنولوجيا' }])
   );
   const baseDate = '2026-11-28T08:00:00.000Z';
 
@@ -2095,6 +2155,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
         status: normalizeUnifiedTaskStatus(prev.status),
         assigneeUserId: collaborator.assigneeUserId,
         assigneeName: collaborator.assigneeName,
+        assignedBy: 'سامح ياسين — مسؤول التكنولوجيا',
       });
     } else {
       byId.set(id, {
@@ -2104,7 +2165,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
         category: jt.section,
         assigneeUserId: collaborator.assigneeUserId,
         assigneeName: collaborator.assigneeName,
-        assignedBy: 'م/ سامح — مدير فرع المعادي وCTO',
+        assignedBy: 'سامح ياسين — مسؤول التكنولوجيا',
         priority: jt.status === 'لم يبدأ' ? 'عالية' : 'متوسطة',
         status: mapJointStatusToAssignmentStatus(jt.status),
         notificationNote: `مهمة مشتركة (${jt.section}) — المسؤول: ${jt.owner}`,
@@ -2160,7 +2221,7 @@ export async function loadTaskAssignments(): Promise<TaskAssignmentRecord[]> {
           category: row.category || '',
           assigneeUserId: row.assignee_user_id,
           assigneeName: row.assignee_name,
-          assignedBy: row.assigned_by || 'م/ سامح',
+          assignedBy: row.assigned_by || 'سامح ياسين',
           priority: row.priority || 'عالية',
           status: normalizeUnifiedTaskStatus(row.status),
           notificationNote: row.notification_note || '',
@@ -2263,7 +2324,7 @@ export async function deleteTaskAssignment(id: string): Promise<TaskAssignmentRe
   return next;
 }
 
-// ---------- Inter-Departmental Approvals Workflow (شركة جوه شركة) ----------
+// ---------- Inter-Departmental Approvals Workflow ----------
 
 export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
   {
@@ -2272,11 +2333,11 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     businessUnit: 'الدعاية والتسويق',
     requestType: 'ميزانية / مصروف',
     title: 'اعتماد الدفعة الربع سنوية لحملة إطلاق 4B الموحد (Q1)',
-    description: 'تمويل الحملة الإعلانية الممولة وتغطية أنشطة فريق الدعاية (4 أفراد) لإطلاق شق العملاء والكابتن لـ 4B في القاهرة والجيزة.',
+    description: 'تمويل الحملة الإعلانية الممولة وتغطية أنشطة إدارة التسويق والدعاية لإطلاق شق العملاء والكابتن لـ 4B في القاهرة والجيزة.',
     amountEgp: 11250,
     requesterUserId: 'acc-user1',
-    requesterName: 'أ/ محمد محسن — رئيس الدعاية والتسويق',
-    requesterDepartment: 'الدعاية والتسويق',
+    requesterName: 'محمد محسن — مسؤول التسويق والدعاية',
+    requesterDepartment: 'التسويق والدعاية والإعلان',
     targetApproverRole: 'cfo',
     status: 'في انتظار الموافقة',
     decisionNote: '',
@@ -2293,8 +2354,8 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     description: 'تأمين السيرفر Dell R640 وسويتش Cisco 3850 ضد انقطاع التيار أثناء تشغيل الاختبارات المباشرة على خوادم المعادي.',
     amountEgp: 18500,
     requesterUserId: 'acc-user6',
-    requesterName: 'م/ عماد — البنية التحتية والـ IT',
-    requesterDepartment: 'IT والبنية التحتية',
+    requesterName: 'عماد — مهندس البنية التحتية والشبكات',
+    requesterDepartment: 'إدارة تكنولوجيا المعلومات',
     targetApproverRole: 'cfo',
     status: 'في انتظار الموافقة',
     decisionNote: '',
@@ -2310,13 +2371,13 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     title: 'اعتماد تشغيل اختبار GPS Integrity Test 01 وربط LTRA المبدئي لـ 4B',
     description: 'جاهزية مسار الكابتن والعملاء لإجراء اختبارات المسار الحية في المعادي قبل الرفع النهائي للقرية الذكية.',
     amountEgp: 0,
-    requesterUserId: 'acc-user12',
-    requesterName: 'مدير تطبيق 4B الموحد',
-    requesterDepartment: 'وحدة تطبيق 4B',
+    requesterUserId: 'acc-user8',
+    requesterName: 'عمرو — مدير العمليات',
+    requesterDepartment: 'إدارة العمليات',
     targetApproverRole: 'gm',
     status: 'معتمد نهائياً',
-    decisionNote: 'موافق عليه بالتنسيق مع م/ سامح ومدير التشغيل، بشرط رفع تقرير الاختبار خلال 48 ساعة.',
-    decidedBy: 'المدير العام / م/ سامح',
+    decisionNote: 'موافق عليه بالتنسيق مع مسؤول التكنولوجيا ومديري العمليات، بشرط رفع تقرير الاختبار خلال 48 ساعة.',
+    decidedBy: 'فهد — مالك الشركة',
     decidedAt: '2026-11-27T14:20:00.000Z',
     createdAt: '2026-11-25T11:00:00.000Z',
     updatedAt: '2026-11-27T14:20:00.000Z',
@@ -2327,15 +2388,15 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     businessUnit: 'WIKALA',
     requestType: 'موافقة تعاقدية',
     title: 'مراجعة واعتماد مصفوفة عمولات التجار ونماذج KYC لبوابة الدفع في WIKALA',
-    description: 'طلب اعتماد الإطار المالي للضمان المالي (Escrow) قبل إعادة فتح تطوير وحدة سوق WIKALA بعد إطلاق 4B.',
+    description: 'طلب اعتماد الإطار المالي للضمان المالي (Escrow) قبل إعادة فتح تطوير وحدة WIKALA بعد إطلاق 4B.',
     amountEgp: 0,
-    requesterUserId: 'acc-user14',
-    requesterName: 'مدير تطبيق WIKALA',
-    requesterDepartment: 'وحدة سوق WIKALA',
-    targetApproverRole: 'accounting',
+    requesterUserId: 'acc-admin',
+    requesterName: 'سامح ياسين — مسؤول التكنولوجيا',
+    requesterDepartment: 'إدارة تكنولوجيا المعلومات',
+    targetApproverRole: 'cfo',
     status: 'مُعاد للمراجعة',
     decisionNote: 'يُرجى إرفاق نسب العمولة المقترحة لكل فئة ومؤجل تفعيله لحين استقرار إطلاق 4B.',
-    decidedBy: 'مدير الحسابات / CFO',
+    decidedBy: 'هاني — مدير المالية',
     decidedAt: '2026-11-26T16:40:00.000Z',
     createdAt: '2026-11-24T13:15:00.000Z',
     updatedAt: '2026-11-26T16:40:00.000Z',
@@ -2345,16 +2406,16 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     requestCode: 'REQ-2026-005',
     businessUnit: 'الإدارة العامة',
     requestType: 'تعيين / عهدة',
-    title: 'تجهيز 5 محطات عمل Dell + شاشات HP لفريق الكول سنتر والتشغيل بمقر المعادي',
-    description: 'تغطية مكاتب فريق التشغيل والكابتن وربط كل محطة بجهاز Grandstream VoIP وتفعيل العُهد الرسمية للموظفين.',
+    title: 'تجهيز 5 محطات عمل Dell + شاشات HP لفريق خدمة العملاء والتشغيل بمقر المعادي',
+    description: 'تغطية مكاتب فريق التشغيل وخدمة العملاء وربط كل محطة بجهاز Grandstream VoIP وتفعيل العُهد الرسمية للموظفين.',
     amountEgp: 66500,
     requesterUserId: 'acc-user17',
-    requesterName: 'أ/ أشرف — المتابعة التنفيذية والعمليات',
-    requesterDepartment: 'الإدارة العامة والتجهيزات',
+    requesterName: 'أشرف — محاسب مراجعة',
+    requesterDepartment: 'الإدارة المالية والمحاسبية',
     targetApproverRole: 'cfo',
     status: 'معتمد مالياً',
-    decisionNote: 'معتمد مالياً للصرف على دفعتين بالتنسيق مع فواتير تكنو ستورز ومراجعة السيريالات مع IT.',
-    decidedBy: 'أ/ هاني — المدير المالي CFO',
+    decisionNote: 'معتمد مالياً للصرف على دفعتين بالتنسيق مع فواتير تكنو ستورز ومراجعة السيريالات مع إدارة تكنولوجيا المعلومات.',
+    decidedBy: 'هاني — مدير المالية',
     decidedAt: '2026-11-27T11:10:00.000Z',
     createdAt: '2026-11-23T09:00:00.000Z',
     updatedAt: '2026-11-27T11:10:00.000Z',
@@ -3090,7 +3151,7 @@ export async function rollbackAuditLog(entry: AuditLogRecord): Promise<{
 }> {
   const active = getActiveUser();
   if (!active || active.id !== 'acc-admin') {
-    return { ok: false, message: 'صلاحية التراجع (Rollback) محصورة لمدير النظام م/ سامح فقط.' };
+    return { ok: false, message: 'صلاحية التراجع (Rollback) محصورة لحساب مسؤول التكنولوجيا فقط.' };
   }
 
   const tbl = entry.table_name;
@@ -3748,6 +3809,67 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     }
   }
 
+  // 13) V1.2 Workspaces: documents, legal_records, operations_cases, ledger_entries
+  if (!isReady('documents')) {
+    missingTables.push('documents');
+  } else {
+    const docs = getDocumentsLocal();
+    const { error } = await sb.from('documents').upsert(
+      docs.map(mapDocumentToRow),
+      { onConflict: 'id' }
+    );
+    if (error) recordTableFailure('documents', error);
+    else {
+      syncedTables.push('documents');
+      syncedRowsCount += docs.length;
+    }
+  }
+
+  if (!isReady('legal_records')) {
+    missingTables.push('legal_records');
+  } else {
+    const legals = getLegalRecordsLocal();
+    const { error } = await sb.from('legal_records').upsert(
+      legals.map(mapLegalToRow),
+      { onConflict: 'id' }
+    );
+    if (error) recordTableFailure('legal_records', error);
+    else {
+      syncedTables.push('legal_records');
+      syncedRowsCount += legals.length;
+    }
+  }
+
+  if (!isReady('operations_cases')) {
+    missingTables.push('operations_cases');
+  } else {
+    const ops = getOperationsCasesLocal();
+    const { error } = await sb.from('operations_cases').upsert(
+      ops.map(mapOpsCaseToRow),
+      { onConflict: 'id' }
+    );
+    if (error) recordTableFailure('operations_cases', error);
+    else {
+      syncedTables.push('operations_cases');
+      syncedRowsCount += ops.length;
+    }
+  }
+
+  if (!isReady('ledger_entries')) {
+    missingTables.push('ledger_entries');
+  } else {
+    const ledger = getLedgerEntriesLocal();
+    const { error } = await sb.from('ledger_entries').upsert(
+      ledger.map(mapLedgerToRow),
+      { onConflict: 'id' }
+    );
+    if (error) recordTableFailure('ledger_entries', error);
+    else {
+      syncedTables.push('ledger_entries');
+      syncedRowsCount += ledger.length;
+    }
+  }
+
   const ok = failedTables.length === 0 && syncedTables.length > 0;
   let message = `تم ترحيل ومزامنة ${syncedTables.length} جدولاً (${syncedRowsCount.toLocaleString('en-US')} سجلاً) مع Supabase بنجاح.`;
   if (missingTables.length > 0) {
@@ -3857,6 +3979,34 @@ export function subscribeToSupabaseRealtime(
           loadMasterRegistryItems().then(() => onTablesChanged('master_registry'));
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'documents' },
+        () => {
+          loadDocuments().then(() => onTablesChanged('documents'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'legal_records' },
+        () => {
+          loadLegalRecords().then(() => onTablesChanged('legal_records'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'operations_cases' },
+        () => {
+          loadOperationsCases().then(() => onTablesChanged('operations_cases'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'ledger_entries' },
+        () => {
+          loadLedgerEntries().then(() => onTablesChanged('ledger_entries'));
+        }
+      )
       .subscribe();
 
     return () => {
@@ -3870,6 +4020,775 @@ export function subscribeToSupabaseRealtime(
     return () => {};
   }
 }
+
+// ---------- V1.2 Workspaces: DMS Documents, Legal, Operations/CS, General Ledger ----------
+
+const DOCUMENTS_SEED: DocumentItem[] = [
+  {
+    id: 'doc-001',
+    docCode: 'DMS-2026-001',
+    title: 'عقد السحابة وخط الفايبر مع المصرية للاتصالات WE (PO 6078927 / 6078933)',
+    category: 'عقد',
+    department: 'إدارة تكنولوجيا المعلومات',
+    linkedEntityType: 'contract',
+    linkedEntityRef: 'WE-E6248558',
+    confidentiality: 'سري إداري',
+    version: 2,
+    fileName: 'WE_Cloud_Fiber_Contract_E6248558.pdf',
+    mimeType: 'application/pdf',
+    fileSizeLabel: '1.8 MB',
+    contentPreview: 'أوامر التوريد المعتمدة: 6078927 (الفايبر والربط) و 6078933 (الخوادم السحابية لـ 4B) + رخصة SSL VPN.',
+    uploadedBy: 'عماد — مهندس البنية التحتية والشبكات',
+    uploadedAt: '2026-10-15T10:00:00.000Z',
+    updatedAt: '2026-11-28T09:30:00.000Z',
+    archived: false,
+    accessLog: [
+      { id: 'log-d1-1', actorName: 'عماد — مهندس البنية التحتية والشبكات', action: 'رفع', at: '2026-10-15T10:00:00.000Z' },
+      { id: 'log-d1-2', actorName: 'هاني — مدير المالية', action: 'معاينة', at: '2026-11-20T14:15:00.000Z' },
+    ],
+  },
+  {
+    id: 'doc-002',
+    docCode: 'DMS-2026-002',
+    title: 'ملف تراخيص جهاز تنظيم النقل البري الداخلي والدولي (LTRA)',
+    category: 'ترخيص',
+    department: 'الشؤون القانونية',
+    linkedEntityType: 'project',
+    linkedEntityRef: '4B',
+    confidentiality: 'سري للغاية',
+    version: 3,
+    fileName: 'LTRA_License_4B_Application_Pack.pdf',
+    mimeType: 'application/pdf',
+    fileSizeLabel: '2.4 MB',
+    contentPreview: 'مستندات التوافق القانوني والتقني (GPS Integrity + تسجيل بيانات المركبات والسائقين) لتطبيق 4B.',
+    uploadedBy: 'محمد مصطفى — مستشار قانوني',
+    uploadedAt: '2026-11-02T11:20:00.000Z',
+    updatedAt: '2026-11-29T12:00:00.000Z',
+    archived: false,
+    accessLog: [
+      { id: 'log-d2-1', actorName: 'محمد مصطفى — مستشار قانوني', action: 'رفع', at: '2026-11-02T11:20:00.000Z' },
+    ],
+  },
+  {
+    id: 'doc-003',
+    docCode: 'DMS-2026-003',
+    title: 'حافظة فواتير العتاد والتوريدات الضريبية (قيد التسليم للمالية)',
+    category: 'فاتورة',
+    department: 'الإدارة المالية والمحاسبية',
+    linkedEntityType: 'invoice',
+    linkedEntityRef: 'ETA-BATCH-2026',
+    confidentiality: 'مقيد بالقسم',
+    version: 1,
+    fileName: 'ETA_Hardware_Invoices_Archive.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    fileSizeLabel: '640 KB',
+    contentPreview: 'تشمل فواتير QTS #1169 و #1172، تكنو ستورز، رد لاين البستان، فودافون، وإذن المنشاوي — جميعها في وضع قيد التسليم.',
+    uploadedBy: 'سامح ياسين — مسؤول التكنولوجيا',
+    uploadedAt: '2026-11-27T16:10:00.000Z',
+    updatedAt: '2026-11-27T16:10:00.000Z',
+    archived: false,
+    accessLog: [
+      { id: 'log-d3-1', actorName: 'سامح ياسين — مسؤول التكنولوجيا', action: 'رفع', at: '2026-11-27T16:10:00.000Z' },
+    ],
+  },
+  {
+    id: 'doc-004',
+    docCode: 'DMS-2026-004',
+    title: 'خطة استلام وتسليم الكود المصدري 4B من شركة قيمة تك (M1–M5)',
+    category: 'ملف فني',
+    department: 'إدارة تكنولوجيا المعلومات',
+    linkedEntityType: 'project',
+    linkedEntityRef: 'ValueTech-4B',
+    confidentiality: 'سري إداري',
+    version: 2,
+    fileName: 'QemaTech_4B_Handover_Checklist_v2.docx',
+    mimeType: 'application/msword',
+    fileSizeLabel: '420 KB',
+    contentPreview: 'اشتراطات استلام مستودعات GitHub النظيفة، ملفات Keystore، ومتطلبات مطابقة التصميم في Figma.',
+    uploadedBy: 'سامح ياسين — مسؤول التكنولوجيا',
+    uploadedAt: '2026-11-25T09:00:00.000Z',
+    updatedAt: '2026-11-29T08:45:00.000Z',
+    archived: false,
+    accessLog: [
+      { id: 'log-d4-1', actorName: 'سامح ياسين — مسؤول التكنولوجيا', action: 'رفع', at: '2026-11-25T09:00:00.000Z' },
+    ],
+  },
+];
+
+function mapDocumentRow(row: any): DocumentItem {
+  return {
+    id: row.id,
+    docCode: row.doc_code || row.docCode || 'DMS',
+    title: row.title || '',
+    category: (row.category || 'مستند مالي') as DocumentItem['category'],
+    department: row.department || 'الإدارة العامة',
+    linkedEntityType: (row.linked_entity_type || row.linkedEntityType || 'none') as DocumentItem['linkedEntityType'],
+    linkedEntityRef: row.linked_entity_ref || row.linkedEntityRef || undefined,
+    confidentiality: (row.confidentiality || 'مقيد بالقسم') as DocumentItem['confidentiality'],
+    version: Number(row.version ?? row.current_version ?? 1),
+    fileName: row.file_name || row.fileName || '',
+    mimeType: row.mime_type || row.mimeType || 'text/plain',
+    fileSizeLabel: row.file_size_label || row.fileSizeLabel || '—',
+    contentPreview: row.content_preview || row.contentPreview || '',
+    dataUrl: row.data_url || row.dataUrl || undefined,
+    uploadedBy: row.uploaded_by_name || row.uploadedBy || 'سامح ياسين — مسؤول التكنولوجيا',
+    uploadedAt: row.created_at || row.uploadedAt || new Date().toISOString(),
+    updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
+    archived: Boolean(row.archived ?? row.is_archived ?? false),
+    accessLog: Array.isArray(row.access_log) ? row.access_log : Array.isArray(row.accessLog) ? row.accessLog : [],
+  };
+}
+
+function mapDocumentToRow(doc: DocumentItem): Record<string, any> {
+  return {
+    id: doc.id,
+    doc_code: doc.docCode,
+    title: doc.title,
+    category: doc.category,
+    department: doc.department,
+    linked_entity_type: doc.linkedEntityType || 'none',
+    linked_entity_ref: doc.linkedEntityRef || null,
+    confidentiality: doc.confidentiality,
+    version: doc.version,
+    current_version: doc.version,
+    file_name: doc.fileName,
+    file_path: doc.fileName || doc.docCode,
+    mime_type: doc.mimeType,
+    file_size_label: doc.fileSizeLabel,
+    content_preview: doc.contentPreview,
+    data_url: doc.dataUrl || null,
+    uploaded_by_name: doc.uploadedBy,
+    archived: Boolean(doc.archived),
+    is_archived: Boolean(doc.archived),
+    access_log: doc.accessLog || [],
+    created_at: doc.uploadedAt,
+    updated_at: doc.updatedAt || new Date().toISOString(),
+  };
+}
+
+export function getDocumentsLocal(): DocumentItem[] {
+  if (typeof window === 'undefined') return DOCUMENTS_SEED;
+  ensureLatestSeedSync();
+  try {
+    const raw = window.localStorage.getItem(DOCUMENTS_CACHE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(DOCUMENTS_CACHE_KEY, JSON.stringify(DOCUMENTS_SEED));
+      return DOCUMENTS_SEED;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as DocumentItem[]) : DOCUMENTS_SEED;
+  } catch {
+    return DOCUMENTS_SEED;
+  }
+}
+
+export async function loadDocuments(): Promise<DocumentItem[]> {
+  const local = getDocumentsLocal();
+  try {
+    if (!(await isSupabaseTableReady('documents'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('documents')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map(mapDocumentRow);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(DOCUMENTS_CACHE_KEY, JSON.stringify(mapped));
+      }
+      return mapped;
+    }
+  } catch {
+    // Fallback cleanly to local cache
+  }
+  return local;
+}
+
+export async function saveDocument(doc: DocumentItem): Promise<DocumentItem[]> {
+  const current = getDocumentsLocal();
+  const exists = current.some((d) => d.id === doc.id);
+  const next = exists ? current.map((d) => (d.id === doc.id ? doc : d)) : [doc, ...current];
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(DOCUMENTS_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('documents')) {
+      const sb = getSupabaseClient();
+      await sb.from('documents').upsert(mapDocumentToRow(doc), { onConflict: 'id' });
+    }
+  } catch {
+    // Saved locally
+  }
+  await recordAuditLog({
+    tableName: 'documents',
+    recordId: doc.id,
+    action: exists ? 'UPDATE' : 'INSERT',
+    newValues: { docCode: doc.docCode, title: doc.title, version: doc.version },
+  });
+  return next;
+}
+
+export async function logDocumentAccess(
+  docId: string,
+  entry: Omit<DocumentAccessLogEntry, 'id' | 'at'>
+): Promise<DocumentItem[]> {
+  const current = getDocumentsLocal();
+  const now = new Date().toISOString();
+  let updatedDoc: DocumentItem | null = null;
+  const next = current.map((d) => {
+    if (d.id !== docId) return d;
+    updatedDoc = {
+      ...d,
+      updatedAt: now,
+      accessLog: [
+        { id: `dlog-${Date.now()}`, actorName: entry.actorName, action: entry.action, at: now },
+        ...(d.accessLog || []),
+      ].slice(0, 50),
+    };
+    return updatedDoc;
+  });
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(DOCUMENTS_CACHE_KEY, JSON.stringify(next));
+  }
+  if (updatedDoc) {
+    try {
+      if (await isSupabaseTableReady('documents')) {
+        const sb = getSupabaseClient();
+        await sb.from('documents').upsert(mapDocumentToRow(updatedDoc), { onConflict: 'id' });
+      }
+    } catch {
+      // Saved locally
+    }
+  }
+  return next;
+}
+
+export async function toggleDocumentArchive(
+  docId: string,
+  archived: boolean,
+  actorName: string
+): Promise<DocumentItem[]> {
+  const current = getDocumentsLocal();
+  const now = new Date().toISOString();
+  let updatedDoc: DocumentItem | null = null;
+  const next = current.map((d) => {
+    if (d.id !== docId) return d;
+    updatedDoc = {
+      ...d,
+      archived,
+      updatedAt: now,
+      accessLog: [
+        { id: `dlog-${Date.now()}`, actorName, action: archived ? ('أرشفة' as const) : ('استعادة' as const), at: now },
+        ...(d.accessLog || []),
+      ].slice(0, 50),
+    };
+    return updatedDoc;
+  });
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(DOCUMENTS_CACHE_KEY, JSON.stringify(next));
+  }
+  if (updatedDoc) {
+    try {
+      if (await isSupabaseTableReady('documents')) {
+        const sb = getSupabaseClient();
+        await sb.from('documents').upsert(mapDocumentToRow(updatedDoc), { onConflict: 'id' });
+      }
+    } catch {
+      // Saved locally
+    }
+    await recordAuditLog({
+      tableName: 'documents',
+      recordId: docId,
+      action: 'UPDATE',
+      newValues: { archived },
+      changedBy: actorName,
+    });
+  }
+  return next;
+}
+
+const LEGAL_RECORDS_SEED: LegalRecordItem[] = [
+  {
+    id: 'leg-001',
+    refCode: 'LGL-LTRA-2026-01',
+    kind: 'ترخيص LTRA',
+    title: 'ملف ترخيص مزاولة نشاط النقل الذكي عبر تطبيق 4B',
+    counterparty: 'جهاز تنظيم النقل البري الداخلي والدولي (LTRA)',
+    departmentScope: '4B — التشغيل والتكنولوجيا',
+    issueDate: '2026-10-01',
+    expiryDate: '2027-10-01',
+    status: 'قيد المراجعة',
+    counselName: 'محمد مصطفى — مستشار قانوني',
+    summary: 'استيفاء الاشتراطات التنظيمية وربط بيانات الرحلات والسائقين مع المنظومة الحكومية.',
+    bodyText:
+      'تم تجميع السجل التجاري والبطاقة الضريبية وعقود السيرفرات السحابية داخل القرية الذكية مع المصرية للاتصالات WE، وجارٍ استكمال نماذج الربط الفني لـ 4B قبل الإصدار النهائي للترخيص.',
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  },
+  {
+    id: 'leg-002',
+    refCode: 'LGL-CNT-2026-02',
+    kind: 'عقد',
+    title: 'عقد تطوير وتسليم المنصات البرمجية (4B / WIKALA / DARO)',
+    counterparty: 'شركة قيمة تك للحلول البرمجية (ValueTech)',
+    departmentScope: 'إدارة تكنولوجيا المعلومات',
+    issueDate: '2026-08-01',
+    expiryDate: '2027-02-01',
+    status: 'ساري',
+    counselName: 'محمد مصطفى — مستشار قانوني',
+    summary: 'إلزام المطور بتسليم الكود المصدري النظيف وملفات التوقيع (Keystore) ومطابقة التصميم في المواعيد المحددة.',
+    bodyText:
+      'بموجب ملحق التنفيذ المعتمد، يلتزم الطرف الثاني بتسليم مراحل 4B كاملة مع تقارير الفحص الأمني والأداء قبل صرف الدفعات المربوطة بمحاضر الاستلام.',
+    updatedAt: '2026-11-26T15:00:00.000Z',
+  },
+  {
+    id: 'leg-003',
+    refCode: 'LGL-MEMO-2026-03',
+    kind: 'مذكرة قانونية',
+    title: 'مذكرة ضوابط حفظ الحقوق والملكية الفكرية وإيداع ITIDA',
+    counterparty: 'هيئة تنمية صناعة تكنولوجيا المعلومات (ITIDA)',
+    departmentScope: 'الشؤون القانونية وتكنولوجيا المعلومات',
+    issueDate: '2026-11-18',
+    expiryDate: '2027-11-18',
+    status: 'بانتظار التوقيع',
+    counselName: 'عبد الحليم — مستشار قانوني',
+    summary: 'توثيق ملكية شركة مشاوير للمنصات الرقمية ذ.م.م للكود المصدري والعلامة التجارية.',
+    bodyText:
+      'تُحفظ نسخة كاملة من الكود المصدري بعد اجتياز اختبارات القبول النهائية وتُودع باسم شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م لحماية حقوق الملكية الفكرية.',
+    updatedAt: '2026-11-29T09:15:00.000Z',
+  },
+  {
+    id: 'leg-004',
+    refCode: 'LGL-LTR-2026-04',
+    kind: 'خطاب رسمي',
+    title: 'خطاب تفويض ومطابقة بيانات النطاق الرسمي mashawer.com.eg',
+    counterparty: 'المصرية لنظم الشبكات EC / سجل النطاقات المصري',
+    departmentScope: 'تكنولوجيا المعلومات والشؤون القانونية',
+    issueDate: '2026-08-09',
+    expiryDate: '2027-08-09',
+    status: 'ساري',
+    counselName: 'عبد الحليم — مستشار قانوني',
+    summary: 'تثبيت ملكية النطاق والاستضافة حتى أغسطس 2027 وربط جهة الاتصال القانونية.',
+    bodyText:
+      'خطاب رسمي موجه لمزود الخدمة لتأكيد تبعية النطاق لشركة مشاوير للمنصات الرقمية ذ.م.م وتحديد المفوضين بإدارة إعدادات DNS.',
+    updatedAt: '2026-11-22T11:30:00.000Z',
+  },
+];
+
+function mapLegalRow(row: any): LegalRecordItem {
+  return {
+    id: row.id,
+    refCode: row.ref_code || row.refCode || '',
+    kind: (row.kind || 'مذكرة قانونية') as LegalRecordItem['kind'],
+    title: row.title || '',
+    counterparty: row.counterparty || '',
+    departmentScope: row.department_scope || row.departmentScope || '',
+    issueDate: row.issue_date || row.issueDate || '',
+    expiryDate: row.expiry_date || row.expiryDate || undefined,
+    status: (row.status || 'قيد المراجعة') as LegalRecordItem['status'],
+    counselName: row.counsel_name || row.counselName || '',
+    summary: row.summary || '',
+    bodyText: row.body_text || row.bodyText || '',
+    updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
+  };
+}
+
+function mapLegalToRow(item: LegalRecordItem): Record<string, any> {
+  return {
+    id: item.id,
+    ref_code: item.refCode,
+    kind: item.kind,
+    title: item.title,
+    counterparty: item.counterparty,
+    department_scope: item.departmentScope,
+    issue_date: item.issueDate,
+    expiry_date: item.expiryDate || null,
+    status: item.status,
+    counsel_name: item.counselName,
+    summary: item.summary,
+    body_text: item.bodyText,
+    updated_at: item.updatedAt || new Date().toISOString(),
+  };
+}
+
+export function getLegalRecordsLocal(): LegalRecordItem[] {
+  if (typeof window === 'undefined') return LEGAL_RECORDS_SEED;
+  ensureLatestSeedSync();
+  try {
+    const raw = window.localStorage.getItem(LEGAL_RECORDS_CACHE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(LEGAL_RECORDS_CACHE_KEY, JSON.stringify(LEGAL_RECORDS_SEED));
+      return LEGAL_RECORDS_SEED;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as LegalRecordItem[]) : LEGAL_RECORDS_SEED;
+  } catch {
+    return LEGAL_RECORDS_SEED;
+  }
+}
+
+export async function loadLegalRecords(): Promise<LegalRecordItem[]> {
+  const local = getLegalRecordsLocal();
+  try {
+    if (!(await isSupabaseTableReady('legal_records'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('legal_records')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map(mapLegalRow);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(LEGAL_RECORDS_CACHE_KEY, JSON.stringify(mapped));
+      }
+      return mapped;
+    }
+  } catch {
+    // Fallback cleanly
+  }
+  return local;
+}
+
+export async function saveLegalRecord(item: LegalRecordItem): Promise<LegalRecordItem[]> {
+  const current = getLegalRecordsLocal();
+  const exists = current.some((r) => r.id === item.id);
+  const next = exists ? current.map((r) => (r.id === item.id ? item : r)) : [item, ...current];
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(LEGAL_RECORDS_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('legal_records')) {
+      const sb = getSupabaseClient();
+      await sb.from('legal_records').upsert(mapLegalToRow(item), { onConflict: 'id' });
+    }
+  } catch {
+    // Saved locally
+  }
+  await recordAuditLog({
+    tableName: 'legal_records',
+    recordId: item.id,
+    action: exists ? 'UPDATE' : 'INSERT',
+    newValues: { refCode: item.refCode, title: item.title, status: item.status },
+  });
+  return next;
+}
+
+const OPERATIONS_CASES_SEED: OperationsCaseItem[] = [
+  {
+    id: 'ops-001',
+    caseCode: 'OPS-4B-101',
+    domain: 'operations',
+    category: 'جاهزية الأسطول والكباتن',
+    title: 'تشغيل مجموعة الاختبار الميداني الأولى للكباتن في المعادي والمنيل (50 كابتن)',
+    description: 'التحقق من استقرار استقبال الطلبات، تتبع المسار GPS على الخوادم، وإقفال الرحلة في قاعدة البيانات.',
+    priority: 'حرجة',
+    status: 'قيد المتابعة',
+    assigneeName: 'عمرو وموفق — مديرا العمليات',
+    reporterOrClient: 'تشغيل 4B الميداني',
+    slaTargetHours: 24,
+    createdAt: '2026-11-28T08:00:00.000Z',
+    updatedAt: '2026-11-29T10:00:00.000Z',
+  },
+  {
+    id: 'ops-002',
+    caseCode: 'OPS-4B-102',
+    domain: 'operations',
+    category: 'تحليل بيانات الرحلات',
+    title: 'مراجعة دقة احتساب المسافة والتسعير الديناميكي مقارنة بخرائط Google Routes',
+    description: 'مطابقة عينات من 100 مسار تجريبي واكتشاف الفروق قبل الإطلاق التجاري لتطبيق 4B.',
+    priority: 'عالية',
+    status: 'جديد',
+    assigneeName: 'عمر — محلل بيانات العمليات',
+    reporterOrClient: 'إدارة العمليات',
+    slaTargetHours: 48,
+    createdAt: '2026-11-29T09:00:00.000Z',
+    updatedAt: '2026-11-29T09:00:00.000Z',
+  },
+  {
+    id: 'cs-001',
+    caseCode: 'CS-4B-201',
+    domain: 'customer_service',
+    category: 'شكاوى وتفعيل حسابات الكباتن',
+    title: 'معالجة تأخر رسائل التحقق OTP لبعض خطوط الشبكات خلال ساعات الذروة',
+    description: 'مراجعة سجلات BroadNet SMS وتحويل المسار الاحتياطي ومراقبة وصول الرسائل في أقل من 10 ثوانٍ.',
+    priority: 'عالية',
+    status: 'مصعّد',
+    assigneeName: 'بسام — قائد فريق خدمة العملاء',
+    reporterOrClient: 'كباتن الاختبار التجريبي',
+    slaTargetHours: 4,
+    createdAt: '2026-11-28T13:30:00.000Z',
+    updatedAt: '2026-11-29T11:00:00.000Z',
+  },
+  {
+    id: 'cs-002',
+    caseCode: 'CS-4B-202',
+    domain: 'customer_service',
+    category: 'ربط السنترال وقنوات الدعم',
+    title: 'إعداد نصوص الرد الصوتي IVR وتحويلات خدمة العملاء (قطاع 7xx) على سنترال 604A',
+    description: 'توجيه مكالمات الركاب والكباتن الطارئة إلى فريق خدمة العملاء ورفع تقارير وقت الاستجابة.',
+    priority: 'متوسطة',
+    status: 'قيد المتابعة',
+    assigneeName: 'بسام — قائد فريق خدمة العملاء',
+    reporterOrClient: 'مركز خدمة العملاء بالمقر',
+    slaTargetHours: 24,
+    createdAt: '2026-11-27T10:00:00.000Z',
+    updatedAt: '2026-11-28T16:00:00.000Z',
+  },
+];
+
+function mapOpsCaseRow(row: any): OperationsCaseItem {
+  return {
+    id: row.id,
+    caseCode: row.case_code || row.caseCode || '',
+    domain: (row.domain || 'operations') as OperationsCaseItem['domain'],
+    category: row.category || '',
+    title: row.title || '',
+    description: row.description || '',
+    priority: (row.priority || 'متوسطة') as OperationsCaseItem['priority'],
+    status: (row.status || 'جديد') as OperationsCaseItem['status'],
+    assigneeName: row.assignee_name || row.assigneeName || '',
+    reporterOrClient: row.reporter_or_client || row.reporterOrClient || '',
+    slaTargetHours: Number(row.sla_target_hours ?? row.slaTargetHours ?? 24),
+    createdAt: row.created_at || row.createdAt || new Date().toISOString(),
+    updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
+  };
+}
+
+function mapOpsCaseToRow(item: OperationsCaseItem): Record<string, any> {
+  return {
+    id: item.id,
+    case_code: item.caseCode,
+    domain: item.domain,
+    category: item.category,
+    title: item.title,
+    description: item.description,
+    priority: item.priority,
+    status: item.status,
+    assignee_name: item.assigneeName,
+    reporter_or_client: item.reporterOrClient,
+    sla_target_hours: item.slaTargetHours,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt || new Date().toISOString(),
+  };
+}
+
+export function getOperationsCasesLocal(): OperationsCaseItem[] {
+  if (typeof window === 'undefined') return OPERATIONS_CASES_SEED;
+  ensureLatestSeedSync();
+  try {
+    const raw = window.localStorage.getItem(OPERATIONS_CASES_CACHE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(OPERATIONS_CASES_CACHE_KEY, JSON.stringify(OPERATIONS_CASES_SEED));
+      return OPERATIONS_CASES_SEED;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as OperationsCaseItem[]) : OPERATIONS_CASES_SEED;
+  } catch {
+    return OPERATIONS_CASES_SEED;
+  }
+}
+
+export async function loadOperationsCases(): Promise<OperationsCaseItem[]> {
+  const local = getOperationsCasesLocal();
+  try {
+    if (!(await isSupabaseTableReady('operations_cases'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('operations_cases')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map(mapOpsCaseRow);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(OPERATIONS_CASES_CACHE_KEY, JSON.stringify(mapped));
+      }
+      return mapped;
+    }
+  } catch {
+    // Fallback cleanly
+  }
+  return local;
+}
+
+export async function saveOperationsCase(item: OperationsCaseItem): Promise<OperationsCaseItem[]> {
+  const current = getOperationsCasesLocal();
+  const exists = current.some((c) => c.id === item.id);
+  const next = exists ? current.map((c) => (c.id === item.id ? item : c)) : [item, ...current];
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(OPERATIONS_CASES_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('operations_cases')) {
+      const sb = getSupabaseClient();
+      await sb.from('operations_cases').upsert(mapOpsCaseToRow(item), { onConflict: 'id' });
+    }
+  } catch {
+    // Saved locally
+  }
+  await recordAuditLog({
+    tableName: 'operations_cases',
+    recordId: item.id,
+    action: exists ? 'UPDATE' : 'INSERT',
+    newValues: { caseCode: item.caseCode, domain: item.domain, status: item.status },
+  });
+  return next;
+}
+
+const LEDGER_ENTRIES_SEED: LedgerEntryItem[] = [
+  {
+    id: 'gl-001',
+    entryNo: 'JV-2026-001',
+    entryDate: '2026-09-26',
+    entryType: 'أصل',
+    accountName: 'الأصول الثابتة — خوادم وعتاد البنية التحتية',
+    appScope: 'مشترك',
+    description: 'توريد سيرفر Dell PowerEdge R640 وجهازي HP Z440 (فاتورة QTS #1169 — قيد التسليم)',
+    debitEgp: 96295.8,
+    creditEgp: 0,
+    invoiceRef: 'ETA #1169',
+    status: 'مراجعة',
+    recordedBy: 'هاني — مدير المالية',
+  },
+  {
+    id: 'gl-002',
+    entryNo: 'JV-2026-002',
+    entryDate: '2026-09-28',
+    entryType: 'أصل',
+    accountName: 'الأصول الثابتة — شبكات ومفاتيح ربط',
+    appScope: 'مشترك',
+    description: 'توريد سويتش Cisco Catalyst 3850-48P (فاتورة QTS #1172 — قيد التسليم)',
+    debitEgp: 11970,
+    creditEgp: 0,
+    invoiceRef: 'ETA #1172',
+    status: 'مراجعة',
+    recordedBy: 'أشرف — محاسب مراجعة',
+  },
+  {
+    id: 'gl-003',
+    entryNo: 'JV-2026-003',
+    entryDate: '2026-11-12',
+    entryType: 'مصروف',
+    accountName: 'مصروفات التشغيل التقني — بوابات الرسائل OTP',
+    appScope: '4B',
+    description: 'شحن باقة BroadNet 20,000 SMS (فاتورة SA/2026/668 — قيد التسليم)',
+    debitEgp: 5399.04,
+    creditEgp: 0,
+    invoiceRef: 'ETA SA/2026/668',
+    status: 'مرحّل',
+    recordedBy: 'هاني — مدير المالية',
+  },
+  {
+    id: 'gl-004',
+    entryNo: 'JV-2026-004',
+    entryDate: '2026-11-27',
+    entryType: 'مصروف',
+    accountName: 'مصروفات التسويق والدعاية',
+    appScope: '4B',
+    description: 'مخصص الدفعة الأولى من عقد الدعاية السنوي (الربع الأول لإطلاق 4B)',
+    debitEgp: 11250,
+    creditEgp: 0,
+    invoiceRef: 'MKT-2026-Q1',
+    status: 'مراجعة',
+    recordedBy: 'أشرف — محاسب مراجعة',
+  },
+];
+
+function mapLedgerRow(row: any): LedgerEntryItem {
+  return {
+    id: row.id,
+    entryNo: row.entry_no || row.entryNo || '',
+    entryDate: row.entry_date || row.entryDate || '',
+    entryType: (row.entry_type || row.entryType || 'مصروف') as LedgerEntryItem['entryType'],
+    accountName: row.account_name || row.accountName || '',
+    appScope: (row.app_scope || row.appScope || '4B') as LedgerEntryItem['appScope'],
+    description: row.description || '',
+    debitEgp: Number(row.debit_egp ?? row.debitEgp ?? 0),
+    creditEgp: Number(row.credit_egp ?? row.creditEgp ?? 0),
+    invoiceRef: row.invoice_ref || row.invoiceRef || undefined,
+    status: (row.status || 'مراجعة') as LedgerEntryItem['status'],
+    recordedBy: row.recorded_by || row.recordedBy || '',
+  };
+}
+
+function mapLedgerToRow(entry: LedgerEntryItem): Record<string, any> {
+  return {
+    id: entry.id,
+    entry_no: entry.entryNo,
+    entry_date: entry.entryDate,
+    entry_type: entry.entryType,
+    account_name: entry.accountName,
+    app_scope: entry.appScope,
+    description: entry.description,
+    debit_egp: entry.debitEgp,
+    credit_egp: entry.creditEgp,
+    invoice_ref: entry.invoiceRef || '',
+    status: entry.status,
+    recorded_by: entry.recordedBy,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function getLedgerEntriesLocal(): LedgerEntryItem[] {
+  if (typeof window === 'undefined') return LEDGER_ENTRIES_SEED;
+  ensureLatestSeedSync();
+  try {
+    const raw = window.localStorage.getItem(LEDGER_ENTRIES_CACHE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(LEDGER_ENTRIES_CACHE_KEY, JSON.stringify(LEDGER_ENTRIES_SEED));
+      return LEDGER_ENTRIES_SEED;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as LedgerEntryItem[]) : LEDGER_ENTRIES_SEED;
+  } catch {
+    return LEDGER_ENTRIES_SEED;
+  }
+}
+
+export async function loadLedgerEntries(): Promise<LedgerEntryItem[]> {
+  const local = getLedgerEntriesLocal();
+  try {
+    if (!(await isSupabaseTableReady('ledger_entries'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('ledger_entries')
+      .select('*')
+      .order('entry_date', { ascending: false });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map(mapLedgerRow);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(LEDGER_ENTRIES_CACHE_KEY, JSON.stringify(mapped));
+      }
+      return mapped;
+    }
+  } catch {
+    // Fallback cleanly
+  }
+  return local;
+}
+
+export async function saveLedgerEntry(entry: LedgerEntryItem): Promise<LedgerEntryItem[]> {
+  const current = getLedgerEntriesLocal();
+  const exists = current.some((e) => e.id === entry.id);
+  const next = exists ? current.map((e) => (e.id === entry.id ? entry : e)) : [entry, ...current];
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(LEDGER_ENTRIES_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('ledger_entries')) {
+      const sb = getSupabaseClient();
+      await sb.from('ledger_entries').upsert(mapLedgerToRow(entry), { onConflict: 'id' });
+    }
+  } catch {
+    // Saved locally
+  }
+  await recordAuditLog({
+    tableName: 'ledger_entries',
+    recordId: entry.id,
+    action: exists ? 'UPDATE' : 'INSERT',
+    newValues: { entryNo: entry.entryNo, accountName: entry.accountName, debitEgp: entry.debitEgp, creditEgp: entry.creditEgp },
+  });
+  return next;
+}
+
 
 
 

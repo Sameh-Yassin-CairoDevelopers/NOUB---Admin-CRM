@@ -583,7 +583,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              رؤية حية لـ م/ سامح (مدير الفرع وCTO) وم/ عماد — تغطية 16 كاميرا، ترانك الكابلات، تحويلات القطاعات (1xx–7xx)، والربط المباشر مع 27U Rack
+              رؤية حية لـ سامح ياسين (مسؤول التكنولوجيا) وعماد (مهندس البنية التحتية والشبكات) — تغطية 16 كاميرا، ترانك الكابلات، تحويلات القطاعات (1xx–7xx)، والربط المباشر مع 27U Rack
             </p>
           </div>
 
@@ -750,7 +750,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-300 pt-1">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-sm bg-orange-500/80 border border-orange-300 inline-block" />
-            <span>كاميرات صوت وصورة ({counts.audioCams} مواضع برتقالية · يرجى تأكيد 4 أم 5 مع م/ سامح)</span>
+            <span>كاميرات صوت وصورة ({counts.audioCams} مواضع برتقالية · يرجى تأكيد 4 أم 5 مع مسؤول التكنولوجيا سامح ياسين)</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-sm bg-sky-400/80 border border-sky-200 inline-block" />
@@ -1161,10 +1161,10 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { kind: 'room' as const, id: 'room-server', label: 'غرفة السيرفرات' },
-                  { kind: 'room' as const, id: 'room-5-cto', label: 'مكتب 5 (CTO)' },
+                  { kind: 'room' as const, id: 'room-5-cto', label: 'مكتب 5 (تكنولوجيا المعلومات)' },
                   { kind: 'room' as const, id: 'room-open-hall', label: 'القاعة (17 جهاز)' },
                   { kind: 'room' as const, id: 'room-entrance', label: 'الاستقبال والبصمة' },
-                  { kind: 'room' as const, id: 'room-1-exec', label: 'مكتب 1 (أبو خالد)' },
+                  { kind: 'room' as const, id: 'room-1-exec', label: 'مكتب 1 (الإدارة التنفيذية)' },
                   { kind: 'device' as const, id: 'fp-printer-m404n', label: 'طابعة M404n' },
                 ].map((qItem) => (
                   <button
@@ -1209,7 +1209,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                   <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="block">غير مؤكد — برجاء العودة لـ م/ سامح:</strong>
+                      <strong className="block">غير مؤكد — برجاء مراجعة مسؤول التكنولوجيا (سامح ياسين):</strong>
                       <span>{selectedRoom.uncertainNote}</span>
                     </div>
                   </div>
@@ -1606,7 +1606,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                 </div>
                 {selectedVoip.uncertainNote && (
                   <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">
-                    <strong>تنبيه عدم يقين (برجاء العودة لـ م/ سامح): </strong>
+                    <strong>تنبيه عدم يقين (برجاء مراجعة مسؤول التكنولوجيا سامح ياسين): </strong>
                     {selectedVoip.uncertainNote}
                   </div>
                 )}

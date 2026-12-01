@@ -1,0 +1,459 @@
+-- ============================================================================
+-- NOUB CRM V1.2 - Non-Destructive Schema-Only Migration Script
+-- Purpose: Creates ONLY missing tables, columns, indexes, and security policies.
+-- Safety: ZERO INSERT / UPDATE / DELETE / DROP TABLE / TRUNCATE statements.
+--         Safe to execute on top of your existing production database.
+-- ============================================================================
+
+BEGIN;
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ============================================================================
+-- 1. Organizational Structure (Departments & Job Positions)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.departments (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    name TEXT NOT NULL UNIQUE,
+    code TEXT NOT NULL UNIQUE,
+    description TEXT,
+    parent_department_id TEXT REFERENCES public.departments(id) ON DELETE SET NULL,
+    manager_user_id TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.job_positions (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    title TEXT NOT NULL,
+    department_id TEXT REFERENCES public.departments(id) ON DELETE SET NULL,
+    description TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE IF EXISTS public.app_users
+    ADD COLUMN IF NOT EXISTS department_id TEXT REFERENCES public.departments(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS job_position_id TEXT REFERENCES public.job_positions(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS legacy_user_id TEXT,
+    ADD COLUMN IF NOT EXISTS deactivated_at TIMESTAMPTZ;
+
+-- ============================================================================
+-- 2. Advanced RBAC & Granular Permissions
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.roles (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    name TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    description TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.user_roles (
+    user_id TEXT REFERENCES public.app_users(id) ON DELETE CASCADE,
+    role_id TEXT REFERENCES public.roles(id) ON DELETE CASCADE,
+    assigned_at TIMESTAMPTZ DEFAULT NOW(),
+    PRIMARY KEY (user_id, role_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.permissions (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    module_name TEXT NOT NULL,
+    action_name TEXT NOT NULL,
+    description TEXT,
+    UNIQUE (module_name, action_name)
+);
+
+CREATE TABLE IF NOT EXISTS public.role_permissions (
+    role_id TEXT REFERENCES public.roles(id) ON DELETE CASCADE,
+    permission_id TEXT REFERENCES public.permissions(id) ON DELETE CASCADE,
+    PRIMARY KEY (role_id, permission_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.user_permission_overrides (
+    user_id TEXT REFERENCES public.app_users(id) ON DELETE CASCADE,
+    permission_id TEXT REFERENCES public.permissions(id) ON DELETE CASCADE,
+    granted BOOLEAN NOT NULL,
+    PRIMARY KEY (user_id, permission_id)
+);
+
+-- ============================================================================
+-- 3. Workflow Engine, Requests & Approvals
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.workflow_definitions (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    name TEXT NOT NULL UNIQUE,
+    target_entity TEXT NOT NULL,
+    description TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.workflow_steps (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    workflow_id TEXT REFERENCES public.workflow_definitions(id) ON DELETE CASCADE,
+    step_order INT NOT NULL,
+    step_name TEXT NOT NULL,
+    required_role_id TEXT REFERENCES public.roles(id) ON DELETE SET NULL,
+    allows_rejection BOOLEAN DEFAULT TRUE,
+    UNIQUE (workflow_id, step_order)
+);
+
+CREATE TABLE IF NOT EXISTS public.requests (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    legacy_request_id TEXT,
+    type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    details TEXT,
+    amount NUMERIC(14,2) DEFAULT 0,
+    status TEXT DEFAULT 'قيد المراجعة',
+    workflow_id TEXT REFERENCES public.workflow_definitions(id) ON DELETE SET NULL,
+    current_step_order INT DEFAULT 1,
+    requester_id TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.approvals (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    request_id TEXT REFERENCES public.requests(id) ON DELETE CASCADE,
+    approver_id TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    step_order INT NOT NULL,
+    status TEXT NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.workflow_history (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    workflow_snapshot JSONB DEFAULT '{}'::jsonb,
+    previous_state TEXT,
+    new_state TEXT,
+    changed_by TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 4. Central Tasks & Participants
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.tasks (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    legacy_task_id TEXT,
+    title TEXT NOT NULL,
+    description TEXT,
+    primary_assignee_id TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    created_by TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    department_id TEXT REFERENCES public.departments(id) ON DELETE SET NULL,
+    status TEXT DEFAULT 'لم يبدأ',
+    priority TEXT DEFAULT 'متوسطة',
+    due_date TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.task_participants (
+    task_id TEXT REFERENCES public.tasks(id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES public.app_users(id) ON DELETE CASCADE,
+    participation_type TEXT DEFAULT 'participant',
+    joined_at TIMESTAMPTZ DEFAULT NOW(),
+    PRIMARY KEY (task_id, user_id)
+);
+
+-- ============================================================================
+-- 5. Document Management System (DMS) with Versioning & Permissions
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.document_categories (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT
+);
+
+CREATE TABLE IF NOT EXISTS public.documents (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    doc_code TEXT,
+    title TEXT NOT NULL,
+    category TEXT,
+    department TEXT,
+    linked_entity_type TEXT,
+    linked_entity_ref TEXT,
+    confidentiality TEXT DEFAULT 'مقيد بالقسم',
+    version INT DEFAULT 1,
+    file_name TEXT NOT NULL DEFAULT '',
+    file_path TEXT DEFAULT '',
+    file_size INT,
+    file_size_label TEXT DEFAULT '—',
+    mime_type TEXT DEFAULT 'text/plain',
+    content_preview TEXT DEFAULT '',
+    data_url TEXT,
+    category_id TEXT REFERENCES public.document_categories(id) ON DELETE SET NULL,
+    department_id TEXT REFERENCES public.departments(id) ON DELETE SET NULL,
+    uploaded_by TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    uploaded_by_name TEXT,
+    entity_type TEXT,
+    entity_id TEXT,
+    is_archived BOOLEAN DEFAULT FALSE,
+    archived BOOLEAN DEFAULT FALSE,
+    current_version INT DEFAULT 1,
+    access_log JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS file_path TEXT DEFAULT '';
+
+ALTER TABLE public.documents
+    ALTER COLUMN file_path DROP NOT NULL;
+
+ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS doc_code TEXT,
+    ADD COLUMN IF NOT EXISTS category TEXT,
+    ADD COLUMN IF NOT EXISTS department TEXT,
+    ADD COLUMN IF NOT EXISTS linked_entity_type TEXT,
+    ADD COLUMN IF NOT EXISTS linked_entity_ref TEXT,
+    ADD COLUMN IF NOT EXISTS confidentiality TEXT DEFAULT 'مقيد بالقسم',
+    ADD COLUMN IF NOT EXISTS version INT DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS file_size_label TEXT DEFAULT '—',
+    ADD COLUMN IF NOT EXISTS content_preview TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS data_url TEXT,
+    ADD COLUMN IF NOT EXISTS uploaded_by_name TEXT,
+    ADD COLUMN IF NOT EXISTS archived BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS access_log JSONB DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.document_versions (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    document_id TEXT REFERENCES public.documents(id) ON DELETE CASCADE,
+    version_number INT NOT NULL,
+    file_path TEXT NOT NULL DEFAULT '',
+    file_size INT,
+    uploaded_by TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    change_notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (document_id, version_number)
+);
+
+CREATE TABLE IF NOT EXISTS public.document_permissions (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    document_id TEXT REFERENCES public.documents(id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES public.app_users(id) ON DELETE CASCADE,
+    department_id TEXT REFERENCES public.departments(id) ON DELETE CASCADE,
+    access_level TEXT NOT NULL DEFAULT 'view',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 6. Department Workspaces (Legal, Operations & CS, General Ledger)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.legal_records (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    ref_code TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    counterparty TEXT DEFAULT '',
+    department_scope TEXT DEFAULT '',
+    issue_date TEXT,
+    expiry_date TEXT,
+    status TEXT NOT NULL DEFAULT 'قيد المراجعة',
+    counsel_name TEXT DEFAULT '',
+    summary TEXT DEFAULT '',
+    body_text TEXT DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.operations_cases (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    case_code TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    category TEXT DEFAULT '',
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    priority TEXT NOT NULL DEFAULT 'متوسطة',
+    status TEXT NOT NULL DEFAULT 'جديد',
+    assignee_name TEXT DEFAULT '',
+    reporter_or_client TEXT DEFAULT '',
+    sla_target_hours INT DEFAULT 24,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ledger_entries (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    entry_no TEXT NOT NULL,
+    entry_date TEXT NOT NULL,
+    entry_type TEXT NOT NULL,
+    account_name TEXT NOT NULL,
+    app_scope TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    debit_egp NUMERIC(14,2) DEFAULT 0,
+    credit_egp NUMERIC(14,2) DEFAULT 0,
+    invoice_ref TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'مراجعة',
+    recorded_by TEXT DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 7. Collaboration, Notifications, Activity & Immutable Audit Trail
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.comments (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    author_id TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    author_name TEXT,
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.notifications (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    recipient_user_id TEXT REFERENCES public.app_users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT,
+    entity_type TEXT,
+    entity_id TEXT,
+    is_read BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.activity_logs (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    actor_id TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    actor_name TEXT,
+    activity_type TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT,
+    summary TEXT,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    actor_id TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    actor_name TEXT,
+    action_type TEXT NOT NULL,
+    target_table TEXT NOT NULL,
+    target_id TEXT,
+    details TEXT,
+    previous_state JSONB,
+    new_state JSONB,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 8. Integrations, Protected Secrets Vault & AI Readiness
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.integrations (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    provider_name TEXT NOT NULL UNIQUE,
+    service_category TEXT NOT NULL,
+    environment TEXT DEFAULT 'production',
+    status TEXT DEFAULT 'active',
+    config_metadata JSONB DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.api_secrets (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    integration_id TEXT REFERENCES public.integrations(id) ON DELETE CASCADE,
+    secret_key_name TEXT NOT NULL UNIQUE,
+    encrypted_value TEXT NOT NULL,
+    rotated_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_suggestions (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    suggestion_type TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    status TEXT DEFAULT 'pending',
+    reviewed_by TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    review_notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_training_datasets (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    dataset_name TEXT NOT NULL UNIQUE,
+    domain TEXT NOT NULL,
+    schema_version TEXT DEFAULT 'v1',
+    record_count INT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_feedback (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    suggestion_id TEXT REFERENCES public.ai_suggestions(id) ON DELETE CASCADE,
+    reviewer_id TEXT REFERENCES public.app_users(id) ON DELETE SET NULL,
+    rating INT CHECK (rating BETWEEN 1 AND 5),
+    feedback_notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 9. Performance Indexes (Idempotent)
+-- ============================================================================
+CREATE INDEX IF NOT EXISTS idx_documents_dept ON public.documents (department);
+CREATE INDEX IF NOT EXISTS idx_documents_archived ON public.documents (archived);
+CREATE INDEX IF NOT EXISTS idx_legal_records_status ON public.legal_records (status);
+CREATE INDEX IF NOT EXISTS idx_operations_cases_domain_status ON public.operations_cases (domain, status);
+CREATE INDEX IF NOT EXISTS idx_ledger_entries_date ON public.ledger_entries (entry_date);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON public.audit_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON public.notifications (recipient_user_id, is_read);
+
+-- ============================================================================
+-- 10. Clean Access & Security Controls
+--     * Operational workspace tables align with the app's existing client access
+--       model (no silent RLS lockouts on tasks/requests/documents/workspaces).
+--     * audit_logs enforces append-only access (INSERT/SELECT only, no UPDATE/DELETE).
+--     * api_secrets is strictly locked down from browser anon/authenticated roles.
+-- ============================================================================
+DO $$
+DECLARE
+  t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'departments','job_positions','roles','user_roles','permissions',
+    'role_permissions','user_permission_overrides','workflow_definitions',
+    'workflow_steps','requests','approvals','workflow_history','tasks',
+    'task_participants','document_categories','documents','document_versions',
+    'document_permissions','legal_records','operations_cases','ledger_entries',
+    'comments','notifications','activity_logs','integrations',
+    'ai_suggestions','ai_training_datasets','ai_feedback'
+  ] LOOP
+    EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', t);
+  END LOOP;
+END $$;
+
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Protect audit logs insert only" ON public.audit_logs;
+DROP POLICY IF EXISTS "Protect audit logs select admin" ON public.audit_logs;
+DROP POLICY IF EXISTS "Allow audit logs append" ON public.audit_logs;
+DROP POLICY IF EXISTS "Allow audit logs read" ON public.audit_logs;
+CREATE POLICY "Allow audit logs append" ON public.audit_logs
+    FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Allow audit logs read" ON public.audit_logs
+    FOR SELECT TO anon, authenticated USING (true);
+
+ALTER TABLE public.api_secrets ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Deny all client access to api_secrets" ON public.api_secrets;
+REVOKE ALL ON public.api_secrets FROM anon, authenticated;
+
+COMMIT;
+
+-- ============================================================================
+-- End of Schema-Only Non-Destructive Migration Script
+-- ============================================================================

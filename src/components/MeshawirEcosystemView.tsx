@@ -26,7 +26,11 @@ import {
   AlertTriangle,
   ShieldCheck,
   Eye,
+  BookOpen,
+  FileSpreadsheet,
+  PlusCircle,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import {
   APP_REVIEW_7_LAYERS,
   CAPTAIN_APP_SPECS,
@@ -53,12 +57,9 @@ import {
   MESHAWIR_TEAM_PROFILES,
   MESHAWIR_VOIP_EXTENSIONS,
   NETWORK_VPN_WAVE_SPEC,
-  OPEN_PROPOSALS_8,
   PBX_SECTOR_PLAN,
-  PROPOSED_IDEAS_REGISTRY,
   SAMEH_ROLE_BOUNDARY,
   TEAM_SIMULATION_ROUTING_10,
-  UNCONFIRMED_CONFLICTS_7,
   WE_CLOUD_AND_FIBER_BREAKDOWN,
   WEKALA_SPECS,
   type KnowledgeStatus,
@@ -79,11 +80,15 @@ import {
   normalizeUnifiedTaskStatus,
   updateMeshawirTaskStatus,
   updateVerificationItem,
+  getLedgerEntriesLocal,
+  loadLedgerEntries,
+  saveLedgerEntry,
 } from '../lib/dataService';
 import {
   UNIFIED_TASK_STATUSES,
   type BackupJobRecord,
   type InvoiceRecord,
+  type LedgerEntryItem,
   type PaymentScheduleRecord,
   type SlaAgreementRecord,
   type SupplierRecord,
@@ -152,6 +157,17 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
   const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const [paymentSchedule, setPaymentSchedule] = useState<PaymentScheduleRecord[]>([]);
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+  const [ledgerEntries, setLedgerEntries] = useState<LedgerEntryItem[]>(() =>
+    getLedgerEntriesLocal()
+  );
+  const [showLedgerForm, setShowLedgerForm] = useState(false);
+  const [glType, setGlType] = useState<LedgerEntryItem['entryType']>('مصروف');
+  const [glApp, setGlApp] = useState<LedgerEntryItem['appScope']>('4B');
+  const [glAccount, setGlAccount] = useState('');
+  const [glDesc, setGlDesc] = useState('');
+  const [glDebit, setGlDebit] = useState('0');
+  const [glCredit, setGlCredit] = useState('0');
+  const [glInvoiceRef, setGlInvoiceRef] = useState('');
 
   // Interactive 4B Prepaid Trips B2B Estimator
   const [b2bBudget, setB2bBudget] = useState<number>(100000);
@@ -171,7 +187,8 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       loadSuppliers(),
       loadPaymentSchedule(),
       loadInvoices(),
-    ]).then(([tRows, qRows, vRows, bRows, sRows, supRows, pRows, iRows]) => {
+      loadLedgerEntries(),
+    ]).then(([tRows, qRows, vRows, bRows, sRows, supRows, pRows, iRows, lRows]) => {
       if (!mounted) return;
       setTasks(tRows);
       setInquiries(qRows);
@@ -181,6 +198,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       setSuppliers(supRows);
       setPaymentSchedule(pRows);
       setInvoices(iRows);
+      setLedgerEntries(lRows);
       const drafts: Record<string, string> = {};
       vRows.forEach((v) => {
         drafts[v.id] = v.verificationNote || '';
@@ -220,6 +238,77 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
   const handleVerificationNoteSave = async (item: VerificationMatrixItem) => {
     const next = await updateVerificationItem(item.id, item.status, noteDrafts[item.id] ?? '');
     setVerificationItems(next);
+  };
+
+  const handleSaveLedgerEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!glAccount.trim() || !glDesc.trim()) return;
+    const seq = String(ledgerEntries.length + 1).padStart(3, '0');
+    const newEntry: LedgerEntryItem = {
+      id: `gl-${Date.now()}`,
+      entryNo: `JV-2026-${seq}`,
+      entryDate: new Date().toISOString().slice(0, 10),
+      entryType: glType,
+      accountName: glAccount.trim(),
+      appScope: glApp,
+      description: glDesc.trim(),
+      debitEgp: Math.max(0, Number(glDebit) || 0),
+      creditEgp: Math.max(0, Number(glCredit) || 0),
+      invoiceRef: glInvoiceRef.trim() || undefined,
+      status: 'مراجعة',
+      recordedBy: 'الإدارة المالية والمحاسبية',
+    };
+    const next = await saveLedgerEntry(newEntry);
+    setLedgerEntries(next);
+    setGlAccount('');
+    setGlDesc('');
+    setGlDebit('0');
+    setGlCredit('0');
+    setGlInvoiceRef('');
+    setShowLedgerForm(false);
+  };
+
+  const handleExportFinanceXlsx = () => {
+    const wb = XLSX.utils.book_new();
+    const invRows = MESHAWIR_QUOTATIONS.map((inv) => ({
+      'رقم المرجع': inv.quote_number,
+      'البيان': inv.title,
+      'التاريخ': inv.submission_date,
+      'الإجمالي ج.م': inv.total_egp,
+      'ETA UUID': inv.eta_uuid || '—',
+      'الحالة': 'قيد التسليم',
+    }));
+    const glRows = ledgerEntries.map((gl) => ({
+      'رقم القيد': gl.entryNo,
+      'التاريخ': gl.entryDate,
+      'النوع': gl.entryType,
+      'الحساب': gl.accountName,
+      'النطاق': gl.appScope,
+      'البيان': gl.description,
+      'مدين ج.م': gl.debitEgp,
+      'دائن ج.م': gl.creditEgp,
+      'المرجع': gl.invoiceRef || '—',
+      'الحالة': gl.status,
+      'القائم بالقيد': gl.recordedBy,
+    }));
+    const payRows = paymentSchedule.map((p) => ({
+      'البند': p.title,
+      'الجهة': p.vendor,
+      'ربع سنوي ج.م': p.installment_amount ?? 0,
+      'الاستحقاق': p.due_date || 'بانتظار التفعيل',
+      'الحالة': p.status,
+    }));
+    const supRows = suppliers.map((s) => ({
+      'المورد': s.name,
+      'التصنيف': s.category,
+      'الرقم الضريبي': s.tax_id || '—',
+      'المسؤول': s.contact_name || '—',
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invRows), 'الفواتير_قيد_التسليم');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(glRows), 'الدفتر_العام');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(payRows), 'جدول_الدفعات');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(supRows), 'الموردين');
+    XLSX.writeFile(wb, `meshawir_finance_ledger_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   const etaTotals = useMemo(() => {
@@ -378,7 +467,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               {sectionTitleMap[sectionMode]}
             </h2>
             <p className="text-[11px] text-[var(--app-muted)] truncate">
-              {MESHAWIR_ENTERPRISE.legal_name} · مدير الفرع وCTO: م/ سامح · البنية التحتية: م/ عماد
+              {MESHAWIR_ENTERPRISE.legal_name} · مسؤول التكنولوجيا: سامح ياسين · البنية التحتية: عماد
             </p>
           </div>
         </div>
@@ -436,10 +525,10 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </strong>
               </span>
               <span>
-                مدير الفرع وCTO: <strong className="text-[var(--app-text)]">م/ سامح</strong>
+                مسؤول التكنولوجيا: <strong className="text-[var(--app-text)]">سامح ياسين</strong>
               </span>
               <span>
-                البنية التحتية (تحت إشراف م/ سامح): <strong className="text-[var(--app-text)]">م/ عماد</strong>
+                مهندس البنية التحتية والشبكات: <strong className="text-[var(--app-text)]">عماد</strong>
               </span>
             </div>
           </div>
@@ -555,7 +644,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               <div className="border-b border-[var(--app-border)] pb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--app-text)]">
-                    الحوكمة والصلاحيات — م/ سامح ({SAMEH_ROLE_BOUNDARY.officialTitle})
+                    الحوكمة والصلاحيات — سامح ياسين ({SAMEH_ROLE_BOUNDARY.officialTitle})
                   </h3>
                   <p className="text-xs text-[var(--app-muted)] mt-1">{SAMEH_ROLE_BOUNDARY.governancePrinciple}</p>
                 </div>
@@ -591,7 +680,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
           {/* Team Profiles */}
           <div className="card-2027 p-5">
             <h3 className="text-sm font-bold text-[var(--app-text)] mb-3">
-              ملفات الفريق ({MESHAWIR_TEAM_PROFILES.length} عضواً — م/ سامح مدير الفرع وCTO أولاً يليه م/ عماد)
+              ملفات الفريق ({MESHAWIR_TEAM_PROFILES.length} أعضاء — قيادة التكنولوجيا والعمليات والمالية والقانونية)
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {MESHAWIR_TEAM_PROFILES.filter(
@@ -659,7 +748,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
           <div className="card-2027 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[var(--app-text)]">
-                مصفوفة توجيه المهام وحدود المسؤوليات الحمراء (10 أدوار — قيادة م/ سامح وإشراف تنفيذي م/ عماد)
+                مصفوفة توجيه المهام وحدود المسؤوليات الحمراء (10 أدوار وظيفية معتمدة)
               </h3>
               <span className="text-[11px] font-semibold text-[var(--app-accent)]">اضغط على أي صف للتفصيل</span>
             </div>
@@ -737,7 +826,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               <div className="flex items-center gap-2">
                 <Scale className="w-4 h-4 text-[var(--app-accent)]" />
                 <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  الملفات القانونية الـ 4 (أ/ محمد مصطفى)
+                  الملفات القانونية الـ 4 (محمد مصطفى — مستشار قانوني)
                 </h3>
               </div>
               <div className="space-y-2.5">
@@ -938,7 +1027,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                   قائمة المزايا الـ 18 لـ 4B (متطلبات مرجعية — ليست كلها مثبتة في الإنتاج)
                 </h3>
                 <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                  Add Stop تغني عن Shared Load
+                  ميزة تعدد المحطات Add Stop مدمجة بالكامل
                 </span>
               </div>
               <div className="max-h-96 overflow-y-auto divide-y divide-[var(--app-border)] text-xs">
@@ -1973,9 +2062,19 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
 
-            <div className="card-2027 p-3.5 text-xs text-[var(--app-text)] border-r-4 border-r-blue-500 bg-blue-500/5">
-              <strong>حالة أرشفة الفواتير: </strong>
-              كافة فواتير التوريدات والعتاد والخدمات في وضع <strong>&quot;قيد التسليم&quot;</strong> لأرشفتها الخاصة من قبل م/ سامح، بانتظار تسليمها رسمياً للمدير المالي (أ/ هاني) والحسابات (أ/ أشرف) للمراجعة والاعتماد النهائي.
+            <div className="card-2027 p-3.5 text-xs text-[var(--app-text)] border-r-4 border-r-blue-500 bg-blue-500/5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <strong>حالة أرشفة الفواتير: </strong>
+                كافة فواتير التوريدات والعتاد والخدمات في وضع <strong>&quot;قيد التسليم&quot;</strong> لأرشفتها الخاصة من قبل مسؤول التكنولوجيا (سامح ياسين)، بانتظار تسليمها رسمياً لمدير المالية (هاني) ومحاسب المراجعة (أشرف) للمراجعة والاعتماد النهائي.
+              </div>
+              <button
+                type="button"
+                onClick={handleExportFinanceXlsx}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shrink-0"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>تصدير Excel (.xlsx)</span>
+              </button>
             </div>
 
             <div className="card-2027 overflow-hidden">
@@ -2011,7 +2110,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                               { label: 'الإجمالي', value: `${inv.total_egp.toLocaleString('en-US')} ج.م` },
                               { label: 'ETA UUID', value: inv.eta_uuid || '—', dir: 'ltr' },
                               { label: 'البيان الكامل', value: inv.title, fullWidth: true },
-                              { label: 'حالة التسليم', value: 'قيد التسليم (أرشفة م/ سامح قبل تسليم المالية)' },
+                              { label: 'حالة التسليم', value: 'قيد التسليم (أرشفة سامح ياسين قبل تسليم المالية)' },
                             ],
                           })
                         }
@@ -2096,13 +2195,181 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
 
-            {/* CFO Operational Card: Subscriptions & Commissions */}
+            {/* General Ledger & Revenue/Expense Journal */}
+            <div className="card-2027 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[var(--app-accent)]" />
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--app-text)]">
+                      دفتر القيود العام والإيرادات والمصروفات ({ledgerEntries.length} قيود)
+                    </h3>
+                    <p className="text-[11px] text-[var(--app-muted)]">
+                      متابعة القيود المحاسبية والأصول والمصروفات التشغيلية لكل تطبيق على حدة
+                    </p>
+                  </div>
+                </div>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setShowLedgerForm((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    <span>{showLedgerForm ? 'إغلاق نموذج القيد' : 'إضافة قيد محاسبي'}</span>
+                  </button>
+                )}
+              </div>
+
+              {showLedgerForm && canEdit && (
+                <form
+                  onSubmit={handleSaveLedgerEntry}
+                  className="p-4 border-b border-[var(--app-border)] bg-[var(--app-surface-2)]/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"
+                >
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">نوع القيد</label>
+                    <select
+                      value={glType}
+                      onChange={(e) => setGlType(e.target.value as LedgerEntryItem['entryType'])}
+                      className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    >
+                      <option value="مصروف">مصروف</option>
+                      <option value="إيراد">إيراد</option>
+                      <option value="تسوية">تسوية</option>
+                      <option value="أصل">أصل</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">نطاق التطبيق</label>
+                    <select
+                      value={glApp}
+                      onChange={(e) => setGlApp(e.target.value as LedgerEntryItem['appScope'])}
+                      className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    >
+                      <option value="4B">4B</option>
+                      <option value="WIKALA">WIKALA</option>
+                      <option value="DARO">DARO</option>
+                      <option value="مشترك">مشترك</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">اسم الحساب *</label>
+                    <input
+                      type="text"
+                      required
+                      value={glAccount}
+                      onChange={(e) => setGlAccount(e.target.value)}
+                      placeholder="مصروفات التشغيل / إيرادات اشتراكات..."
+                      className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">مرجع الفاتورة</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={glInvoiceRef}
+                      onChange={(e) => setGlInvoiceRef(e.target.value)}
+                      placeholder="ETA #..."
+                      className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">البيان التفصيلي *</label>
+                    <input
+                      type="text"
+                      required
+                      value={glDesc}
+                      onChange={(e) => setGlDesc(e.target.value)}
+                      placeholder="شرح القيد المحاسبي..."
+                      className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">مدين (ج.م)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      dir="ltr"
+                      value={glDebit}
+                      onChange={(e) => setGlDebit(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1">
+                      <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">دائن (ج.م)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        dir="ltr"
+                        value={glCredit}
+                        onChange={(e) => setGlCredit(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="px-3.5 py-1.5 rounded bg-[var(--app-accent)] text-white font-semibold cursor-pointer"
+                    >
+                      حفظ
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
+                    <tr>
+                      <th className="py-2.5 px-4 text-right">رقم القيد</th>
+                      <th className="py-2.5 px-4 text-right">التاريخ</th>
+                      <th className="py-2.5 px-4 text-right">النوع والنطاق</th>
+                      <th className="py-2.5 px-4 text-right">الحساب والبيان</th>
+                      <th className="py-2.5 px-4 text-right">مدين (ج.م)</th>
+                      <th className="py-2.5 px-4 text-right">دائن (ج.م)</th>
+                      <th className="py-2.5 px-4 text-right">الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--app-border)]">
+                    {ledgerEntries.map((gl) => (
+                      <tr key={gl.id} className="hover:bg-[var(--app-surface-2)]/50">
+                        <td className="py-2.5 px-4 font-mono font-bold text-[var(--app-accent)]" dir="ltr">
+                          {gl.entryNo}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono text-[var(--app-muted)]" dir="ltr">
+                          {gl.entryDate}
+                        </td>
+                        <td className="py-2.5 px-4 font-semibold">
+                          {gl.entryType} · {gl.appScope}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <div className="font-bold text-[var(--app-text)]">{gl.accountName}</div>
+                          <div className="text-[11px] text-[var(--app-muted)]">{gl.description}</div>
+                        </td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums font-bold">
+                          {gl.debitEgp > 0 ? gl.debitEgp.toLocaleString('en-US') : '—'}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
+                          {gl.creditEgp > 0 ? gl.creditEgp.toLocaleString('en-US') : '—'}
+                        </td>
+                        <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{gl.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Financial Director Operational Card: Subscriptions & Commissions */}
             <div className="card-2027 p-5 space-y-3 border-r-4 border-r-emerald-500 bg-emerald-500/5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2.5">
                 <div className="flex items-center gap-2">
                   <Scale className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   <h3 className="text-sm font-bold text-[var(--app-text)]">
-                    لوحة متابعة المدير المالي (أ/ هاني) — الاشتراكات والعمولات والتسويات
+                    لوحة متابعة مدير المالية (هاني) — الاشتراكات والعمولات والتسويات
                   </h3>
                 </div>
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
@@ -2115,8 +2382,8 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                   <p className="text-[var(--app-muted)]">
                     نموذج الاشتراكات الأسبوعية / الشهرية للكباتن وباقات الرحلات المدفوعة مقدماً، مع مراقبة التدفقات النقدية اللحظية للمحفظة.
                   </p>
-                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                    مستهدف: 3 باقات اشتراك (أسبوعي/شهري/سنوي)
+                  <span className="inline-block text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    مستهدف: 3 باقات اشتراك (أسبوعي / شهري / سنوي)
                   </span>
                 </div>
                 <div className="p-3 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1">
@@ -2124,7 +2391,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                   <p className="text-[var(--app-muted)]">
                     تتبع نسب عمولة المنصة (15% - 20%) واقتطاعات الدفع الإلكتروني (Paymob/Fawry) وجدولة التسويات البنكية الأسبوعية مع السائقين.
                   </p>
-                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300">
+                  <span className="inline-block text-[11px] font-bold text-blue-700 dark:text-blue-300">
                     تكامل المحافظ البنكية الآلي
                   </span>
                 </div>
@@ -2133,8 +2400,8 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                   <p className="text-[var(--app-muted)]">
                     ربط تكاليف السيرفرات وشبكة WE وخطوط الفايبر بموازنة كل تطبيق على حدة، وضمان استقلالية الذمة المالية بين التطبيقات الثلاثة.
                   </p>
-                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300">
-                    المراجعة الدورية مع المحاسبة
+                  <span className="inline-block text-[11px] font-bold text-purple-700 dark:text-purple-300">
+                    المراجعة الدورية مع محاسب المراجعة
                   </span>
                 </div>
               </div>
@@ -2375,90 +2642,9 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             ))}
           </div>
 
-          {/* Proposed Ideas + Legal Warning */}
-          <div className="card-2027 p-5 space-y-3 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[var(--app-text)]">
-                الأفكار المقترحة غير المعتمدة وقاعدة Add Stop vs Shared Load
-              </h3>
-              <span className="font-bold text-amber-600 dark:text-amber-400">لا تُقدّم كأنظمة قائمة</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {PROPOSED_IDEAS_REGISTRY.map((p) => (
-                <div
-                  key={p.id}
-                  className={`p-3 rounded-lg border border-[var(--app-border)] border-r-4 ${STATUS_BORDER_CLASS[p.status]} bg-[var(--app-surface-2)]/50 space-y-0.5`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[var(--app-text)]">{p.name}</span>
-                    <span className={`font-bold ${STATUS_TEXT_CLASS[p.status]}`}>{p.status}</span>
-                  </div>
-                  <p className="text-[var(--app-muted)]">{p.summary}</p>
-                  <p className="text-[11px] text-[var(--app-muted)]">{p.governanceNote}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
           <div className="card-2027 border border-amber-500/40 p-4 text-xs text-[var(--app-text)]">
             <strong className="text-amber-600 dark:text-amber-400">قاعدة العقود والمستندات القانونية المؤقتة: </strong>
-            أي نموذج اتفاقية عدم إفصاح (NDA) أو مسودة عقد سابقة أُعدّت كمستند تمهيدي/استرشادي فقط؛ لا تحل محل المراجعة القانونية ولا تُعتمد تجارياً إلا عبر المستشار القانوني <strong>الأستاذ محمد مصطفى</strong> وتوقيع المالك <strong>أ/ أبو خالد</strong>.
-          </div>
-
-          {/* 7 Unconfirmed Conflicts */}
-          <div className="card-2027 border border-red-500/30 p-5 space-y-3 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400" />
-                <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  التضاربات الـ 7 غير المؤكدة في المستندات والملفات الهندسية
-                </h3>
-              </div>
-              <span className="font-bold text-red-600 dark:text-red-400">غير مؤكد — برجاء العودة لـ م/ سامح</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {UNCONFIRMED_CONFLICTS_7.map((c) => (
-                <div key={c.id} className="p-3.5 rounded-lg border border-red-500/25 bg-red-500/5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[var(--app-text)]">
-                      <span className="font-mono text-red-600 dark:text-red-400 ml-1">#{c.num}</span>
-                      {c.title}
-                    </span>
-                    <span className="text-[11px] font-bold text-red-600 dark:text-red-400 shrink-0">{c.statusTag}</span>
-                  </div>
-                  <p className="text-[var(--app-text)]">• {c.sideA}</p>
-                  <p className="text-[var(--app-muted)]">• {c.sideB}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 8 Open Proposals */}
-          <div className="card-2027 border border-amber-500/30 p-5 space-y-3 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
-              <div className="flex items-center gap-2">
-                <Scale className="w-4 h-4 text-amber-500" />
-                <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  المقترحات الـ 8 المفتوحة بين مسارين (بانتظار الحسم الإداري والتقني)
-                </h3>
-              </div>
-              <span className="font-bold text-amber-600 dark:text-amber-400">الاقتراح 1 vs الاقتراح 2 — لم تصلني الإجابة</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {OPEN_PROPOSALS_8.map((op) => (
-                <div key={op.id} className="p-3.5 rounded-lg border border-amber-500/25 bg-amber-500/5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[var(--app-text)]">
-                      <span className="font-mono text-amber-600 dark:text-amber-400 ml-1">#{op.num}</span>
-                      {op.title}
-                    </span>
-                    <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 shrink-0">{op.statusTag}</span>
-                  </div>
-                  <p className="text-[var(--app-text)]">{op.option1}</p>
-                  <p className="text-[var(--app-muted)]">{op.option2}</p>
-                </div>
-              ))}
-            </div>
+            أي نموذج اتفاقية عدم إفصاح (NDA) أو مسودة عقد سابقة أُعدّت كمستند تمهيدي/استرشادي فقط؛ لا تحل محل المراجعة القانونية ولا تُعتمد تجارياً إلا عبر المستشار القانوني <strong>محمد مصطفى</strong> وتوقيع مالك الشركة <strong>فهد</strong>.
           </div>
 
           {/* Strategic Inquiries */}

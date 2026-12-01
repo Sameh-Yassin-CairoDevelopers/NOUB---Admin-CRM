@@ -38,9 +38,9 @@ export interface HandoverChecklistStep {
 export const HANDOVER_PHASES = [
   {
     phase: 'المرحلة الأولى',
-    title: 'تسليم مفاتيح الوصول والمصادقة الثنائية 2FA لـ م/ عماد (تحت إشراف م/ سامح)',
+    title: 'تسليم مفاتيح الوصول والمصادقة الثنائية 2FA لـ عماد (تحت إشراف سامح ياسين)',
     detail:
-      'إضافة رقم هاتف م/ عماد وبريده المؤسسي كصلاحية تشغيل ثانوية وتفعيل 2FA ومشاركة مفاتيح الوصول عبر خزنة مشفرة (Bitwarden / 1Password) مع بقاء الإشراف الأعلى لـ م/ سامح مدير الفرع.',
+      'إضافة رقم هاتف عماد وبريده المؤسسي كصلاحية تشغيل ثانوية وتفعيل 2FA ومشاركة مفاتيح الوصول عبر خزنة مشفرة (Bitwarden / 1Password) مع بقاء الإشراف لـ سامح ياسين (مسؤول التكنولوجيا).',
   },
   {
     phase: 'المرحلة الثانية',
@@ -52,13 +52,13 @@ export const HANDOVER_PHASES = [
     phase: 'المرحلة الثالثة',
     title: 'تسليم صلاحيات الشبكة والسحابة مع WE والمزودين',
     detail:
-      'تفعيل حساب SSL VPN الخاص بـ م/ عماد وتجربة الدخول الفعلي على سيرفرات السحابة وTP-Link ER8411 وProxmox وiDRAC9 وإبلاغ جهات الاتصال الرسمية بالتنسيق مع م/ سامح.',
+      'تفعيل حساب SSL VPN الخاص بـ عماد وتجربة الدخول الفعلي على سيرفرات السحابة وTP-Link ER8411 وProxmox وiDRAC9 وإبلاغ جهات الاتصال الرسمية بالتنسيق مع سامح ياسين.',
   },
   {
     phase: 'المرحلة الرابعة',
     title: 'اختبار التشغيل لمدة 48 ساعة + محضر استلام مفاتيح الوصول',
     detail:
-      'متابعة تشغيل المقر والاتصالات والدعم والسنترال لمدة يومين كاملين تحت إشراف م/ سامح (مدير الفرع)، وإغلاق أي ثغرة صلاحيات قبل توقيع محضر استلام المفاتيح.',
+      'متابعة تشغيل المقر والاتصالات والدعم والسنترال لمدة يومين كاملين تحت إشراف سامح ياسين (مسؤول التكنولوجيا)، وإغلاق أي ثغرة صلاحيات قبل توقيع محضر استلام المفاتيح.',
   },
 ];
 
@@ -68,7 +68,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'لوحة تحكم النطاقات والاستضافة (EC Egypt)',
     url: 'https://clients.ec.com.eg/clientarea.php',
     username: 'mashawer_admin / بريد الإدارة',
-    contact: 'م/ محمد الحلو (01551553434 / info@ec.com.eg)',
+    contact: 'محمد الحلو (01551553434 / info@ec.com.eg)',
     handoverDetails: 'باسورد الكلاينت إيريا + صلاحية تعديل DNS وتجديد mashawer.com.eg واستضافة Host1',
   },
   {
@@ -76,7 +76,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'لوحة استضافة الموقع (cPanel)',
     url: 'https://cpanel.mashawer.com.eg:2083',
     username: 'mashawer_admin',
-    contact: 'م/ محمد الحلو (EC)',
+    contact: 'محمد الحلو (EC)',
     handoverDetails: 'باسورد cPanel الكامل + مفاتيح SSL + قواعد بيانات الموقع التعريفي',
   },
   {
@@ -84,7 +84,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'إيميلات الشركة الرسمية (Zoho Mail / Webmail)',
     url: 'https://mail.zoho.com',
     username: 'الإيميلات الـ 5 المعتمدة (بديل: mashawer.com.eg:2096)',
-    contact: 'م/ محمد الحلو (EC)',
+    contact: 'محمد الحلو (EC)',
     handoverDetails: 'باسورد Zoho Super Admin + كلمات مرور الـ 5 حسابات الفعالة',
   },
   {
@@ -92,7 +92,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'بوابة سحابة المصرية للاتصالات (WE Cloud)',
     url: 'https://cloud.te.eg/portal',
     username: 'mashweer_telecom_admin · حساب WE #E6248558',
-    contact: 'م/ أحمد غريب (cloud-sales@te.eg) وم/ أحمد محرم (01555053555)',
+    contact: 'أحمد غريب (cloud-sales@te.eg) وأحمد محرم (01555053555)',
     handoverDetails: 'باسورد البورتال + صلاحيات الخوادم الـ 3 + F5 WAF + أوامر الشراء 6078927 و6078933 + أرضي 0227549801 و 0225177224',
   },
   {
@@ -100,7 +100,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'نفق الوصول الآمن لـ WE (SSL VPN)',
     url: 'بوابة FortiClient / SSL VPN (حساب WE #E6248558)',
     username: '7 حسابات SSL VPN للمديرين والمطورين (PO 6078933)',
-    contact: 'م/ أحمد محرم وم/ أحمد غريب (WE)',
+    contact: 'أحمد محرم وأحمد غريب (WE)',
     handoverDetails: 'ملف العميل + بيانات الـ 7 رخص (سعر الرخصة 8,958 ج.م/سنة ex-VAT وفق PO_Mashawer_1SSL_VPN) وتوثيق التوزيع',
   },
   {
@@ -116,7 +116,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'بوابة الرسائل الاحتياطية والدولية (Twilio)',
     url: 'https://console.twilio.com',
     username: 'الحساب المسجل بشريحة تويليو (لوكالة ودارو)',
-    contact: 'م/ سامح (مدير الفرع) وم/ عماد',
+    contact: 'سامح ياسين وعماد',
     handoverDetails: 'البريد والباسورد + تغيير رقم 2FA + Account SID وAuth Token',
   },
   {
@@ -124,7 +124,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'بوابة الدفع الإلكتروني (Fawry Enterprise)',
     url: 'https://fawry.com',
     username: 'FAWRY_MERCHANT_CODE_MASHWEER',
-    contact: 'أ/ هاني + مدير حساب فوري',
+    contact: 'هاني + مدير حساب فوري',
     handoverDetails: 'بيانات دخول التجار لمتابعة تحصيل الرحلات وصرف مستحقات الكباتن ومفاتيح الإنتاج',
   },
   {
@@ -156,15 +156,15 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'مستودعات الأكواد البرمجية والأصول الـ 12 (GitHub & Signing)',
     url: 'https://github.com/mashweer',
     username: 'منظمة mashweer (4B عملاء، كابتن مشاوير، Daro، WIKALA، Maadi Infra)',
-    contact: 'المطورون وم/ سامح',
-    handoverDetails: 'صلاحية تشغيل لـ م/ عماد تحت إشراف م/ سامح + التأكد من استلام الكود الفعلي ومفاتيح Android Keystore وiOS APNs .p8 (ممنوع رفع .p8 على GitHub)',
+    contact: 'المطورون وسامح ياسين',
+    handoverDetails: 'صلاحية تشغيل لـ عماد تحت إشراف سامح ياسين + التأكد من استلام الكود الفعلي ومفاتيح Android Keystore وiOS APNs .p8 (ممنوع رفع .p8 على GitHub)',
   },
   {
     id: 13,
     service: 'تصاميم واجهات التطبيقات (Figma)',
     url: 'https://figma.com (4B - كابتن مشاوير - Daro - WIKALA)',
     username: 'حساب المكتب الهندسي (Daro: node-id=3214-2)',
-    contact: 'م/ سامح وشركة قيمة تك',
+    contact: 'سامح ياسين وشركة قيمة تك',
     handoverDetails: 'صلاحية Edit / Admin على ملفات فيجما؛ مع التمييز الصريح بأن اكتمال Figma لا يعني جاهزية كود الإنتاج الحي',
   },
   {
@@ -172,7 +172,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'الشبكات وخطوط المقر (TP-Link ER8411: Static IP + WireGuard + 604A)',
     url: 'http://192.168.10.1',
     username: 'خط أرضي 1 WE ADSL (Static Public IP) + Vodafone 5G (WAN2) + WireGuard لـ Wave',
-    contact: 'WE / فودافون صقر قريش / م/ سامح وم/ عماد',
+    contact: 'WE / فودافون صقر قريش / سامح ياسين وعماد',
     handoverDetails: 'باسورد ER8411 + تفعيل Static Public IP + تهيئة WireGuard VPN لربط 25–30 مستخدم Grandstream Wave على VLAN 30 فقط',
   },
 ];
@@ -183,14 +183,14 @@ export const ZOHO_EMAILS: EmailAccountItem[] = [
     email: 'admin@mashweer.com.eg',
     role: 'الإدارة العامة والتحكم بالأنظمة والخوادم والشبكات',
     quota: '10 GB',
-    status: 'نشط — يستلمه م/ عماد لإدارة السحابة والموردين',
+    status: 'نشط — يستلمه عماد لإدارة السحابة والموردين',
   },
   {
     id: 2,
     email: 'support@mashweer.com.eg',
     role: 'الدعم الفني وخدمة العملاء (بلاغات 4B ووكالة ودارو)',
     quota: '5 GB',
-    status: 'نشط — لمشرفي الكول سنتر تحت إشراف م/ عماد وعمرو وموفق',
+    status: 'نشط — لمشرفي الكول سنتر تحت إشراف عماد وعمرو وموفق',
   },
   {
     id: 3,
@@ -204,25 +204,25 @@ export const ZOHO_EMAILS: EmailAccountItem[] = [
     email: 'operation@mashweer.com.eg',
     role: 'إدارة العمليات والتشغيل الميداني للرحلات والكباتن',
     quota: '5 GB',
-    status: 'نشط — مخصص لقيادة العمليات (م/ موفق وم/ عمرو)',
+    status: 'نشط — مخصص لإدارة العمليات (موفق وعمرو)',
   },
   {
     id: 5,
     email: 'finance@mashweer.com.eg',
     role: 'الإدارة المالية والفواتير وبوابات الدفع والتسويات',
     quota: '5 GB',
-    status: 'نشط — مخصص للأستاذ هاني (CFO)',
+    status: 'نشط — مخصص لـ هاني (مدير المالية)',
   },
 ];
 
 export const PBX_EXTENSIONS: PbxExtension[] = [
-  { ext: '100', department: 'GM Fahed — الإدارة العليا (Enterprise Contacts | GM)', location: 'مكتب 1 — أ/ فهد (أبو خالد)', notes: 'قطاع 1xx · Grandstream Wave' },
-  { ext: '300', department: 'Mohamed Mostafa — الشؤون القانونية (Enterprise Contacts | Layer)', location: 'مكتب 3/4 — أ/ محمد مصطفى', notes: 'قطاع 3xx · Grandstream Wave / UCM6304A' },
-  { ext: '400', department: 'Sameh Yassin — إدارة الفرع وCTO (Enterprise Contacts | IT)', location: 'مكتب 5 — م/ سامح يس', notes: 'قطاع 4xx · Grandstream Wave Desktop/Mobile' },
-  { ext: '401', department: 'Ahmed ebied — الدعم التقني IT2 (Enterprise Contacts | IT2)', location: 'مكتب 5 — م/ أحمد عبيد', notes: 'قطاع 4xx · Grandstream Wave / UCM6304A' },
-  { ext: '700', department: 'Amr Elsayed — مدير التشغيل (Enterprise Contacts | operation manager)', location: 'مكتب 4 — أ/ عمرو السيد', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
-  { ext: '701', department: 'Mowafak Sqr — العمليات الميدانية (Enterprise Contacts)', location: 'مكتب 4 — أ/ موفق صقر', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
-  { ext: '2xx / 702+', department: 'قطاعات التوسعة المخططة (المالية 2xx · الكول سنتر 702+)', location: 'قيد الاستكمال على UCM6304A', notes: 'لم يتم إضافة سوى الـ 6 جهات اتصال الأولى حالياً' },
+  { ext: '100', department: 'فهد — مالك الشركة', location: 'مكتب 1 — فهد', notes: 'قطاع 1xx · Grandstream Wave' },
+  { ext: '300', department: 'محمد مصطفى — الشؤون القانونية', location: 'مكتب 3 — محمد مصطفى', notes: 'قطاع 3xx · Grandstream Wave / UCM6304A' },
+  { ext: '400', department: 'سامح ياسين — مسؤول التكنولوجيا', location: 'مكتب 5 — سامح ياسين', notes: 'قطاع 4xx · Grandstream Wave Desktop/Mobile' },
+  { ext: '401', department: 'أحمد عبيد — مساعد الدعم الفني', location: 'مكتب 5 — أحمد عبيد', notes: 'قطاع 4xx · Grandstream Wave / UCM6304A' },
+  { ext: '700', department: 'عمرو السيد — مدير العمليات', location: 'مكتب 4 — عمرو السيد', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
+  { ext: '701', department: 'موفق صقر — مدير العمليات', location: 'مكتب 4 — موفق صقر', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
+  { ext: '2xx / 702+', department: 'قطاعات التوسعة المخططة (المالية 2xx · الكول سنتر 702+)', location: 'قيد الاستكمال على UCM6304A', notes: 'تم تفعيل الـ 6 تحويلات الأساسية أولاً' },
 ];
 
 export const RACK_ASSETS: RackAsset[] = [
@@ -265,7 +265,7 @@ export const WE_CLOUD_SERVERS = [
 export const HANDOVER_CHECKLIST: HandoverChecklistStep[] = [
   {
     id: 'chk-1',
-    title: 'تجربة الدخول من جهاز م/ عماد وتفعيل 2FA على رقمه',
+    title: 'تجربة الدخول من جهاز عماد وتفعيل 2FA على رقمه',
     detail: 'الدخول على WE وEC/cPanel وZoho وGitHub وSupabase وProxmox وiDRAC9 وER8411 وسيسكو وNVR والسنترال.',
   },
   {
@@ -286,6 +286,6 @@ export const HANDOVER_CHECKLIST: HandoverChecklistStep[] = [
   {
     id: 'chk-5',
     title: 'إرسال إيميل انتقال الصلاحية الرسمي من admin@mashweer.com.eg',
-    detail: 'إخطار أبو خالد، أ/ هاني، المحامي، موفق، عمرو، أحمد عبيد، مهندسي WE، علي الأصدقاء، ومحمد الحلو EC.',
+    detail: 'إخطار فهد، هاني، محمد مصطفى، موفق، عمرو، أحمد عبيد، مهندسي WE، علي الأصدقاء، ومحمد الحلو EC.',
   },
 ];

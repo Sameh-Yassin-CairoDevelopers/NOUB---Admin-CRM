@@ -22,8 +22,6 @@ import {
   MESHAWIR_TASKS,
   MESHAWIR_TEAM_PROFILES,
   MESHAWIR_VOIP_EXTENSIONS,
-  OPEN_PROPOSALS_8,
-  UNCONFIRMED_CONFLICTS_7,
   VERIFICATION_MATRIX_30,
   WE_CLOUD_AND_FIBER_BREAKDOWN,
   type ProjectTaskItem,
@@ -157,7 +155,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
           {
             name: 'mashawer.com.eg',
             kind: 'دومين',
-            provider: 'المصرية EC (م/ محمد الحلو)',
+            provider: 'المصرية EC (محمد الحلو)',
             start_date: '2026-08-09',
             cycle: 'سنوي',
             amount: 1254,
@@ -168,7 +166,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
           {
             name: 'استضافة الموقع الرئيسي Host1',
             kind: 'استضافة',
-            provider: 'المصرية EC (م/ محمد الحلو)',
+            provider: 'المصرية EC (محمد الحلو)',
             start_date: '2026-08-11',
             cycle: 'سنوي',
             amount: 2508,
@@ -560,30 +558,7 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
     }))
   );
 
-  // 19. Unconfirmed Conflicts (7) & Open Proposals (8)
-  const conflictProposalRows: Array<Record<string, unknown>> = [
-    ...UNCONFIRMED_CONFLICTS_7.map((c) => ({
-      النوع: 'تضارب غير مؤكد (7)',
-      رقم: c.num,
-      المعرف: c.id,
-      البند: c.title,
-      الطرف_الأول_أو_الاقتراح_1: c.sideA,
-      الطرف_الثاني_أو_الاقتراح_2: c.sideB,
-      الحالة_والقرار: c.statusTag,
-    })),
-    ...OPEN_PROPOSALS_8.map((p) => ({
-      النوع: 'مقترح معلق (8)',
-      رقم: p.num,
-      المعرف: p.id,
-      البند: p.title,
-      الطرف_الأول_أو_الاقتراح_1: p.option1,
-      الطرف_الثاني_أو_الاقتراح_2: p.option2,
-      الحالة_والقرار: p.statusTag,
-    })),
-  ];
-  appendRtlSheet(wb, 'التضاربات والمقترحات (15)', conflictProposalRows);
-
-  // 20. 4B / GoRide Technical Handover Bugs & WE Cloud/Fiber Breakdown
+  // 19. 4B / GoRide Technical Handover Bugs & WE Cloud/Fiber Breakdown
   const techAndWeRows: Array<Record<string, unknown>> = [
     ...FOURB_GORIDE_TECHNICAL_HANDOVER.criticalBugs5.map((b) => ({
       القسم: 'ثغرات 4B / GoRide الحرجة قبل الإطلاق',

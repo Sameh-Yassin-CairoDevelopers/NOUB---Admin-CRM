@@ -32,7 +32,6 @@ import {
   BarChart3,
   Send,
   Settings,
-  HelpCircle,
   Ticket,
   CheckCircle2,
   Clock,
@@ -40,6 +39,10 @@ import {
   BadgeCheck,
   Building2,
   CloudUpload,
+  FolderOpen,
+  Scale,
+  Truck,
+  Headphones,
 } from 'lucide-react';
 import { TABLES } from './data/tables';
 import {
@@ -93,10 +96,12 @@ import { MeshawirEcosystemView } from './components/MeshawirEcosystemView';
 import { MarketingWorkspaceView } from './components/MarketingWorkspaceView';
 import { PermissionsView } from './components/PermissionsView';
 import { SettingsView } from './components/SettingsView';
-import { Questions100View } from './components/Questions100View';
 import { TaskRoutingView } from './components/TaskRoutingView';
 import { ApprovalsWorkspaceView } from './components/ApprovalsWorkspaceView';
 import { OrgGovernanceView } from './components/OrgGovernanceView';
+import { DocumentsWorkspaceView } from './components/DocumentsWorkspaceView';
+import { LegalWorkspaceView } from './components/LegalWorkspaceView';
+import { OperationsWorkspaceView } from './components/OperationsWorkspaceView';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -140,6 +145,10 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   'dash-alerts': <Bell className="w-4 h-4 shrink-0" />,
   'dash-charts': <BarChart3 className="w-4 h-4 shrink-0" />,
   'task-routing': <Send className="w-4 h-4 shrink-0" />,
+  documents: <FolderOpen className="w-4 h-4 shrink-0" />,
+  'legal-workspace': <Scale className="w-4 h-4 shrink-0" />,
+  'ops-workspace': <Truck className="w-4 h-4 shrink-0" />,
+  'cs-workspace': <Headphones className="w-4 h-4 shrink-0" />,
   floorplan: <MapIcon className="w-4 h-4 shrink-0" />,
   rack: <Server className="w-4 h-4 shrink-0" />,
   hardware_assets: <HardDrive className="w-4 h-4 shrink-0" />,
@@ -149,8 +158,6 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   'eco-wikala-daro': <Ticket className="w-4 h-4 shrink-0" />,
   'eco-infra': <Server className="w-4 h-4 shrink-0" />,
   'eco-finance': <Receipt className="w-4 h-4 shrink-0" />,
-  'eco-verification': <CheckSquare className="w-4 h-4 shrink-0" />,
-  'questions-100': <HelpCircle className="w-4 h-4 shrink-0" />,
   'app-workspace': <Layers className="w-4 h-4 shrink-0" />,
   marketing: <Megaphone className="w-4 h-4 shrink-0" />,
   'marketing-budget': <Receipt className="w-4 h-4 shrink-0" />,
@@ -171,6 +178,7 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
 
 const SIDEBAR_GROUPS: ViewPermissionDef['group'][] = [
   'الملخص والمتابعة',
+  'إدارات العمل والتوثيق',
   'مقر المعادي والبنية التحتية',
   'منظومة مشاوير والتطبيقات الثلاثة',
   'الدعاية والتسويق',
@@ -184,16 +192,16 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'نظرة تنفيذية موحدة لحالة الدومينات، المهام، وجاهزية البرامج الثلاثة (4B، WIKALA، DARO)',
   },
   approvals: {
-    title: 'دورة الطلبات والاعتماد المالي (شركة جوه شركة)',
-    subtitle: 'رفع طلبات الميزانية والتشغيل والمشتريات من الوحدات ومتابعة الاعتماد المالي والـ GM لحظياً',
+    title: 'دورة الطلبات والاعتماد المالي',
+    subtitle: 'رفع طلبات الميزانية والتشغيل والمشتريات بين الإدارات وفق ضوابط فصل المهام والاعتماد المالي والإداري',
   },
   'org-hub': {
-    title: 'شركاتنا وهيكل الكوادر والأقسام (3 تطبيقات)',
-    subtitle: 'القيادة الميدانية لوحدات 4B وWIKALA وDARO والدعاية والمالية وIT مع دورة التشغيل الأكاديمية (SOP)',
+    title: 'الهيكل التنظيمي والأقسام (10 أقسام وظيفية)',
+    subtitle: 'شركة مشاوير للمنصات الرقمية (ذ.م.م) · الأقسام العشرة المعتمدة والجهات الخارجية المتعاقدة ودورة التشغيل',
   },
   'dash-alerts': {
-    title: 'الاستحقاقات والتنبيهات',
-    subtitle: 'متابعة المهام الحرجة وتجديدات الاشتراكات والدومينات القريبة من الاستحقاق',
+    title: 'الإشعارات والتنبيهات وسجل القرارات',
+    subtitle: 'متابعة المهام الحرجة وتجديدات الاشتراكات والدومينات مع سجل القرارات المعتمدة',
   },
   'dash-charts': {
     title: 'الرسوم البيانية والتحليلات',
@@ -201,7 +209,23 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   'task-routing': {
     title: 'مهامي المشتركة وتوزيع المهام',
-    subtitle: 'المهام المشتركة بين م/ سامح وكل مسؤول تظهر مباشرة في جرس الإشعارات وصندوق المهام',
+    subtitle: 'المهام المشتركة والمسندة لكل مسؤول تظهر مباشرة في جرس الإشعارات وصندوق المهام',
+  },
+  documents: {
+    title: 'مركز الوثائق والأرشيف المؤسسي (DMS)',
+    subtitle: 'إدارة العقود، التراخيص، الفواتير، والمستندات الرسمية مع التحكم بالسرية والأرشفة وسجل الوصول',
+  },
+  'legal-workspace': {
+    title: 'مساحة عمل الشؤون القانونية والتراخيص',
+    subtitle: 'العقود، تراخيص LTRA، المذكرات القانونية، الخطابات الرسمية، واستشارات المستشارين القانونيين',
+  },
+  'ops-workspace': {
+    title: 'مساحة عمل إدارة العمليات ومتابعة الأسطول',
+    subtitle: 'تشغيل الكباتن والأسطول الميداني لتطبيق 4B وتحليل بيانات الرحلات ومؤشرات الأداء',
+  },
+  'cs-workspace': {
+    title: 'مساحة عمل خدمة العملاء والشكاوى (SLA)',
+    subtitle: 'متابعة تذاكر العملاء والكباتن، التصعيدات، وأوقات الاستجابة المستهدفة',
   },
   floorplan: {
     title: 'مخطط مقر المعادي التفاعلي (25.91م × 20.94م)',
@@ -209,10 +233,10 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   rack: {
     title: 'الراك التفاعلي وغرفة سيرفرات المعادي (Perla 27U)',
-    subtitle: 'سيسكو 3850 (48 بورت)، ER8411، وسنترال 604A — إشراف م/ سامح (مدير الفرع وCTO) وتشغيل م/ عماد',
+    subtitle: 'سيسكو 3850 (48 بورت)، ER8411، وسنترال 604A — إشراف مسؤول التكنولوجيا سامح ياسين ومهندس البنية التحتية عماد',
   },
   handover: {
-    title: 'حزمة تسليم مفاتيح الوصول — م/ عماد (إشراف م/ سامح)',
+    title: 'حزمة تسليم مفاتيح الوصول — مهندس البنية التحتية والشبكات',
     subtitle: 'البوابات، Zoho Lite، السنترال 604A، راوتر ER8411، راك 27U، وسحابة WE',
   },
   'eco-overview': {
@@ -232,16 +256,8 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'Static Public IP، WireGuard، GPS Integrity، Firebase، 16 كاميرا، التحويلات القطاعية (1xx–7xx)، واتفاقيات SLA والنسخ الاحتياطي',
   },
   'eco-finance': {
-    title: 'الفواتير الضريبية (قيد التسليم) وعقود WE والمالية',
-    subtitle: 'الفواتير الضريبية الموثقة (قيد التسليم)، الموردين (11)، جدول استحقاقات WE، ومتابعة اشتراكات وتسويات 4B (مقيد بصلاحية التكاليف)',
-  },
-  'eco-verification': {
-    title: 'مراجعة التضاربات وتنظيف البيانات (أدمن فقط)',
-    subtitle: 'فحص النقاط غير المؤكدة وتنظيف البيانات القديمة مع تحديث ومزامنة مباشرة من الداشبورد',
-  },
-  'questions-100': {
-    title: 'الأسئلة المفتوحة (86) وسجل القرارات المعتمدة (36)',
-    subtitle: 'بنك الأسئلة المفتوحة Q26 وسجل الـ 36 قراراً المحسومة المحمية · حفظ ومزامنة مباشرة مع Supabase',
+    title: 'الفواتير الضريبية (قيد التسليم) والدفتر العام وعقود WE',
+    subtitle: 'الفواتير الضريبية الموثقة (قيد التسليم)، الدفتر العام والقيود المحاسبية، الموردين، وتصدير Excel (مقيد بصلاحية التكاليف)',
   },
   'app-workspace': {
     title: 'مسار استلام التطبيقات الثلاثة والهيكل الوظيفي',
@@ -249,11 +265,11 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   marketing: {
     title: 'فريق الدعاية والمواضيع المعلقة (4)',
-    subtitle: 'فريق الدعاية المعيّن (4 أفراد) وخطة النشر والاستدامة لمدة 12 شهراً',
+    subtitle: 'فريق الدعاية المعيّن وخطة النشر والاستدامة لمدة 12 شهراً',
   },
   'marketing-budget': {
     title: 'ميزانية وتكاليف الدعاية',
-    subtitle: 'عقد الدعاية السنوي وتوزيع الربع السنوي والشهري (مقيد بمدير الدعاية والإدارة)',
+    subtitle: 'عقد الدعاية السنوي وتوزيع الربع السنوي والشهري (مقيد بمسؤول التسويق والدعاية والإدارة المالية)',
   },
   'master-registry': {
     title: 'السجل المرجعي الشامل للمشروع',
@@ -261,7 +277,7 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   permissions: {
     title: 'إدارة الصلاحيات والأدوار والمستخدمين',
-    subtitle: 'تخصيص عرض/إضافة/تعديل لكل شاشة وصلاحيات التكاليف والتصدير لكل حساب',
+    subtitle: 'تخصيص الشاشات، فصل الاعتماد المالي المباشر، الصلاحيات الـ 16 الدقيقة، والاستثناءات المؤقتة',
   },
   settings: {
     title: 'إعدادات النظام والمظهر والتصدير',
@@ -432,8 +448,16 @@ function MainApp() {
   }, [activeView, activeTable]);
 
   const navigate = (view: ViewId) => {
-    if (!canUserAccessView(currentUser, view)) return;
-    setActiveView(view);
+    const normalizedView: ViewId =
+      view === 'questions-100'
+        ? 'dash-alerts'
+        : view === 'eco-verification'
+          ? 'dash'
+          : view === 'joint-tasks'
+            ? 'task-routing'
+            : view;
+    if (!canUserAccessView(currentUser, normalizedView)) return;
+    setActiveView(normalizedView);
     setMobileNavOpen(false);
     setNotifOpen(false);
   };
@@ -988,6 +1012,42 @@ function MainApp() {
             />
           )}
 
+          {activeView === 'documents' && canUserAccessView(currentUser, 'documents') && (
+            <DocumentsWorkspaceView
+              currentUser={currentUser}
+              canAdd={access.add}
+              canEdit={access.edit}
+              canExport={canExport}
+            />
+          )}
+
+          {activeView === 'legal-workspace' && canUserAccessView(currentUser, 'legal-workspace') && (
+            <LegalWorkspaceView
+              currentUser={currentUser}
+              canAdd={access.add}
+              canEdit={access.edit}
+              canExport={canExport}
+            />
+          )}
+
+          {activeView === 'ops-workspace' && canUserAccessView(currentUser, 'ops-workspace') && (
+            <OperationsWorkspaceView
+              mode="operations"
+              currentUser={currentUser}
+              canAdd={access.add}
+              canEdit={access.edit}
+            />
+          )}
+
+          {activeView === 'cs-workspace' && canUserAccessView(currentUser, 'cs-workspace') && (
+            <OperationsWorkspaceView
+              mode="customer_service"
+              currentUser={currentUser}
+              canAdd={access.add}
+              canEdit={access.edit}
+            />
+          )}
+
           {activeView === 'floorplan' && canUserAccessView(currentUser, 'floorplan') && (
             <MaadiFloorPlanView
               canEdit={access.edit}
@@ -1049,19 +1109,6 @@ function MainApp() {
               canViewCosts={canViewCosts}
               canEdit={access.edit}
             />
-          )}
-
-          {activeView === 'eco-verification' && canUserAccessView(currentUser, 'eco-verification') && (
-            <MeshawirEcosystemView
-              sectionMode="verification"
-              canViewAdminDetails={canViewAdminDetails}
-              canViewCosts={canViewCosts}
-              canEdit={access.edit}
-            />
-          )}
-
-          {activeView === 'questions-100' && canUserAccessView(currentUser, 'questions-100') && (
-            <Questions100View canEdit={access.edit} canExport={canExport} />
           )}
 
           {activeView === 'app-workspace' && canUserAccessView(currentUser, 'app-workspace') && (

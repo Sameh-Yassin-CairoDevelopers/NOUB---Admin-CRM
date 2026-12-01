@@ -20,7 +20,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     h: 245,
     dimensionsText: '5.67m × 7.39m',
     areaSqm: 41.9,
-    owner: 'أ/ أبو خالد',
+    owner: 'فهد — مالك الشركة',
     networkDrops: 4,
     powerOutlets: 6,
     doorSide: 'bottom',
@@ -31,8 +31,8 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'هاتف IP مكتبي',
       'كاميرا CAM-01 (برتقالية صوت وصورة)',
     ],
-    notes: 'المسؤول: أ/ أبو خالد — باب سفلي على الممر + شباكان علوي ويميني.',
-    occupants: [{ id: 'occ-r1-1', name: 'أ/ فهد — أبو خالد (GM Fahed)', role: 'المالك والمدير العام GM', phone: 'تحويلة 100' }],
+    notes: 'المسؤول: فهد (مالك الشركة) — باب سفلي على الممر + شباكان علوي ويميني.',
+    occupants: [{ id: 'occ-r1-1', name: 'فهد', role: 'مالك الشركة', phone: 'تحويلة 100' }],
     wallJacks: [
       { id: 'wj-r1-1', jackCode: 'PP1-01', ipAddress: '192.168.10.11', switchPort: 1, vlanId: 10, deviceLabel: 'نقطة مكتب الإدارة الرئيسي' },
       { id: 'wj-r1-2', jackCode: 'PP1-02', ipAddress: '192.168.10.12', switchPort: 2, vlanId: 10, deviceLabel: 'شاشة العرض 65" داشبورد مشاوير' },
@@ -49,7 +49,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     h: 245,
     dimensionsText: '1.84m × 7.39m',
     areaSqm: 13.6,
-    owner: 'أ/ هاني (CFO)',
+    owner: 'هاني — مدير المالية',
     networkDrops: 4,
     powerOutlets: 6,
     doorSide: 'bottom',
@@ -60,7 +60,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'أرشيف الفواتير الضريبية ETA',
       'كاميرا CAM-02 (زرقاء)',
     ],
-    occupants: [{ id: 'occ-r2-1', name: 'أ/ هاني', role: 'المدير المالي CFO', phone: 'قطاع 2xx (قيد التسكين)' }],
+    occupants: [{ id: 'occ-r2-1', name: 'هاني', role: 'مدير المالية', phone: 'قطاع 2xx' }],
     wallJacks: [
       { id: 'wj-r2-1', jackCode: 'PP1-03', ipAddress: '192.168.10.14', switchPort: 3, vlanId: 10, deviceLabel: 'جهاز الإدارة المالية' },
     ],
@@ -76,7 +76,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     h: 245,
     dimensionsText: '1.86m × 7.39m',
     areaSqm: 13.7,
-    owner: 'أ/ محمد مصطفى',
+    owner: 'محمد مصطفى — مستشار قانوني',
     networkDrops: 4,
     powerOutlets: 6,
     doorSide: 'bottom',
@@ -87,7 +87,10 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'هاتف IP مكتبي',
       'كاميرا CAM-03 (زرقاء)',
     ],
-    occupants: [{ id: 'occ-r3-1', name: 'أ/ محمد مصطفى', role: 'المستشار القانوني (Layer)', phone: 'تحويلة 300' }],
+    occupants: [
+      { id: 'occ-r3-1', name: 'محمد مصطفى', role: 'مستشار قانوني', phone: 'تحويلة 300' },
+      { id: 'occ-r3-2', name: 'عبد الحليم', role: 'مستشار قانوني', phone: 'تحويلة 301' },
+    ],
     wallJacks: [
       { id: 'wj-r3-1', jackCode: 'PP1-04', ipAddress: '192.168.10.13', switchPort: 4, vlanId: 10, deviceLabel: 'محطة الشؤون القانونية' },
     ],
@@ -103,7 +106,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     h: 245,
     dimensionsText: '4.42m × 7.39m',
     areaSqm: 32.7,
-    owner: 'أ/ موفق (وبالتنسيق مع عمرو في إطلاق 4B)',
+    owner: 'عمرو وموفق — إدارة العمليات',
     networkDrops: 6,
     powerOutlets: 8,
     doorSide: 'bottom',
@@ -115,8 +118,8 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'كاميرا CAM-04 (برتقالية صوت وصورة)',
     ],
     occupants: [
-      { id: 'occ-r4-1', name: 'أ/ عمرو السيد', role: 'Operation Manager — تشغيل 4B', phone: 'تحويلة 700' },
-      { id: 'occ-r4-2', name: 'أ/ موفق صقر', role: 'مدير العمليات الميدانية والكباتن', phone: 'تحويلة 701' },
+      { id: 'occ-r4-1', name: 'عمرو', role: 'مدير العمليات', phone: 'تحويلة 700' },
+      { id: 'occ-r4-2', name: 'موفق', role: 'مدير العمليات', phone: 'تحويلة 701' },
     ],
     wallJacks: [
       { id: 'wj-r4-1', jackCode: 'PP1-05', ipAddress: '192.168.10.15', switchPort: 5, vlanId: 10, deviceLabel: 'جهاز العمليات 1' },
@@ -180,15 +183,15 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
   },
   {
     id: 'room-5-cto',
-    name: 'مكتب 5 — قيادة التكنولوجيا والأنظمة CTO Hub',
-    shortLabel: 'مكتب 5 · قيادة التكنولوجيا',
+    name: 'مكتب 5 — إدارة تكنولوجيا المعلومات',
+    shortLabel: 'مكتب 5 · تكنولوجيا المعلومات',
     x: 55,
     y: 455,
     w: 185,
     h: 245,
     dimensionsText: '4.54m × 7.39m',
     areaSqm: 33.5,
-    owner: 'م/ سامح (مدير الفرع والمسؤول الأول وCTO) + م/ عماد',
+    owner: 'سامح ياسين — مسؤول التكنولوجيا',
     networkDrops: 8,
     powerOutlets: 10,
     doorSide: 'top',
@@ -200,9 +203,9 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'كاميرا CAM-07 (برتقالية صوت وصورة)',
     ],
     occupants: [
-      { id: 'occ-r5-1', name: 'م/ سامح يس', role: 'مدير الفرع والمسؤول الأول وCTO', phone: 'تحويلة 400 / 01007500500' },
-      { id: 'occ-r5-2', name: 'م/ عماد', role: 'مهندس البنية التحتية والشبكات', phone: 'قطاع 4xx — قيد التسكين' },
-      { id: 'occ-r5-3', name: 'م/ أحمد عبيد', role: 'الدعم التقني IT2', phone: 'تحويلة 401' },
+      { id: 'occ-r5-1', name: 'سامح ياسين', role: 'مسؤول التكنولوجيا', phone: 'تحويلة 400 / 01007500500' },
+      { id: 'occ-r5-2', name: 'عماد', role: 'مهندس البنية التحتية والشبكات', phone: 'قطاع 4xx' },
+      { id: 'occ-r5-3', name: 'أحمد عبيد', role: 'مساعد الدعم الفني', phone: 'تحويلة 401' },
     ],
     wallJacks: [
       { id: 'wj-r5-1', jackCode: 'PP1-07', ipAddress: '192.168.10.45', switchPort: 7, vlanId: 10, deviceLabel: 'طابعة HP LaserJet Pro M404n' },
@@ -210,8 +213,8 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       { id: 'wj-r5-3', jackCode: 'PP2-13', ipAddress: '192.168.10.21', switchPort: 30, vlanId: 10, deviceLabel: 'HP Z440 #2 (NOC 3x22")' },
     ],
     deskPhones: [
-      { id: 'dp-r5-1', ext: '400', model: 'Grandstream Wave (Sameh Yassin)', ipAddress: '192.168.30.40', switchPort: 14 },
-      { id: 'dp-r5-2', ext: '401', model: 'Grandstream Wave (Ahmed ebied)', ipAddress: '192.168.30.41', switchPort: 14 },
+      { id: 'dp-r5-1', ext: '400', model: 'Grandstream Wave (سامح ياسين)', ipAddress: '192.168.30.40', switchPort: 14 },
+      { id: 'dp-r5-2', ext: '401', model: 'Grandstream Wave (أحمد عبيد)', ipAddress: '192.168.30.41', switchPort: 14 },
     ],
   },
   {
@@ -229,7 +232,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     powerOutlets: 6,
     doorSide: 'top',
     equipment: ['محطة تطوير بشاشتين', 'كاميرا CAM-08 (زرقاء)'],
-    uncertainNote: 'توزيع الغرفة غير مؤكد — برجاء العودة لـ م/ سامح بسبب تعدد مسميات "عمرو" بين العمليات والباك إند.',
+    uncertainNote: 'توزيع الغرفة غير مؤكد — برجاء مراجعة مسؤول التكنولوجيا سامح ياسين بسبب تعدد مسميات "عمرو" بين العمليات والباك إند.',
   },
   {
     id: 'room-7-qa',
@@ -246,7 +249,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     powerOutlets: 6,
     doorSide: 'top',
     equipment: ['معمل هواتف اختبار Android/iOS', 'كاميرا CAM-09 (زرقاء)'],
-    uncertainNote: 'المكتب مخصص لاختبارات الجودة وتعيين الفريق لاحقاً؛ علي المذكور بمورد الكاميرات هو بشمهندس علي (شركة الأصدقاء للأنظمة الأمنية) كمقاول خارجي فقط.',
+    uncertainNote: 'المكتب مخصص لاختبارات الجودة وتعيين الفريق لاحقاً؛ علي المذكور بمورد الكاميرات هو علي (شركة الأصدقاء للأنظمة الأمنية) كمقاول خارجي فقط.',
   },
   {
     id: 'room-entrance',
@@ -268,7 +271,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'لوحة إنذار الحريق Honeywell 8 Zones',
       'CAM-10 (برتقالية صوت + Face Detection) + CAM-16 (زرقاء خارجية)',
     ],
-    occupants: [{ id: 'occ-ent-1', name: 'الاستقبال والأمن', role: 'استقبال الزوار والبصمة', phone: 'FXS-1 طوارئ (100 مخصص لـ GM Fahed)' }],
+    occupants: [{ id: 'occ-ent-1', name: 'الاستقبال والأمن', role: 'استقبال الزوار والبصمة', phone: 'FXS-1 طوارئ (100 مخصص لـ فهد — مالك الشركة)' }],
     wallJacks: [
       { id: 'wj-ent-1', jackCode: 'PP1-08', ipAddress: '192.168.10.88', switchPort: 8, vlanId: 10, deviceLabel: 'جهاز البصمة ZKTeco :4370' },
     ],
@@ -318,7 +321,7 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
     h: 80,
     dimensionsText: '5.74m × 1.96m',
     areaSqm: 11.2,
-    owner: 'إشراف م/ سامح (مدير الفرع) وم/ عماد',
+    owner: 'إشراف سامح ياسين (مسؤول التكنولوجيا) وعماد (مهندس البنية التحتية والشبكات)',
     networkDrops: 16,
     powerOutlets: 12,
     isServerRoom: true,
@@ -329,9 +332,9 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
       'Dell PowerEdge R640 Platinum (820,650) + NVR 16ch WD 4TB Purple (860,650)',
       'CAM-11 (برتقالية صوت وصورة مسلطة على الباب المصفح والراك)',
     ],
-    uncertainNote: 'تشغيل التكييف المخصص 24/7 غير مؤكد — برجاء العودة لـ م/ سامح.',
+    uncertainNote: 'تشغيل التكييف المخصص 24/7 غير مؤكد — برجاء مراجعة مسؤول التكنولوجيا سامح ياسين.',
     occupants: [
-      { id: 'occ-srv-1', name: 'م/ عماد', role: 'تشغيل ومراقبة السيرفرات (إشراف م/ سامح)', phone: 'قطاع 4xx' },
+      { id: 'occ-srv-1', name: 'عماد', role: 'مهندس البنية التحتية والشبكات (إشراف سامح ياسين)', phone: 'قطاع 4xx' },
     ],
     wallJacks: [
       { id: 'wj-srv-1', jackCode: 'RACK-CORE', ipAddress: '192.168.10.1 / .2', switchPort: 49, vlanId: 10, deviceLabel: 'ER8411 + Cisco 3850 10G Trunk' },
@@ -343,17 +346,17 @@ export const MAADI_FLOORPLAN_ROOMS: FloorPlanRoom[] = [
 ];
 
 export const MAADI_FLOORPLAN_CAMERAS: FloorPlanCamera[] = [
-  { id: 'cam-01', code: 'CAM-01', roomId: 'room-1-exec', location: 'مكتب 1 الإدارة العليا (أبو خالد)', x: 790, y: 85, angle: 135, fov: 85, range: 120, hasAudio: true, model: 'Hikvision 5MP Audio IP', ipAddress: '192.168.20.11', nvrChannel: 1, notes: 'تغطية مكتب أبو خالد وطاولة الاجتماعات بالصوت والصورة' },
-  { id: 'cam-02', code: 'CAM-02', roomId: 'room-2-finance', location: 'مكتب 2 الإدارة المالية (أ/ هاني)', x: 710, y: 85, angle: 120, fov: 80, range: 110, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.12', nvrChannel: 2 },
-  { id: 'cam-03', code: 'CAM-03', roomId: 'room-3-legal', location: 'مكتب 3 الشؤون القانونية (أ/ محمد مصطفى)', x: 635, y: 85, angle: 120, fov: 80, range: 110, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.13', nvrChannel: 3 },
-  { id: 'cam-04', code: 'CAM-04', roomId: 'room-4-ops', location: 'مكتب 4 العمليات والكباتن (موفق/عمرو)', x: 460, y: 85, angle: 130, fov: 85, range: 110, hasAudio: true, model: 'Hikvision 5MP Audio IP', ipAddress: '192.168.20.14', nvrChannel: 4, notes: 'توثيق مقابلات الكباتن بالصوت والصورة' },
+  { id: 'cam-01', code: 'CAM-01', roomId: 'room-1-exec', location: 'مكتب 1 الإدارة التنفيذية (فهد)', x: 790, y: 85, angle: 135, fov: 85, range: 120, hasAudio: true, model: 'Hikvision 5MP Audio IP', ipAddress: '192.168.20.11', nvrChannel: 1, notes: 'تغطية مكتب مالك الشركة وطاولة الاجتماعات بالصوت والصورة' },
+  { id: 'cam-02', code: 'CAM-02', roomId: 'room-2-finance', location: 'مكتب 2 الإدارة المالية (هاني)', x: 710, y: 85, angle: 120, fov: 80, range: 110, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.12', nvrChannel: 2 },
+  { id: 'cam-03', code: 'CAM-03', roomId: 'room-3-legal', location: 'مكتب 3 الشؤون القانونية (محمد مصطفى)', x: 635, y: 85, angle: 120, fov: 80, range: 110, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.13', nvrChannel: 3 },
+  { id: 'cam-04', code: 'CAM-04', roomId: 'room-4-ops', location: 'مكتب 4 العمليات والكباتن (عمرو / موفق)', x: 460, y: 85, angle: 130, fov: 85, range: 110, hasAudio: true, model: 'Hikvision 5MP Audio IP', ipAddress: '192.168.20.14', nvrChannel: 4, notes: 'توثيق مقابلات الكباتن بالصوت والصورة' },
   { id: 'cam-05', code: 'CAM-05', roomId: 'room-open-hall', location: 'القاعة المفتوحة — الزاوية الشمالية الغربية', x: 75, y: 85, angle: 135, fov: 95, range: 160, hasAudio: false, model: 'Hikvision 5MP Wide IP', ipAddress: '192.168.20.15', nvrChannel: 5 },
   { id: 'cam-06', code: 'CAM-06', roomId: 'room-open-hall', location: 'القاعة المفتوحة — الزاوية الشمالية الشرقية', x: 420, y: 85, angle: 225, fov: 95, range: 160, hasAudio: false, model: 'Hikvision 5MP Wide IP', ipAddress: '192.168.20.16', nvrChannel: 6 },
-  { id: 'cam-07', code: 'CAM-07', roomId: 'room-5-cto', location: 'مكتب 5 قيادة التكنولوجيا CTO Hub', x: 75, y: 475, angle: 45, fov: 85, range: 120, hasAudio: true, model: 'Hikvision 5MP Audio IP', ipAddress: '192.168.20.17', nvrChannel: 7, notes: 'حماية وتوثيق مكتب م/ سامح وم/ عماد وأجهزة Z440' },
+  { id: 'cam-07', code: 'CAM-07', roomId: 'room-5-cto', location: 'مكتب 5 تكنولوجيا المعلومات (سامح ياسين)', x: 75, y: 475, angle: 45, fov: 85, range: 120, hasAudio: true, model: 'Hikvision 5MP Audio IP', ipAddress: '192.168.20.17', nvrChannel: 7, notes: 'حماية وتوثيق مكتب تكنولوجيا المعلومات وأجهزة Z440' },
   { id: 'cam-08', code: 'CAM-08', roomId: 'room-6-backend', location: 'مكتب 6 هندسة النظم الخلفية', x: 250, y: 475, angle: 60, fov: 80, range: 110, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.18', nvrChannel: 8 },
-  { id: 'cam-09', code: 'CAM-09', roomId: 'room-7-qa', location: 'مكتب 7 جودة التطبيقات QA', x: 330, y: 475, angle: 60, fov: 80, range: 110, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.19', nvrChannel: 9 },
+  { id: 'cam-09', code: 'CAM-09', roomId: 'room-7-qa', location: 'مكتب 7 جودة التطبيقات', x: 330, y: 475, angle: 60, fov: 80, range: 110, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.19', nvrChannel: 9 },
   { id: 'cam-10', code: 'CAM-10', roomId: 'room-entrance', location: 'بهو الاستقبال والمدخل الرئيسي', x: 535, y: 475, angle: 60, fov: 90, range: 130, hasAudio: true, model: 'Hikvision 5MP Audio + Face', ipAddress: '192.168.20.20', nvrChannel: 10, notes: 'كشف الوجوه + الصوت عند باب الدخول الذكي' },
-  { id: 'cam-11', code: 'CAM-11', roomId: 'room-server', location: 'غرفة السيرفرات والراك 27U', x: 705, y: 635, angle: 30, fov: 85, range: 110, hasAudio: true, model: 'Hikvision 5MP Audio IP', ipAddress: '192.168.20.21', nvrChannel: 11, notes: 'تنبيه عدم يقين: في مواصفة الأصدقاء عدد الكاميرات الصوتية 4 بينما المواضع البرتقالية 5 (CAM-01,04,07,10,11) — يحتاج تأكيد م/ سامح.' },
+  { id: 'cam-11', code: 'CAM-11', roomId: 'room-server', location: 'غرفة السيرفرات والراك 27U', x: 705, y: 635, angle: 30, fov: 85, range: 110, hasAudio: true, model: 'Hikvision 5MP Audio IP', ipAddress: '192.168.20.21', nvrChannel: 11, notes: 'تنبيه عدم يقين: عدد الكاميرات الصوتية 4 أم 5 (CAM-01,04,07,10,11) — يحتاج تأكيد سامح ياسين.' },
   { id: 'cam-12', code: 'CAM-12', roomId: 'room-corridor', location: 'الممر الرئيسي — قطاع الشرق', x: 740, y: 350, angle: 180, fov: 90, range: 150, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.22', nvrChannel: 12 },
   { id: 'cam-13', code: 'CAM-13', roomId: 'room-corridor', location: 'الممر الرئيسي — قطاع الغرب', x: 480, y: 350, angle: 0, fov: 90, range: 150, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.23', nvrChannel: 13 },
   { id: 'cam-14', code: 'CAM-14', roomId: 'room-corridor', location: 'ممر السيرفرات ودورات المياه', x: 710, y: 430, angle: 90, fov: 85, range: 120, hasAudio: false, model: 'Hikvision 5MP IP Camera', ipAddress: '192.168.20.24', nvrChannel: 14 },
@@ -362,25 +365,25 @@ export const MAADI_FLOORPLAN_CAMERAS: FloorPlanCamera[] = [
 ];
 
 export const MAADI_FLOORPLAN_VOIP: FloorPlanVoipPoint[] = [
-  { id: 'voip-ext-100', ext: 'EXT 100', roomId: 'room-1-exec', label: 'GM Fahed (أ/ فهد — أبو خالد)', x: 890, y: 170, model: 'Grandstream Wave (Enterprise | GM)', vlanPort: 'قطاع 1xx · VLAN 30 / Wave' },
-  { id: 'voip-ext-300', ext: 'EXT 300', roomId: 'room-3-legal', label: 'Mohamed Mostafa (أ/ محمد مصطفى)', x: 660, y: 175, model: 'Grandstream Wave / UCM6304A (Layer)', vlanPort: 'قطاع 3xx · PP1-15 · VLAN 30' },
-  { id: 'voip-ext-400', ext: 'EXT 400', roomId: 'room-5-cto', label: 'Sameh Yassin (م/ سامح يس — IT)', x: 195, y: 515, model: 'Grandstream Wave Desktop/Mobile', vlanPort: 'قطاع 4xx · PP1-14 · Cisco Gi1/0/14 PoE+' },
-  { id: 'voip-ext-401', ext: 'EXT 401', roomId: 'room-5-cto', label: 'Ahmed ebied (م/ أحمد عبيد — IT2)', x: 195, y: 575, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 4xx · PP1-14 · VLAN 30' },
-  { id: 'voip-ext-700', ext: 'EXT 700', roomId: 'room-4-ops', label: 'Amr Elsayed (أ/ عمرو السيد — Ops)', x: 525, y: 175, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 7xx · PP1-15 · VLAN 30' },
-  { id: 'voip-ext-701', ext: 'EXT 701', roomId: 'room-4-ops', label: 'Mowafak Sqr (أ/ موفق صقر)', x: 580, y: 175, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 7xx · PP1-15 · VLAN 30' },
+  { id: 'voip-ext-100', ext: 'EXT 100', roomId: 'room-1-exec', label: 'فهد — مالك الشركة', x: 890, y: 170, model: 'Grandstream Wave', vlanPort: 'قطاع 1xx · VLAN 30 / Wave' },
+  { id: 'voip-ext-300', ext: 'EXT 300', roomId: 'room-3-legal', label: 'محمد مصطفى — مستشار قانوني', x: 660, y: 175, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 3xx · PP1-15 · VLAN 30' },
+  { id: 'voip-ext-400', ext: 'EXT 400', roomId: 'room-5-cto', label: 'سامح ياسين — مسؤول التكنولوجيا', x: 195, y: 515, model: 'Grandstream Wave Desktop/Mobile', vlanPort: 'قطاع 4xx · PP1-14 · Cisco Gi1/0/14 PoE+' },
+  { id: 'voip-ext-401', ext: 'EXT 401', roomId: 'room-5-cto', label: 'أحمد عبيد — مساعد الدعم الفني', x: 195, y: 575, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 4xx · PP1-14 · VLAN 30' },
+  { id: 'voip-ext-700', ext: 'EXT 700', roomId: 'room-4-ops', label: 'عمرو — مدير العمليات', x: 525, y: 175, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 7xx · PP1-15 · VLAN 30' },
+  { id: 'voip-ext-701', ext: 'EXT 701', roomId: 'room-4-ops', label: 'موفق — مدير العمليات', x: 580, y: 175, model: 'Grandstream Wave / UCM6304A', vlanPort: 'قطاع 7xx · PP1-15 · VLAN 30' },
 ];
 
 export const MAADI_FLOORPLAN_DEVICES: FloorPlanDeviceNode[] = [
   { id: 'fp-27u-rack', roomId: 'room-server', label: '27U RACK (Perla)', kind: 'rack', x: 780, y: 650, colorHex: '#f59e0b', ip: '192.168.10.1 / .2', invoiceRef: 'RedLine #15947 + QTS #1172', detail: 'TP-Link ER8411 + Grandstream 604A + Cisco 3850 + 2× Patch Panel 24P — انقر لفتح جرافيك الراك 27U مباشرة', opensRackView: true },
   { id: 'fp-dell-r640', roomId: 'room-server', label: 'Dell R640 Platinum', kind: 'server', x: 820, y: 650, colorHex: '#06b6d4', ip: '192.168.10.10 (iDRAC .9)', invoiceRef: 'QTS #1169 (54,000 ج.م)', detail: '2× Xeon 8160 + 64GB ECC + 4× LACP + iDRAC9 Enterprise', opensRackView: true },
-  { id: 'fp-nvr-16ch', roomId: 'room-server', label: 'NVR 16ch + 4TB Purple', kind: 'nvr', x: 860, y: 650, colorHex: '#6366f1', ip: '192.168.20.100', invoiceRef: 'عرض الأصدقاء (55,050 ج.م)', detail: 'Hikvision DS-7616NI-I2/16P + قرص WD Purple 4TB (ملاحظة هندسية: سعة 4TB لـ 16 كاميرا 5MP تكفي ~6–8 أيام مستمراً 3-4Mbps أو 15 يوماً فقط بـ Motion Detection / Bitrate مخفض — يلزم التحقق مع م/ عماد)', opensRackView: true },
+  { id: 'fp-nvr-16ch', roomId: 'room-server', label: 'NVR 16ch + 4TB Purple', kind: 'nvr', x: 860, y: 650, colorHex: '#6366f1', ip: '192.168.20.100', invoiceRef: 'عرض الأصدقاء (55,050 ج.م)', detail: 'Hikvision DS-7616NI-I2/16P + قرص WD Purple 4TB (ملاحظة هندسية: سعة 4TB لـ 16 كاميرا 5MP تكفي ~6–8 أيام مستمراً 3-4Mbps أو 15 يوماً فقط بـ Motion Detection / Bitrate مخفض — يلزم التحقق مع عماد)', opensRackView: true },
   { id: 'fp-wan-lines', roomId: 'room-server', label: 'WAN1 WE (0227549801) + VF 5G + FXO 0225177224', kind: 'wan', x: 912, y: 650, colorHex: '#10b981', ip: 'WAN1 / WAN2 / FXO-1', invoiceRef: 'WE 0227549801 & 0225177224 + VF #748994', detail: 'خط أرضي 1 WE ADSL (0227549801 · 162911334@tedata.net.eg) → ER8411 WAN1 | Vodafone 5G → WAN2 | خط أرضي 2 PSTN (0225177224 · 162892788@tedata.net.eg) → Grandstream 604A FXO-1' },
   { id: 'fp-z440-1', roomId: 'room-5-cto', label: 'HP Z440 #1', kind: 'workstation', x: 100, y: 570, colorHex: '#6366f1', ip: '192.168.10.20', invoiceRef: 'QTS #1169', detail: 'HP Workstation Z440 (Proxmox VE 8.x) + شاشات' },
   { id: 'fp-z440-2', roomId: 'room-5-cto', label: 'HP Z440 #2 (3×22")', kind: 'workstation', x: 140, y: 570, colorHex: '#6366f1', ip: '192.168.10.21', invoiceRef: 'QTS #1169', detail: 'محطة مراقبة وتطوير بـ 3 شاشات HP 22" + لابتوب HP ZBook' },
   { id: 'fp-printer-m404n', roomId: 'room-5-cto', label: 'HP LaserJet M404n', kind: 'printer', x: 195, y: 635, colorHex: '#f59e0b', ip: '192.168.10.45', invoiceRef: 'أصل مكتبي', detail: 'طابعة الشبكة المربوطة على المنفذ PP1-07 وCisco Gi1/0/7', opensRackView: true },
   { id: 'fp-dell-optiplex-3', roomId: 'room-open-hall', label: '3× Dell OptiPlex 3090 + 3×22"', kind: 'workstation', x: 230, y: 240, colorHex: '#6366f1', ip: '192.168.15.21-23', invoiceRef: 'تكنو ستورز الدقي (39,901 ج.م)', detail: '3× Dell Core i5 Gen 10 + 3× شاشات HP 22" بكاميرا مدمجة ضمن أسطول 17 محطة عمل' },
   { id: 'fp-wifi-ap', roomId: 'room-open-hall', label: 'Ceiling Wi-Fi AP', kind: 'wifi', x: 280, y: 150, colorHex: '#38bdf8', ip: '192.168.40.10', detail: 'نقطة بث لاسلكي سقفية — VLAN 40 (PP2-21..24)' },
-  { id: 'fp-zkteco', roomId: 'room-entrance', label: 'ZKTeco البصمة', kind: 'biometric', x: 560, y: 655, colorHex: '#e11d48', ip: '192.168.10.88:4370', detail: 'جهاز البصمة عند مدخل المعادي (متابعة الإدارة وشؤون المقر وم/ سامح)' },
+  { id: 'fp-zkteco', roomId: 'room-entrance', label: 'ZKTeco البصمة', kind: 'biometric', x: 560, y: 655, colorHex: '#e11d48', ip: '192.168.10.88:4370', detail: 'جهاز البصمة عند مدخل المعادي (متابعة الإدارة وشؤون المقر وسامح ياسين)' },
   { id: 'fp-fire-panel', roomId: 'room-entrance', label: 'Honeywell 8-Zone إنذار حريق', kind: 'fire', x: 645, y: 655, colorHex: '#e11d48', detail: 'لوحة إنذار الحريق الرئيسية بالاستقبال' },
 ];
 
@@ -397,7 +400,7 @@ export const MAADI_CABLE_TRUNK_PATHS: Array<{ id: string; label: string; d: stri
   { id: 'trk-r4', label: 'فرع مكتب 4', d: 'M 535 400 L 535 280', dashed: true },
   // Branch to Open Hall (17 workstations)
   { id: 'trk-hall', label: 'فرع القاعة الكبرى (24 نقطة)', d: 'M 440 400 L 230 400 L 230 250' },
-  // Branch to Room 5 (CTO Hub)
+  // Branch to Room 5 (IT Tech Hub)
   { id: 'trk-r5', label: 'فرع مكتب 5', d: 'M 180 400 L 180 570 L 140 570' },
   // Branch to Room 6 (Backend)
   { id: 'trk-r6', label: 'فرع مكتب 6', d: 'M 280 400 L 280 520', dashed: true },

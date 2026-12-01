@@ -283,7 +283,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="card-2027 p-4">
           <p className="text-[11px] font-semibold text-[var(--app-muted)]">
-            {isExecutiveOrAdmin ? 'إجمالي المهام المشتركة والمسندة' : 'مهامي المشتركة مع م/ سامح'}
+            {isExecutiveOrAdmin ? 'إجمالي المهام المشتركة والمسندة' : 'مهامي المشتركة والمسندة'}
           </p>
           <p className="text-2xl font-extrabold tabular-nums mt-1">{scopedForStats.length}</p>
           <p className="text-[11px] text-[var(--app-muted)] mt-1">موزعة مباشرة في إشعارات الحسابات</p>

@@ -15,8 +15,12 @@ import {
   RefreshCw,
   SlidersHorizontal,
   TrendingUp,
+  Plus,
+  Minus,
+  HelpCircle,
 } from 'lucide-react';
 import { MESHAWIR_MILESTONES, type ProjectTaskItem } from '../data/meshawirMasterData';
+import { Questions100View } from './Questions100View';
 import {
   appendEmailDigestLog,
   fetchEmailServiceStatus,
@@ -128,6 +132,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     statusTone?: 'ok' | 'warn' | 'bad' | 'neutral';
     fields: InspectorField[];
   } | null>(null);
+  const [showQuestionsCollapse, setShowQuestionsCollapse] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
@@ -183,7 +188,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     const activeDomainEntriesOnly = activeDomains.filter((d) => d.kind === 'دومين').length;
     const totalPaymentsAmount = payments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
     const visibleMeshawirTasks = meshawirTasks.filter(
-      (t) => isSamehUser || (t.assigned_to !== 'م/ سامح فقط' && t.id !== 't-14' && t.id !== 't-15')
+      (t) => isSamehUser || (!t.assigned_to?.includes('سامح فقط') && t.id !== 't-14' && t.id !== 't-15')
     );
     const pendingMeshawirCount = visibleMeshawirTasks.filter(
       (t) => normalizeUnifiedTaskStatus(t.status) !== 'مكتمل'
@@ -276,7 +281,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       left < 0 ? 'overdue' : left <= alertLeadDays ? 'near' : 'scheduled';
 
     meshawirTasks.forEach((t) => {
-      if (!isSamehUser && (t.assigned_to === 'م/ سامح فقط' || t.id === 't-14' || t.id === 't-15')) return;
+      if (!isSamehUser && (t.assigned_to?.includes('سامح فقط') || t.id === 't-14' || t.id === 't-15')) return;
       const normalizedStatus = normalizeUnifiedTaskStatus(t.status);
       if (normalizedStatus === 'مكتمل' || normalizedStatus === 'ملغي' || !t.due_date) return;
       const left = daysLeft(t.due_date);
@@ -340,7 +345,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     () =>
       isSamehUser
         ? meshawirTasks.filter(
-            (t) => t.assigned_to === 'م/ سامح فقط' || t.id === 't-14' || t.id === 't-15'
+            (t) => t.assigned_to?.includes('سامح فقط') || t.id === 't-14' || t.id === 't-15'
           )
         : [],
     [isSamehUser, meshawirTasks]
@@ -633,10 +638,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 </p>
               </div>
             </div>
-            {(!canAccessView || canAccessView('questions-100')) && (
+            {(!canAccessView || canAccessView('dash-alerts')) && (
               <button
                 type="button"
-                onClick={() => onNavigateView?.('questions-100')}
+                onClick={() => onNavigateView?.('dash-alerts')}
                 className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
               >
                 مراجعة الـ 36 قرار والأسئلة ←
@@ -655,7 +660,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <div className="flex items-center gap-2">
                   <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   <h2 className="text-sm font-bold text-[var(--app-text)]">
-                    أولوياتي اليوم — 29/11/2026 (خاصة بـ م/ سامح)
+                    أولوياتي اليوم — 29/11/2026 (خاصة بـ سامح ياسين — مسؤول التكنولوجيا)
                   </h2>
                 </div>
                 <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300">
@@ -905,7 +910,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-[var(--app-accent)]" />
                   <h3 className="text-sm font-bold">
-                    تقرير تقدم الدعاية والتسويق للتطبيقات الثلاثة (تحديث فريق أ/ محمد محسن)
+                    تقرير تقدم الدعاية والتسويق للتطبيقات الثلاثة (تحديث فريق محمد محسن — مسؤول التسويق والدعاية)
                   </h3>
                 </div>
                 <button
@@ -948,6 +953,34 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       {/* SECTION: ALERTS & DUES */}
       {sectionMode === 'alerts' && (
         <>
+          {/* Collapsible Approved Decisions Log inside Alerts View */}
+          <div className="card-2027 overflow-hidden">
+            <div className="p-4 border-b border-[var(--app-border)] flex items-center justify-between gap-3 bg-[var(--app-surface-2)]">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-[var(--app-accent)]" />
+                <div>
+                  <h3 className="text-sm font-bold">سجل القرارات المعتمدة (36 قراراً)</h3>
+                  <p className="text-xs text-[var(--app-muted)]">
+                    اضغط على زر الإضافة (+) لاستعراض وتصفية القرارات المعتمدة ومراجعة بنود التحقق.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQuestionsCollapse((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+              >
+                {showQuestionsCollapse ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                <span>{showQuestionsCollapse ? 'إخفاء السجل' : 'عرض سجل القرارات (+)'}</span>
+              </button>
+            </div>
+            {showQuestionsCollapse && (
+              <div className="p-4 border-t border-[var(--app-border)] bg-[var(--app-surface)]">
+                <Questions100View canEdit={canEdit} canExport={canExport} />
+              </div>
+            )}
+          </div>
+
           <section className="card-2027 overflow-hidden">
             <div className="p-5 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-3">

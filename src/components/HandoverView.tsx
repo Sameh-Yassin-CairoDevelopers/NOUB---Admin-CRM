@@ -115,7 +115,7 @@ export const HandoverView: React.FC = () => {
                     قائمة التحقق السريعة لجلسة التسليم المباشرة (محضر اليوم الأول)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    تسليم مفاتيح الوصول والصلاحيات التشغيلية لـ م/ عماد تحت إشراف م/ سامح (مدير الفرع)
+                    تسليم مفاتيح الوصول والصلاحيات التشغيلية لـ عماد (مهندس البنية التحتية والشبكات) تحت إشراف سامح ياسين (مسؤول التكنولوجيا)
                   </p>
                 </div>
               </div>
@@ -166,7 +166,7 @@ export const HandoverView: React.FC = () => {
                   المواقع والحسابات السحابية وبوابات الاتصالات (14 بوابة)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  تنقل كلمات المرور ومفاتيح الوصول عبر الخزنة المشفرة مع تفعيل 2FA بإشراف م/ سامح على حساب م/ عماد
+                  تنقل كلمات المرور ومفاتيح الوصول عبر الخزنة المشفرة مع تفعيل 2FA بإشراف سامح ياسين على حساب عماد
                 </p>
               </div>
               <div className="relative w-full sm:w-72">
@@ -191,7 +191,7 @@ export const HandoverView: React.FC = () => {
                     <th className="py-3 px-4 text-right font-bold">رابط الدخول</th>
                     <th className="py-3 px-4 text-right font-bold">الحساب / المعرّف</th>
                     <th className="py-3 px-4 text-right font-bold">جهة التواصل</th>
-                    <th className="py-3 px-4 text-right font-bold">ما يُسلم لـ م/ عماد</th>
+                    <th className="py-3 px-4 text-right font-bold">ما يُسلم لـ عماد</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -287,7 +287,7 @@ export const HandoverView: React.FC = () => {
                 FXO-1: الخط الأرضي 0225177224 · FXO-2: احتياطي
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                FXO-3 و FXO-4 جاهزة للتوسع + FXS-1 منفذ أنالوج للطوارئ (100 محجوزة لـ GM Fahed)
+                FXO-3 و FXO-4 جاهزة للتوسع + FXS-1 منفذ أنالوج للطوارئ (100 محجوزة لـ فهد — مالك الشركة)
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
@@ -376,7 +376,7 @@ export const HandoverView: React.FC = () => {
                 خوادم المصرية للاتصالات WE السحابية بالقرية الذكية والـ SSL VPN
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                التنسيق مع م/ أحمد محرم وم/ أحمد غريب · النسخ الاحتياطي 30 يوماً + السحب الليلي 3:00 صباحاً للمعادي
+                التنسيق مع أحمد محرم وأحمد غريب · النسخ الاحتياطي 30 يوماً + السحب الليلي 3:00 صباحاً للمعادي
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

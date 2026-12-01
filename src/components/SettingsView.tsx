@@ -163,7 +163,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const snap = getFullLocalSnapshot();
     const isSamehUser = currentUser?.id === 'acc-admin';
     const tasks = (snap.meshawirTasks.length > 0 ? snap.meshawirTasks : MESHAWIR_TASKS).filter(
-      (t) => isSamehUser || (t.assigned_to !== 'م/ سامح فقط' && t.id !== 't-14' && t.id !== 't-15')
+      (t) => isSamehUser || (!t.assigned_to?.includes('سامح فقط') && t.id !== 't-14' && t.id !== 't-15')
     );
     const list: CriticalDigestItem[] = [];
     tasks.forEach((t) => {

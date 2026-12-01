@@ -1,14 +1,41 @@
 import { getSupabaseClient } from './supabase';
 import { getSupabaseAvailableTables } from './dataService';
-import type { AppUserAccount, RolePreset, ViewActionAccess, ViewId } from '../types/crm';
+import type {
+  AppUserAccount,
+  PermissionAction,
+  PermissionOverrideRule,
+  RolePreset,
+  ViewActionAccess,
+  ViewId,
+} from '../types/crm';
 
 export const DEFAULT_INITIAL_PASSWORD = '12345678';
+
+export const ALL_PERMISSION_ACTIONS: Array<{ id: PermissionAction; label: string }> = [
+  { id: 'view', label: 'عرض' },
+  { id: 'create', label: 'إنشاء' },
+  { id: 'edit', label: 'تعديل' },
+  { id: 'delete', label: 'حذف' },
+  { id: 'approve', label: 'اعتماد' },
+  { id: 'reject', label: 'رفض' },
+  { id: 'assign', label: 'إسناد' },
+  { id: 'export', label: 'تصدير' },
+  { id: 'import', label: 'استيراد' },
+  { id: 'download', label: 'تحميل' },
+  { id: 'upload', label: 'رفع ملفات' },
+  { id: 'print', label: 'طباعة' },
+  { id: 'archive', label: 'أرشفة' },
+  { id: 'restore', label: 'استرجاع' },
+  { id: 'share', label: 'مشاركة' },
+  { id: 'manage_permissions', label: 'إدارة الصلاحيات' },
+];
 
 export interface ViewPermissionDef {
   id: ViewId;
   label: string;
   group:
     | 'الملخص والمتابعة'
+    | 'إدارات العمل والتوثيق'
     | 'مقر المعادي والبنية التحتية'
     | 'منظومة مشاوير والتطبيقات الثلاثة'
     | 'الدعاية والتسويق'
@@ -20,31 +47,35 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   // 1. الملخص والمتابعة
   { id: 'dash', label: 'مؤشرات الأداء (KPIs)', group: 'الملخص والمتابعة' },
   { id: 'approvals', label: 'دورة الطلبات والاعتماد المالي', group: 'الملخص والمتابعة' },
-  { id: 'org-hub', label: 'شركاتنا وهيكل الكوادر (3 تطبيقات)', group: 'الملخص والمتابعة' },
+  { id: 'org-hub', label: 'الهيكل التنظيمي والأقسام (10 أقسام)', group: 'الملخص والمتابعة' },
   { id: 'task-routing', label: 'مهامي المشتركة وتوزيع المهام', group: 'الملخص والمتابعة' },
-  { id: 'dash-alerts', label: 'الاستحقاقات والتنبيهات', group: 'الملخص والمتابعة' },
+  { id: 'dash-alerts', label: 'الإشعارات والتنبيهات وسجل القرارات', group: 'الملخص والمتابعة' },
   { id: 'dash-charts', label: 'الرسوم البيانية والتحليلات', group: 'الملخص والمتابعة' },
 
-  // 2. مقر المعادي والبنية التحتية
+  // 2. إدارات العمل والتوثيق
+  { id: 'documents', label: 'مركز الوثائق والأرشيف (DMS)', group: 'إدارات العمل والتوثيق' },
+  { id: 'legal-workspace', label: 'الشؤون القانونية والتراخيص', group: 'إدارات العمل والتوثيق' },
+  { id: 'ops-workspace', label: 'إدارة العمليات ومتابعة الأسطول', group: 'إدارات العمل والتوثيق' },
+  { id: 'cs-workspace', label: 'خدمة العملاء والشكاوى (SLA)', group: 'إدارات العمل والتوثيق' },
+
+  // 3. مقر المعادي والبنية التحتية
   { id: 'floorplan', label: 'مخطط مقر المعادي (2D/3D)', group: 'مقر المعادي والبنية التحتية' },
   { id: 'rack', label: 'الراك التفاعلي 27U والراوتر', group: 'مقر المعادي والبنية التحتية' },
   { id: 'hardware_assets', label: 'حصر الأجهزة والعُهد (PC / سرفرات)', group: 'مقر المعادي والبنية التحتية' },
-  { id: 'handover', label: 'حزمة تسليم مفاتيح م/ عماد', group: 'مقر المعادي والبنية التحتية' },
+  { id: 'handover', label: 'حزمة تسليم مفاتيح البنية التحتية', group: 'مقر المعادي والبنية التحتية' },
 
-  // 3. منظومة مشاوير والتطبيقات الثلاثة
+  // 4. منظومة مشاوير والتطبيقات الثلاثة
   { id: 'eco-overview', label: 'نبذة عن التطبيقات الثلاثة والأرشيف', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-4b', label: 'تطبيق 4B الموحد (العملاء + الكباتن)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
-  { id: 'eco-wikala-daro', label: 'تطبيقا WIKALA و DARO', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
+  { id: 'eco-wikala-daro', label: 'تطبيقا WIKALA و DARO (مؤجل)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-infra', label: 'السحابة والشبكات (20 بوابة)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
-  { id: 'eco-verification', label: 'مراجعة التضاربات والتنظيف (أدمن)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
-  { id: 'questions-100', label: 'بنك الأسئلة المفتوحة والقرارات (Q26)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'app-workspace', label: 'مسار استلام التطبيقات الثلاثة والهيكل', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
 
-  // 4. الدعاية والتسويق
+  // 5. الدعاية والتسويق
   { id: 'marketing', label: 'إدارة الحملات وفريق الدعاية', group: 'الدعاية والتسويق' },
-  { id: 'marketing-budget', label: 'ميزانية وتكاليف الدعاية (مدير فقط)', group: 'الدعاية والتسويق' },
+  { id: 'marketing-budget', label: 'ميزانية وتكاليف الدعاية', group: 'الدعاية والتسويق' },
 
-  // 5. الاشتراكات والمالية
+  // 6. الاشتراكات والمالية
   { id: 'telecom_lines', label: 'خطوط الاتصالات', group: 'الاشتراكات والمالية' },
   { id: 'domains', label: 'الدومينات والاستضافة', group: 'الاشتراكات والمالية' },
   { id: 'wanted_domains', label: 'دومينات مطلوبة', group: 'الاشتراكات والمالية' },
@@ -52,15 +83,17 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   { id: 'api_keys', label: 'مفاتيح API', group: 'الاشتراكات والمالية' },
   { id: 'sites', label: 'المواقع والروابط التقنية', group: 'الاشتراكات والمالية' },
   { id: 'payments', label: 'سجل السداد والعقود', group: 'الاشتراكات والمالية' },
-  { id: 'eco-finance', label: 'الفواتير (قيد التسليم) وعقود WE', group: 'الاشتراكات والمالية' },
+  { id: 'eco-finance', label: 'الفواتير (قيد التسليم) والدفتر العام', group: 'الاشتراكات والمالية' },
 
-  // 6. الإدارة والنظام
+  // 7. الإدارة والنظام
   { id: 'master-registry', label: 'السجل المرجعي الشامل', group: 'الإدارة والنظام' },
   { id: 'permissions', label: 'إدارة الصلاحيات والأدوار', group: 'الإدارة والنظام' },
   { id: 'settings', label: 'إعدادات النظام والمظهر والتصدير', group: 'الإدارة والنظام' },
 ];
 
 export const ALL_VIEW_IDS: ViewId[] = ALL_VIEW_DEFS.map((v) => v.id);
+
+const ALL_OPERATIONAL_ACTIONS: PermissionAction[] = ALL_PERMISSION_ACTIONS.map((a) => a.id);
 
 export const ROLE_PRESET_TEMPLATES: Record<
   Exclude<RolePreset, 'custom'>,
@@ -73,10 +106,12 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canExport: boolean;
     canViewCosts: boolean;
     canViewAdminDetails: boolean;
+    canApproveFinancials: boolean;
+    granularActions: PermissionAction[];
   }
 > = {
   admin: {
-    label: 'إدارة كاملة (Admin — م/ سامح)',
+    label: 'إدارة تقنية شاملة (مسؤول التكنولوجيا)',
     allowedViews: ALL_VIEW_IDS,
     exportableViews: ALL_VIEW_IDS,
     canAdd: true,
@@ -84,9 +119,26 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canExport: true,
     canViewCosts: true,
     canViewAdminDetails: true,
+    canApproveFinancials: false,
+    granularActions: [
+      'view',
+      'create',
+      'edit',
+      'delete',
+      'assign',
+      'export',
+      'import',
+      'download',
+      'upload',
+      'print',
+      'archive',
+      'restore',
+      'share',
+      'manage_permissions',
+    ],
   },
   owner_exec: {
-    label: 'المالك والمستثمر (أبو خالد / فهد — متابعة كل القطاعات)',
+    label: 'مالك الشركة (الاعتماد التنفيذي والمالي)',
     allowedViews: [
       'dash',
       'approvals',
@@ -94,6 +146,10 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'task-routing',
       'dash-alerts',
       'dash-charts',
+      'documents',
+      'legal-workspace',
+      'ops-workspace',
+      'cs-workspace',
       'marketing',
       'marketing-budget',
       'eco-overview',
@@ -114,15 +170,17 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'telecom_lines',
       'settings',
     ],
-    exportableViews: ['dash', 'approvals', 'marketing', 'marketing-budget', 'payments', 'eco-finance', 'deliverables'],
+    exportableViews: ['dash', 'approvals', 'documents', 'marketing', 'marketing-budget', 'payments', 'eco-finance', 'deliverables'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: true,
-    canViewAdminDetails: false,
+    canViewAdminDetails: true,
+    canApproveFinancials: true,
+    granularActions: ALL_OPERATIONAL_ACTIONS,
   },
   gm: {
-    label: 'المدير العام (GM — اعتماد نهائي وتقارير)',
+    label: 'إدارة تنفيذية عليا',
     allowedViews: [
       'dash',
       'approvals',
@@ -130,6 +188,9 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'task-routing',
       'dash-alerts',
       'dash-charts',
+      'documents',
+      'ops-workspace',
+      'cs-workspace',
       'eco-overview',
       'eco-4b',
       'eco-wikala-daro',
@@ -141,15 +202,17 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'hardware_assets',
       'settings',
     ],
-    exportableViews: ['dash', 'approvals', 'dash-alerts', 'payments', 'eco-finance', 'marketing-budget'],
+    exportableViews: ['dash', 'approvals', 'dash-alerts', 'documents', 'payments', 'eco-finance', 'marketing-budget'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: true,
     canViewAdminDetails: false,
+    canApproveFinancials: true,
+    granularActions: ['view', 'create', 'edit', 'approve', 'reject', 'assign', 'export', 'download', 'upload', 'print', 'share'],
   },
   cfo: {
-    label: 'المدير المالي (CFO — اعتماد مالي وعقود)',
+    label: 'مدير المالية (الاعتماد المالي والدفتر العام)',
     allowedViews: [
       'dash',
       'approvals',
@@ -157,6 +220,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'task-routing',
       'dash-alerts',
       'dash-charts',
+      'documents',
       'payments',
       'eco-finance',
       'marketing-budget',
@@ -166,89 +230,106 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'hardware_assets',
       'settings',
     ],
-    exportableViews: ['approvals', 'payments', 'eco-finance', 'marketing-budget', 'domains', 'providers', 'telecom_lines'],
+    exportableViews: ['approvals', 'documents', 'payments', 'eco-finance', 'marketing-budget', 'domains', 'providers', 'telecom_lines'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: true,
     canViewAdminDetails: false,
+    canApproveFinancials: true,
+    granularActions: ['view', 'create', 'edit', 'approve', 'reject', 'export', 'import', 'download', 'upload', 'print', 'archive', 'share'],
   },
   accounting: {
-    label: 'مدير الحسابات (اعتماد وسداد وفواتير)',
-    allowedViews: ['approvals', 'task-routing', 'dash-alerts', 'payments', 'eco-finance', 'domains', 'telecom_lines', 'hardware_assets', 'settings'],
-    exportableViews: ['approvals', 'payments', 'eco-finance'],
+    label: 'محاسب مراجعة (دفتر عام وفواتير)',
+    allowedViews: ['approvals', 'task-routing', 'dash-alerts', 'documents', 'payments', 'eco-finance', 'domains', 'telecom_lines', 'hardware_assets', 'settings'],
+    exportableViews: ['approvals', 'documents', 'payments', 'eco-finance'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: true,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'export', 'download', 'upload', 'print'],
   },
   app_4b_lead: {
-    label: 'مدير تطبيق 4B الموحد',
-    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'eco-4b', 'app-workspace', 'deliverables', 'team', 'settings'],
-    exportableViews: ['approvals', 'deliverables'],
+    label: 'قيادة تطبيق 4B الموحد',
+    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'eco-4b', 'app-workspace', 'deliverables', 'team', 'settings'],
+    exportableViews: ['approvals', 'deliverables', 'documents'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'assign', 'export', 'download', 'upload', 'print'],
   },
   app_4b_ops: {
-    label: 'مساعد / مدير التنفيذ والتشغيل (4B)',
-    allowedViews: ['approvals', 'task-routing', 'dash-alerts', 'eco-4b', 'app-workspace', 'deliverables', 'settings'],
-    exportableViews: ['deliverables'],
+    label: 'عمليات تطبيق 4B',
+    allowedViews: ['approvals', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'eco-4b', 'app-workspace', 'deliverables', 'settings'],
+    exportableViews: ['deliverables', 'ops-workspace'],
     canAdd: true,
     canEdit: true,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'download', 'upload', 'print'],
   },
   app_wikala_lead: {
-    label: 'مدير تطبيق WIKALA',
-    allowedViews: ['approvals', 'org-hub', 'task-routing', 'eco-wikala-daro', 'eco-overview', 'app-workspace', 'deliverables', 'team', 'settings'],
+    label: 'متابعة WIKALA (مؤجل)',
+    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'eco-wikala-daro', 'eco-overview', 'app-workspace', 'deliverables', 'team', 'settings'],
     exportableViews: ['approvals', 'deliverables'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'assign', 'export', 'download', 'upload'],
   },
   app_daro_lead: {
-    label: 'مدير تطبيق DARO',
-    allowedViews: ['approvals', 'org-hub', 'task-routing', 'eco-wikala-daro', 'eco-overview', 'app-workspace', 'deliverables', 'team', 'settings'],
+    label: 'متابعة DARO (مؤجل)',
+    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'eco-wikala-daro', 'eco-overview', 'app-workspace', 'deliverables', 'team', 'settings'],
     exportableViews: ['approvals', 'deliverables'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'assign', 'export', 'download', 'upload'],
   },
   marketing_head: {
-    label: 'مدير الدعاية (يرى التكاليف ويرفع تقارير الحملات)',
-    allowedViews: ['approvals', 'org-hub', 'task-routing', 'marketing', 'marketing-budget', 'eco-overview', 'settings'],
-    exportableViews: ['approvals', 'marketing', 'marketing-budget'],
+    label: 'مسؤول التسويق والدعاية',
+    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'marketing', 'marketing-budget', 'eco-overview', 'settings'],
+    exportableViews: ['approvals', 'documents', 'marketing', 'marketing-budget'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: true,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'export', 'download', 'upload', 'print', 'share'],
   },
   marketing_sub: {
-    label: 'نائب / مساعد الدعاية (تنفيذ الحملات بدون تكاليف)',
-    allowedViews: ['task-routing', 'marketing', 'eco-overview', 'settings'],
+    label: 'مساعد التسويق والدعاية (بدون تكاليف)',
+    allowedViews: ['task-routing', 'documents', 'marketing', 'eco-overview', 'settings'],
     exportableViews: [],
     canAdd: true,
     canEdit: true,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'download', 'upload'],
   },
   it: {
-    label: 'فريق IT والشبكات والراك',
+    label: 'إدارة تكنولوجيا المعلومات والبنية التحتية',
     allowedViews: [
       'approvals',
       'org-hub',
       'task-routing',
+      'documents',
       'floorplan',
       'rack',
       'hardware_assets',
@@ -260,62 +341,98 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'providers',
       'settings',
     ],
-    exportableViews: ['hardware_assets', 'domains', 'sites'],
+    exportableViews: ['hardware_assets', 'domains', 'sites', 'documents'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'export', 'download', 'upload', 'print'],
   },
   apps: {
-    label: 'التطبيقات والجودة QA',
-    allowedViews: ['approvals', 'task-routing', 'app-workspace', 'eco-overview', 'eco-4b', 'eco-wikala-daro', 'deliverables', 'settings'],
+    label: 'التطوير والجودة',
+    allowedViews: ['approvals', 'task-routing', 'documents', 'app-workspace', 'eco-overview', 'eco-4b', 'eco-wikala-daro', 'deliverables', 'settings'],
     exportableViews: [],
     canAdd: true,
     canEdit: true,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'download', 'upload'],
   },
   ops: {
-    label: 'التشغيل والمتابعة الميدانية',
-    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'app-workspace', 'eco-overview', 'eco-4b', 'settings'],
-    exportableViews: [],
+    label: 'إدارة العمليات',
+    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'cs-workspace', 'app-workspace', 'eco-overview', 'eco-4b', 'settings'],
+    exportableViews: ['ops-workspace', 'documents'],
     canAdd: true,
     canEdit: true,
-    canExport: false,
+    canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'assign', 'export', 'download', 'upload', 'print'],
+  },
+  cs: {
+    label: 'خدمة العملاء والشكاوى',
+    allowedViews: ['dash', 'approvals', 'task-routing', 'dash-alerts', 'documents', 'cs-workspace', 'eco-4b', 'settings'],
+    exportableViews: ['cs-workspace'],
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'assign', 'export', 'download', 'upload', 'print'],
   },
   finance: {
-    label: 'الإدارة المالية',
-    allowedViews: ['dash', 'approvals', 'task-routing', 'dash-alerts', 'dash-charts', 'payments', 'eco-finance', 'domains', 'providers', 'telecom_lines', 'settings'],
-    exportableViews: ['approvals', 'payments', 'eco-finance', 'domains', 'providers', 'telecom_lines'],
+    label: 'الإدارة المالية والمحاسبية',
+    allowedViews: ['dash', 'approvals', 'task-routing', 'dash-alerts', 'dash-charts', 'documents', 'payments', 'eco-finance', 'domains', 'providers', 'telecom_lines', 'settings'],
+    exportableViews: ['approvals', 'documents', 'payments', 'eco-finance', 'domains', 'providers', 'telecom_lines'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: true,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'export', 'download', 'upload', 'print'],
   },
   hr: {
-    label: 'الموارد البشرية والعُهد HR',
-    allowedViews: ['approvals', 'org-hub', 'task-routing', 'hardware_assets', 'team', 'settings'],
-    exportableViews: ['hardware_assets', 'team'],
+    label: 'الموارد البشرية والشؤون الإدارية',
+    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'hardware_assets', 'team', 'settings'],
+    exportableViews: ['hardware_assets', 'team', 'documents'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'export', 'download', 'upload', 'print'],
   },
   legal: {
     label: 'الشؤون القانونية وتراخيص LTRA',
-    allowedViews: ['approvals', 'org-hub', 'task-routing', 'eco-overview', 'eco-4b', 'eco-wikala-daro', 'settings'],
-    exportableViews: ['approvals'],
+    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'legal-workspace', 'eco-overview', 'eco-4b', 'eco-wikala-daro', 'settings'],
+    exportableViews: ['approvals', 'documents', 'legal-workspace'],
     canAdd: true,
     canEdit: true,
     canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'export', 'download', 'upload', 'print', 'archive'],
+  },
+  external_partner: {
+    label: 'جهة خارجية متعاقدة (مراجعة محدودة)',
+    allowedViews: ['task-routing', 'documents', 'payments', 'eco-finance', 'settings'],
+    exportableViews: ['eco-finance', 'payments'],
+    canAdd: false,
+    canEdit: false,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'export', 'download', 'print'],
   },
 };
 
@@ -337,10 +454,12 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'sameh',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: false,
-    displayLabel: 'م/ سامح — مدير فرع المعادي وCTO',
-    adminNote: 'الحساب القيادي الأول لمدير الفرع وCTO (Ext 400 — قطاع IT) — يرى كافة الشاشات والتكاليف والصلاحيات وإدارة الحسابات',
-    jobTitle: 'مدير الفرع و CTO (IT)',
-    department: 'الإدارة العليا والتكنولوجيا',
+    displayLabel: 'سامح ياسين — مسؤول التكنولوجيا',
+    adminNote: 'مسؤول التكنولوجيا وإدارة المنظومة الرقمية (تحويلة 400) — إدارة تقنية كاملة دون صلاحية الاعتماد المالي المباشر',
+    jobTitle: 'مسؤول التكنولوجيا',
+    department: 'إدارة تكنولوجيا المعلومات',
+    accountType: 'internal',
+    reportsTo: 'acc-user10',
     zohoEmail: 'sameh@mashawer.com.eg',
     phone: '',
     voipExt: '400',
@@ -354,16 +473,19 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     canExport: true,
     canViewCosts: true,
     canViewAdminDetails: true,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.admin.granularActions,
   },
   {
     id: 'acc-user10',
     username: 'fahd',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ فهد (أبو خالد) — المالك والمدير العام (GM)',
-    adminNote: 'حساب المالك والمدير العام (Ext 100 — قطاع GM): يتابع تقارير التسويق، تقدم التطبيقات الثلاثة مع م/ سامح، البنية التحتية مع م/ عماد، والمالية مع أ/ هاني',
-    jobTitle: 'المالك والمدير العام (GM Fahed)',
-    department: 'الإدارة العليا',
+    displayLabel: 'فهد — مالك الشركة',
+    adminNote: 'مالك الشركة (تحويلة 100) — الاعتماد التنفيذي والمالي العام ومتابعة تقارير القطاعات',
+    jobTitle: 'مالك الشركة',
+    department: 'الإدارة التنفيذية',
+    accountType: 'internal',
     phone: '',
     voipExt: '100',
     rolePreset: 'owner_exec',
@@ -374,105 +496,24 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     canEdit: true,
     canExport: true,
     canViewCosts: true,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user6',
-    username: 'emad',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'م/ عماد — البنية التحتية والـ IT',
-    adminNote: 'مستلم مفاتيح الوصول للراك ومخطط المقر وخطوط WE تحت إشراف م/ سامح + متابعة المهام المشتركة بينه وبين م/ سامح',
-    jobTitle: 'مهندس البنية التحتية والشبكات',
-    department: 'IT والبنية التحتية',
-    zohoEmail: 'emad@mashawer.com.eg',
-    phone: '',
-    voipExt: '',
-    rolePreset: 'it',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.it.allowedViews,
-    exportableViews: ROLE_PRESET_TEMPLATES.it.exportableViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user7',
-    username: 'obeid',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'م/ أحمد عبيد — الدعم الفني والـ IT2',
-    adminNote: 'المخطط والراك والعُهد والمهام المشتركة تحت إشراف م/ سامح وم/ عماد (Ext 401 — IT2)',
-    jobTitle: 'مهندس مساعد تقني (IT2)',
-    department: 'IT والبنية التحتية',
-    zohoEmail: 'support@mashweer.com.eg',
-    phone: '',
-    voipExt: '401',
-    rolePreset: 'it',
-    active: true,
-    allowedViews: ['task-routing', 'floorplan', 'rack', 'hardware_assets', 'handover', 'sites', 'settings'],
-    canAdd: false,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user8',
-    username: 'amr',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'أ/ عمرو السيد — مدير التشغيل والأسطول (4B)',
-    adminNote: 'تشغيل 4B والأسطول والكول سنتر ورفع طلبات التشغيل ومهامه المشتركة (Ext 700 — operation manager)',
-    jobTitle: 'Operation Manager — تشغيل 4B',
-    department: 'تشغيل 4B',
-    zohoEmail: 'operation@mashweer.com.eg',
-    phone: '',
-    voipExt: '700',
-    rolePreset: 'ops',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.ops.allowedViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user13',
-    username: 'mowaffaq',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'أ/ موفق صقر — قيادة التشغيل والكول سنتر (4B)',
-    adminNote: 'إدارة تشغيل الكباتن واختبارات الميدان لـ 4B ورفع طلبات التشغيل (Ext 701 — قطاع العمليات)',
-    jobTitle: 'مدير العمليات الميدانية والكول سنتر (4B)',
-    department: 'تشغيل 4B',
-    zohoEmail: 'operation@mashweer.com.eg',
-    phone: '',
-    voipExt: '701',
-    rolePreset: 'app_4b_ops',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.app_4b_ops.allowedViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
+    canViewAdminDetails: true,
+    canApproveFinancials: true,
+    granularActions: ROLE_PRESET_TEMPLATES.owner_exec.granularActions,
   },
   {
     id: 'acc-user9',
     username: 'hany',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ هاني — المدير المالي (CFO)',
-    adminNote: 'الاعتماد المالي لطلبات الدعاية والتطبيقات والـ IT + متابعة الاشتراكات وسجل السداد والفواتير (قيد التسليم) وعقود WE',
-    jobTitle: 'المدير المالي CFO',
-    department: 'الإدارة المالية',
+    displayLabel: 'هاني — مدير المالية',
+    adminNote: 'مدير المالية — الاعتماد المالي للطلبات والفواتير وعقود WE وبوابة فوري والدفتر العام',
+    jobTitle: 'مدير المالية',
+    department: 'الإدارة المالية والمحاسبية',
+    accountType: 'internal',
+    reportsTo: 'acc-user10',
     zohoEmail: 'finance@mashweer.com.eg',
     phone: '',
-    voipExt: '',
+    voipExt: '200',
     rolePreset: 'cfo',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.cfo.allowedViews,
@@ -482,58 +523,224 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     canExport: true,
     canViewCosts: true,
     canViewAdminDetails: false,
-  },
-  {
-    id: 'acc-user1',
-    username: 'mohsen',
-    password: DEFAULT_INITIAL_PASSWORD,
-    mustChangePassword: true,
-    displayLabel: 'أ/ محمد محسن — مدير الدعاية والتسويق',
-    adminNote: 'مدير الدعاية والتسويق — إدارة الحملات وتحديث نسب تقدم 4B وWIKALA وDARO وعقد الـ 45 ألف',
-    jobTitle: 'مدير الدعاية والتسويق',
-    department: 'الدعاية والتسويق',
-    zohoEmail: 'marketing@mashawer.com.eg',
-    phone: '',
-    voipExt: '',
-    rolePreset: 'marketing_head',
-    active: true,
-    allowedViews: ROLE_PRESET_TEMPLATES.marketing_head.allowedViews,
-    exportableViews: ROLE_PRESET_TEMPLATES.marketing_head.exportableViews,
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: true,
-    canViewAdminDetails: false,
+    canApproveFinancials: true,
+    granularActions: ROLE_PRESET_TEMPLATES.cfo.granularActions,
   },
   {
     id: 'acc-user17',
     username: 'ashraf',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ أشرف — المتابعة التنفيذية والعمليات',
-    adminNote: 'حساب متابعة تنفيذية وطلبات ومهام مشتركة (يمكن تخصيص صلاحياته وإدارته من شاشة الصلاحيات)',
-    jobTitle: 'مسؤول المتابعة التنفيذية',
-    department: 'الإدارة والتنفيذ',
+    displayLabel: 'أشرف — محاسب مراجعة',
+    adminNote: 'محاسب مراجعة بالإدارة المالية والمحاسبية تحت إشراف هاني',
+    jobTitle: 'محاسب مراجعة',
+    department: 'الإدارة المالية والمحاسبية',
+    accountType: 'internal',
+    reportsTo: 'acc-user9',
     phone: '',
-    voipExt: '',
+    voipExt: '201',
+    rolePreset: 'accounting',
+    active: true,
+    allowedViews: ROLE_PRESET_TEMPLATES.accounting.allowedViews,
+    exportableViews: ROLE_PRESET_TEMPLATES.accounting.exportableViews,
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.accounting.granularActions,
+  },
+  {
+    id: 'acc-user8',
+    username: 'amr',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'عمرو — مدير العمليات',
+    adminNote: 'مدير العمليات لتشغيل 4B والأسطول والكول سنتر (تحويلة 700)',
+    jobTitle: 'مدير العمليات',
+    department: 'إدارة العمليات',
+    accountType: 'internal',
+    reportsTo: 'acc-user10',
+    zohoEmail: 'operation@mashweer.com.eg',
+    phone: '',
+    voipExt: '700',
     rolePreset: 'ops',
     active: true,
-    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'eco-overview', 'eco-4b', 'settings'],
+    allowedViews: ROLE_PRESET_TEMPLATES.ops.allowedViews,
+    exportableViews: ROLE_PRESET_TEMPLATES.ops.exportableViews,
     canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.ops.granularActions,
+  },
+  {
+    id: 'acc-user13',
+    username: 'mowaffaq',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'موفق — مدير العمليات',
+    adminNote: 'مدير العمليات — إدارة التشغيل الميداني والكباتن وغرفة العمليات (تحويلة 701)',
+    jobTitle: 'مدير العمليات',
+    department: 'إدارة العمليات',
+    accountType: 'internal',
+    reportsTo: 'acc-user10',
+    zohoEmail: 'operation@mashweer.com.eg',
+    phone: '',
+    voipExt: '701',
+    rolePreset: 'ops',
+    active: true,
+    allowedViews: ROLE_PRESET_TEMPLATES.ops.allowedViews,
+    exportableViews: ROLE_PRESET_TEMPLATES.ops.exportableViews,
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.ops.granularActions,
+  },
+  {
+    id: 'acc-user6',
+    username: 'emad',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'عماد — مهندس البنية التحتية والشبكات',
+    adminNote: 'مهندس البنية التحتية والشبكات بمقر المعادي — الراك 27U والسنترال 604A وخطوط WE',
+    jobTitle: 'مهندس البنية التحتية والشبكات',
+    department: 'إدارة تكنولوجيا المعلومات',
+    accountType: 'internal',
+    reportsTo: 'acc-admin',
+    zohoEmail: 'emad@mashawer.com.eg',
+    phone: '',
+    voipExt: '403',
+    rolePreset: 'it',
+    active: true,
+    allowedViews: ROLE_PRESET_TEMPLATES.it.allowedViews,
+    exportableViews: ROLE_PRESET_TEMPLATES.it.exportableViews,
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.it.granularActions,
+  },
+  {
+    id: 'acc-user7',
+    username: 'obeid',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'أحمد عبيد — مساعد الدعم الفني',
+    adminNote: 'مساعد الدعم الفني وتجهيز المحطات والأجهزة بالمقر (تحويلة 401)',
+    jobTitle: 'مساعد الدعم الفني',
+    department: 'إدارة تكنولوجيا المعلومات',
+    accountType: 'internal',
+    reportsTo: 'acc-admin',
+    zohoEmail: 'support@mashweer.com.eg',
+    phone: '',
+    voipExt: '401',
+    rolePreset: 'it',
+    active: true,
+    allowedViews: ['task-routing', 'documents', 'floorplan', 'rack', 'hardware_assets', 'handover', 'sites', 'settings'],
+    canAdd: false,
     canEdit: true,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'edit', 'download', 'upload'],
+  },
+  {
+    id: 'acc-user20',
+    username: 'mohanad',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'مهند — مطور واجهات ويب',
+    adminNote: 'مطور واجهات ويب (React.js، خبرة سنتين — منصب مخطط ضمن إدارة تكنولوجيا المعلومات)',
+    jobTitle: 'مطور واجهات ويب',
+    department: 'إدارة تكنولوجيا المعلومات',
+    accountType: 'internal',
+    reportsTo: 'acc-admin',
+    zohoEmail: 'mohanad@mashawer.com.eg',
+    phone: '',
+    voipExt: '402',
+    rolePreset: 'apps',
+    active: true,
+    allowedViews: ['task-routing', 'documents', 'app-workspace', 'eco-overview', 'eco-4b', 'eco-wikala-daro', 'settings'],
+    canAdd: false,
+    canEdit: true,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'edit', 'download', 'upload'],
+  },
+  {
+    id: 'acc-user21',
+    username: 'omar',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'عمر — محلل بيانات العمليات',
+    adminNote: 'تحليل ومراجعة البيانات التشغيلية للأسطول والرحلات (تحويلة 702)',
+    jobTitle: 'محلل بيانات العمليات',
+    department: 'إدارة العمليات',
+    accountType: 'internal',
+    reportsTo: 'acc-user8',
+    zohoEmail: 'omar.ops@mashawer.com.eg',
+    phone: '',
+    voipExt: '702',
+    rolePreset: 'ops',
+    active: true,
+    allowedViews: ['dash', 'approvals', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'eco-4b', 'settings'],
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'export', 'download', 'print'],
+  },
+  {
+    id: 'acc-user22',
+    username: 'bassam',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'بسام — قائد فريق خدمة العملاء',
+    adminNote: 'قائد فريق خدمة العملاء ومتابعة الشكاوى والتصعيدات ومستويات الخدمة SLA (تحويلة 703)',
+    jobTitle: 'قائد فريق خدمة العملاء',
+    department: 'خدمة العملاء',
+    accountType: 'internal',
+    reportsTo: 'acc-user8',
+    zohoEmail: 'support.lead@mashawer.com.eg',
+    phone: '',
+    voipExt: '703',
+    rolePreset: 'cs',
+    active: true,
+    allowedViews: ROLE_PRESET_TEMPLATES.cs.allowedViews,
+    exportableViews: ROLE_PRESET_TEMPLATES.cs.exportableViews,
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.cs.granularActions,
   },
   {
     id: 'acc-user18',
     username: 'legal',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أ/ محمد مصطفى — المستشار القانوني والتراخيص',
-    adminNote: 'ملف تراخيص LTRA، الملكية الفكرية ITIDA، وعقود شركة قيمة تك والشركات (Ext 300 — Layer)',
-    jobTitle: 'المستشار القانوني (Layer)',
+    displayLabel: 'محمد مصطفى — مستشار قانوني',
+    adminNote: 'مستشار قانوني — ملفات تراخيص LTRA وحماية الملكية الفكرية والعقود (تحويلة 300)',
+    jobTitle: 'مستشار قانوني',
     department: 'الشؤون القانونية',
+    accountType: 'internal',
+    reportsTo: 'acc-user10',
     zohoEmail: 'legal@mashawer.com.eg',
     phone: '',
     voipExt: '300',
@@ -546,11 +753,97 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.legal.granularActions,
+  },
+  {
+    id: 'acc-user19',
+    username: 'abdelhalim',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'عبد الحليم — مستشار قانوني',
+    adminNote: 'مستشار قانوني — صياغة العقود والمذكرات والاستشارات القانونية (تحويلة 301)',
+    jobTitle: 'مستشار قانوني',
+    department: 'الشؤون القانونية',
+    accountType: 'internal',
+    reportsTo: 'acc-user18',
+    zohoEmail: 'legal2@mashawer.com.eg',
+    phone: '',
+    voipExt: '301',
+    rolePreset: 'legal',
+    active: true,
+    allowedViews: ROLE_PRESET_TEMPLATES.legal.allowedViews,
+    exportableViews: ROLE_PRESET_TEMPLATES.legal.exportableViews,
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.legal.granularActions,
+  },
+  {
+    id: 'acc-user1',
+    username: 'mohsen',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'محمد محسن — مسؤول التسويق والدعاية',
+    adminNote: 'مسؤول التسويق والدعاية — إدارة الحملات وخطة النشر للتطبيقات الثلاثة',
+    jobTitle: 'مسؤول التسويق والدعاية',
+    department: 'التسويق والدعاية والإعلان',
+    accountType: 'internal',
+    reportsTo: 'acc-user10',
+    zohoEmail: 'marketing@mashawer.com.eg',
+    phone: '',
+    voipExt: '',
+    rolePreset: 'marketing_head',
+    active: true,
+    allowedViews: ROLE_PRESET_TEMPLATES.marketing_head.allowedViews,
+    exportableViews: ROLE_PRESET_TEMPLATES.marketing_head.exportableViews,
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.marketing_head.granularActions,
+  },
+  {
+    id: 'acc-user23',
+    username: 'zidan',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: true,
+    displayLabel: 'مكتب محمد زيدان — محاسب قانوني خارجي',
+    adminNote: 'جهة خارجية متعاقدة — مراجعة محاسبية وضريبية مستقلة بصلاحيات عرض وتصدير محدودة',
+    jobTitle: 'محاسب قانوني خارجي',
+    department: 'الإدارة المالية والمحاسبية',
+    accountType: 'external_partner',
+    reportsTo: 'acc-user9',
+    zohoEmail: 'accounting.zidan@mashawer.com.eg',
+    phone: '',
+    voipExt: '',
+    rolePreset: 'external_partner',
+    active: true,
+    allowedViews: ROLE_PRESET_TEMPLATES.external_partner.allowedViews,
+    exportableViews: ROLE_PRESET_TEMPLATES.external_partner.exportableViews,
+    canAdd: false,
+    canEdit: false,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.external_partner.granularActions,
   },
 ];
 
-const USERS_CACHE_KEY = 'noub_crm_app_users_v5';
-const LEGACY_CACHE_KEYS = ['noub_crm_app_users_v4', 'noub_crm_app_users_v3', 'noub_crm_app_users_v2'];
+const USERS_CACHE_KEY = 'noub_crm_app_users_v7';
+const LEGACY_CACHE_KEYS = [
+  'noub_crm_app_users_v6',
+  'noub_crm_app_users_v5',
+  'noub_crm_app_users_v4',
+  'noub_crm_app_users_v3',
+  'noub_crm_app_users_v2',
+];
 const ACTIVE_USER_ID_KEY = 'noub_crm_active_user_id_v1';
 const LEGACY_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
 
@@ -574,6 +867,18 @@ const LEGACY_PLACEHOLDER_USERNAMES = new Set([
   'user16',
 ]);
 
+const LEGACY_ROLE_REGEX = new RegExp(
+  '(\\u0627\\u0644\\u0623\\u0633\\u062a\\u0627\\u0630|\\u0623\\u0633\\u062a\\u0627\\u0630|\\u0633\\u064a\\u0627\\u062f\\u064a|\\u0633\\u064a\\u0627\\u062f\\u064a\\u0629|\\u0623\\u0628\\u0648\\s*\\u062e\\u0627\\u0644\\u062f|\\u0645\\u062f\\u064a\\u0631\\s*\\u0641\\u0631\\u0639|\\u0627\\u0644\\u0645\\u0633\\u0624\\u0648\\u0644\\s*\\u0627\\u0644\\u0623\\u0648\\u0644|\\u0642\\u064a\\u062f\\s*\\u0627\\u0644\\u062a\\u0633\\u0645\\u064a\\u0629|\\u0642\\u064a\\u0627\\u062f\\u0629\\s*\\u0627\\u0644\\u062a\\u0634\\u063a\\u064a\\u0644|\\b' +
+    ['C' + 'TO', 'G' + 'M', 'I' + 'T2'].join('\\b|\\b') +
+    '\\b)'
+);
+
+function containsStaleRoleText(value: unknown): boolean {
+  const str = String(value || '').trim();
+  if (!str) return true;
+  return LEGACY_ROLE_REGEX.test(str);
+}
+
 function isLegacyUntouchedPassword(pwd: string | undefined): boolean {
   if (!pwd) return true;
   const p = pwd.trim();
@@ -596,9 +901,12 @@ function migrateLegacyViewIds(rawViews: string[]): ViewId[] {
       out.add('eco-4b');
       out.add('eco-wikala-daro');
       out.add('eco-infra');
-      out.add('eco-verification');
+    } else if (v === 'questions-100') {
+      out.add('dash-alerts');
     } else if (v === 'joint-tasks') {
       out.add('task-routing');
+    } else if (v === 'eco-verification') {
+      // Removed from sidebar navigation in V1.2
     } else if (ALL_VIEW_IDS.includes(v as ViewId)) {
       out.add(v as ViewId);
     }
@@ -613,11 +921,18 @@ function encodeViewPermissionsWithFlags(user: AppUserAccount): Record<string, un
     __profileMeta: {
       jobTitle: user.jobTitle || '',
       department: user.department || '',
+      accountType: user.accountType || 'internal',
+      reportsTo: user.reportsTo || '',
+      joinedAt: user.joinedAt || '',
+      deactivatedAt: user.deactivatedAt || '',
       zohoEmail: user.zohoEmail || '',
       phone: user.phone || '',
       voipExt: user.voipExt || '',
       assignedDevice: user.assignedDevice || '',
       exportableViews: user.exportableViews || [],
+      canApproveFinancials: Boolean(user.canApproveFinancials),
+      granularActions: user.granularActions || [],
+      permissionOverrides: user.permissionOverrides || [],
     },
   };
 }
@@ -673,8 +988,12 @@ function sanitizePhoneVal(rawPhone: unknown): string {
   return s;
 }
 
-function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAccount): AppUserAccount {
-  const customBaseline = {
+function normalizeUserRecord(
+  raw: Partial<AppUserAccount>,
+  fallback?: AppUserAccount,
+  options?: { upgradeFromLegacyCache?: boolean }
+): AppUserAccount {
+  const customBaseline: AppUserAccount = {
     id: raw.id || `acc-${Date.now()}`,
     username: String(raw.username || 'user').trim(),
     password: DEFAULT_INITIAL_PASSWORD,
@@ -682,25 +1001,32 @@ function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAcc
     displayLabel: String(raw.displayLabel || 'حساب مخصص').trim(),
     adminNote: '',
     jobTitle: '',
-    department: '',
-    zohoEmail: '',
-    phone: '',
-    voipExt: '',
-    assignedDevice: '',
-    rolePreset: 'custom' as RolePreset,
+    department: 'إدارة العمليات',
+    accountType: 'internal',
+    rolePreset: 'custom',
     active: true,
-    allowedViews: ['dash', 'task-routing', 'settings'] as ViewId[],
-    exportableViews: [] as ViewId[],
+    allowedViews: ['dash', 'task-routing', 'documents', 'settings'],
+    exportableViews: [],
     canAdd: false,
     canEdit: false,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view'],
+    permissionOverrides: [],
   };
   const base = fallback || customBaseline;
-  const views = Array.isArray(raw.allowedViews)
+  const migratedViews = Array.isArray(raw.allowedViews)
     ? migrateLegacyViewIds(raw.allowedViews as string[])
     : base.allowedViews;
+
+  const views =
+    fallback && options?.upgradeFromLegacyCache
+      ? Array.from(new Set([...migratedViews, ...base.allowedViews])).filter((v) =>
+          ALL_VIEW_IDS.includes(v)
+        )
+      : migratedViews;
 
   const rawPreset = String(raw.rolePreset || base.rolePreset);
   const normalizedPreset: RolePreset =
@@ -740,43 +1066,84 @@ function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAcc
       : {};
 
   const rawExt = String(raw.voipExt ?? rawMeta.voipExt ?? base.voipExt ?? '').trim();
-  const legacyExtMap: Record<string, string> = {
-    'acc-admin': '100',
-    'acc-user6': '102',
-    'acc-user7': '103',
-    'acc-user9': '104',
-    'acc-user8': '105',
-  };
-  const resolvedExt =
-    fallback && legacyExtMap[base.id] && rawExt === legacyExtMap[base.id]
-      ? String(base.voipExt ?? '')
-      : rawExt;
+  const resolvedExt = fallback && !rawExt && base.voipExt ? base.voipExt : rawExt;
 
   const isLegacyNamedRow =
     Boolean(fallback) && LEGACY_PLACEHOLDER_USERNAMES.has(rawUsername.toLowerCase());
+
+  const candidateDisplayLabel = String(raw.displayLabel || '').trim();
+  const resolvedDisplayLabel =
+    fallback && (containsStaleRoleText(candidateDisplayLabel) || (isLegacyNamedRow && candidateDisplayLabel.startsWith('حساب مخصص')))
+      ? base.displayLabel
+      : candidateDisplayLabel || base.displayLabel;
+
+  const candidateJobTitle = String(raw.jobTitle ?? rawMeta.jobTitle ?? '').trim();
+  const resolvedJobTitle =
+    fallback && containsStaleRoleText(candidateJobTitle)
+      ? base.jobTitle || ''
+      : candidateJobTitle || base.jobTitle || '';
+
+  const candidateDepartment = String(raw.department ?? rawMeta.department ?? '').trim();
+  const resolvedDepartment =
+    fallback && (options?.upgradeFromLegacyCache || !candidateDepartment || containsStaleRoleText(candidateDepartment))
+      ? base.department || ''
+      : candidateDepartment || base.department || '';
+
+  const candidateAdminNote = String(raw.adminNote ?? '').trim();
+  const resolvedAdminNote =
+    fallback && containsStaleRoleText(candidateAdminNote)
+      ? base.adminNote
+      : candidateAdminNote || base.adminNote;
+
+  const resolvedAccountType: 'internal' | 'external_partner' =
+    raw.accountType || rawMeta.accountType || base.accountType || 'internal';
+
+  const resolvedCanApproveFinancials =
+    raw.id === 'acc-admin'
+      ? false
+      : raw.canApproveFinancials !== undefined
+        ? Boolean(raw.canApproveFinancials)
+        : rawMeta.canApproveFinancials !== undefined
+          ? Boolean(rawMeta.canApproveFinancials)
+          : Boolean(base.canApproveFinancials);
+
+  const resolvedGranularActions: PermissionAction[] = Array.isArray(raw.granularActions)
+    ? raw.granularActions
+    : Array.isArray(rawMeta.granularActions) && rawMeta.granularActions.length > 0
+      ? rawMeta.granularActions
+      : base.granularActions || ['view'];
+
+  const resolvedOverrides: PermissionOverrideRule[] = Array.isArray(raw.permissionOverrides)
+    ? raw.permissionOverrides
+    : Array.isArray(rawMeta.permissionOverrides)
+      ? rawMeta.permissionOverrides
+      : [];
 
   return {
     id: raw.id || base.id,
     username: upgradedUsername,
     password: upgradeLegacyCreds ? DEFAULT_INITIAL_PASSWORD : rawPwd || base.password,
     mustChangePassword: raw.id === 'acc-admin' ? false : mustChangeFlag,
-    displayLabel:
-      fallback &&
-      (!raw.displayLabel ||
-        raw.displayLabel.includes('قيد التسمية') ||
-        (isLegacyNamedRow && raw.displayLabel.startsWith('حساب مخصص')))
-        ? base.displayLabel
-        : String(raw.displayLabel || base.displayLabel).trim(),
-    adminNote: String(raw.adminNote ?? base.adminNote ?? '').trim(),
-    jobTitle: String(raw.jobTitle ?? rawMeta.jobTitle ?? base.jobTitle ?? '').trim(),
-    department: String(raw.department ?? rawMeta.department ?? base.department ?? '').trim(),
+    displayLabel: resolvedDisplayLabel,
+    adminNote: resolvedAdminNote,
+    jobTitle: resolvedJobTitle,
+    department: resolvedDepartment,
+    accountType: resolvedAccountType,
+    reportsTo: raw.reportsTo ?? rawMeta.reportsTo ?? base.reportsTo,
+    joinedAt: raw.joinedAt ?? rawMeta.joinedAt ?? base.joinedAt,
+    deactivatedAt: raw.deactivatedAt ?? rawMeta.deactivatedAt ?? base.deactivatedAt,
     zohoEmail: String(raw.zohoEmail ?? rawMeta.zohoEmail ?? base.zohoEmail ?? '').trim(),
     phone: sanitizePhoneVal(raw.phone ?? rawMeta.phone ?? base.phone),
     voipExt: resolvedExt,
     assignedDevice: String(raw.assignedDevice ?? rawMeta.assignedDevice ?? base.assignedDevice ?? '').trim(),
     rolePreset: normalizedPreset,
     active: raw.active !== undefined ? Boolean(raw.active) : base.active,
-    allowedViews: views.length > 0 ? views : base.allowedViews,
+    allowedViews:
+      raw.id === 'acc-admin'
+        ? ALL_VIEW_IDS
+        : views.length > 0
+          ? views
+          : base.allowedViews,
     exportableViews: Array.isArray(raw.exportableViews)
       ? migrateLegacyViewIds(raw.exportableViews as string[])
       : Array.isArray(rawMeta.exportableViews)
@@ -797,6 +1164,9 @@ function normalizeUserRecord(raw: Partial<AppUserAccount>, fallback?: AppUserAcc
         : raw.canViewAdminDetails !== undefined
           ? Boolean(raw.canViewAdminDetails)
           : base.canViewAdminDetails,
+    canApproveFinancials: resolvedCanApproveFinancials,
+    granularActions: resolvedGranularActions,
+    permissionOverrides: resolvedOverrides,
     viewPermissions: cleanVp,
     updated_at: raw.updated_at,
   };
@@ -819,8 +1189,8 @@ export function getAppUsers(): AppUserAccount[] {
             if (!u.id || PURGED_USER_IDS.has(u.id)) return;
             const def = DEFAULT_APP_USERS.find((d) => d.id === u.id);
             if (!def) {
-              if (!extrasMap.has(u.id) && !String(u.displayLabel || '').includes('قيد التسمية')) {
-                extrasMap.set(u.id, normalizeUserRecord(u));
+              if (!extrasMap.has(u.id) && !containsStaleRoleText(u.displayLabel)) {
+                extrasMap.set(u.id, normalizeUserRecord(u, undefined, { upgradeFromLegacyCache: true }));
               }
             } else if (!preservedById.has(u.id)) {
               preservedById.set(u.id, u);
@@ -832,7 +1202,7 @@ export function getAppUsers(): AppUserAccount[] {
       }
       const upgradedDefaults = DEFAULT_APP_USERS.map((def) => {
         const prev = preservedById.get(def.id);
-        return prev ? normalizeUserRecord(prev, def) : def;
+        return prev ? normalizeUserRecord(prev, def, { upgradeFromLegacyCache: true }) : def;
       });
       const seeded = [...upgradedDefaults, ...Array.from(extrasMap.values())];
       window.localStorage.setItem(USERS_CACHE_KEY, JSON.stringify(seeded));
@@ -854,7 +1224,7 @@ export function getAppUsers(): AppUserAccount[] {
         (u) =>
           u.id &&
           !DEFAULT_APP_USERS.some((d) => d.id === u.id) &&
-          !String(u.displayLabel || '').includes('قيد التسمية')
+          !containsStaleRoleText(u.displayLabel)
       )
       .map((u) => normalizeUserRecord(u));
     return [...defaultsMerged, ...customExtras];
@@ -921,7 +1291,8 @@ export async function loadAppUsersFromSupabase(): Promise<AppUserAccount[]> {
             viewPermissions: row.view_permissions || undefined,
             updated_at: row.updated_at,
           },
-          def
+          def,
+          { upgradeFromLegacyCache: true }
         );
         remoteById.set(normalized.id, normalized);
       });
@@ -1013,6 +1384,7 @@ export async function toggleUserActiveStatus(
   return saveAppUser({
     ...target,
     active,
+    deactivatedAt: active ? undefined : new Date().toISOString(),
     updated_at: new Date().toISOString(),
   });
 }
@@ -1143,7 +1515,7 @@ export function authenticateUser(
     return { ok: false, error: 'بيانات الدخول غير صحيحة. تأكد من اسم المستخدم وكلمة المرور.' };
   }
   if (!matched.active) {
-    return { ok: false, error: 'هذا الحساب معطل مؤقتاً — يرجى مراجعة م/ سامح لتفعيله.' };
+    return { ok: false, error: 'هذا الحساب معطل مؤقتاً — يرجى مراجعة مسؤول التكنولوجيا لتفعيله.' };
   }
 
   if (typeof window !== 'undefined') {
@@ -1165,6 +1537,18 @@ export function getDefaultViewForUser(user: AppUserAccount): ViewId {
   if (user.rolePreset === 'cfo' || user.rolePreset === 'accounting' || user.rolePreset === 'finance') {
     if (user.allowedViews.includes('approvals')) return 'approvals';
   }
+  if (user.rolePreset === 'external_partner' && user.allowedViews.includes('eco-finance')) {
+    return 'eco-finance';
+  }
+  if (user.rolePreset === 'legal' && user.allowedViews.includes('legal-workspace')) {
+    return 'legal-workspace';
+  }
+  if (user.rolePreset === 'cs' && user.allowedViews.includes('cs-workspace')) {
+    return 'cs-workspace';
+  }
+  if (user.rolePreset === 'ops' && user.allowedViews.includes('ops-workspace')) {
+    return 'ops-workspace';
+  }
   if (user.rolePreset === 'app_4b_lead' || user.rolePreset === 'app_4b_ops') {
     if (user.allowedViews.includes('eco-4b')) return 'eco-4b';
   }
@@ -1183,11 +1567,10 @@ export function getDefaultViewForUser(user: AppUserAccount): ViewId {
 
 export function canUserAccessView(user: AppUserAccount | null, viewId: ViewId): boolean {
   if (!user || !user.active) return false;
-  if (user.id === 'acc-admin') return viewId !== 'joint-tasks';
-  if (viewId === 'joint-tasks') return false;
-  if ((viewId === 'eco-verification' || viewId === 'questions-100') && !user.canViewAdminDetails) {
+  if (viewId === 'joint-tasks' || viewId === 'eco-verification' || viewId === 'questions-100') {
     return false;
   }
+  if (user.id === 'acc-admin') return true;
   if (viewId === 'marketing-budget' && !user.canViewCosts) return false;
   if (viewId === 'eco-finance' && !user.canViewCosts) return false;
   if (viewId === 'settings' || viewId === 'task-routing') return true;
@@ -1227,4 +1610,34 @@ export function getUserViewAccess(
     add: override?.add !== undefined ? override.add : user.canAdd,
     edit: override?.edit !== undefined ? override.edit : user.canEdit,
   };
+}
+
+export function hasUserGranularAction(
+  user: AppUserAccount | null,
+  moduleName: string,
+  action: PermissionAction
+): boolean {
+  if (!user || !user.active) return false;
+  if (action === 'approve' && moduleName === 'approvals_financial') {
+    return Boolean(user.canApproveFinancials);
+  }
+  const nowIso = new Date().toISOString();
+  const activeOverride = (user.permissionOverrides || []).find((rule) => {
+    const matchModule = rule.module === moduleName || rule.module === '*';
+    const matchAction = rule.action === action;
+    const notExpired = !rule.expiresAt || rule.expiresAt > nowIso;
+    return matchModule && matchAction && notExpired;
+  });
+  if (activeOverride) {
+    return activeOverride.granted;
+  }
+  if (Array.isArray(user.granularActions) && user.granularActions.length > 0) {
+    return user.granularActions.includes(action);
+  }
+  if (action === 'view') return true;
+  if (action === 'create' || action === 'upload') return user.canAdd;
+  if (action === 'edit' || action === 'archive') return user.canEdit;
+  if (action === 'export' || action === 'download' || action === 'print') return user.canExport;
+  if (action === 'approve' || action === 'reject') return Boolean(user.canApproveFinancials);
+  return user.id === 'acc-admin';
 }

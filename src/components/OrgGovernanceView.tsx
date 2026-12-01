@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Briefcase,
   Building2,
   Check,
   Edit3,
+  ExternalLink,
   Layers,
   Mail,
   Phone,
   ShieldCheck,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -25,102 +28,218 @@ interface OrgGovernanceViewProps {
   onNavigateView?: (view: ViewId) => void;
 }
 
-interface UnitDefinition {
-  id: string;
-  title: string;
-  subtitle: string;
-  badgeText: string;
-  targetView?: ViewId;
-  userIds: string[];
+interface PlannedSeat {
+  label: string;
+  roleTitle: string;
+  statusTag: 'منصب مخطط' | 'شاغر';
+  note: string;
 }
 
-const BUSINESS_UNITS: UnitDefinition[] = [
+interface DepartmentDefinition {
+  id: string;
+  number: string;
+  title: string;
+  subtitle: string;
+  targetView?: ViewId;
+  userIds: string[];
+  plannedSeats?: PlannedSeat[];
+}
+
+interface ExternalPartnerCard {
+  id: string;
+  name: string;
+  roleLabel: string;
+  scope: string;
+  linkedUserId?: string;
+  statusText: string;
+}
+
+const TARGET_DEPARTMENTS: DepartmentDefinition[] = [
   {
-    id: 'exec-finance',
-    title: 'الإدارة التنفيذية والمالية والحوكمة',
-    subtitle: 'القرار الاستراتيجي، الاعتماد المالي (CFO)، المراجعة المحاسبية (ETA)، والموارد البشرية',
-    badgeText: 'إدارة عليا ومالية',
+    id: 'dept-exec',
+    number: '01',
+    title: 'الإدارة التنفيذية',
+    subtitle: 'القرار الاستراتيجي، إدارة الملكية، والتوجيه العام للشركة (ذ.م.م)',
     targetView: 'approvals',
-    userIds: [
-      'acc-admin',
-      'acc-user18',
-      'acc-user10',
-      'acc-user9',
-      'acc-user17',
+    userIds: ['acc-user10'],
+  },
+  {
+    id: 'dept-it',
+    number: '02',
+    title: 'إدارة تكنولوجيا المعلومات',
+    subtitle: 'البنية التحتية، الشبكات، السحابة، الدعم الفني، وتطوير الويب',
+    targetView: 'rack',
+    userIds: ['acc-admin', 'acc-user6', 'acc-user7'],
+    plannedSeats: [
+      {
+        label: 'مهند',
+        roleTitle: 'مطور واجهات ويب',
+        statusTag: 'منصب مخطط',
+        note: 'React.js · خبرة تقارب سنتين · التسكين بعد الاعتماد التشغيلي',
+      },
     ],
   },
   {
-    id: 'unit-4b',
-    title: 'وحدة تطبيق 4B الموحد (العملاء + الكابتن)',
-    subtitle: 'الأولوية التشغيلية الأولى: قيادة التطبيق، التنفيذ الميداني، الأسطول والكول سنتر، وQA',
-    badgeText: 'تشغيل تجريبي',
-    targetView: 'eco-4b',
-    userIds: ['acc-user13', 'acc-user8'],
+    id: 'dept-ops',
+    number: '03',
+    title: 'إدارة العمليات',
+    subtitle: 'تشغيل الكباتن والأسطول الميداني لتطبيق 4B وتحليل بيانات الرحلات',
+    targetView: 'ops-workspace',
+    userIds: ['acc-user8', 'acc-user13', 'acc-user21'],
   },
   {
-    id: 'unit-wikala',
-    title: 'وحدة سوق WIKALA (وكالة Marketplace)',
-    subtitle: 'إدارة التجار، المزادات، الضمان المالي وبوابة الدفع — مؤجل لحين إطلاق 4B',
-    badgeText: 'مؤجل لما بعد 4B',
-    targetView: 'eco-wikala-daro',
-    userIds: ['acc-admin', 'acc-user13'],
+    id: 'dept-finance',
+    number: '04',
+    title: 'الإدارة المالية والمحاسبية',
+    subtitle: 'الموازنات، الاعتماد المالي، مطابقة الفواتير الضريبية، والدفتر العام',
+    targetView: 'eco-finance',
+    userIds: ['acc-user9', 'acc-user17'],
   },
   {
-    id: 'unit-daro',
-    title: 'وحدة سوبر آب DARO (الزوار والسياح)',
-    subtitle: 'حجز الإقامة، السيارات، الطيران الداخلي بمصر، وحصر عيوب Figma — مؤجل لما بعد 4B',
-    badgeText: 'مؤجل لما بعد 4B',
-    targetView: 'eco-wikala-daro',
-    userIds: ['acc-admin', 'acc-user13'],
+    id: 'dept-legal',
+    number: '05',
+    title: 'الشؤون القانونية',
+    subtitle: 'التعاقدات، تراخيص LTRA، إيداعات ITIDA، والمذكرات القانونية',
+    targetView: 'legal-workspace',
+    userIds: ['acc-user18', 'acc-user19'],
   },
   {
-    id: 'unit-marketing',
-    title: 'قطاع الدعاية والتسويق',
-    subtitle: 'خطة النشر والاستدامة السنوية للتطبيقات الثلاثة مع فصل صلاحية التكاليف',
-    badgeText: 'عقد سنوي 12 شهر',
+    id: 'dept-cs',
+    number: '06',
+    title: 'خدمة العملاء',
+    subtitle: 'استقبال شكاوى الركاب والكباتن، التصعيد التشغيلي، ومستوى الخدمة SLA',
+    targetView: 'cs-workspace',
+    userIds: ['acc-user22'],
+    plannedSeats: [
+      {
+        label: 'مقاعد وكلاء خدمة العملاء',
+        roleTitle: 'وكيل خدمة عملاء',
+        statusTag: 'شاغر',
+        note: 'مقاعد تشغيلية قيد التسكين مع بدء الإطلاق التجريبي لتطبيق 4B',
+      },
+    ],
+  },
+  {
+    id: 'dept-marketing',
+    number: '07',
+    title: 'التسويق والدعاية والإعلان',
+    subtitle: 'إدارة الحملات الرقمية، الهوية البصرية، ونشر التطبيقات الثلاثة',
     targetView: 'marketing',
     userIds: ['acc-user1'],
+    plannedSeats: [
+      {
+        label: '3 مساعدين تسويق ودعاية',
+        roleTitle: 'مساعد تسويق ومحتوى رقمي',
+        statusTag: 'شاغر',
+        note: 'يعملون تحت إشراف مسؤول التسويق والدعاية دون الاطلاع على الميزانية',
+      },
+    ],
   },
   {
-    id: 'unit-infra',
-    title: 'قطاع البنية التحتية ومقر المعادي (IT & NOC)',
-    subtitle: 'راك Perla 27U، شبكة Cisco 3850، سنترال Grandstream 604A، خطوط WE، والعُهد',
-    badgeText: 'إشراف م/ سامح',
-    targetView: 'floorplan',
-    userIds: ['acc-user6', 'acc-user7'],
+    id: 'dept-sales',
+    number: '08',
+    title: 'المبيعات والشراكات التجارية',
+    subtitle: 'تعاقدات الشركات (4B Prepaid B2B) والشراكات التجارية للأسواق',
+    targetView: 'eco-4b',
+    userIds: [],
+    plannedSeats: [
+      {
+        label: 'مسؤول المبيعات والشراكات',
+        roleTitle: 'مسؤول مبيعات وشراكات B2B',
+        statusTag: 'شاغر',
+        note: 'إدارة عقود الشركات والرحلات المدفوعة مسبقاً والشراكات التجارية',
+      },
+    ],
+  },
+  {
+    id: 'dept-hr',
+    number: '09',
+    title: 'الموارد البشرية والشؤون الإدارية',
+    subtitle: 'التعيينات، ملفات الموظفين، الحضور والانصراف، والعُهد الإدارية',
+    targetView: 'documents',
+    userIds: [],
+    plannedSeats: [
+      {
+        label: 'أخصائي موارد بشرية وشؤون إدارية',
+        roleTitle: 'أخصائي موارد بشرية وإدارية',
+        statusTag: 'شاغر',
+        note: 'تغطية التوظيف، عقود العمل، وإدارة الشؤون الإدارية بالمقر',
+      },
+    ],
+  },
+  {
+    id: 'dept-qa',
+    number: '10',
+    title: 'الجودة ومراقبة الأداء',
+    subtitle: 'اختبارات الإصدارات، فحص جودة التطبيقات، ومؤشرات الالتزام التشغيلي',
+    targetView: 'app-workspace',
+    userIds: [],
+    plannedSeats: [
+      {
+        label: 'مهندس جودة ومراقبة أداء',
+        roleTitle: 'مهندس ضمان الجودة ومراقبة الأداء',
+        statusTag: 'شاغر',
+        note: 'اعتماد فحوصات الجودة قبل نشر كل إصدار على المتاجر',
+      },
+    ],
+  },
+];
+
+const EXTERNAL_PARTNERS: ExternalPartnerCard[] = [
+  {
+    id: 'ext-zidan',
+    name: 'مكتب محمد زيدان',
+    roleLabel: 'محاسب قانوني خارجي',
+    scope: 'المراجعة الضريبية الخارجية، القوائم المالية الختامية، والملفات الضريبية الرسمية.',
+    linkedUserId: 'acc-user23',
+    statusText: 'حساب شريك خارجي مفعل (قراءة وتقارير مالية)',
+  },
+  {
+    id: 'ext-valuetech',
+    name: 'شركة قيمة تك (ValueTech)',
+    roleLabel: 'جهة تطوير برمجيات متعاقدة',
+    scope: 'تطوير وتسليم تطبيقات 4B وWIKALA وDARO وفق مراحل الاستلام M1–M5.',
+    statusText: 'جهة خارجية متعاقدة — لا تدخل ضمن الموظفين الداخليين',
+  },
+  {
+    id: 'ext-mist',
+    name: 'MIST / Tea Computer',
+    roleLabel: 'جهة دعم واستضافة ونسخ احتياطي',
+    scope: 'الدعم الفني المتخصص، الاستضافة، وإدارة حلول النسخ الاحتياطي للأنظمة.',
+    statusText: 'جهة خارجية متعاقدة — اتفاقيات SLA وتشغيل مساند',
   },
 ];
 
 const SOP_STAGES = [
   {
     step: '01',
-    title: 'رفع الطلب من الوحدة',
-    owner: 'مدير 4B / WIKALA / DARO / التسويق / IT',
-    detail: 'تسجيل الميزانية أو طلب التغيير أو العهدة بكود متابعة من شاشة دورة الاعتماد.',
+    title: 'رفع الطلب من الإدارة',
+    owner: 'العمليات / التسويق / القانونية / تكنولوجيا المعلومات',
+    detail: 'تسجيل الميزانية أو طلب التغيير أو التعاقد برقم متابعة من شاشة دورة الاعتماد.',
   },
   {
     step: '02',
-    title: 'المطابقة الفنية والتشغيلية',
-    owner: 'CTO (م/ سامح) وQA / التشغيل',
-    detail: 'التحقق من الملاءمة التقنية والأمان وعدم تعارض التنفيذ مع أولوية إطلاق 4B.',
+    title: 'المراجعة الفنية والتشغيلية',
+    owner: 'مسؤول التكنولوجيا وإدارة العمليات',
+    detail: 'التحقق من الجاهزية التقنية والتشغيلية وعدم تعارض التنفيذ مع أولوية إطلاق 4B.',
   },
   {
     step: '03',
     title: 'الاعتماد المالي والمحاسبي',
-    owner: 'CFO (أ/ هاني) ومدير الحسابات',
-    detail: 'مراجعة البند المالي وفواتير ETA وأوامر التوريد ثم إصدار اعتماد مالي أو إعادة.',
+    owner: 'مدير المالية ومحاسب المراجعة',
+    detail: 'مراجعة البند المالي والمستندات الضريبية وإصدار الاعتماد المالي المباشر (فصل المهام).',
   },
   {
     step: '04',
-    title: 'التنفيذ وصرف العُهد',
-    owner: 'الموارد البشرية (HR) وIT (م/ عماد)',
-    detail: 'تسليم الأجهزة أو تفعيل الصلاحيات/الاشتراكات وتوثيق السيريال في عهدة الموظف.',
+    title: 'التوثيق والأرشفة والتسليم',
+    owner: 'مهندس البنية التحتية والشبكات والشؤون القانونية',
+    detail: 'توثيق العقد أو العهدة في مركز الوثائق والأرشيف وتفعيل الخدمة أو الصلاحيات.',
   },
   {
     step: '05',
-    title: 'الإغلاق والتوثيق السحابي',
-    owner: 'المدير العام GM وسجل المدفوعات',
-    detail: 'تقييد الفاتورة النهائية في سجل السداد وإرسال إشعار الإغلاق للوحدة الطالبة.',
+    title: 'الاعتماد النهائي والإغلاق',
+    owner: 'مالك الشركة والدفتر العام',
+    detail: 'الاعتماد التنفيذي النهائي للطلبات الكبرى وقيد الفاتورة أو التسوية بالدفتر العام.',
   },
 ];
 
@@ -151,13 +270,18 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
     currentUser.id === 'acc-admin' ||
     Boolean(currentUser.canViewAdminDetails) ||
     currentUser.rolePreset === 'hr' ||
-    currentUser.rolePreset === 'gm';
+    currentUser.rolePreset === 'owner_exec';
 
   const usersById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
-  const unnamedCount = useMemo(
-    () => users.filter((u) => u.displayLabel.includes('قيد التسمية')).length,
+  const internalUsersCount = useMemo(
+    () => users.filter((u) => u.accountType !== 'external_partner').length,
     [users]
+  );
+
+  const totalPlannedOrVacant = useMemo(
+    () => TARGET_DEPARTMENTS.reduce((sum, d) => sum + (d.plannedSeats?.length || 0), 0),
+    []
   );
 
   const openInlineEdit = (user: AppUserAccount) => {
@@ -207,43 +331,41 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-semibold">الوحدات والتطبيقات</p>
-          <p className="text-2xl font-bold tabular-nums mt-1">6 قطاعات</p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">تشمل 3 تطبيقات رئيسية</p>
+          <p className="text-xs text-[var(--app-muted)] font-semibold">الهيكل الوظيفي للشركة (ذ.م.م)</p>
+          <p className="text-2xl font-bold tabular-nums mt-1">10 إدارات مستهدفة</p>
+          <p className="text-[11px] text-[var(--app-muted)] mt-1">نطاق العمل: 4B ثم WIKALA ثم DARO</p>
         </div>
         <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-semibold">إجمالي المقاعد والصلاحيات</p>
+          <p className="text-xs text-[var(--app-muted)] font-semibold">الكوادر الداخلية المفعلة</p>
           <p className="text-2xl font-bold tabular-nums mt-1 text-[var(--app-accent)]">
-            {users.length}
+            {internalUsersCount}
           </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">حسابات معزولة الدور</p>
+          <p className="text-[11px] text-[var(--app-muted)] mt-1">بمسمى وظيفي عربي واحد لكل موظف</p>
         </div>
         <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-semibold">كوادر مسماة فعلياً</p>
+          <p className="text-xs text-[var(--app-muted)] font-semibold">الجهات الخارجية المتعاقدة</p>
           <p className="text-2xl font-bold tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">
-            {users.length - unnamedCount}
+            {EXTERNAL_PARTNERS.length} جهات
           </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">معين بالاسم ومفعل</p>
+          <p className="text-[11px] text-[var(--app-muted)] mt-1">معزولة تماماً عن الهيكل الداخلي</p>
         </div>
         <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-semibold">مقاعد قيد التسمية</p>
+          <p className="text-xs text-[var(--app-muted)] font-semibold">الشواغر والمناصب المخططة</p>
           <p className="text-2xl font-bold tabular-nums mt-1 text-amber-600 dark:text-amber-400">
-            {unnamedCount}
+            {totalPlannedOrVacant} بنود
           </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">
-            {canManageRoster ? 'قابلة للتسمية المباشرة أدناه' : 'تُحدث عبر الإدارة / HR'}
-          </p>
+          <p className="text-[11px] text-[var(--app-muted)] mt-1">تشمل مناصب مخططة وشواغر التوسع</p>
         </div>
       </div>
 
-      {/* 5-Stage Academic Operational Lifecycle */}
+      {/* 5-Stage Governance SOP */}
       <div className="card-2027 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-[var(--app-accent)]" />
-            <h3 className="text-sm font-bold">دورة التشغيل الأكاديمية القياسية بين الإدارات (SOP)</h3>
+            <h3 className="text-sm font-bold">دورة التشغيل والحوكمة وفصل المهام بين الإدارات (SOP)</h3>
           </div>
           {onNavigateView && (
             <button
@@ -275,31 +397,41 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
         </div>
       </div>
 
-      {/* Business Units Directory */}
+      {/* 10 Target Departments Directory */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {BUSINESS_UNITS.map((unit) => {
-          const members = unit.userIds
+        {TARGET_DEPARTMENTS.map((dept) => {
+          const members = dept.userIds
             .map((id) => usersById.get(id))
             .filter(Boolean) as AppUserAccount[];
+          const hasOnlyVacancies = members.length === 0 && (dept.plannedSeats?.length || 0) > 0;
 
           return (
-            <div key={unit.id} className="card-2027 p-5 space-y-4">
+            <div key={dept.id} className="card-2027 p-5 space-y-4">
               <div className="flex items-start justify-between gap-3 border-b border-[var(--app-border)] pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-[var(--app-accent)]">
+                      {dept.number}
+                    </span>
                     <Building2 className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
-                    <h4 className="text-sm font-bold text-[var(--app-text)]">{unit.title}</h4>
+                    <h4 className="text-sm font-bold text-[var(--app-text)]">{dept.title}</h4>
                   </div>
-                  <p className="text-xs text-[var(--app-muted)] leading-relaxed">{unit.subtitle}</p>
+                  <p className="text-xs text-[var(--app-muted)] leading-relaxed">{dept.subtitle}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  <span className="text-[11px] font-semibold text-[var(--app-muted)]">
-                    {unit.badgeText}
+                  <span
+                    className={`text-[11px] font-bold ${
+                      hasOnlyVacancies
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {hasOnlyVacancies ? 'إدارة شاغرة' : `${members.length} عضو نشط`}
                   </span>
-                  {unit.targetView && onNavigateView && (
+                  {dept.targetView && onNavigateView && (
                     <button
                       type="button"
-                      onClick={() => onNavigateView(unit.targetView!)}
+                      onClick={() => onNavigateView(dept.targetView!)}
                       className="text-[11px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
                     >
                       فتح المساحة
@@ -311,13 +443,12 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
               <div className="divide-y divide-[var(--app-border)]">
                 {members.map((member) => {
                   const isEditing = editingUserId === member.id;
-                  const isPendingName = member.displayLabel.includes('قيد التسمية');
-
                   return (
                     <div key={member.id} className="py-3 first:pt-0 last:pb-0 space-y-2">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-2">
+                            <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                             <span className="text-xs font-bold text-[var(--app-text)]">
                               {member.displayLabel}
                             </span>
@@ -327,15 +458,11 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                             >
                               ({member.username})
                             </span>
-                            {isPendingName && (
-                              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                بانتظار التسمية
-                              </span>
-                            )}
                           </div>
                           <p className="text-[11px] text-[var(--app-muted)]">
                             {member.jobTitle || member.department} · {member.allowedViews.length} شاشات متاحة
-                            {member.canViewCosts ? ' · يرى التكاليف' : ''}
+                            {member.canApproveFinancials ? ' · اعتماد مالي مباشر' : ''}
+                            {member.reportsTo ? ` · التبعية: ${member.reportsTo}` : ''}
                           </p>
                           {(member.zohoEmail || member.phone || member.voipExt) && (
                             <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--app-muted)] pt-0.5">
@@ -391,7 +518,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--app-border)] hover:bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
                             >
                               <Edit3 className="w-3 h-3" />
-                              <span>{isPendingName ? 'تعيين الاسم' : 'تعديل'}</span>
+                              <span>تعديل</span>
                             </button>
                           </div>
                         )}
@@ -402,7 +529,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div>
                               <label className="block text-[10px] text-[var(--app-muted)] mb-0.5">
-                                الاسم / الوصف الوظيفي
+                                الاسم والوصف الموحد
                               </label>
                               <input
                                 type="text"
@@ -413,7 +540,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                             </div>
                             <div>
                               <label className="block text-[10px] text-[var(--app-muted)] mb-0.5">
-                                المسمى الوظيفي
+                                المسمى الوظيفي الرسمي
                               </label>
                               <input
                                 type="text"
@@ -473,10 +600,84 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                     </div>
                   );
                 })}
+
+                {(dept.plannedSeats || []).map((seat) => (
+                  <div
+                    key={seat.label}
+                    className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Briefcase className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span className="text-xs font-bold text-[var(--app-text)]">{seat.label}</span>
+                        <span className="text-[11px] text-[var(--app-muted)]">· {seat.roleTitle}</span>
+                      </div>
+                      <p className="text-[11px] text-[var(--app-muted)]">{seat.note}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                      {seat.statusTag}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           );
         })}
+      </div>
+
+      {/* External Partners Section (Strictly separated from internal staff) */}
+      <div className="card-2027 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
+          <div className="flex items-center gap-2">
+            <ExternalLink className="w-4 h-4 text-[var(--app-accent)]" />
+            <div>
+              <h3 className="text-sm font-bold text-[var(--app-text)]">
+                الجهات الخارجية المتعاقدة (External Partners)
+              </h3>
+              <p className="text-xs text-[var(--app-muted)] mt-0.5">
+                جهات خارجية ومكاتب متعاقدة منفصلة تماماً عن الهيكل الإداري والموظفين الداخليين.
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-mono font-bold text-[var(--app-muted)]">
+            {EXTERNAL_PARTNERS.length} جهات متعاقدة
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {EXTERNAL_PARTNERS.map((partner) => {
+            const linkedAccount = partner.linkedUserId
+              ? usersById.get(partner.linkedUserId)
+              : undefined;
+            return (
+              <div
+                key={partner.id}
+                className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-[var(--app-text)]">{partner.name}</h4>
+                    <p className="text-[11px] font-semibold text-[var(--app-accent)] mt-0.5">
+                      {partner.roleLabel}
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded border border-slate-500/30 text-[10px] font-semibold text-[var(--app-muted)] shrink-0">
+                    جهة خارجية
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">{partner.scope}</p>
+                <div className="pt-2 border-t border-[var(--app-border)] text-[10px] font-mono text-[var(--app-muted)] flex items-center justify-between gap-2">
+                  <span>{partner.statusText}</span>
+                  {linkedAccount && (
+                    <span dir="ltr" className="text-[var(--app-accent)] font-bold">
+                      @{linkedAccount.username}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Footer note on strict role isolation */}
@@ -484,7 +685,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
           <span>
-            كل مقعد وظيفي مرتبط بقائمة جانبية معزولة لا تعرض سوى مساحته + دورة الاعتماد المالي + مهامه المسندة.
+            كل موظف أو شريك خارجي مرتبط بمسمى وظيفي عربي واحد وقائمة جانبية معزولة لا تعرض سوى مساحته وصلاحياته المحددة.
           </span>
         </div>
         {canManageRoster && onNavigateView && (
@@ -494,7 +695,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
           >
             <Users className="w-3.5 h-3.5" />
-            <span>إدارة مصفوفة الصلاحيات التفصيلية</span>
+            <span>إدارة مصفوفة الصلاحيات التفصيلية (16 إجراء)</span>
           </button>
         )}
       </div>
