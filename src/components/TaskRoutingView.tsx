@@ -12,6 +12,8 @@ import {
   Plus,
   UserCheck,
   Building2,
+  HardDrive,
+  Layers,
 } from 'lucide-react';
 import type { MasterRegistryItem } from '../data/masterRegistry';
 import { JOINT_TASKS_DATA } from '../data/jointTasks';
@@ -27,6 +29,7 @@ import {
   saveTaskAssignmentsBatch,
   updateTaskAssignmentStatus,
 } from '../lib/dataService';
+import { getSavedDriveStructure } from '../lib/googleDriveService';
 import { UNIFIED_TASK_STATUSES, normalizeUnifiedTaskStatus } from '../data/qbitOperationalSeeds';
 import type { AppUserAccount, TaskAssignmentRecord } from '../types/crm';
 
@@ -35,6 +38,8 @@ interface TaskRoutingViewProps {
   canAdd: boolean;
   canEdit: boolean;
   onAssignmentsChanged?: (assignments: TaskAssignmentRecord[]) => void;
+  pendingDriveRef?: string | null;
+  onConsumePendingDriveRef?: () => void;
 }
 
 export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
@@ -42,6 +47,8 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   canAdd,
   canEdit,
   onAssignmentsChanged,
+  pendingDriveRef,
+  onConsumePendingDriveRef,
 }) => {
   const isExecutiveOrAdmin =
     currentUser.id === 'acc-admin' ||
@@ -78,6 +85,8 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [customPriority, setCustomPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [customNote, setCustomNote] = useState('');
 
+  const driveFolders = useMemo(() => getSavedDriveStructure()?.folders || [], []);
+
   const users = useMemo(
     () => getAppUsers().filter((u) => u.active && u.id !== 'acc-admin'),
     []
@@ -92,6 +101,20 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       setRegistryItems(rows);
     });
   }, []);
+
+  useEffect(() => {
+    if (pendingDriveRef && canAdd) {
+      setShowCustomForm(true);
+      setCustomNote((prev) =>
+        prev.includes(pendingDriveRef)
+          ? prev
+          : prev
+            ? `${prev}\n${pendingDriveRef}`
+            : pendingDriveRef
+      );
+      onConsumePendingDriveRef?.();
+    }
+  }, [pendingDriveRef, canAdd, onConsumePendingDriveRef]);
 
   useEffect(() => {
     setPartnerFilterId(isExecutiveOrAdmin ? 'all' : currentUser.id);
@@ -379,42 +402,82 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     <div className="space-y-5">
       {/* Live Counters Bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="card-2027 p-4">
-          <p className="text-[11px] font-semibold text-[var(--app-muted)]">
-            {isExecutiveOrAdmin ? 'إجمالي المهام المشتركة والمسندة' : 'مهامي المشتركة والمسندة'}
-          </p>
-          <p className="text-2xl font-extrabold tabular-nums mt-1">{scopedForStats.length}</p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">موزعة مباشرة في إشعارات الحسابات</p>
+        <div className="royal-kpi-card royal-kpi-blue">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
+                {isExecutiveOrAdmin ? 'إجمالي المهام المشتركة والمسندة' : 'مهامي المشتركة والمسندة'}
+              </p>
+              <Send className="w-4 h-4 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
+              {scopedForStats.length}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)] mt-1">موزعة مباشرة في إشعارات الحسابات</p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-[11px] font-semibold text-[var(--app-muted)]">بانتظار الاستلام / التنبيه</p>
-          <p className="text-2xl font-extrabold tabular-nums text-red-600 dark:text-red-400 mt-1">
-            {newAlertsCount}
-          </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">تظهر تلقائياً في جرس التنبيهات</p>
+        <div className="royal-kpi-card royal-kpi-red">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
+                بانتظار الاستلام / التنبيه
+              </p>
+              <Bell className="w-4 h-4 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
+              {newAlertsCount}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)] mt-1">تظهر تلقائياً في جرس التنبيهات</p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-[11px] font-semibold text-[var(--app-muted)]">قيد التنفيذ والمتابعة</p>
-          <p className="text-2xl font-extrabold tabular-nums text-amber-600 dark:text-amber-400 mt-1">
-            {pendingCount}
-          </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">منجز منها: {doneCount} مهمة</p>
+        <div className="royal-kpi-card royal-kpi-sand">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
+                قيد التنفيذ والمتابعة
+              </p>
+              <Clock className="w-4 h-4 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
+              {pendingCount}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)] mt-1">منجز منها: {doneCount} مهمة</p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
         {isExecutiveOrAdmin ? (
-          <div className="card-2027 p-4">
-            <p className="text-[11px] font-semibold text-[var(--app-muted)]">المتبقي من السجل العام ({totalMasterCount})</p>
-            <p className="text-2xl font-extrabold tabular-nums text-[var(--app-accent)] mt-1">
-              {remainingUnassignedCount}
-            </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">جاهز للتوجيه عند الحاجة</p>
+          <div className="royal-kpi-card royal-kpi-green">
+            <div className="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
+                  المتبقي من السجل العام ({totalMasterCount})
+                </p>
+                <Layers className="w-4 h-4 royal-kpi-icon shrink-0" />
+              </div>
+              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
+                {remainingUnassignedCount}
+              </p>
+              <p className="text-[11px] text-[var(--app-muted)] mt-1">جاهز للتوجيه عند الحاجة</p>
+            </div>
+            <div className="royal-kpi-bar" />
           </div>
         ) : (
-          <div className="card-2027 p-4">
-            <p className="text-[11px] font-semibold text-[var(--app-muted)]">المهام المنجزة</p>
-            <p className="text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">
-              {doneCount}
-            </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">من إجمالي مهامك المسندة</p>
+          <div className="royal-kpi-card royal-kpi-green">
+            <div className="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
+                  المهام المنجزة
+                </p>
+                <CheckCircle2 className="w-4 h-4 royal-kpi-icon shrink-0" />
+              </div>
+              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
+                {doneCount}
+              </p>
+              <p className="text-[11px] text-[var(--app-muted)] mt-1">من إجمالي مهامك المسندة</p>
+            </div>
+            <div className="royal-kpi-bar" />
           </div>
         )}
       </div>
@@ -562,10 +625,31 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                 className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
               />
             </div>
-            <div className="md:col-span-2">
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                تفاصيل / ملاحظة الإشعار
-              </label>
+            <div className="md:col-span-2 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)]">
+                  تفاصيل / ملاحظة الإشعار (يمكن إرفاق رابط مجلد Google Drive)
+                </label>
+                {driveFolders.length > 0 && (
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!val) return;
+                      setCustomNote((prev) => (prev ? `${prev}\n${val}` : val));
+                      e.target.value = '';
+                    }}
+                    className="px-2 py-1 rounded border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
+                  >
+                    <option value="">+ إدراج رابط مجلد Google Drive...</option>
+                    {driveFolders.map((df) => (
+                      <option key={df.folderId} value={`📁 مجلد ${df.name}: ${df.webViewLink}`}>
+                        {df.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
               <input
                 type="text"
                 value={customNote}
@@ -956,10 +1040,31 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                 </select>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  رسالة الإشعار المرفقة
-                </label>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)]">
+                    رسالة الإشعار المرفقة
+                  </label>
+                  {driveFolders.length > 0 && (
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) return;
+                        setNotificationNote((prev) => (prev ? `${prev}\n${val}` : val));
+                        e.target.value = '';
+                      }}
+                      className="px-2 py-1 rounded border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
+                    >
+                      <option value="">+ إرفاق مجلد Google Drive</option>
+                      {driveFolders.map((df) => (
+                        <option key={df.folderId} value={`📁 مجلد ${df.name}: ${df.webViewLink}`}>
+                          {df.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
                 <textarea
                   rows={3}
                   value={notificationNote}

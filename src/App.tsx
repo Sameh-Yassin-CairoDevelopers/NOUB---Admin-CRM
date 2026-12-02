@@ -210,7 +210,7 @@ const NAV_HUBS: NavHubDef[] = [
     icon: <Building2 className="w-4 h-4 shrink-0" />,
     tabs: [
       { id: 'org-hub', label: 'الأقسام العشرة' },
-      { id: 'documents', label: 'الوثائق والأرشيف DMS' },
+      { id: 'documents', label: 'الوثائق و Google Drive' },
       { id: 'ops-workspace', label: 'العمليات والأسطول' },
       { id: 'cs-workspace', label: 'خدمة العملاء SLA' },
       { id: 'legal-workspace', label: 'الشؤون القانونية' },
@@ -313,8 +313,8 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'المهام المسندة والمشتركة وإشعارات التنفيذ الفورية',
   },
   documents: {
-    title: 'مركز الوثائق والأرشيف (DMS)',
-    subtitle: 'العقود والتراخيص والفواتير والمستندات الرسمية وسجل الوصول',
+    title: 'مركز الوثائق وأرشيف Google Drive (DMS)',
+    subtitle: 'هيكل مجلدات Google Drive الرسمي والعقود والفواتير وسجل الحصر والمشاركة',
   },
   'legal-workspace': {
     title: 'الشؤون القانونية والتراخيص',
@@ -415,6 +415,7 @@ function MainApp() {
     getApprovalRequestsLocal()
   );
   const [notifOpen, setNotifOpen] = useState(false);
+  const [pendingDriveRef, setPendingDriveRef] = useState<string | null>(null);
   const [firstLoginPwd, setFirstLoginPwd] = useState('');
   const [firstLoginConfirm, setFirstLoginConfirm] = useState('');
   const [firstLoginErr, setFirstLoginErr] = useState<string | null>(null);
@@ -1121,6 +1122,8 @@ function MainApp() {
               canAdd={access.add}
               canEdit={access.edit}
               onAssignmentsChanged={setTaskAssignments}
+              pendingDriveRef={pendingDriveRef}
+              onConsumePendingDriveRef={() => setPendingDriveRef(null)}
             />
           )}
 
@@ -1130,6 +1133,10 @@ function MainApp() {
               canAdd={access.add}
               canEdit={access.edit}
               canExport={canExport}
+              onNavigateToTaskWithRef={(refText) => {
+                setPendingDriveRef(refText);
+                navigate('task-routing');
+              }}
             />
           )}
 

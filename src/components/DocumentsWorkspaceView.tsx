@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
+  CheckCircle2,
   Download,
   Eye,
   FilePlus2,
   FolderOpen,
+  HardDrive,
   History,
   Lock,
   RotateCcw,
@@ -19,6 +21,8 @@ import {
   saveDocument,
   toggleDocumentArchive,
 } from '../lib/dataService';
+import { isDriveFolder, formatDriveFileSize, type DriveFileEntry } from '../lib/googleDriveService';
+import { GoogleDriveWorkspace } from './GoogleDriveWorkspace';
 import type {
   AppUserAccount,
   DocumentConfidentiality,
@@ -30,6 +34,7 @@ interface DocumentsWorkspaceViewProps {
   canAdd: boolean;
   canEdit: boolean;
   canExport: boolean;
+  onNavigateToTaskWithRef?: (refText: string) => void;
 }
 
 const CATEGORIES: DocumentItem['category'][] = [
@@ -67,7 +72,10 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
   canAdd,
   canEdit,
   canExport,
+  onNavigateToTaskWithRef,
 }) => {
+  const [workspaceTab, setWorkspaceTab] = useState<'drive' | 'dms'>('drive');
+  const [dmsSyncBanner, setDmsSyncBanner] = useState<string | null>(null);
   const [docs, setDocs] = useState<DocumentItem[]>(() => getDocumentsLocal());
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('الكل');
@@ -257,33 +265,153 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
     setDocs(next);
   };
 
+  const handleSyncDriveSnapshotToDms = async (
+    folderName: string,
+    folderLink: string,
+    files: DriveFileEntry[]
+  ) => {
+    const now = new Date().toISOString();
+    const seq = String(docs.length + 1).padStart(3, '0');
+    const isInvoices = folderName.includes('الفواتير');
+    const summaryLines = files
+      .slice(0, 40)
+      .map(
+        (f, i) =>
+          `${i + 1}. ${isDriveFolder(f) ? '[مجلد]' : '[ملف]'} ${f.name}${
+            !isDriveFolder(f) ? ` (${formatDriveFileSize(f.size)})` : ''
+          }`
+      )
+      .join('\n');
+
+    const snapshotDoc: DocumentItem = {
+      id: `doc-drv-${Date.now()}`,
+      docCode: `DMS-DRV-${seq}`,
+      title: `حصر Google Drive — ${folderName}`,
+      category: isInvoices ? 'فاتورة' : 'ملف فني',
+      department: isInvoices ? 'الإدارة المالية' : 'إدارة التكنولوجيا',
+      linkedEntityType: isInvoices ? 'invoice' : 'none',
+      linkedEntityRef: folderLink,
+      confidentiality: 'مقيد بالقسم',
+      version: 1,
+      fileName: `${folderName}_inventory.txt`,
+      mimeType: 'text/plain',
+      fileSizeLabel: `${files.length} عنصر`,
+      contentPreview: `رابط المجلد على Google Drive:\n${folderLink}\n\nقائمة المحتويات (${files.length}):\n${summaryLines}`,
+      uploadedBy: stripJobTitleSuffix(currentUser.displayLabel),
+      uploadedAt: now,
+      updatedAt: now,
+      archived: false,
+      accessLog: [
+        {
+          id: `dlog-${Date.now()}`,
+          actorName: stripJobTitleSuffix(currentUser.displayLabel),
+          action: 'رفع',
+          at: now,
+        },
+      ],
+    };
+    const next = await saveDocument(snapshotDoc);
+    setDocs(next);
+    setSelectedDocId(snapshotDoc.id);
+    setDmsSyncBanner(`تم توثيق حصر مجلد "${folderName}" (${files.length} عنصر) داخل سجل الوثائق DMS بنجاح.`);
+    setTimeout(() => setDmsSyncBanner(null), 4000);
+  };
+
   return (
     <div className="space-y-5">
+      {/* Top Royal Workspace Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="ui-tab-bar">
+          <button
+            type="button"
+            onClick={() => setWorkspaceTab('drive')}
+            className={`ui-tab-btn ${workspaceTab === 'drive' ? 'ui-tab-btn-active' : ''}`}
+          >
+            <HardDrive className="w-3.5 h-3.5" />
+            <span>مجلدات وملفات Google Drive</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorkspaceTab('dms')}
+            className={`ui-tab-btn ${workspaceTab === 'dms' ? 'ui-tab-btn-active' : ''}`}
+          >
+            <FolderOpen className="w-3.5 h-3.5" />
+            <span>سجل الوثائق الداخلي (DMS — {docs.filter((d) => !d.archived).length})</span>
+          </button>
+        </div>
+      </div>
+
+      {dmsSyncBanner && (
+        <div className="p-3 rounded-lg border border-[var(--app-success)] bg-emerald-500/10 text-[var(--app-success)] text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{dmsSyncBanner}</span>
+        </div>
+      )}
+
+      {workspaceTab === 'drive' ? (
+        <GoogleDriveWorkspace
+          onInsertReferenceForTask={onNavigateToTaskWithRef}
+          onSyncSnapshotToDms={handleSyncDriveSnapshotToDms}
+        />
+      ) : (
+        <>
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">الوثائق النشطة</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-[var(--app-accent)]">
-            {docs.filter((d) => !d.archived).length}
-          </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="royal-kpi-card royal-kpi-blue">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                الوثائق النشطة
+              </p>
+              <FolderOpen className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-1.5 royal-kpi-value">
+              {docs.filter((d) => !d.archived).length}
+            </p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">وثائق سرية ومقيدة</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-amber-600 dark:text-amber-400">
-            {docs.filter((d) => d.confidentiality !== 'عام داخلي').length}
-          </p>
+        <div className="royal-kpi-card royal-kpi-red">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                وثائق سرية ومقيدة
+              </p>
+              <Lock className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-1.5 royal-kpi-value">
+              {docs.filter((d) => d.confidentiality !== 'عام داخلي').length}
+            </p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">في الأرشيف</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-[var(--app-muted)]">
-            {docs.filter((d) => d.archived).length}
-          </p>
+        <div className="royal-kpi-card royal-kpi-sand">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                في الأرشيف
+              </p>
+              <Archive className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-1.5 royal-kpi-value">
+              {docs.filter((d) => d.archived).length}
+            </p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">عمليات الاطلاع والتحميل</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">
-            {docs.reduce((acc, d) => acc + (d.accessLog?.length || 0), 0)}
-          </p>
+        <div className="royal-kpi-card royal-kpi-green">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                عمليات الاطلاع والتحميل
+              </p>
+              <Eye className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-1.5 royal-kpi-value">
+              {docs.reduce((acc, d) => acc + (d.accessLog?.length || 0), 0)}
+            </p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
       </div>
 
@@ -662,6 +790,8 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
           )}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };
