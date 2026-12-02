@@ -274,7 +274,8 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
     return (
       <td
         key={f.key}
-        className={`py-2.5 px-4 ${f.bold ? 'font-bold' : 'text-[var(--app-muted)]'}`}
+        title={String(val || '')}
+        className={`max-w-[240px] truncate ${f.bold ? 'font-bold' : 'text-[var(--app-muted)]'}`}
       >
         {val || '—'}
       </td>
@@ -323,13 +324,11 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5">
+          <div className="ui-tab-bar">
             <button
               type="button"
               onClick={() => setViewLayout('cards')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-                viewLayout === 'cards' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
-              }`}
+              className={`ui-tab-btn ${viewLayout === 'cards' ? 'ui-tab-btn-active' : ''}`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>بطاقات</span>
@@ -337,9 +336,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
             <button
               type="button"
               onClick={() => setViewLayout('table')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-                viewLayout === 'table' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
-              }`}
+              className={`ui-tab-btn ${viewLayout === 'table' ? 'ui-tab-btn-active' : ''}`}
             >
               <List className="w-3.5 h-3.5" />
               <span>جدول منسق</span>
@@ -471,9 +468,9 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
       ) : (
         <div className="card-2027 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm border-collapse">
+            <table className="w-full ui-table-compact border-collapse">
               <thead>
-                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                   {visibleFields.map((f) => (
                     <th key={f.key} className="py-3 px-4 text-right font-bold whitespace-nowrap">
                       <button

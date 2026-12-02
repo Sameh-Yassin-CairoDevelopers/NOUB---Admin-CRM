@@ -66,7 +66,7 @@ export const HandoverView: React.FC = () => {
     <div className="space-y-6">
       {/* Sub-navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+        <div className="ui-tab-bar flex-wrap">
           {[
             { id: 'methodology', label: 'منهجية التسليم وقائمة التحقق', icon: ShieldCheck },
             { id: 'portals', label: 'البوابات (14) والإيميلات (5)', icon: Globe },
@@ -79,11 +79,7 @@ export const HandoverView: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as HandoverTab)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer transition-colors ${
-                  tab === item.id
-                    ? 'bg-[#1E3A5F] text-white'
-                    : 'text-slate-700 hover:text-slate-950'
-                }`}
+                className={`ui-tab-btn ${tab === item.id ? 'ui-tab-btn-active' : ''}`}
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{item.label}</span>
@@ -183,23 +179,23 @@ export const HandoverView: React.FC = () => {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <table className="w-full ui-table-compact border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-700">
-                    <th className="py-3 px-4 text-right font-bold">#</th>
-                    <th className="py-3 px-4 text-right font-bold">الخدمة / الجهة</th>
-                    <th className="py-3 px-4 text-right font-bold">رابط الدخول</th>
-                    <th className="py-3 px-4 text-right font-bold">الحساب / المعرّف</th>
-                    <th className="py-3 px-4 text-right font-bold">جهة التواصل</th>
-                    <th className="py-3 px-4 text-right font-bold">ما يُسلم لـ عماد</th>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                    <th className="text-right font-bold">#</th>
+                    <th className="text-right font-bold">الخدمة / الجهة</th>
+                    <th className="text-right font-bold">رابط الدخول</th>
+                    <th className="text-right font-bold">الحساب / المعرّف</th>
+                    <th className="text-right font-bold">جهة التواصل</th>
+                    <th className="text-right font-bold">ما يُسلم لـ عماد</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {portalFiltered.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50/80">
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-slate-500">{p.id}</td>
-                      <td className="py-2.5 px-4 font-bold text-slate-900">{p.service}</td>
-                      <td className="py-2.5 px-4 text-xs font-mono" dir="ltr">
+                      <td className="font-mono tabular-nums text-slate-500">{p.id}</td>
+                      <td className="font-bold text-slate-900 max-w-[180px] truncate" title={p.service}>{p.service}</td>
+                      <td className="font-mono" dir="ltr">
                         {p.url.startsWith('http') ? (
                           <a
                             href={p.url}
@@ -211,12 +207,12 @@ export const HandoverView: React.FC = () => {
                             <ExternalLink className="w-3 h-3 shrink-0" />
                           </a>
                         ) : (
-                          <span className="text-slate-600">{p.url}</span>
+                          <span className="text-slate-600 max-w-[180px] truncate inline-block">{p.url}</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-xs font-mono text-slate-700">{p.username}</td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700">{p.contact}</td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700">{p.handoverDetails}</td>
+                      <td className="font-mono text-slate-700 max-w-[160px] truncate" title={p.username}>{p.username}</td>
+                      <td className="text-slate-700 max-w-[150px] truncate" title={p.contact}>{p.contact}</td>
+                      <td className="text-slate-700 max-w-[220px] truncate" title={p.handoverDetails}>{p.handoverDetails}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -237,28 +233,28 @@ export const HandoverView: React.FC = () => {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <table className="w-full ui-table-compact border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-700">
-                    <th className="py-3 px-4 text-right font-bold">#</th>
-                    <th className="py-3 px-4 text-right font-bold">البريد الإلكتروني</th>
-                    <th className="py-3 px-4 text-right font-bold">الإدارة / النطاق</th>
-                    <th className="py-3 px-4 text-right font-bold">السعة</th>
-                    <th className="py-3 px-4 text-right font-bold">الحالة والتسليم</th>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                    <th className="text-right font-bold">#</th>
+                    <th className="text-right font-bold">البريد الإلكتروني</th>
+                    <th className="text-right font-bold">الإدارة / النطاق</th>
+                    <th className="text-right font-bold">السعة</th>
+                    <th className="text-right font-bold">الحالة والتسليم</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {ZOHO_EMAILS.map((m) => (
                     <tr key={m.id} className="hover:bg-slate-50/80">
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-slate-500">{m.id}</td>
-                      <td className="py-2.5 px-4 font-mono font-bold text-[#1E3A5F]" dir="ltr">
+                      <td className="font-mono tabular-nums text-slate-500">{m.id}</td>
+                      <td className="font-mono font-bold text-[#1E3A5F]" dir="ltr">
                         {m.email}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-800">{m.role}</td>
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-600">
+                      <td className="text-slate-800 max-w-[180px] truncate" title={m.role}>{m.role}</td>
+                      <td className="font-mono tabular-nums text-slate-600">
                         {m.quota}
                       </td>
-                      <td className="py-2.5 px-4 text-xs font-medium text-slate-700">{m.status}</td>
+                      <td className="font-medium text-slate-700 max-w-[220px] truncate" title={m.status}>{m.status}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -308,24 +304,24 @@ export const HandoverView: React.FC = () => {
               </h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <table className="w-full ui-table-compact border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-700">
-                    <th className="py-3 px-4 text-right font-bold">التحويلة</th>
-                    <th className="py-3 px-4 text-right font-bold">القسم / المسؤول</th>
-                    <th className="py-3 px-4 text-right font-bold">الموقع</th>
-                    <th className="py-3 px-4 text-right font-bold">ملاحظات التشغيل</th>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                    <th className="text-right font-bold">التحويلة</th>
+                    <th className="text-right font-bold">القسم / المسؤول</th>
+                    <th className="text-right font-bold">الموقع</th>
+                    <th className="text-right font-bold">ملاحظات التشغيل</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {PBX_EXTENSIONS.map((item) => (
                     <tr key={item.ext} className="hover:bg-slate-50/80">
-                      <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-[#1E3A5F]">
+                      <td className="font-mono tabular-nums font-bold text-[#1E3A5F]">
                         {item.ext}
                       </td>
-                      <td className="py-2.5 px-4 font-bold text-slate-900">{item.department}</td>
-                      <td className="py-2.5 px-4 text-slate-700">{item.location}</td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600">{item.notes}</td>
+                      <td className="font-bold text-slate-900 max-w-[180px] truncate" title={item.department}>{item.department}</td>
+                      <td className="text-slate-700 max-w-[160px] truncate" title={item.location}>{item.location}</td>
+                      <td className="text-slate-600 max-w-[260px] truncate" title={item.notes}>{item.notes}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -345,24 +341,24 @@ export const HandoverView: React.FC = () => {
               </h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <table className="w-full ui-table-compact border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-700">
-                    <th className="py-3 px-4 text-right font-bold">الجهاز</th>
-                    <th className="py-3 px-4 text-right font-bold">الموقع / المنفذ</th>
-                    <th className="py-3 px-4 text-right font-bold">عنوان الدخول (IP / Port)</th>
-                    <th className="py-3 px-4 text-right font-bold">بيانات الوصول المطلوب تسليمها</th>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
+                    <th className="text-right font-bold">الجهاز</th>
+                    <th className="text-right font-bold">الموقع / المنفذ</th>
+                    <th className="text-right font-bold">عنوان الدخول (IP / Port)</th>
+                    <th className="text-right font-bold">بيانات الوصول المطلوب تسليمها</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {RACK_ASSETS.map((a) => (
                     <tr key={a.device} className="hover:bg-slate-50/80">
-                      <td className="py-2.5 px-4 font-bold text-slate-900">{a.device}</td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600">{a.location}</td>
-                      <td className="py-2.5 px-4 font-mono text-xs text-[#1E3A5F]" dir="ltr">
+                      <td className="font-bold text-slate-900 max-w-[180px] truncate" title={a.device}>{a.device}</td>
+                      <td className="text-slate-600 max-w-[180px] truncate" title={a.location}>{a.location}</td>
+                      <td className="font-mono text-[#1E3A5F]" dir="ltr">
                         {a.ip}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700">{a.credentialsScope}</td>
+                      <td className="text-slate-700 max-w-[260px] truncate" title={a.credentialsScope}>{a.credentialsScope}</td>
                     </tr>
                   ))}
                 </tbody>

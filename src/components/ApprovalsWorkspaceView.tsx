@@ -54,7 +54,7 @@ const TARGET_ROLES: Array<{ value: ApprovalRequestRecord['targetApproverRole']; 
   { value: 'cfo', label: 'هاني — الإدارة المالية' },
   { value: 'accounting', label: 'أشرف — الإدارة المالية' },
   { value: 'gm', label: 'فهد — الإدارة التنفيذية' },
-  { value: 'admin', label: 'سامح ياسين — إدارة التكنولوجيا' },
+  { value: 'admin', label: 'المشرف العام — الإدارة العليا' },
 ];
 
 const STATUS_STYLE: Record<ApprovalStatus, string> = {
@@ -322,7 +322,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
 
       {/* Action Toolbar */}
       <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="ui-tab-bar flex-wrap">
           {(
             [
               ['all', `الكل (${rows.length})`],
@@ -336,11 +336,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
               key={id}
               type="button"
               onClick={() => setFilterTab(id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
-                filterTab === id
-                  ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                  : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${filterTab === id ? 'ui-tab-btn-active' : ''}`}
             >
               {label}
             </button>

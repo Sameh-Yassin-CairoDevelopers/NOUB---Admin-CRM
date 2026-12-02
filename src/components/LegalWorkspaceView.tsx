@@ -185,15 +185,11 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
 
       {/* Quick Actions & Filter Bar */}
       <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="ui-tab-bar flex-wrap">
           <button
             type="button"
             onClick={() => setKindFilter('الكل')}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-              kindFilter === 'الكل'
-                ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-muted)]'
-            }`}
+            className={`ui-tab-btn ${kindFilter === 'الكل' ? 'ui-tab-btn-active' : ''}`}
           >
             الكل ({records.length})
           </button>
@@ -202,11 +198,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
               key={k}
               type="button"
               onClick={() => setKindFilter(k)}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                kindFilter === k
-                  ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                  : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-muted)]'
-              }`}
+              className={`ui-tab-btn ${kindFilter === k ? 'ui-tab-btn-active' : ''}`}
             >
               {k}
             </button>

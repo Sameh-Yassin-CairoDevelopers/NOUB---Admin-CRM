@@ -297,17 +297,13 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
     <div className="space-y-6">
       {/* Strictly 3 Apps Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
+        <div className="ui-tab-bar overflow-x-auto">
           {apps.map((app) => (
             <button
               key={app.id}
               type="button"
               onClick={() => setSelectedAppId(app.id)}
-              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                app.id === currentApp.id
-                  ? 'bg-[var(--app-accent)] text-white'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${app.id === currentApp.id ? 'ui-tab-btn-active' : ''}`}
             >
               {app.name}
             </button>
@@ -328,7 +324,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
 
       {/* Internal Workspace Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
+        <div className="ui-tab-bar overflow-x-auto">
           {[
             { id: 'deliverables' as const, label: `التسليمات (${appDeliverables.length})` },
             { id: 'metrics' as const, label: `المؤشرات والتقدم (${overallPct}%)` },
@@ -338,11 +334,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${activeTab === tab.id ? 'ui-tab-btn-active' : ''}`}
             >
               {tab.label}
             </button>
@@ -497,13 +489,11 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5">
+            <div className="ui-tab-bar">
               <button
                 type="button"
                 onClick={() => setViewLayout('cards')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                  viewLayout === 'cards' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
-                }`}
+                className={`ui-tab-btn ${viewLayout === 'cards' ? 'ui-tab-btn-active' : ''}`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
                 <span>عرض بطاقات</span>
@@ -511,9 +501,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewLayout('table')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                  viewLayout === 'table' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
-                }`}
+                className={`ui-tab-btn ${viewLayout === 'table' ? 'ui-tab-btn-active' : ''}`}
               >
                 <List className="w-3.5 h-3.5" />
                 <span>جدول منسق</span>
@@ -646,16 +634,16 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm border-collapse">
+            <table className="w-full ui-table-compact border-collapse">
               <thead>
-                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
-                  <th className="py-3 px-4 text-right font-bold">المرحلة</th>
-                  <th className="py-3 px-4 text-right font-bold">بند التسليم</th>
-                  <th className="py-3 px-4 text-right font-bold">المسؤول</th>
-                  <th className="py-3 px-4 text-right font-bold">الموعد المستهدف</th>
-                  <th className="py-3 px-4 text-right font-bold">الحالة</th>
-                  <th className="py-3 px-4 text-right font-bold">القبول</th>
-                  <th className="py-3 px-4 text-right font-bold">إجراءات</th>
+                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
+                  <th className="text-right font-bold">المرحلة</th>
+                  <th className="text-right font-bold">بند التسليم</th>
+                  <th className="text-right font-bold">المسؤول</th>
+                  <th className="text-right font-bold">الموعد المستهدف</th>
+                  <th className="text-right font-bold">الحالة</th>
+                  <th className="text-right font-bold">القبول</th>
+                  <th className="text-right font-bold">إجراءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--app-border)]">
@@ -672,15 +660,15 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                       onClick={() => openDeliverableInspector(d)}
                       className="hover:bg-[var(--app-surface-2)]/60 cursor-pointer"
                     >
-                      <td className="py-2.5 px-4 text-xs text-[var(--app-muted)] whitespace-nowrap">
+                      <td className="text-[var(--app-muted)] max-w-[140px] truncate" title={d.stage || '—'}>
                         {d.stage || '—'}
                       </td>
-                      <td className="py-2.5 px-4 font-bold">{d.item}</td>
-                      <td className="py-2.5 px-4">{d.owner || '—'}</td>
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-[var(--app-muted)]" dir="ltr">
+                      <td className="font-bold max-w-[260px] truncate" title={d.item}>{d.item}</td>
+                      <td className="max-w-[150px] truncate" title={d.owner || '—'}>{d.owner || '—'}</td>
+                      <td className="font-mono tabular-nums text-[var(--app-muted)]" dir="ltr">
                         {d.end_date || '—'}
                       </td>
-                      <td className="py-2.5 px-4" onClick={(e) => e.stopPropagation()}>
+                      <td onClick={(e) => e.stopPropagation()}>
                         <select
                           aria-label={`حالة ${d.item}`}
                           disabled={!canEdit}

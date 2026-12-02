@@ -173,7 +173,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const previewItems = useMemo<CriticalDigestItem[]>(() => {
     const snap = getFullLocalSnapshot();
-    const isSamehUser = currentUser?.id === 'acc-admin';
+    const isSamehUser = currentUser?.id === 'acc-admin' || currentUser?.id === 'acc-sameh-tech';
     const tasks = (snap.meshawirTasks.length > 0 ? snap.meshawirTasks : MESHAWIR_TASKS).filter(
       (t) => isSamehUser || (!t.assigned_to?.includes('سامح فقط') && t.id !== 't-14' && t.id !== 't-15')
     );
@@ -340,15 +340,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             تجميع إدارة الموظفين والحسابات، ألوان الواجهة، مركز تصدير SQL وExcel، وإعدادات التنبيهات في شاشة موحدة.
           </p>
         </div>
-        <div className="inline-flex flex-wrap rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] p-1 gap-1">
+        <div className="ui-tab-bar">
           <button
             type="button"
             onClick={() => setActiveTab('appearance')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              activeTab === 'appearance'
-                ? 'bg-[var(--app-accent)] text-white'
-                : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-            }`}
+            className={`ui-tab-btn ${activeTab === 'appearance' ? 'ui-tab-btn-active' : ''}`}
           >
             <Palette className="w-3.5 h-3.5" />
             <span>ألوان الواجهة</span>
@@ -357,11 +353,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('employees')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                activeTab === 'employees'
-                  ? 'bg-[var(--app-accent)] text-white'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${activeTab === 'employees' ? 'ui-tab-btn-active' : ''}`}
             >
               <Users className="w-3.5 h-3.5" />
               <span>الموظفون والحسابات</span>
@@ -370,11 +362,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('sync')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              activeTab === 'sync'
-                ? 'bg-[var(--app-accent)] text-white'
-                : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-            }`}
+            className={`ui-tab-btn ${activeTab === 'sync' ? 'ui-tab-btn-active' : ''}`}
           >
             <Database className="w-3.5 h-3.5" />
             <span>تصدير SQL وExcel</span>
@@ -382,11 +370,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('alerts')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              activeTab === 'alerts'
-                ? 'bg-[var(--app-accent)] text-white'
-                : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-            }`}
+            className={`ui-tab-btn ${activeTab === 'alerts' ? 'ui-tab-btn-active' : ''}`}
           >
             <BellRing className="w-3.5 h-3.5" />
             <span>تنبيهات المهام والبريد</span>
@@ -395,11 +379,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('audit')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                activeTab === 'audit'
-                  ? 'bg-[var(--app-accent)] text-white'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${activeTab === 'audit' ? 'ui-tab-btn-active' : ''}`}
             >
               <History className="w-3.5 h-3.5" />
               <span>سجل التغييرات والتراجع</span>
@@ -545,7 +525,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يحدّث ويزامن فوراً إجابات بنك القرارات المحمية (36 قراراً محورياً)، الحسابات الـ 19، دورة الموافقات والاعتماد المالي، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك مباشرة إلى Supabase بدون الحاجة لترحيل يدوي.
+                  يحدّث ويزامن فوراً سجل القرارات المعتمدة (36 قراراً محورياً)، الحسابات، دورة الموافقات، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك مع Supabase.
                 </p>
               </div>
               <button
@@ -660,7 +640,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يصدر البيانات الحية الحالية شاملة 4B الموحد، فريق الدعاية (4 أفراد)، جدول توزيع وإسناد المهام، وبنك القرارات المعلّقة (36) وصلاحيات الحسابات (19).
+                  يصدر البيانات الحية شاملة 4B الموحد، فريق الدعاية، جدول توزيع المهام، وسجل القرارات المعتمدة وصلاحيات الحسابات.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -942,7 +922,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-right border-collapse">
+              <table className="w-full text-xs text-right border-collapse ui-table-compact">
                 <thead>
                   <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                     <th className="py-2.5 px-3 font-bold whitespace-nowrap">التاريخ والوقت</th>

@@ -346,7 +346,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
 
       {/* Internal Sub-Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
+        <div className="ui-tab-bar overflow-x-auto">
           {[
             { id: 'topics' as const, label: `المواضيع والحملات (${topics.length})` },
             { id: 'progress' as const, label: 'تقدم التطبيقات الثلاثة' },
@@ -356,11 +356,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setMktTab(tab.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                mktTab === tab.id
-                  ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${mktTab === tab.id ? 'ui-tab-btn-active' : ''}`}
             >
               {tab.label}
             </button>
@@ -646,13 +642,11 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
               </button>
             )}
 
-            <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5">
+            <div className="ui-tab-bar">
               <button
                 type="button"
                 onClick={() => setTopicsLayout('cards')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                  topicsLayout === 'cards' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
-                }`}
+                className={`ui-tab-btn ${topicsLayout === 'cards' ? 'ui-tab-btn-active' : ''}`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
                 <span>بطاقات</span>
@@ -660,9 +654,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
               <button
                 type="button"
                 onClick={() => setTopicsLayout('table')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                  topicsLayout === 'table' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
-                }`}
+                className={`ui-tab-btn ${topicsLayout === 'table' ? 'ui-tab-btn-active' : ''}`}
               >
                 <List className="w-3.5 h-3.5" />
                 <span>صفوف</span>
@@ -767,15 +759,15 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           <p className="text-xs text-[var(--app-muted)] py-6 text-center">جاري تحميل المواضيع...</p>
         ) : topicsLayout === 'table' ? (
           <div className="overflow-x-auto rounded-xl border border-[var(--app-border)]">
-            <table className="w-full text-xs border-collapse">
+            <table className="w-full ui-table-compact border-collapse">
               <thead>
                 <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
-                  <th className="py-2.5 px-3 text-right">#</th>
-                  <th className="py-2.5 px-3 text-right">الموضوع</th>
-                  <th className="py-2.5 px-3 text-right">التطبيق</th>
-                  <th className="py-2.5 px-3 text-right">الشهر</th>
-                  <th className="py-2.5 px-3 text-right">المسؤول</th>
-                  <th className="py-2.5 px-3 text-right">الحالة</th>
+                  <th className="text-right">#</th>
+                  <th className="text-right">الموضوع</th>
+                  <th className="text-right">التطبيق</th>
+                  <th className="text-right">الشهر</th>
+                  <th className="text-right">المسؤول</th>
+                  <th className="text-right">الحالة</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--app-border)]">
@@ -797,12 +789,12 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                     }
                     className="hover:bg-[var(--app-surface-2)]/60 cursor-pointer"
                   >
-                    <td className="py-2.5 px-3 font-mono font-bold">#{topic.topicNumber}</td>
-                    <td className="py-2.5 px-3 font-bold">{topic.title}</td>
-                    <td className="py-2.5 px-3">{topic.targetApp}</td>
-                    <td className="py-2.5 px-3">{topic.rolloutMonth}</td>
-                    <td className="py-2.5 px-3">{topic.owner}</td>
-                    <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="font-mono font-bold">#{topic.topicNumber}</td>
+                    <td className="font-bold max-w-[280px] truncate" title={topic.title}>{topic.title}</td>
+                    <td className="max-w-[140px] truncate" title={topic.targetApp}>{topic.targetApp}</td>
+                    <td className="max-w-[120px] truncate">{topic.rolloutMonth}</td>
+                    <td className="max-w-[140px] truncate" title={topic.owner}>{topic.owner}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <select
                         disabled={!canEdit}
                         value={topic.status}

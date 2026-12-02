@@ -53,7 +53,7 @@ const TARGET_DEPARTMENTS: DepartmentDefinition[] = [
     title: 'إدارة التكنولوجيا',
     subtitle: 'البنية التحتية، الشبكات، السحابة، الدعم الفني، وتطوير الويب',
     targetView: 'rack',
-    userIds: ['acc-admin', 'acc-user6', 'acc-user7'],
+    userIds: ['acc-sameh-tech', 'acc-user6', 'acc-user7'],
   },
   {
     id: 'dept-ops',
@@ -247,7 +247,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
 
       {/* Internal Sub-Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
+        <div className="ui-tab-bar overflow-x-auto">
           {[
             { id: 'depts' as const, label: `الإدارات (${TARGET_DEPARTMENTS.length})` },
             { id: 'sop' as const, label: `دورة التشغيل (${SOP_STAGES.length} مراحل)` },
@@ -257,11 +257,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveSubTab(tab.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeSubTab === tab.id
-                  ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${activeSubTab === tab.id ? 'ui-tab-btn-active' : ''}`}
             >
               {tab.label}
             </button>

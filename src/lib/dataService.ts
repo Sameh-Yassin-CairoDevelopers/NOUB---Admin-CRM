@@ -57,7 +57,7 @@ import type {
 } from '../types/crm';
 
 export const APP_PASSCODE = '12345678';
-export const SEED_SYNC_VERSION = '2026-12-02-v16';
+export const SEED_SYNC_VERSION = '2026-12-02-v17';
 const ACTIVE_QUESTION_IDS = Q26_ACTIVE_IDS;
 const FLOORPLAN_CACHE_KEY = 'noub_maadi_floorplan_v1';
 const QUESTIONS_100_CACHE_KEY = 'noub_questions_100_v1';
@@ -2112,7 +2112,7 @@ function resolveJointTaskCollaborator(jt: JointTaskItem): {
   if (jt.id <= 46 || jt.id >= 104) {
     return { assigneeUserId: 'acc-user6', assigneeName: 'عماد' };
   }
-  return { assigneeUserId: 'acc-admin', assigneeName: 'سامح ياسين' };
+  return { assigneeUserId: 'acc-sameh-tech', assigneeName: 'سامح ياسين' };
 }
 
 function mapJointStatusToAssignmentStatus(
@@ -2139,7 +2139,14 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
   const byId = new Map(
     existing
       .filter((t) => !PURGED_USER_IDS.has(t.assigneeUserId))
-      .map((t) => [t.id, { ...t, status: normalizeUnifiedTaskStatus(t.status), assignedBy: 'سامح ياسين' }])
+      .map((t) => [
+        t.id,
+        {
+          ...t,
+          status: normalizeUnifiedTaskStatus(t.status),
+          assignedBy: t.assignedBy || 'المشرف العام',
+        },
+      ])
   );
   const baseDate = '2026-11-28T08:00:00.000Z';
 
@@ -2153,7 +2160,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
         status: normalizeUnifiedTaskStatus(prev.status),
         assigneeUserId: collaborator.assigneeUserId,
         assigneeName: collaborator.assigneeName,
-        assignedBy: 'سامح ياسين',
+        assignedBy: prev.assignedBy || 'المشرف العام',
       });
     } else {
       byId.set(id, {
@@ -2163,7 +2170,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
         category: jt.section,
         assigneeUserId: collaborator.assigneeUserId,
         assigneeName: collaborator.assigneeName,
-        assignedBy: 'سامح ياسين',
+        assignedBy: 'المشرف العام',
         priority: jt.status === 'لم يبدأ' ? 'عالية' : 'متوسطة',
         status: mapJointStatusToAssignmentStatus(jt.status),
         notificationNote: `مهمة مشتركة (${jt.section}) — المسؤول: ${jt.owner}`,
@@ -2388,7 +2395,7 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     title: 'مراجعة واعتماد مصفوفة عمولات التجار ونماذج KYC لبوابة الدفع في WIKALA',
     description: 'طلب اعتماد الإطار المالي للضمان المالي (Escrow) قبل إعادة فتح تطوير وحدة WIKALA بعد إطلاق 4B.',
     amountEgp: 0,
-    requesterUserId: 'acc-admin',
+    requesterUserId: 'acc-sameh-tech',
     requesterName: 'سامح ياسين',
     requesterDepartment: 'إدارة التكنولوجيا',
     targetApproverRole: 'cfo',

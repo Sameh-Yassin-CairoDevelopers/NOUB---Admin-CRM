@@ -271,95 +271,95 @@ const NAV_HUBS: NavHubDef[] = [
 const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>> = {
   dash: {
     title: 'مؤشرات الأداء (KPIs)',
-    subtitle: 'نظرة تنفيذية موحدة لحالة الدومينات، المهام، وجاهزية البرامج الثلاثة (4B، WIKALA، DARO)',
+    subtitle: 'حالة الدومينات والمهام وجاهزية 4B وWIKALA وDARO',
   },
   approvals: {
     title: 'دورة الطلبات والاعتماد المالي',
-    subtitle: 'رفع طلبات الميزانية والتشغيل والمشتريات بين الإدارات وفق ضوابط فصل المهام والاعتماد المالي والإداري',
+    subtitle: 'رفع واعتماد طلبات الميزانية والتشغيل والمشتريات بين الإدارات',
   },
   'org-hub': {
     title: 'الهيكل التنظيمي والإدارات',
-    subtitle: 'شركة مشاوير للمنصات الرقمية (ذ.م.م) · الإدارات المعتمدة والجهات الخارجية المتعاقدة ودورة التشغيل',
+    subtitle: 'الإدارات المعتمدة والجهات المتعاقدة ودورة التشغيل',
   },
   'dash-alerts': {
-    title: 'الإشعارات والتنبيهات وسجل القرارات',
-    subtitle: 'متابعة المهام الحرجة وتجديدات الاشتراكات والدومينات مع سجل القرارات المعتمدة',
+    title: 'التنبيهات والمواعيد',
+    subtitle: 'المهام القريبة والمتأخرة وتجديدات الاشتراكات والدومينات',
   },
   'dash-charts': {
     title: 'الرسوم البيانية والتحليلات',
-    subtitle: 'توزيع الالتزامات، إنجاز مراحل 4B (M1-M5)، وتقدم بنود العمل المشتركة',
+    subtitle: 'توزيع الالتزامات وإنجاز مراحل 4B وتقدم الأعمال',
   },
   'task-routing': {
     title: 'مهامي المشتركة وتوزيع المهام',
-    subtitle: 'المهام المشتركة والمسندة لكل مسؤول تظهر مباشرة في جرس الإشعارات وصندوق المهام',
+    subtitle: 'المهام المسندة والمشتركة وإشعارات التنفيذ الفورية',
   },
   documents: {
-    title: 'مركز الوثائق والأرشيف المؤسسي (DMS)',
-    subtitle: 'إدارة العقود، التراخيص، الفواتير، والمستندات الرسمية مع التحكم بالسرية والأرشفة وسجل الوصول',
+    title: 'مركز الوثائق والأرشيف (DMS)',
+    subtitle: 'العقود والتراخيص والفواتير والمستندات الرسمية وسجل الوصول',
   },
   'legal-workspace': {
-    title: 'مساحة عمل الشؤون القانونية والتراخيص',
-    subtitle: 'العقود، تراخيص LTRA، المذكرات القانونية، الخطابات الرسمية، واستشارات المستشارين القانونيين',
+    title: 'الشؤون القانونية والتراخيص',
+    subtitle: 'العقود وتراخيص LTRA والمذكرات والخطابات الرسمية',
   },
   'ops-workspace': {
-    title: 'مساحة عمل إدارة العمليات ومتابعة الأسطول',
-    subtitle: 'تشغيل الكباتن والأسطول الميداني لتطبيق 4B وتحليل بيانات الرحلات ومؤشرات الأداء',
+    title: 'إدارة العمليات ومتابعة الأسطول',
+    subtitle: 'تشغيل الكباتن والأسطول الميداني ومؤشرات الرحلات',
   },
   'cs-workspace': {
-    title: 'مساحة عمل خدمة العملاء والشكاوى (SLA)',
-    subtitle: 'متابعة تذاكر العملاء والكباتن، التصعيدات، وأوقات الاستجابة المستهدفة',
+    title: 'خدمة العملاء والشكاوى (SLA)',
+    subtitle: 'تذاكر العملاء والكباتن والتصعيدات ومستوى الاستجابة',
   },
   floorplan: {
-    title: 'مخطط مقر المعادي التفاعلي (25.91م × 20.94م)',
-    subtitle: 'التوأم الرقمي (2D/3D) لغرف المقر، 16 كاميرا، ترانك Cat6، هواتف 604A، والربط المباشر مع راك 27U',
+    title: 'مخطط مقر المعادي (25.91م × 20.94م)',
+    subtitle: 'التوأم الرقمي للغرف والكاميرات ونقاط الشبكة وراك 27U',
   },
   rack: {
-    title: 'الراك التفاعلي وغرفة سيرفرات المعادي (Perla 27U)',
-    subtitle: 'سيسكو 3850 (48 بورت)، ER8411، وسنترال 604A — إشراف إدارة التكنولوجيا (سامح ياسين وعماد)',
+    title: 'الراك التفاعلي وغرفة السيرفرات (27U)',
+    subtitle: 'تجهيزات الشبكة والسيرفر والسنترال تحت إشراف إدارة التكنولوجيا',
   },
   handover: {
-    title: 'حزمة تسليم مفاتيح الوصول — إدارة التكنولوجيا',
-    subtitle: 'البوابات، Zoho Lite، السنترال 604A، راوتر ER8411، راك 27U، وسحابة WE',
+    title: 'حزمة تسليم مفاتيح البنية التحتية',
+    subtitle: 'البوابات وZoho والسنترال والراوتر والراك وسحابة WE',
   },
   'eco-overview': {
-    title: 'نبذة عن المشاريع الثلاثة والأرشيف المؤسسي',
-    subtitle: '4B الموحد (العملاء + الكابتن)، WIKALA، وDARO + الفريق والأصول والأرشيف',
+    title: 'نبذة عن المشاريع والأرشيف المؤسسي',
+    subtitle: 'ملخص 4B الموحد وWIKALA وDARO والفريق والأصول',
   },
   'eco-4b': {
     title: 'برنامج 4B الموحد (العملاء + الكابتن)',
-    subtitle: 'منصة النقل الذكي واللوجستيات بشقّيها، 4 فئات مركبات، M1–M5، و4B Prepaid Trips B2B',
+    subtitle: 'منصة النقل الذكي واللوجستيات وباقة 4B Prepaid B2B',
   },
   'eco-wikala-daro': {
     title: 'تطبيقا WIKALA و DARO',
-    subtitle: 'المواصفات المرجعية وتدقيق Figma (مؤجلان رسمياً لحين استلام وتشغيل 4B)',
+    subtitle: 'المواصفات المرجعية وتدقيق الواجهات لحين تشغيل 4B',
   },
   'eco-infra': {
-    title: 'السحابة والشبكات والعتاد والمزودين',
-    subtitle: 'Static Public IP، WireGuard، GPS Integrity، Firebase، 16 كاميرا، التحويلات القطاعية (1xx–7xx)، واتفاقيات SLA والنسخ الاحتياطي',
+    title: 'السحابة والشبكات والعتاد والمزودون',
+    subtitle: 'الشبكات وStatic IP والتحويلات واتفاقيات SLA والنسخ الاحتياطي',
   },
   'eco-finance': {
-    title: 'الفواتير الضريبية (قيد التسليم) والدفتر العام وعقود WE',
-    subtitle: 'الفواتير الضريبية الموثقة (قيد التسليم)، الدفتر العام والقيود المحاسبية، الموردين، وتصدير Excel (مقيد بصلاحية التكاليف)',
+    title: 'الفواتير والدفتر العام وعقود WE',
+    subtitle: 'الفواتير الضريبية والدفتر العام والموردون والتقارير المالية',
   },
   'app-workspace': {
-    title: 'مسار استلام التطبيقات الثلاثة والإدارات',
-    subtitle: 'متابعة تسليمات وفرق 4B الموحد (العملاء + الكابتن) وWIKALA وDARO',
+    title: 'مسار استلام التطبيقات والإدارات',
+    subtitle: 'متابعة تسليمات وفرق 4B وWIKALA وDARO',
   },
   marketing: {
-    title: 'فريق الدعاية والمواضيع المعلقة (4)',
-    subtitle: 'فريق الدعاية المعيّن وخطة النشر والاستدامة لمدة 12 شهراً',
+    title: 'فريق الدعاية والمواضيع المعلقة',
+    subtitle: 'خطة النشر والاستدامة التسويقية على مدار 12 شهراً',
   },
   'marketing-budget': {
     title: 'ميزانية وتكاليف الدعاية',
-    subtitle: 'عقد الدعاية السنوي وتوزيع الربع السنوي والشهري (مقيد بإدارة التسويق والدعاية والإدارة المالية)',
+    subtitle: 'عقد الدعاية السنوي والتوزيع الربع سنوي والشهري',
   },
   'master-registry': {
     title: 'السجل المرجعي الشامل للمشروع',
-    subtitle: 'الأرشيف الكامل للبنود الموثقة والمهام والأفكار والفواتير والأجهزة والقرارات مع التوثيق الميداني',
+    subtitle: 'الأرشيف الكامل للبنود الموثقة والمهام والأصول والقرارات',
   },
   settings: {
     title: 'إعدادات النظام والموظفين والمظهر',
-    subtitle: 'إدارة الموظفين والحسابات، ألوان الواجهة، تنبيهات المهام والبريد، تصدير SQL وExcel، وفحص Supabase',
+    subtitle: 'إدارة الموظفين والمظهر والتنبيهات وتصدير SQL وExcel',
   },
 };
 
@@ -423,7 +423,7 @@ function MainApp() {
   }, [currentUser?.id, activeView]);
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || currentUser.id !== 'acc-admin') return;
     loadQuestions100().catch(() => {});
   }, [currentUser?.id]);
 
@@ -1004,47 +1004,9 @@ function MainApp() {
           </div>
         </header>
 
-        {activeHubTabs.length > 1 && (
-          <nav
-            aria-label={`أقسام ${activeHub.label}`}
-            className="mb-5 flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] overflow-x-auto"
-          >
-            {activeHubTabs.map((tab) => {
-              const isTabActive = activeView === tab.id;
-              const showBadge = tab.id === 'approvals' && pendingApprovalsCount > 0;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => navigate(tab.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isTabActive
-                      ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                      : 'text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)]/70'
-                  }`}
-                >
-                  {VIEW_ICONS[tab.id]}
-                  <span>{tab.label}</span>
-                  {showBadge && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold tabular-nums ${
-                        isTabActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                      }`}
-                    >
-                      {pendingApprovalsCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        )}
-
         {globalSyncBanner && (
           <div
-            className={`mb-5 p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+            className={`mb-4 p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
               globalSyncBanner.ok &&
               globalSyncBanner.missingTables.length === 0 &&
               !globalSyncBanner.schemaUpgradeRecommended
@@ -1061,6 +1023,44 @@ function MainApp() {
               إغلاق
             </button>
           </div>
+        )}
+
+        {activeHubTabs.length > 1 && (
+          <nav
+            aria-label={`أقسام ${activeHub.label}`}
+            className="mb-5 ui-tab-bar"
+          >
+            {activeHubTabs.map((tab) => {
+              const isTabActive = activeView === tab.id;
+              const showBadge = tab.id === 'approvals' && pendingApprovalsCount > 0;
+              const tabLabel =
+                tab.id === 'dash-alerts' && currentUser.id !== 'acc-admin'
+                  ? 'التنبيهات والمواعيد'
+                  : tab.label;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => navigate(tab.id)}
+                  className={`ui-tab-btn ${isTabActive ? 'ui-tab-btn-active' : ''}`}
+                >
+                  {VIEW_ICONS[tab.id]}
+                  <span>{tabLabel}</span>
+                  {showBadge && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold tabular-nums ${
+                        isTabActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {pendingApprovalsCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         )}
 
         <div key={`${currentUser.id}-${refreshTick}`}>
@@ -1196,6 +1196,7 @@ function MainApp() {
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
+              isSuperAdmin={currentUser.id === 'acc-admin'}
             />
           )}
 
@@ -1205,6 +1206,7 @@ function MainApp() {
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
+              isSuperAdmin={currentUser.id === 'acc-admin'}
             />
           )}
 
@@ -1214,6 +1216,7 @@ function MainApp() {
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
+              isSuperAdmin={currentUser.id === 'acc-admin'}
             />
           )}
 
@@ -1223,6 +1226,7 @@ function MainApp() {
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
+              isSuperAdmin={currentUser.id === 'acc-admin'}
             />
           )}
 
@@ -1232,6 +1236,7 @@ function MainApp() {
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
+              isSuperAdmin={currentUser.id === 'acc-admin'}
             />
           )}
 

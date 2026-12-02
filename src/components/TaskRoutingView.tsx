@@ -48,7 +48,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     getTaskAssignmentsLocal()
   );
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [assigneeId, setAssigneeId] = useState<string>('acc-user6');
+  const [assigneeId, setAssigneeId] = useState<string>('acc-sameh-tech');
   const [priority, setPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [notificationNote, setNotificationNote] = useState<string>('');
   const [search, setSearch] = useState('');
@@ -66,11 +66,14 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customCategory, setCustomCategory] = useState('متابعة تنفيذية مشتركة');
-  const [customAssigneeId, setCustomAssigneeId] = useState('acc-user6');
+  const [customAssigneeId, setCustomAssigneeId] = useState('acc-sameh-tech');
   const [customPriority, setCustomPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [customNote, setCustomNote] = useState('');
 
-  const users = useMemo(() => getAppUsers().filter((u) => u.active), []);
+  const users = useMemo(
+    () => getAppUsers().filter((u) => u.active && u.id !== 'acc-admin'),
+    []
+  );
 
   useEffect(() => {
     loadTaskAssignments().then((rows) => {
@@ -302,26 +305,32 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           </p>
           <p className="text-[11px] text-[var(--app-muted)] mt-1">منجز منها: {doneCount} مهمة</p>
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-[11px] font-semibold text-[var(--app-muted)]">المتبقي من السجل العام ({totalMasterCount})</p>
-          <p className="text-2xl font-extrabold tabular-nums text-[var(--app-accent)] mt-1">
-            {remainingUnassignedCount}
-          </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">جاهز للتوجيه عند الحاجة</p>
-        </div>
+        {isExecutiveOrAdmin ? (
+          <div className="card-2027 p-4">
+            <p className="text-[11px] font-semibold text-[var(--app-muted)]">المتبقي من السجل العام ({totalMasterCount})</p>
+            <p className="text-2xl font-extrabold tabular-nums text-[var(--app-accent)] mt-1">
+              {remainingUnassignedCount}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)] mt-1">جاهز للتوجيه عند الحاجة</p>
+          </div>
+        ) : (
+          <div className="card-2027 p-4">
+            <p className="text-[11px] font-semibold text-[var(--app-muted)]">المهام المنجزة</p>
+            <p className="text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">
+              {doneCount}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)] mt-1">من إجمالي مهامك المسندة</p>
+          </div>
+        )}
       </div>
 
       {/* Sub-navigation + Quick Add */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-1 gap-1">
+        <div className="ui-tab-bar">
           <button
             type="button"
             onClick={() => setActiveSubTab('inbox')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              activeSubTab === 'inbox'
-                ? 'bg-[var(--app-accent)] text-white'
-                : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-            }`}
+            className={`ui-tab-btn ${activeSubTab === 'inbox' ? 'ui-tab-btn-active' : ''}`}
           >
             <Bell className="w-3.5 h-3.5" />
             <span>
@@ -331,15 +340,11 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             </span>
           </button>
 
-          {canAdd && (
+          {canAdd && isExecutiveOrAdmin && (
             <button
               type="button"
               onClick={() => setActiveSubTab('assign')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                activeSubTab === 'assign'
-                  ? 'bg-[var(--app-accent)] text-white'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${activeSubTab === 'assign' ? 'ui-tab-btn-active' : ''}`}
             >
               <Send className="w-3.5 h-3.5" />
               <span>توزيع من السجل العام ({filteredRegistry.length})</span>
@@ -520,7 +525,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
               />
             </div>
 
-            <div className="inline-flex flex-wrap rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5 gap-0.5">
+            <div className="ui-tab-bar">
               {(
                 [
                   { id: 'all', label: 'الكل' },
@@ -535,11 +540,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setStatusFilter(opt.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                    statusFilter === opt.id
-                      ? 'bg-[var(--app-surface)] text-[var(--app-text)] shadow-xs'
-                      : 'text-[var(--app-muted)]'
-                  }`}
+                  className={`ui-tab-btn ${statusFilter === opt.id ? 'ui-tab-btn-active' : ''}`}
                 >
                   {opt.label}
                 </button>

@@ -154,15 +154,11 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
 
       {/* Filter & Actions */}
       <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="ui-tab-bar flex-wrap">
           <button
             type="button"
             onClick={() => setStatusFilter('الكل')}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-              statusFilter === 'الكل'
-                ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-muted)]'
-            }`}
+            className={`ui-tab-btn ${statusFilter === 'الكل' ? 'ui-tab-btn-active' : ''}`}
           >
             الكل ({domainCases.length})
           </button>
@@ -171,11 +167,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                statusFilter === st
-                  ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                  : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-muted)]'
-              }`}
+              className={`ui-tab-btn ${statusFilter === st ? 'ui-tab-btn-active' : ''}`}
             >
               {st}
             </button>

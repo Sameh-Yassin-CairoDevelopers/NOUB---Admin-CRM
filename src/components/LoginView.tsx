@@ -244,7 +244,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   dir="ltr"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="sameh / fahd / emad / hany / mohsen / obeid..."
+                  placeholder="superadmin / sameh / fahd / emad / hany / obeid..."
                   className="w-full pr-9 pl-3 py-2 text-sm font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] text-left"
                 />
               </div>

@@ -99,7 +99,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   onOpenSettings,
   onNavigateView,
 }) => {
-  const isSamehUser = currentUser?.id === 'acc-admin';
+  const isSuperAdmin = currentUser?.id === 'acc-admin';
+  const isSamehUser = currentUser?.id === 'acc-sameh-tech' || isSuperAdmin;
   const [dueRows, setDueRows] = useState<DueRow[]>([]);
   const [apps, setApps] = useState<AppRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
@@ -553,7 +554,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const hasCriticalBanners =
     unrunBackupJobs.length > 0 ||
     pendingQuarterlyPayments.length > 0 ||
-    pendingDecisionsReviewCount > 0;
+    (isSuperAdmin && pendingDecisionsReviewCount > 0);
 
   return (
     <div className="space-y-6">
@@ -575,7 +576,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     · {pendingQuarterlyPayments.length} دفعات WE معلقة
                   </span>
                 )}
-                {pendingDecisionsReviewCount > 0 && (
+                {isSuperAdmin && pendingDecisionsReviewCount > 0 && (
                   <span className="text-blue-600 dark:text-blue-400 font-semibold">
                     · {pendingDecisionsReviewCount} قرارات بانتظار المراجعة
                   </span>
@@ -592,26 +593,18 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           )}
 
           {isSamehUser && samehPersonalPriorities.length > 0 && (
-            <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit">
+            <div className="ui-tab-bar w-fit">
               <button
                 type="button"
                 onClick={() => setOverviewSubTab('kpis')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  overviewSubTab === 'kpis'
-                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                }`}
+                className={`ui-tab-btn ${overviewSubTab === 'kpis' ? 'ui-tab-btn-active' : ''}`}
               >
                 مؤشرات الأداء والمتابعة
               </button>
               <button
                 type="button"
                 onClick={() => setOverviewSubTab('sameh')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  overviewSubTab === 'sameh'
-                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                }`}
+                className={`ui-tab-btn ${overviewSubTab === 'sameh' ? 'ui-tab-btn-active' : ''}`}
               >
                 أولوياتي اليوم ({samehPersonalPriorities.filter((t) => normalizeUnifiedTaskStatus(t.status) !== 'مكتمل').length})
               </button>
@@ -624,7 +617,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <div className="flex items-center gap-2">
                   <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   <h2 className="text-sm font-bold text-[var(--app-text)]">
-                    أولوياتي اليوم — 29/11/2026 (سامح ياسين — إدارة التكنولوجيا)
+                    أولوياتي اليوم — 29/11/2026
                   </h2>
                 </div>
                 <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300">
@@ -858,37 +851,35 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       {/* SECTION: ALERTS & DUES */}
       {sectionMode === 'alerts' && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
-              <button
-                type="button"
-                onClick={() => setAlertsSubTab('alerts')}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  alertsSubTab === 'alerts'
-                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                }`}
-              >
-                <BellRing className="w-3.5 h-3.5" />
-                <span>التنبيهات والمواعيد ({alertCounts.urgent})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAlertsSubTab('decisions')}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  alertsSubTab === 'decisions'
-                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                }`}
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>سجل القرارات المعتمدة (36)</span>
-              </button>
+          {isSuperAdmin && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="ui-tab-bar">
+                <button
+                  type="button"
+                  onClick={() => setAlertsSubTab('alerts')}
+                  className={`ui-tab-btn ${alertsSubTab === 'alerts' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  <BellRing className="w-3.5 h-3.5" />
+                  <span>التنبيهات والمواعيد ({alertCounts.urgent})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAlertsSubTab('decisions')}
+                  className={`ui-tab-btn ${alertsSubTab === 'decisions' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>المناقشات المعلقة وتوزيع المهام والقرارات</span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
-          {alertsSubTab === 'decisions' ? (
-            <Questions100View canEdit={canEdit} canExport={canExport} />
+          {isSuperAdmin && alertsSubTab === 'decisions' ? (
+            <Questions100View
+              canEdit={canEdit}
+              canExport={canExport}
+              actorName={currentUser?.displayLabel || 'المشرف العام'}
+            />
           ) : (
             <>
               {(unrunBackupJobs.length > 0 || pendingQuarterlyPayments.length > 0) && (
@@ -994,7 +985,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-lg border border-[var(--app-border)]">
+                <div className="ui-tab-bar">
                   {[
                     { id: 'urgent', label: `العاجلة (${alertCounts.urgent})` },
                     { id: 'overdue', label: `متأخرة (${alertCounts.overdue})` },
@@ -1005,15 +996,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => setAlertFilter(opt.id as any)}
-                      className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        alertFilter === opt.id
-                          ? opt.id === 'overdue'
-                            ? 'bg-red-700 text-white'
-                            : 'bg-[var(--app-surface)] text-[var(--app-text)] shadow-xs'
-                          : opt.id === 'overdue' && alertCounts.overdue > 0
-                            ? 'text-red-600 dark:text-red-400'
-                            : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                      }`}
+                      className={`ui-tab-btn ${alertFilter === opt.id ? 'ui-tab-btn-active' : ''}`}
                     >
                       {opt.label}
                     </button>
@@ -1193,13 +1176,11 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5">
+                <div className="ui-tab-bar">
                   <button
                     type="button"
                     onClick={() => setDuesLayout('cards')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                      duesLayout === 'cards' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
-                    }`}
+                    className={`ui-tab-btn ${duesLayout === 'cards' ? 'ui-tab-btn-active' : ''}`}
                   >
                     <LayoutGrid className="w-3.5 h-3.5" />
                     <span>بطاقات</span>
@@ -1207,16 +1188,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => setDuesLayout('table')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                      duesLayout === 'table' ? 'bg-[var(--app-accent)] text-white' : 'text-[var(--app-muted)]'
-                    }`}
+                    className={`ui-tab-btn ${duesLayout === 'table' ? 'ui-tab-btn-active' : ''}`}
                   >
                     <List className="w-3.5 h-3.5" />
                     <span>جدول</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-lg">
+                <div className="ui-tab-bar">
                   {[
                     { id: 'all', label: 'الكل' },
                     { id: 'bad', label: 'متأخر' },
@@ -1227,11 +1206,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => setStatusFilter(opt.id as any)}
-                      className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        statusFilter === opt.id
-                          ? 'bg-[var(--app-surface)] text-[var(--app-text)] shadow-xs'
-                          : 'text-[var(--app-muted)]'
-                      }`}
+                      className={`ui-tab-btn ${statusFilter === opt.id ? 'ui-tab-btn-active' : ''}`}
                     >
                       {opt.label}
                     </button>
@@ -1331,17 +1306,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm border-collapse">
+                <table className="w-full text-sm border-collapse ui-table-compact">
                   <thead>
                     <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
-                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الفئة</th>
-                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">البند</th>
+                      <th className="text-right">الفئة</th>
+                      <th className="text-right">البند</th>
                       {canViewCosts && (
-                        <th className="py-3 px-4 text-right font-bold whitespace-nowrap">المبلغ (ج.م)</th>
+                        <th className="text-right">المبلغ (ج.م)</th>
                       )}
-                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">تاريخ الاستحقاق</th>
-                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الأيام المتبقية</th>
-                      <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الحالة</th>
+                      <th className="text-right">تاريخ الاستحقاق</th>
+                      <th className="text-right">الأيام المتبقية</th>
+                      <th className="text-right">الحالة</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--app-border)]">
@@ -1393,29 +1368,31 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                                   : 'hover:bg-[var(--app-surface-2)]/60'
                             }`}
                           >
-                            <td className="py-2.5 px-4 whitespace-nowrap text-[var(--app-muted)]">
-                              {row.cat}
+                            <td className="text-[var(--app-muted)]">
+                              <div className="max-w-[160px] truncate" title={row.cat}>
+                                {row.cat}
+                              </div>
                             </td>
-                            <td className={`py-2.5 px-4 font-bold ${isLate ? 'text-red-600 dark:text-red-400' : ''}`}>
-                              <div className="flex items-center gap-2">
-                                {isLate && <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />}
-                                {isNear && <BellRing className="w-4 h-4 text-amber-600 shrink-0" />}
-                                <span>{row.item}</span>
+                            <td className={`font-bold ${isLate ? 'text-red-600 dark:text-red-400' : ''}`}>
+                              <div className="flex items-center gap-2 max-w-[280px]" title={row.item}>
+                                {isLate && <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0" />}
+                                {isNear && <BellRing className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+                                <span className="truncate">{row.item}</span>
                               </div>
                             </td>
                             {canViewCosts && (
-                              <td className="py-2.5 px-4 font-bold font-mono tabular-nums">
+                              <td className="font-bold font-mono tabular-nums">
                                 {row.amount == null ? '—' : formatMoney(row.amount)}
                               </td>
                             )}
-                            <td className="py-2.5 px-4 font-mono tabular-nums" dir="ltr">
+                            <td className="font-mono tabular-nums" dir="ltr">
                               {row.due_date}
                             </td>
-                            <td className="py-2.5 px-4 font-mono tabular-nums font-bold" dir="ltr">
+                            <td className="font-mono tabular-nums font-bold" dir="ltr">
                               {row.days_left}
                             </td>
                             <td
-                              className={`py-2.5 px-4 font-bold whitespace-nowrap ${
+                              className={`font-bold ${
                                 isLate
                                   ? 'text-red-600 dark:text-red-400'
                                   : isNear

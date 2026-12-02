@@ -138,19 +138,19 @@ export function buildLatestUnifiedSupabaseSql(): string {
   ).join(',\n');
 
   const resolveSqlJointCollaborator = (id: number, owner: string): [string, string] => {
-    if (owner.includes('فهد')) return ['acc-user10', 'فهد — مالك الشركة'];
-    if (owner.includes('هاني')) return ['acc-user9', 'هاني — مدير المالية'];
-    if (owner.includes('عماد')) return ['acc-user6', 'عماد — مهندس البنية التحتية والشبكات'];
-    if (owner.includes('عبيد')) return ['acc-user7', 'أحمد عبيد — مساعد الدعم الفني'];
-    if (owner.includes('موفق')) return ['acc-user13', 'موفق — مدير العمليات'];
-    if (owner.includes('عمرو')) return ['acc-user8', 'عمرو — مدير العمليات'];
+    if (owner.includes('فهد')) return ['acc-user10', 'فهد'];
+    if (owner.includes('هاني')) return ['acc-user9', 'هاني'];
+    if (owner.includes('عماد')) return ['acc-user6', 'عماد'];
+    if (owner.includes('عبيد')) return ['acc-user7', 'أحمد عبيد'];
+    if (owner.includes('موفق')) return ['acc-user13', 'موفق'];
+    if (owner.includes('عمرو')) return ['acc-user8', 'عمرو'];
     if (owner.includes('محمد مصطفى')) {
-      return ['acc-user18', 'محمد مصطفى — مستشار قانوني'];
+      return ['acc-user18', 'محمد مصطفى'];
     }
-    if (owner.includes('أشرف')) return ['acc-user17', 'أشرف — محاسب مراجعة'];
-    if (owner.includes('محسن')) return ['acc-user1', 'محمد محسن — مسؤول التسويق والدعاية'];
-    if (id <= 46 || id >= 104) return ['acc-user6', 'عماد — مهندس البنية التحتية والشبكات'];
-    return ['acc-admin', 'سامح ياسين — مسؤول التكنولوجيا'];
+    if (owner.includes('أشرف')) return ['acc-user17', 'أشرف'];
+    if (owner.includes('محسن')) return ['acc-user1', 'محمد محسن'];
+    if (id <= 46 || id >= 104) return ['acc-user6', 'عماد'];
+    return ['acc-sameh-tech', 'سامح ياسين'];
   };
 
   const taskAssignmentRows = JOINT_TASKS_DATA.map((jt) => {
@@ -158,7 +158,7 @@ export function buildLatestUnifiedSupabaseSql(): string {
     const mappedStatus = normalizeUnifiedTaskStatus(jt.status);
     const priority = mappedStatus === 'لم يبدأ' ? 'عالية' : 'متوسطة';
     const note = `مهمة مشتركة (${jt.section}) — المسؤول: ${jt.owner}`;
-    return `(${sqlStr(`joint-${jt.id}`)}, ${sqlNum(jt.id)}, ${sqlStr(jt.title)}, ${sqlStr(jt.section)}, ${sqlStr(assigneeId)}, ${sqlStr(assigneeName)}, ${sqlStr('سامح ياسين — مسؤول التكنولوجيا')}, ${sqlStr(priority)}, ${sqlStr(mappedStatus)}, ${sqlStr(note)})`;
+    return `(${sqlStr(`joint-${jt.id}`)}, ${sqlNum(jt.id)}, ${sqlStr(jt.title)}, ${sqlStr(jt.section)}, ${sqlStr(assigneeId)}, ${sqlStr(assigneeName)}, ${sqlStr('المشرف العام')}, ${sqlStr(priority)}, ${sqlStr(mappedStatus)}, ${sqlStr(note)})`;
   }).join(',\n');
 
   const appUserRows = DEFAULT_APP_USERS.map((u) => {

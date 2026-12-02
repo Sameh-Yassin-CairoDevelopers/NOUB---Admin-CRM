@@ -451,13 +451,13 @@ export const PURGED_USER_IDS = new Set([
 export const DEFAULT_APP_USERS: AppUserAccount[] = [
   {
     id: 'acc-admin',
-    username: 'sameh',
+    username: 'superadmin',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: false,
-    displayLabel: 'سامح ياسين',
+    displayLabel: 'المشرف العام',
     adminNote: '',
     jobTitle: '',
-    department: 'إدارة التكنولوجيا',
+    department: 'الإدارة العليا',
     accountType: 'internal',
     phone: '',
     voipExt: '',
@@ -473,6 +473,85 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     canViewAdminDetails: true,
     canApproveFinancials: false,
     granularActions: ROLE_PRESET_TEMPLATES.admin.granularActions,
+  },
+  {
+    id: 'acc-sameh-tech',
+    username: 'sameh',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: false,
+    displayLabel: 'سامح ياسين',
+    adminNote: '',
+    jobTitle: '',
+    department: 'إدارة التكنولوجيا',
+    accountType: 'internal',
+    phone: '',
+    voipExt: '',
+    assignedDevice: '',
+    rolePreset: 'it',
+    active: true,
+    allowedViews: [
+      'dash',
+      'approvals',
+      'org-hub',
+      'task-routing',
+      'dash-alerts',
+      'dash-charts',
+      'documents',
+      'floorplan',
+      'rack',
+      'hardware_assets',
+      'handover',
+      'eco-overview',
+      'eco-4b',
+      'eco-wikala-daro',
+      'eco-infra',
+      'app-workspace',
+      'telecom_lines',
+      'domains',
+      'wanted_domains',
+      'providers',
+      'api_keys',
+      'sites',
+      'payments',
+      'eco-finance',
+      'master-registry',
+      'settings',
+    ],
+    exportableViews: [
+      'dash',
+      'approvals',
+      'org-hub',
+      'task-routing',
+      'dash-alerts',
+      'dash-charts',
+      'documents',
+      'floorplan',
+      'rack',
+      'hardware_assets',
+      'handover',
+      'eco-overview',
+      'eco-4b',
+      'eco-wikala-daro',
+      'eco-infra',
+      'app-workspace',
+      'telecom_lines',
+      'domains',
+      'wanted_domains',
+      'providers',
+      'api_keys',
+      'sites',
+      'payments',
+      'eco-finance',
+      'master-registry',
+      'settings',
+    ],
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.it.granularActions,
   },
   {
     id: 'acc-user10',
@@ -809,8 +888,9 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
   },
 ];
 
-const USERS_CACHE_KEY = 'noub_crm_app_users_v8';
+const USERS_CACHE_KEY = 'noub_crm_app_users_v9';
 const LEGACY_CACHE_KEYS = [
+  'noub_crm_app_users_v8',
   'noub_crm_app_users_v7',
   'noub_crm_app_users_v6',
   'noub_crm_app_users_v5',
@@ -1038,8 +1118,11 @@ function normalizeUserRecord(
         : Boolean(base.mustChangePassword);
 
   const rawUsername = String(raw.username || base.username).trim();
+  const isLegacySamehAdmin =
+    fallback?.id === 'acc-admin' &&
+    (rawUsername.toLowerCase() === 'sameh' || rawUsername.toLowerCase() === 'admin');
   const upgradedUsername =
-    fallback && LEGACY_PLACEHOLDER_USERNAMES.has(rawUsername.toLowerCase())
+    isLegacySamehAdmin || (fallback && LEGACY_PLACEHOLDER_USERNAMES.has(rawUsername.toLowerCase()))
       ? base.username
       : rawUsername;
 
@@ -1060,13 +1143,15 @@ function normalizeUserRecord(
 
   const candidateDisplayLabel = stripJobTitleSuffix(String(raw.displayLabel || ''));
   const resolvedDisplayLabel =
-    fallback && (containsStaleRoleText(candidateDisplayLabel) || (isLegacyNamedRow && candidateDisplayLabel.startsWith('حساب مخصص')))
+    isLegacySamehAdmin ||
+    (fallback && (containsStaleRoleText(candidateDisplayLabel) || (isLegacyNamedRow && candidateDisplayLabel.startsWith('حساب مخصص'))))
       ? base.displayLabel
       : candidateDisplayLabel || base.displayLabel;
 
   const candidateDepartment = normalizeDepartmentName(String(raw.department ?? rawMeta.department ?? ''));
   const resolvedDepartment =
-    fallback && (options?.upgradeFromLegacyCache || !candidateDepartment || containsStaleRoleText(candidateDepartment))
+    isLegacySamehAdmin ||
+    (fallback && (options?.upgradeFromLegacyCache || !candidateDepartment || containsStaleRoleText(candidateDepartment)))
       ? base.department || ''
       : candidateDepartment || base.department || '';
 
@@ -1459,7 +1544,7 @@ export function authenticateUser(
   passwordInput: string
 ): { ok: true; user: AppUserAccount } | { ok: false; error: string } {
   const rawUname = usernameInput.trim().toLowerCase();
-  const uname = rawUname === 'admin' ? 'sameh' : rawUname;
+  const uname = rawUname === 'admin' ? 'superadmin' : rawUname;
   const pwd = passwordInput.trim();
   if (!pwd) {
     return { ok: false, error: 'أدخل كلمة المرور أو مفتاح الدخول.' };
@@ -1481,7 +1566,7 @@ export function authenticateUser(
     } else if (keyMatches.length > 1) {
       return {
         ok: false,
-        error: 'أدخل اسم المستخدم (مثل: sameh أو fahd أو emad أو hany) مع كلمة المرور.',
+        error: 'أدخل اسم المستخدم (مثل: superadmin أو sameh أو fahd أو emad أو hany) مع كلمة المرور.',
       };
     }
   }

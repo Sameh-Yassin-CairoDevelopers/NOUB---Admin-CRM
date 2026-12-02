@@ -131,6 +131,7 @@ export interface MeshawirEcosystemViewProps {
   canViewAdminDetails?: boolean;
   canViewCosts?: boolean;
   canEdit?: boolean;
+  isSuperAdmin?: boolean;
 }
 
 interface InspectorPayload {
@@ -147,6 +148,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
   canViewAdminDetails = false,
   canViewCosts = false,
   canEdit = true,
+  isSuperAdmin = false,
 }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | KnowledgeStatus>('all');
@@ -515,7 +517,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       {/* SECTION: OVERVIEW */}
       {sectionMode === 'overview' && (
         <div className="space-y-6">
-          <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
+          <div className="ui-tab-bar w-fit max-w-full overflow-x-auto">
             {[
               { id: 'programs', label: 'الشركة والبرامج (3)' },
               { id: 'team', label: `الفريق والإدارات (${MESHAWIR_TEAM_PROFILES.length})` },
@@ -525,11 +527,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setSubTab(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  subTab === tab.id
-                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                }`}
+                className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
               >
                 {tab.label}
               </button>
@@ -816,7 +814,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       {/* SECTION: 4B UNIFIED PLATFORM (PASSENGER + CAPTAIN + B2B PREPAID) */}
       {sectionMode === '4b' && (
         <div className="space-y-6">
-          <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
+          <div className="ui-tab-bar w-fit max-w-full overflow-x-auto">
             {[
               { id: 'summary', label: 'نظرة عامة والمركبات' },
               { id: 'features', label: 'المزايا (18) والكابتن (10)' },
@@ -827,11 +825,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setSubTab(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  subTab === tab.id
-                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                }`}
+                className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
               >
                 {tab.label}
               </button>
@@ -1057,17 +1051,17 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+              <table className="w-full ui-table-compact">
+                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                   <tr>
-                    <th className="py-2.5 px-4 text-right">المرحلة</th>
-                    <th className="py-2.5 px-4 text-right">العنوان والمخرجات</th>
-                    <th className="py-2.5 px-4 text-right">التاريخ المستهدف</th>
-                    <th className="py-2.5 px-4 text-right">الإنجاز</th>
-                    <th className="py-2.5 px-4 text-right">الاعتماد</th>
+                    <th className="text-right">المرحلة</th>
+                    <th className="text-right">العنوان والمخرجات</th>
+                    <th className="text-right">التاريخ المستهدف</th>
+                    <th className="text-right">الإنجاز</th>
+                    <th className="text-right">الاعتماد</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--app-border)] text-xs">
+                <tbody className="divide-y divide-[var(--app-border)]">
                   {MESHAWIR_MILESTONES.map((m, idx) => (
                     <tr
                       key={m.id}
@@ -1088,20 +1082,25 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                         idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''
                       }`}
                     >
-                      <td className="py-3 px-4 font-mono font-bold text-[var(--app-text)] whitespace-nowrap">
+                      <td className="font-mono font-bold text-[var(--app-text)]">
                         {m.phase_code}
                       </td>
-                      <td className="py-3 px-4">
-                        <p className="font-bold text-[var(--app-text)]">{m.title}</p>
-                        <p className="text-[var(--app-muted)] mt-0.5">{m.deliverables_summary}</p>
+                      <td
+                        className="max-w-[360px] truncate"
+                        title={`${m.title} — ${m.deliverables_summary}`}
+                      >
+                        <span className="font-bold text-[var(--app-text)]">{m.title}</span>
+                        <span className="text-[var(--app-muted)]"> · {m.deliverables_summary}</span>
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-[var(--app-muted)] whitespace-nowrap" dir="ltr">
+                      <td className="font-mono tabular-nums text-[var(--app-muted)]" dir="ltr">
                         {m.target_date}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums font-bold text-[var(--app-accent)]">
+                      <td className="font-mono tabular-nums font-bold text-[var(--app-accent)]">
                         {m.completion_percentage}%
                       </td>
-                      <td className="py-3 px-4 text-[var(--app-text)]">{m.sign_off_by}</td>
+                      <td className="text-[var(--app-text)] max-w-[160px] truncate" title={m.sign_off_by}>
+                        {m.sign_off_by}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1469,7 +1468,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       {/* SECTION: INFRASTRUCTURE & SERVICES */}
       {sectionMode === 'infra' && (
         <div className="space-y-6">
-          <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
+          <div className="ui-tab-bar w-fit max-w-full overflow-x-auto">
             {[
               { id: 'facility', label: `المقر والأجهزة (${MESHAWIR_HARDWARE.length})` },
               { id: 'network', label: 'الشبكات وGPS وFirebase' },
@@ -1481,11 +1480,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setSubTab(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  subTab === tab.id
-                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                }`}
+                className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
               >
                 {tab.label}
               </button>
@@ -1501,18 +1496,18 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+              <table className="w-full ui-table-compact">
+                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                   <tr>
-                    <th className="py-2.5 px-4 text-right">المنطقة / الغرفة</th>
-                    <th className="py-2.5 px-4 text-right">التخصيص</th>
-                    <th className="py-2.5 px-4 text-right">الأبعاد</th>
-                    <th className="py-2.5 px-4 text-right">مخارج شبكة</th>
-                    <th className="py-2.5 px-4 text-right">كاميرات</th>
-                    <th className="py-2.5 px-4 text-right">المسؤولون</th>
+                    <th className="text-right">المنطقة / الغرفة</th>
+                    <th className="text-right">التخصيص</th>
+                    <th className="text-right">الأبعاد</th>
+                    <th className="text-right">مخارج شبكة</th>
+                    <th className="text-right">كاميرات</th>
+                    <th className="text-right">المسؤولون</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--app-border)] text-xs">
+                <tbody className="divide-y divide-[var(--app-border)]">
                   {MESHAWIR_FACILITY_ZONES.map((z, idx) => (
                     <tr
                       key={z.id}
@@ -1532,16 +1527,16 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                         idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''
                       }`}
                     >
-                      <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{z.zone_name}</td>
-                      <td className="py-2.5 px-4 text-[var(--app-muted)]">{z.allocated_purpose}</td>
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-[var(--app-muted)]">{z.dimensions_text}</td>
-                      <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-[var(--app-accent)]">
+                      <td className="font-bold text-[var(--app-text)] max-w-[180px] truncate" title={z.zone_name}>{z.zone_name}</td>
+                      <td className="text-[var(--app-muted)] max-w-[220px] truncate" title={z.allocated_purpose}>{z.allocated_purpose}</td>
+                      <td className="font-mono tabular-nums text-[var(--app-muted)]">{z.dimensions_text}</td>
+                      <td className="font-mono tabular-nums font-bold text-[var(--app-accent)]">
                         {z.workstation_ports_count}
                       </td>
-                      <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400">
+                      <td className="font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400">
                         {z.cctv_cameras_count}
                       </td>
-                      <td className="py-2.5 px-4 text-[var(--app-text)]">{z.assigned_staff}</td>
+                      <td className="text-[var(--app-text)] max-w-[180px] truncate" title={z.assigned_staff}>{z.assigned_staff}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1665,16 +1660,16 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+              <table className="w-full ui-table-compact">
+                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                   <tr>
-                    <th className="py-2.5 px-4 text-right">الخدمة</th>
-                    <th className="py-2.5 px-4 text-right">الدور بالمنظومة</th>
-                    <th className="py-2.5 px-4 text-right">الحالة الحقيقية</th>
-                    <th className="py-2.5 px-4 text-right">ملاحظات الحوكمة والتشغيل</th>
+                    <th className="text-right">الخدمة</th>
+                    <th className="text-right">الدور بالمنظومة</th>
+                    <th className="text-right">الحالة الحقيقية</th>
+                    <th className="text-right">ملاحظات الحوكمة والتشغيل</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--app-border)] text-xs">
+                <tbody className="divide-y divide-[var(--app-border)]">
                   {EXTERNAL_SERVICES_17.filter(
                     (s) =>
                       (statusFilter === 'all' || s.knowledgeStatus === statusFilter) &&
@@ -1682,14 +1677,29 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                   ).map((srv, idx) => (
                     <tr
                       key={srv.id}
-                      className={idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''}
+                      onClick={() =>
+                        setInspector({
+                          title: srv.name,
+                          subtitle: srv.role,
+                          statusLabel: srv.knowledgeStatus,
+                          statusTone: srv.knowledgeStatus === 'مؤكد' ? 'ok' : 'warn',
+                          fields: [
+                            { label: 'الدور بالمنظومة', value: srv.role },
+                            { label: 'الحالة', value: srv.knowledgeStatus },
+                            { label: 'الملاحظات', value: srv.notes, fullWidth: true },
+                          ],
+                        })
+                      }
+                      className={`cursor-pointer hover:bg-[var(--app-surface-2)] ${
+                        idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''
+                      }`}
                     >
-                      <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{srv.name}</td>
-                      <td className="py-2.5 px-4 text-[var(--app-muted)]">{srv.role}</td>
-                      <td className={`py-2.5 px-4 font-bold whitespace-nowrap ${STATUS_TEXT_CLASS[srv.knowledgeStatus]}`}>
+                      <td className="font-bold text-[var(--app-text)] max-w-[180px] truncate" title={srv.name}>{srv.name}</td>
+                      <td className="text-[var(--app-muted)] max-w-[200px] truncate" title={srv.role}>{srv.role}</td>
+                      <td className={`font-bold ${STATUS_TEXT_CLASS[srv.knowledgeStatus]}`}>
                         {srv.knowledgeStatus}
                       </td>
-                      <td className="py-2.5 px-4 text-[var(--app-text)]">{srv.notes}</td>
+                      <td className="text-[var(--app-text)] max-w-[300px] truncate" title={srv.notes}>{srv.notes}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1708,38 +1718,61 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+              <table className="w-full ui-table-compact">
+                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                   <tr>
-                    <th className="py-2.5 px-4 text-right">المرجع</th>
-                    <th className="py-2.5 px-4 text-right">الخدمة والمسار</th>
-                    <th className="py-2.5 px-4 text-right">البوابة / IP</th>
-                    {canViewCosts && <th className="py-2.5 px-4 text-right">التكلفة الشهرية</th>}
-                    <th className="py-2.5 px-4 text-right">الحالة</th>
+                    <th className="text-right">المرجع</th>
+                    <th className="text-right">الخدمة والمسار</th>
+                    <th className="text-right">البوابة / IP</th>
+                    {canViewCosts && <th className="text-right">التكلفة الشهرية</th>}
+                    <th className="text-right">الحالة</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--app-border)] text-xs">
+                <tbody className="divide-y divide-[var(--app-border)]">
                   {MESHAWIR_LEASED_LINES.map((l, idx) => (
                     <tr
                       key={l.id}
-                      className={idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''}
+                      onClick={() =>
+                        setInspector({
+                          title: `${l.circuit_reference} — ${l.service_type}`,
+                          subtitle: l.destination_endpoint,
+                          fields: [
+                            { label: 'البوابة / IP', value: l.primary_gateway_ip, dir: 'ltr' },
+                            ...(canViewCosts
+                              ? [{ label: 'التكلفة الشهرية', value: `${l.monthly_cost_egp.toLocaleString('en-US')} ج.م` }]
+                              : []),
+                            { label: 'الحالة والملاحظات', value: l.notes, fullWidth: true },
+                          ],
+                        })
+                      }
+                      className={`cursor-pointer hover:bg-[var(--app-surface-2)] ${
+                        idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''
+                      }`}
                     >
-                      <td className="py-2.5 px-4 font-mono font-bold text-[var(--app-text)]" dir="ltr">
+                      <td className="font-mono font-bold text-[var(--app-text)]" dir="ltr">
                         {l.circuit_reference}
                       </td>
-                      <td className="py-2.5 px-4">
-                        <p className="font-bold text-[var(--app-text)]">{l.service_type}</p>
-                        <p className="text-[var(--app-muted)]">{l.destination_endpoint}</p>
+                      <td
+                        className="max-w-[260px] truncate"
+                        title={`${l.service_type} — ${l.destination_endpoint}`}
+                      >
+                        <span className="font-bold text-[var(--app-text)]">{l.service_type}</span>
+                        <span className="text-[var(--app-muted)]"> · {l.destination_endpoint}</span>
                       </td>
-                      <td className="py-2.5 px-4 font-mono text-[var(--app-muted)]" dir="ltr">
+                      <td className="font-mono text-[var(--app-muted)]" dir="ltr">
                         {l.primary_gateway_ip}
                       </td>
                       {canViewCosts && (
-                        <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-[var(--app-text)]">
+                        <td className="font-mono tabular-nums font-bold text-[var(--app-text)]">
                           {l.monthly_cost_egp.toLocaleString('en-US')} ج.م
                         </td>
                       )}
-                      <td className="py-2.5 px-4 text-emerald-600 dark:text-emerald-400 font-semibold">{l.notes}</td>
+                      <td
+                        className="text-emerald-600 dark:text-emerald-400 font-semibold max-w-[220px] truncate"
+                        title={l.notes}
+                      >
+                        {l.notes}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1997,30 +2030,38 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               <span className="text-xs text-[var(--app-muted)]">{slaAgreements.length} اتفاقيات موثقة</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+              <table className="w-full ui-table-compact">
+                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                   <tr>
-                    <th className="py-2.5 px-4 text-right">المزود والخدمة</th>
-                    <th className="py-2.5 px-4 text-right">نسبة التوفر المستهدفة (Uptime)</th>
-                    <th className="py-2.5 px-4 text-right">زمن الاستجابة للخلل</th>
-                    <th className="py-2.5 px-4 text-right">آلية الدعم والمتابعة</th>
-                    <th className="py-2.5 px-4 text-right">الحالة</th>
+                    <th className="text-right">المزود والخدمة</th>
+                    <th className="text-right">نسبة التوفر (Uptime)</th>
+                    <th className="text-right">زمن الاستجابة</th>
+                    <th className="text-right">آلية الدعم والمتابعة</th>
+                    <th className="text-right">الحالة</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--app-border)]">
                   {slaAgreements.map((sla) => (
                     <tr key={sla.id} className="hover:bg-[var(--app-surface-2)]/60">
-                      <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">
+                      <td
+                        className="font-bold text-[var(--app-text)] max-w-[220px] truncate"
+                        title={`${sla.provider_name} — ${sla.service_name}`}
+                      >
                         {sla.provider_name} — {sla.service_name}
                       </td>
-                      <td className="py-2.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
+                      <td className="font-mono font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
                         {sla.uptime_target_pct != null ? `${sla.uptime_target_pct}%` : '—'}
                       </td>
-                      <td className="py-2.5 px-4 text-[var(--app-muted)]">
+                      <td className="text-[var(--app-muted)]">
                         {sla.response_target_minutes != null ? `${sla.response_target_minutes} دقيقة` : '—'}
                       </td>
-                      <td className="py-2.5 px-4 text-[var(--app-text)]">{sla.notes || sla.penalty_clause || 'دعم متواصل'}</td>
-                      <td className="py-2.5 px-4">
+                      <td
+                        className="text-[var(--app-text)] max-w-[240px] truncate"
+                        title={sla.notes || sla.penalty_clause || 'دعم متواصل'}
+                      >
+                        {sla.notes || sla.penalty_clause || 'دعم متواصل'}
+                      </td>
+                      <td>
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400">
                           {sla.contract_ref || 'ساري'}
                         </span>
@@ -2076,7 +2117,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
+            <div className="ui-tab-bar w-fit max-w-full overflow-x-auto">
               {[
                 { id: 'invoices', label: `الفواتير وعقود WE (${MESHAWIR_QUOTATIONS.length})` },
                 { id: 'ledger', label: `الدفتر العام والتسويات (${ledgerEntries.length})` },
@@ -2086,11 +2127,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setSubTab(tab.id)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    subTab === tab.id
-                      ? 'bg-[var(--app-accent)] text-white shadow-xs'
-                      : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-                  }`}
+                  className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
                 >
                   {tab.label}
                 </button>
@@ -2105,18 +2142,18 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 <h3 className="text-sm font-bold text-[var(--app-text)]">فواتير المشتريات والضرائب ETA ({MESHAWIR_QUOTATIONS.length})</h3>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                <table className="w-full ui-table-compact">
+                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                     <tr>
-                      <th className="py-3 px-4 text-right">رقم المرجع</th>
-                      <th className="py-3 px-4 text-right">البيان والبنود</th>
-                      <th className="py-3 px-4 text-right">التاريخ</th>
-                      <th className="py-3 px-4 text-right">الإجمالي (ج.م)</th>
-                      <th className="py-3 px-4 text-right">رقم الضرائب ETA UUID</th>
-                      <th className="py-3 px-4 text-right">الحالة</th>
+                      <th className="text-right">رقم المرجع</th>
+                      <th className="text-right">البيان والبنود</th>
+                      <th className="text-right">التاريخ</th>
+                      <th className="text-right">الإجمالي (ج.م)</th>
+                      <th className="text-right">ETA UUID</th>
+                      <th className="text-right">الحالة</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--app-border)] text-xs">
+                  <tbody className="divide-y divide-[var(--app-border)]">
                     {MESHAWIR_QUOTATIONS.map((inv, idx) => (
                       <tr
                         key={inv.id}
@@ -2140,20 +2177,20 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                           idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''
                         }`}
                       >
-                        <td className="py-3 px-4 font-mono font-bold text-[var(--app-text)]" dir="ltr">
+                        <td className="font-mono font-bold text-[var(--app-text)]" dir="ltr">
                           {inv.quote_number}
                         </td>
-                        <td className="py-3 px-4 font-semibold text-[var(--app-text)]">{inv.title}</td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-[var(--app-muted)]" dir="ltr">
+                        <td className="font-semibold text-[var(--app-text)] max-w-[260px] truncate" title={inv.title}>{inv.title}</td>
+                        <td className="font-mono tabular-nums text-[var(--app-muted)]" dir="ltr">
                           {inv.submission_date}
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums font-bold text-[var(--app-text)]">
+                        <td className="font-mono tabular-nums font-bold text-[var(--app-text)]">
                           {inv.total_egp.toLocaleString('en-US')}
                         </td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-[var(--app-muted)]" dir="ltr">
+                        <td className="font-mono text-[11px] text-[var(--app-muted)] max-w-[160px] truncate" dir="ltr" title={inv.eta_uuid || '—'}>
                           {inv.eta_uuid || '—'}
                         </td>
-                        <td className="py-3 px-4 font-semibold text-amber-600 dark:text-amber-400">قيد التسليم</td>
+                        <td className="font-semibold text-amber-600 dark:text-amber-400">قيد التسليم</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2182,34 +2219,34 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                <table className="w-full ui-table-compact">
+                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                     <tr>
-                      <th className="py-2.5 px-4 text-right">أمر التوريد PO</th>
-                      <th className="py-2.5 px-4 text-right">البند</th>
-                      <th className="py-2.5 px-4 text-right">المواصفات الفنية</th>
-                      <th className="py-2.5 px-4 text-right">السنوي (ج.م)</th>
-                      <th className="py-2.5 px-4 text-right">الربع سنوي (ج.م)</th>
-                      <th className="py-2.5 px-4 text-right">ملاحظات التشغيل</th>
+                      <th className="text-right">أمر التوريد PO</th>
+                      <th className="text-right">البند</th>
+                      <th className="text-right">المواصفات الفنية</th>
+                      <th className="text-right">السنوي (ج.م)</th>
+                      <th className="text-right">الربع سنوي (ج.م)</th>
+                      <th className="text-right">ملاحظات التشغيل</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--app-border)] text-xs">
+                  <tbody className="divide-y divide-[var(--app-border)]">
                     {WE_CLOUD_AND_FIBER_BREAKDOWN.items.map((row, idx) => (
                       <tr key={row.id} className={idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''}>
-                        <td className="py-2.5 px-4 font-mono font-bold text-[var(--app-accent)]" dir="ltr">
+                        <td className="font-mono font-bold text-[var(--app-accent)]" dir="ltr">
                           {row.poNumber}
                         </td>
-                        <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{row.item}</td>
-                        <td className="py-2.5 px-4 font-mono text-[var(--app-muted)]" dir="ltr">
+                        <td className="font-bold text-[var(--app-text)] max-w-[180px] truncate" title={row.item}>{row.item}</td>
+                        <td className="font-mono text-[var(--app-muted)] max-w-[200px] truncate" dir="ltr" title={row.specs}>
                           {row.specs}
                         </td>
-                        <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-[var(--app-text)]">
+                        <td className="font-mono tabular-nums font-bold text-[var(--app-text)]">
                           {row.annualEgp.toLocaleString('en-US')}
                         </td>
-                        <td className="py-2.5 px-4 font-mono tabular-nums text-[var(--app-accent)] font-semibold">
+                        <td className="font-mono tabular-nums text-[var(--app-accent)] font-semibold">
                           {row.quarterlyEgp.toLocaleString('en-US')}
                         </td>
-                        <td className="py-2.5 px-4 text-[var(--app-muted)]">{row.notes}</td>
+                        <td className="text-[var(--app-muted)] max-w-[200px] truncate" title={row.notes}>{row.notes}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2347,41 +2384,44 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               )}
 
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
+                <table className="w-full ui-table-compact">
                   <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                     <tr>
-                      <th className="py-2.5 px-4 text-right">رقم القيد</th>
-                      <th className="py-2.5 px-4 text-right">التاريخ</th>
-                      <th className="py-2.5 px-4 text-right">النوع والنطاق</th>
-                      <th className="py-2.5 px-4 text-right">الحساب والبيان</th>
-                      <th className="py-2.5 px-4 text-right">مدين (ج.م)</th>
-                      <th className="py-2.5 px-4 text-right">دائن (ج.م)</th>
-                      <th className="py-2.5 px-4 text-right">الحالة</th>
+                      <th className="text-right">رقم القيد</th>
+                      <th className="text-right">التاريخ</th>
+                      <th className="text-right">النوع والنطاق</th>
+                      <th className="text-right">الحساب والبيان</th>
+                      <th className="text-right">مدين (ج.م)</th>
+                      <th className="text-right">دائن (ج.م)</th>
+                      <th className="text-right">الحالة</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--app-border)]">
                     {ledgerEntries.map((gl) => (
                       <tr key={gl.id} className="hover:bg-[var(--app-surface-2)]/50">
-                        <td className="py-2.5 px-4 font-mono font-bold text-[var(--app-accent)]" dir="ltr">
+                        <td className="font-mono font-bold text-[var(--app-accent)]" dir="ltr">
                           {gl.entryNo}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-[var(--app-muted)]" dir="ltr">
+                        <td className="font-mono text-[var(--app-muted)]" dir="ltr">
                           {gl.entryDate}
                         </td>
-                        <td className="py-2.5 px-4 font-semibold">
+                        <td className="font-semibold">
                           {gl.entryType} · {gl.appScope}
                         </td>
-                        <td className="py-2.5 px-4">
-                          <div className="font-bold text-[var(--app-text)]">{gl.accountName}</div>
-                          <div className="text-[11px] text-[var(--app-muted)]">{gl.description}</div>
+                        <td
+                          className="max-w-[280px] truncate"
+                          title={`${gl.accountName} — ${gl.description}`}
+                        >
+                          <span className="font-bold text-[var(--app-text)]">{gl.accountName}</span>
+                          <span className="text-[var(--app-muted)]"> · {gl.description}</span>
                         </td>
-                        <td className="py-2.5 px-4 font-mono tabular-nums font-bold">
+                        <td className="font-mono tabular-nums font-bold">
                           {gl.debitEgp > 0 ? gl.debitEgp.toLocaleString('en-US') : '—'}
                         </td>
-                        <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
+                        <td className="font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
                           {gl.creditEgp > 0 ? gl.creditEgp.toLocaleString('en-US') : '—'}
                         </td>
-                        <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{gl.status}</td>
+                        <td className="font-bold text-[var(--app-text)]">{gl.status}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2451,32 +2491,32 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                <table className="w-full ui-table-compact">
+                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                     <tr>
-                      <th className="py-2.5 px-4 text-right">البند والجهة</th>
-                      <th className="py-2.5 px-4 text-right">الفئة</th>
-                      <th className="py-2.5 px-4 text-right">المبلغ ربع السنوي (ج.م)</th>
-                      <th className="py-2.5 px-4 text-right">المبلغ السنوي (ج.م)</th>
-                      <th className="py-2.5 px-4 text-right">تاريخ الاستحقاق القادم</th>
-                      <th className="py-2.5 px-4 text-right">الحالة</th>
+                      <th className="text-right">البند والجهة</th>
+                      <th className="text-right">الفئة</th>
+                      <th className="text-right">المبلغ ربع السنوي</th>
+                      <th className="text-right">المبلغ السنوي</th>
+                      <th className="text-right">الاستحقاق القادم</th>
+                      <th className="text-right">الحالة</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--app-border)]">
                     {paymentSchedule.map((p) => (
                       <tr key={p.id} className="hover:bg-[var(--app-surface-2)]/60">
-                        <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{p.title}</td>
-                        <td className="py-2.5 px-4 text-[var(--app-muted)]">{p.vendor}</td>
-                        <td className="py-2.5 px-4 font-mono font-bold text-[var(--app-accent)]">
+                        <td className="font-bold text-[var(--app-text)] max-w-[220px] truncate" title={p.title}>{p.title}</td>
+                        <td className="text-[var(--app-muted)] max-w-[160px] truncate" title={p.vendor}>{p.vendor}</td>
+                        <td className="font-mono font-bold text-[var(--app-accent)]">
                           {p.installment_amount != null ? p.installment_amount.toLocaleString('en-US') : '—'}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-[var(--app-text)]">
+                        <td className="font-mono text-[var(--app-text)]">
                           {p.installment_amount != null ? (p.installment_amount * 4).toLocaleString('en-US') : '—'}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-[var(--app-muted)]" dir="ltr">
+                        <td className="font-mono text-[var(--app-muted)]" dir="ltr">
                           {p.due_date || 'معلق حتى التفعيل الرسمي'}
                         </td>
-                        <td className="py-2.5 px-4">
+                        <td>
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                               !p.due_date
@@ -2506,28 +2546,28 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 <span className="text-xs text-[var(--app-muted)]">بيانات الضرائب والتعاقدات الرسمية</span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
+                <table className="w-full ui-table-compact">
+                  <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                     <tr>
-                      <th className="py-2.5 px-4 text-right">اسم المورد</th>
-                      <th className="py-2.5 px-4 text-right">التصنيف</th>
-                      <th className="py-2.5 px-4 text-right">السجل / البطاقة الضريبية</th>
-                      <th className="py-2.5 px-4 text-right">شروط السداد</th>
-                      <th className="py-2.5 px-4 text-right">مسؤول التواصل</th>
-                      <th className="py-2.5 px-4 text-right">الحالة</th>
+                      <th className="text-right">اسم المورد</th>
+                      <th className="text-right">التصنيف</th>
+                      <th className="text-right">البطاقة الضريبية</th>
+                      <th className="text-right">شروط السداد</th>
+                      <th className="text-right">مسؤول التواصل</th>
+                      <th className="text-right">الحالة</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--app-border)]">
                     {suppliers.map((s) => (
                       <tr key={s.id} className="hover:bg-[var(--app-surface-2)]/60">
-                        <td className="py-2.5 px-4 font-bold text-[var(--app-text)]">{s.name}</td>
-                        <td className="py-2.5 px-4 text-[var(--app-muted)]">{s.category}</td>
-                        <td className="py-2.5 px-4 font-mono text-[var(--app-muted)]" dir="ltr">
+                        <td className="font-bold text-[var(--app-text)] max-w-[180px] truncate" title={s.name}>{s.name}</td>
+                        <td className="text-[var(--app-muted)] max-w-[140px] truncate" title={s.category}>{s.category}</td>
+                        <td className="font-mono text-[var(--app-muted)]" dir="ltr">
                           {s.tax_id || '—'}
                         </td>
-                        <td className="py-2.5 px-4 text-[var(--app-text)]">{s.notes || 'سداد رسمي'}</td>
-                        <td className="py-2.5 px-4 text-[var(--app-muted)]">{s.contact_name || s.phone || '—'}</td>
-                        <td className="py-2.5 px-4">
+                        <td className="text-[var(--app-text)] max-w-[200px] truncate" title={s.notes || 'سداد رسمي'}>{s.notes || 'سداد رسمي'}</td>
+                        <td className="text-[var(--app-muted)] max-w-[160px] truncate" title={s.contact_name || s.phone || '—'}>{s.contact_name || s.phone || '—'}</td>
+                        <td>
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                             معتمد
                           </span>
@@ -2679,59 +2719,61 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             أي نموذج اتفاقية عدم إفصاح (NDA) أو مسودة عقد سابقة أُعدّت كمستند تمهيدي/استرشادي فقط؛ لا تحل محل المراجعة القانونية ولا تُعتمد تجارياً إلا عبر الشؤون القانونية (<strong>محمد مصطفى</strong>) واعتماد الإدارة التنفيذية (<strong>فهد</strong>).
           </div>
 
-          {/* Strategic Inquiries */}
-          <div className="card-2027 p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <HelpCircle className="w-4 h-4 text-amber-500" />
-              <h3 className="text-sm font-bold text-[var(--app-text)]">
-                الاستفسارات والقرارات الاستراتيجية الحرجة ({inquiries.length} محوراً محدثاً)
-              </h3>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {inquiries.map((inq) => (
-                <div
-                  key={inq.id}
-                  className={`p-4 rounded-xl border ${
-                    inq.answered
-                      ? 'bg-emerald-500/5 border-emerald-500/30'
-                      : 'bg-amber-500/5 border-amber-500/30'
-                  } space-y-2`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-bold text-[var(--app-muted)]">{inq.category}</span>
-                    <span className="font-mono font-bold text-amber-600 dark:text-amber-400">{inq.urgency}</span>
+          {/* Strategic Inquiries — Super Admin Exclusive */}
+          {isSuperAdmin && (
+            <div className="card-2027 p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-amber-500" />
+                <h3 className="text-sm font-bold text-[var(--app-text)]">
+                  الاستفسارات والقرارات الاستراتيجية الحرجة ({inquiries.length} محوراً محدثاً)
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {inquiries.map((inq) => (
+                  <div
+                    key={inq.id}
+                    className={`p-4 rounded-xl border ${
+                      inq.answered
+                        ? 'bg-emerald-500/5 border-emerald-500/30'
+                        : 'bg-amber-500/5 border-amber-500/30'
+                    } space-y-2`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-[var(--app-muted)]">{inq.category}</span>
+                      <span className="font-mono font-bold text-amber-600 dark:text-amber-400">{inq.urgency}</span>
+                    </div>
+                    <h4 className="text-xs font-bold text-[var(--app-text)]">{inq.question}</h4>
+                    <p className="text-[11px] text-[var(--app-muted)]">{inq.context}</p>
+                    {inq.answer && (
+                      <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-start gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>القرار المعتمد: {inq.answer}</span>
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {inq.options.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={!canEdit}
+                          onClick={() => handleAnswerInquiry(inq.id, opt)}
+                          className={`px-2.5 py-1 rounded text-[11px] font-semibold border ${
+                            canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
+                          } ${
+                            inq.answer === opt
+                              ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                              : 'bg-[var(--app-surface)] text-[var(--app-text)] border-[var(--app-border)] hover:bg-[var(--app-surface-2)]'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <h4 className="text-xs font-bold text-[var(--app-text)]">{inq.question}</h4>
-                  <p className="text-[11px] text-[var(--app-muted)]">{inq.context}</p>
-                  {inq.answer && (
-                    <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span>القرار المعتمد: {inq.answer}</span>
-                    </p>
-                  )}
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {inq.options.map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        disabled={!canEdit}
-                        onClick={() => handleAnswerInquiry(inq.id, opt)}
-                        className={`px-2.5 py-1 rounded text-[11px] font-semibold border ${
-                          canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
-                        } ${
-                          inq.answer === opt
-                            ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                            : 'bg-[var(--app-surface)] text-[var(--app-text)] border-[var(--app-border)] hover:bg-[var(--app-surface-2)]'
-                        }`}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* 13 Consolidated Tasks */}
           <div className="card-2027 overflow-hidden">

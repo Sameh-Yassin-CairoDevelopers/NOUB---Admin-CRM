@@ -189,15 +189,11 @@ export const MasterRegistryView: React.FC<MasterRegistryViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center p-1 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)]">
+          <div className="ui-tab-bar">
             <button
               type="button"
               onClick={() => setViewMode('cards')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer ${
-                viewMode === 'cards'
-                  ? 'bg-[var(--app-surface)] text-[var(--app-accent)] shadow-xs'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${viewMode === 'cards' ? 'ui-tab-btn-active' : ''}`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>عرض بطاقات</span>
@@ -205,11 +201,7 @@ export const MasterRegistryView: React.FC<MasterRegistryViewProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-[var(--app-surface)] text-[var(--app-accent)] shadow-xs'
-                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
-              }`}
+              className={`ui-tab-btn ${viewMode === 'table' ? 'ui-tab-btn-active' : ''}`}
             >
               <Table2 className="w-3.5 h-3.5" />
               <span>جدول منسق</span>
@@ -310,16 +302,16 @@ export const MasterRegistryView: React.FC<MasterRegistryViewProps> = ({
       ) : (
         <div className="card-2027 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm border-collapse">
+            <table className="w-full ui-table-compact border-collapse">
               <thead>
-                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
-                  <th className="py-3 px-4 text-right font-bold w-14">م</th>
-                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">التصنيف</th>
-                  <th className="py-3 px-4 text-right font-bold">البيان / المهمة / المعلومة</th>
-                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">نوع البند</th>
-                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الأطراف المشاركة</th>
-                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">الحالة</th>
-                  <th className="py-3 px-4 text-right font-bold whitespace-nowrap">التوثيق</th>
+                <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
+                  <th className="text-right font-bold w-14">م</th>
+                  <th className="text-right font-bold">التصنيف</th>
+                  <th className="text-right font-bold">البيان / المهمة / المعلومة</th>
+                  <th className="text-right font-bold">نوع البند</th>
+                  <th className="text-right font-bold">الأطراف المشاركة</th>
+                  <th className="text-right font-bold">الحالة</th>
+                  <th className="text-right font-bold">التوثيق</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--app-border)]">
@@ -331,21 +323,25 @@ export const MasterRegistryView: React.FC<MasterRegistryViewProps> = ({
                       idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''
                     }`}
                   >
-                    <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-[var(--app-muted)]">
+                    <td className="font-mono tabular-nums font-bold text-[var(--app-muted)]">
                       {row.id}
                     </td>
-                    <td className="py-2.5 px-4 text-xs font-semibold text-[var(--app-accent)] whitespace-nowrap">
+                    <td className="font-semibold text-[var(--app-accent)] max-w-[140px] truncate" title={row.category}>
                       {row.category}
                     </td>
-                    <td className="py-2.5 px-4 text-[var(--app-text)] font-medium">{row.title}</td>
-                    <td className="py-2.5 px-4 text-xs text-[var(--app-muted)] whitespace-nowrap">
+                    <td className="text-[var(--app-text)] font-medium max-w-[340px] truncate" title={row.title}>
+                      {row.title}
+                    </td>
+                    <td className="text-[var(--app-muted)] max-w-[120px] truncate" title={row.kind}>
                       {row.kind}
                     </td>
-                    <td className="py-2.5 px-4 text-xs text-[var(--app-text)]">{row.owners}</td>
-                    <td className="py-2.5 px-4 text-xs font-semibold text-[var(--app-text)] whitespace-nowrap">
+                    <td className="text-[var(--app-text)] max-w-[180px] truncate" title={row.owners}>
+                      {row.owners}
+                    </td>
+                    <td className="font-semibold text-[var(--app-text)]">
                       {row.status}
                     </td>
-                    <td className="py-2.5 px-4 text-xs whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         disabled={!canEdit || togglingId === row.id}
