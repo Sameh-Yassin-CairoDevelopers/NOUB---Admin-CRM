@@ -110,6 +110,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
   const [savingProgId, setSavingProgId] = useState<string | null>(null);
   const [savedProgId, setSavedProgId] = useState<string | null>(null);
   const [topicsLayout, setTopicsLayout] = useState<'cards' | 'table'>('cards');
+  const [mktTab, setMktTab] = useState<'topics' | 'progress' | 'team-plan'>('topics');
   const [showAddTopic, setShowAddTopic] = useState(false);
   const [newTopicTitle, setNewTopicTitle] = useState('');
   const [newTopicApp, setNewTopicApp] = useState('4B');
@@ -343,8 +344,33 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
         </div>
       </div>
 
+      {/* Internal Sub-Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
+          {[
+            { id: 'topics' as const, label: `المواضيع والحملات (${topics.length})` },
+            { id: 'progress' as const, label: 'تقدم التطبيقات الثلاثة' },
+            { id: 'team-plan' as const, label: `الفريق وخطة 12 شهراً (${MARKETING_TEAM_MEMBERS.length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMktTab(tab.id)}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                mktTab === tab.id
+                  ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Live App Campaign Progress Tracker (visible to Fahd / Sameh / Marketing) */}
-      <section className="card-2027 p-5 space-y-4">
+      {mktTab === 'progress' && (
+        <section className="card-2027 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-[var(--app-accent)]" />
@@ -518,10 +544,13 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             </div>
           ))}
         </div>
-      </section>
+        </section>
+      )}
 
-      {/* Team Members */}
-      <section className="card-2027 p-5">
+      {/* Team Members + 12-Month Rollout Schedule */}
+      {mktTab === 'team-plan' && (
+        <div className="space-y-6">
+          <section className="card-2027 p-5">
         <div className="flex items-center gap-2 mb-4">
           <Users className="w-4 h-4 text-[var(--app-accent)]" />
           <h2 className="text-sm font-bold">أعضاء فريق الدعاية والتسويق (4 أفراد)</h2>
@@ -608,10 +637,13 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             </button>
           ))}
         </div>
-      </section>
+        </section>
+        </div>
+      )}
 
       {/* Marketing Topics + Add New Topic */}
-      <section className="card-2027 p-5 space-y-4">
+      {mktTab === 'topics' && (
+        <section className="card-2027 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ClipboardList className="w-4 h-4 text-[var(--app-accent)]" />
@@ -914,7 +946,8 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             ))}
           </div>
         )}
-      </section>
+        </section>
+      )}
 
       <RowInspectorModal
         open={Boolean(inspected)}

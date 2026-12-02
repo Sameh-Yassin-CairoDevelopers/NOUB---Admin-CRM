@@ -15,8 +15,6 @@ import {
   RefreshCw,
   SlidersHorizontal,
   TrendingUp,
-  Plus,
-  Minus,
   HelpCircle,
 } from 'lucide-react';
 import { MESHAWIR_MILESTONES, type ProjectTaskItem } from '../data/meshawirMasterData';
@@ -132,7 +130,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     statusTone?: 'ok' | 'warn' | 'bad' | 'neutral';
     fields: InspectorField[];
   } | null>(null);
-  const [showQuestionsCollapse, setShowQuestionsCollapse] = useState(false);
+  const [alertsSubTab, setAlertsSubTab] = useState<'alerts' | 'decisions'>('alerts');
+  const [overviewSubTab, setOverviewSubTab] = useState<'kpis' | 'sameh'>('kpis');
 
   const fetchData = async () => {
     setLoading(true);
@@ -551,110 +550,75 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const radius = 56;
   const circumference = 2 * Math.PI * radius;
 
+  const hasCriticalBanners =
+    unrunBackupJobs.length > 0 ||
+    pendingQuarterlyPayments.length > 0 ||
+    pendingDecisionsReviewCount > 0;
+
   return (
     <div className="space-y-6">
-      {/* CRITICAL OPERATIONAL BANNERS: BACKUP & WE SCHEDULE & DECISIONS */}
-      <div className="space-y-3">
-        {unrunBackupJobs.length > 0 && (
-          <div className="card-2027 p-4 border-r-4 border-r-red-600 bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-red-600 text-white shrink-0 mt-0.5">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-red-600 dark:text-red-400">
-                  تنبيه أمان وتشغيل حرج: مهام النسخ الاحتياطي (Backup Jobs) لم يتم تشغيلها قط ({unrunBackupJobs.length} مهام never_run)
-                </h3>
-                <p className="text-xs text-[var(--app-muted)] mt-1">
-                  قواعد البيانات الأساسية ولقطات التخزين السحابي بحاجة لتفعيل الجدولة اليومية الآلية (Automated PG Dumps & Offsite S3/Cold Archive) فور استلام الخوادم.
-                </p>
-              </div>
-            </div>
-            {(!canAccessView || canAccessView('eco-infra')) && (
-              <button
-                type="button"
-                onClick={() => onNavigateView?.('eco-infra')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
-              >
-                مراجعة خطة الباك أب ←
-              </button>
-            )}
-          </div>
-        )}
-
-        {pendingQuarterlyPayments.length > 0 && (
-          <div className="card-2027 p-4 border-r-4 border-r-amber-500 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-amber-500 text-white shrink-0 mt-0.5">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-amber-700 dark:text-amber-400">
-                  دفعات ربع سنوية معلقة حتى التفعيل الرسمي ({pendingQuarterlyPayments.length} التزامات WE)
-                </h3>
-                <p className="text-xs text-[var(--app-muted)] mt-1">
-                  {pendingQuarterlyPayments.map((p) => p.title).join(' · ')}
-                  {canViewCosts && (
-                    <span className="font-bold mr-1 text-[var(--app-text)]">
-                      {' '}(إجمالي تقديري:{' '}
-                      {formatMoney(
-                        pendingQuarterlyPayments.reduce(
-                          (acc, p) => acc + (p.installment_amount || 0),
-                          0
-                        )
-                      )}{' '}
-                      ج.م / ربع سنوي)
-                    </span>
-                  )}
-                  {' — '}
-                  تستحق الدفعة الأولى فور تفعيل الخط والربط السحابي مع المصرية للاتصالات.
-                </p>
-              </div>
-            </div>
-            {(!canAccessView || canAccessView('eco-finance')) && (
-              <button
-                type="button"
-                onClick={() => onNavigateView?.('eco-finance')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-500/40 bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
-              >
-                جدول دفعات WE ←
-              </button>
-            )}
-          </div>
-        )}
-
-        {pendingDecisionsReviewCount > 0 && (
-          <div className="card-2027 p-4 border-r-4 border-r-blue-600 bg-blue-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-blue-600 text-white shrink-0 mt-0.5">
-                <Receipt className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                  سجل القرارات والأسئلة: {pendingDecisionsReviewCount} قرارات بحاجة لمراجعة وتأكيد إداري (needs_review)
-                </h3>
-                <p className="text-xs text-[var(--app-muted)] mt-1">
-                  تتضمن استفسارات الفايبر وسعة الـ NVR (4TB) واعتمادات المطورين قبل الإغلاق النهائي.
-                </p>
-              </div>
-            </div>
-            {(!canAccessView || canAccessView('dash-alerts')) && (
-              <button
-                type="button"
-                onClick={() => onNavigateView?.('dash-alerts')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
-              >
-                مراجعة الـ 36 قرار والأسئلة ←
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
       {/* SECTION: OVERVIEW KPIs */}
       {sectionMode === 'overview' && (
         <>
+          {hasCriticalBanners && (!canAccessView || canAccessView('dash-alerts')) && (
+            <div className="card-2027 px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-r-4 border-r-amber-500 bg-amber-500/8 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span className="font-bold text-[var(--app-text)]">تنبيهات تشغيلية:</span>
+                {unrunBackupJobs.length > 0 && (
+                  <span className="text-red-600 dark:text-red-400 font-semibold">
+                    {unrunBackupJobs.length} مهام نسخ احتياطي لم تُشغّل
+                  </span>
+                )}
+                {pendingQuarterlyPayments.length > 0 && (
+                  <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                    · {pendingQuarterlyPayments.length} دفعات WE معلقة
+                  </span>
+                )}
+                {pendingDecisionsReviewCount > 0 && (
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                    · {pendingDecisionsReviewCount} قرارات بانتظار المراجعة
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateView?.('dash-alerts')}
+                className="text-xs font-bold text-[var(--app-accent)] hover:underline whitespace-nowrap cursor-pointer"
+              >
+                عرض التفاصيل والتنبيهات ←
+              </button>
+            </div>
+          )}
+
           {isSamehUser && samehPersonalPriorities.length > 0 && (
+            <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit">
+              <button
+                type="button"
+                onClick={() => setOverviewSubTab('kpis')}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  overviewSubTab === 'kpis'
+                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                مؤشرات الأداء والمتابعة
+              </button>
+              <button
+                type="button"
+                onClick={() => setOverviewSubTab('sameh')}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  overviewSubTab === 'sameh'
+                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                أولوياتي اليوم ({samehPersonalPriorities.filter((t) => normalizeUnifiedTaskStatus(t.status) !== 'مكتمل').length})
+              </button>
+            </div>
+          )}
+
+          {isSamehUser && samehPersonalPriorities.length > 0 && overviewSubTab === 'sameh' && (
             <section className="card-2027 p-5 border-r-4 border-r-amber-500 bg-amber-500/5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -720,6 +684,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               </div>
             </section>
           )}
+
+          {(!isSamehUser || samehPersonalPriorities.length === 0 || overviewSubTab === 'kpis') && (
+            <>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div
@@ -839,70 +806,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </div>
           </div>
 
-          {/* Quick Jump Cards to Focused Sub-Screens */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {(!canAccessView || canAccessView('dash-alerts')) && (
-              <button
-                type="button"
-                onClick={() => onNavigateView?.('dash-alerts')}
-                className="card-2027 card-2027-interactive p-5 text-right space-y-2 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-red-600 dark:text-red-400">
-                    شاشة الاستحقاقات والتنبيهات
-                  </span>
-                  <ArrowLeft className="w-4 h-4 text-[var(--app-muted)]" />
-                </div>
-                <p className="text-lg font-bold tabular-nums">
-                  {alertCounts.overdue} متأخرة · {alertCounts.near} قريبة
-                </p>
-                <p className="text-xs text-[var(--app-muted)]">
-                  استعراض كافة التنبيهات الحرجة ومواعيد تجديد الدومينات والاتصالات.
-                </p>
-              </button>
-            )}
-
-            {(!canAccessView || canAccessView('dash-charts')) && (
-              <button
-                type="button"
-                onClick={() => onNavigateView?.('dash-charts')}
-                className="card-2027 card-2027-interactive p-5 text-right space-y-2 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[var(--app-accent)]">
-                    الرسوم البيانية وجاهزية التطبيقات الـ 3
-                  </span>
-                  <ArrowLeft className="w-4 h-4 text-[var(--app-muted)]" />
-                </div>
-                <p className="text-lg font-bold tabular-nums">{apps.length} تطبيقات رئيسية</p>
-                <p className="text-xs text-[var(--app-muted)]">
-                  مؤشرات استلام 4B الموحد و WIKALA و DARO وتوزيع الالتزامات.
-                </p>
-              </button>
-            )}
-
-            {(!canAccessView || canAccessView('task-routing')) && (
-              <button
-                type="button"
-                onClick={() => onNavigateView?.('task-routing')}
-                className="card-2027 card-2027-interactive p-5 text-right space-y-2 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    مهامي المشتركة وتوزيع المهام
-                  </span>
-                  <ArrowLeft className="w-4 h-4 text-[var(--app-muted)]" />
-                </div>
-                <p className="text-lg font-bold tabular-nums">
-                  {taskAssignments.length} مهمة مشتركة
-                </p>
-                <p className="text-xs text-[var(--app-muted)]">
-                  متابعة المهام المشتركة حسب كل شخص مع وصول الإشعارات الفورية لحسابات الفريق.
-                </p>
-              </button>
-            )}
-          </div>
-
           {/* Live Marketing Campaign Progress Strip for Abu Khaled / Sameh */}
           {(!canAccessView || canAccessView('marketing')) && (
             <section className="card-2027 p-5 space-y-3">
@@ -947,41 +850,118 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               </div>
             </section>
           )}
+            </>
+          )}
         </>
       )}
 
       {/* SECTION: ALERTS & DUES */}
       {sectionMode === 'alerts' && (
         <>
-          {/* Collapsible Approved Decisions Log inside Alerts View */}
-          <div className="card-2027 overflow-hidden">
-            <div className="p-4 border-b border-[var(--app-border)] flex items-center justify-between gap-3 bg-[var(--app-surface-2)]">
-              <div className="flex items-center gap-2">
-                <HelpCircle className="w-5 h-5 text-[var(--app-accent)]" />
-                <div>
-                  <h3 className="text-sm font-bold">سجل القرارات المعتمدة (36 قراراً)</h3>
-                  <p className="text-xs text-[var(--app-muted)]">
-                    اضغط على زر الإضافة (+) لاستعراض وتصفية القرارات المعتمدة ومراجعة بنود التحقق.
-                  </p>
-                </div>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
               <button
                 type="button"
-                onClick={() => setShowQuestionsCollapse((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                onClick={() => setAlertsSubTab('alerts')}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  alertsSubTab === 'alerts'
+                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
               >
-                {showQuestionsCollapse ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>{showQuestionsCollapse ? 'إخفاء السجل' : 'عرض سجل القرارات (+)'}</span>
+                <BellRing className="w-3.5 h-3.5" />
+                <span>التنبيهات والمواعيد ({alertCounts.urgent})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAlertsSubTab('decisions')}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  alertsSubTab === 'decisions'
+                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>سجل القرارات المعتمدة (36)</span>
               </button>
             </div>
-            {showQuestionsCollapse && (
-              <div className="p-4 border-t border-[var(--app-border)] bg-[var(--app-surface)]">
-                <Questions100View canEdit={canEdit} canExport={canExport} />
-              </div>
-            )}
           </div>
 
-          <section className="card-2027 overflow-hidden">
+          {alertsSubTab === 'decisions' ? (
+            <Questions100View canEdit={canEdit} canExport={canExport} />
+          ) : (
+            <>
+              {(unrunBackupJobs.length > 0 || pendingQuarterlyPayments.length > 0) && (
+                <div className="space-y-3">
+                  {unrunBackupJobs.length > 0 && (
+                    <div className="card-2027 p-4 border-r-4 border-r-red-600 bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-red-600 text-white shrink-0 mt-0.5">
+                          <AlertTriangle className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-red-600 dark:text-red-400">
+                            تنبيه أمان وتشغيل حرج: مهام النسخ الاحتياطي لم تُشغّل ({unrunBackupJobs.length} مهام never_run)
+                          </h3>
+                          <p className="text-xs text-[var(--app-muted)] mt-1">
+                            قواعد البيانات الأساسية ولقطات التخزين السحابي بحاجة لتفعيل الجدولة اليومية الآلية فور استلام الخوادم.
+                          </p>
+                        </div>
+                      </div>
+                      {(!canAccessView || canAccessView('eco-infra')) && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigateView?.('eco-infra')}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
+                        >
+                          مراجعة خطة الباك أب ←
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {pendingQuarterlyPayments.length > 0 && (
+                    <div className="card-2027 p-4 border-r-4 border-r-amber-500 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-amber-500 text-white shrink-0 mt-0.5">
+                          <Clock className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-amber-700 dark:text-amber-400">
+                            دفعات ربع سنوية معلقة حتى التفعيل الرسمي ({pendingQuarterlyPayments.length} التزامات WE)
+                          </h3>
+                          <p className="text-xs text-[var(--app-muted)] mt-1">
+                            {pendingQuarterlyPayments.map((p) => p.title).join(' · ')}
+                            {canViewCosts && (
+                              <span className="font-bold mr-1 text-[var(--app-text)]">
+                                {' '}(إجمالي تقديري:{' '}
+                                {formatMoney(
+                                  pendingQuarterlyPayments.reduce(
+                                    (acc, p) => acc + (p.installment_amount || 0),
+                                    0
+                                  )
+                                )}{' '}
+                                ج.م / ربع سنوي)
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      {(!canAccessView || canAccessView('eco-finance')) && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigateView?.('eco-finance')}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-500/40 bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 whitespace-nowrap self-start sm:self-center cursor-pointer transition-colors"
+                        >
+                          جدول دفعات WE ←
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <section className="card-2027 overflow-hidden">
             <div className="p-5 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-3">
                 <div
@@ -1454,6 +1434,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               </div>
             )}
           </section>
+            </>
+          )}
         </>
       )}
 

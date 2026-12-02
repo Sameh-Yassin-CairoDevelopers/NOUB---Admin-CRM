@@ -46,7 +46,6 @@ import {
 } from 'lucide-react';
 import { TABLES } from './data/tables';
 import {
-  ALL_VIEW_DEFS,
   canUserAccessView,
   canUserExportView,
   changeOwnPassword,
@@ -55,7 +54,6 @@ import {
   getDefaultViewForUser,
   getUserViewAccess,
   loadAppUsersFromSupabase,
-  type ViewPermissionDef,
 } from './lib/authPermissions';
 import {
   getApprovalRequestsLocal,
@@ -176,14 +174,100 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   settings: <Settings className="w-4 h-4 shrink-0" />,
 };
 
-const SIDEBAR_GROUPS: ViewPermissionDef['group'][] = [
-  'الملخص والمتابعة',
-  'إدارات العمل والتوثيق',
-  'مقر المعادي والبنية التحتية',
-  'منظومة مشاوير والتطبيقات الثلاثة',
-  'الدعاية والتسويق',
-  'الاشتراكات والمالية',
-  'الإدارة والنظام',
+interface NavHubDef {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  tabs: Array<{ id: ViewId; label: string }>;
+}
+
+const NAV_HUBS: NavHubDef[] = [
+  {
+    id: 'hub-dashboard',
+    label: 'لوحة القيادة',
+    icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'dash', label: 'نظرة عامة KPIs' },
+      { id: 'dash-alerts', label: 'التنبيهات والقرارات' },
+      { id: 'dash-charts', label: 'الرسوم البيانية' },
+    ],
+  },
+  {
+    id: 'hub-tasks',
+    label: 'المهام والاعتمادات',
+    icon: <BadgeCheck className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'task-routing', label: 'توزيع المهام المشتركة' },
+      { id: 'approvals', label: 'الطلبات والاعتماد المالي' },
+    ],
+  },
+  {
+    id: 'hub-org',
+    label: 'الإدارات والتشغيل',
+    icon: <Building2 className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'org-hub', label: 'الأقسام العشرة' },
+      { id: 'documents', label: 'الوثائق والأرشيف DMS' },
+      { id: 'ops-workspace', label: 'العمليات والأسطول' },
+      { id: 'cs-workspace', label: 'خدمة العملاء SLA' },
+      { id: 'legal-workspace', label: 'الشؤون القانونية' },
+      { id: 'marketing', label: 'التسويق والدعاية' },
+      { id: 'marketing-budget', label: 'ميزانية الدعاية' },
+    ],
+  },
+  {
+    id: 'hub-apps',
+    label: 'التطبيقات والمشاريع',
+    icon: <AppWindow className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'eco-4b', label: 'برنامج 4B الموحد' },
+      { id: 'app-workspace', label: 'التسليمات والفرق' },
+      { id: 'eco-overview', label: 'ملخص المنظومة والأصول' },
+      { id: 'eco-wikala-daro', label: 'WIKALA و DARO' },
+    ],
+  },
+  {
+    id: 'hub-infra',
+    label: 'المقر والبنية التحتية',
+    icon: <Server className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'rack', label: 'الراك التفاعلي 27U' },
+      { id: 'floorplan', label: 'مخطط مقر المعادي' },
+      { id: 'eco-infra', label: 'الشبكات والـ 20 بوابة' },
+      { id: 'hardware_assets', label: 'حصر الأجهزة والعُهد' },
+      { id: 'handover', label: 'حزمة تسليم المفاتيح' },
+    ],
+  },
+  {
+    id: 'hub-finance',
+    label: 'المالية والاشتراكات',
+    icon: <Receipt className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'eco-finance', label: 'الفواتير والدفتر العام' },
+      { id: 'payments', label: 'سجل السداد والعقود' },
+      { id: 'domains', label: 'الدومينات والاستضافة' },
+      { id: 'wanted_domains', label: 'دومينات مطلوبة' },
+      { id: 'telecom_lines', label: 'خطوط الاتصالات' },
+      { id: 'providers', label: 'المزودون والاشتراكات' },
+      { id: 'sites', label: 'المواقع والروابط' },
+      { id: 'api_keys', label: 'مفاتيح API' },
+    ],
+  },
+  {
+    id: 'hub-registry',
+    label: 'السجل المرجعي',
+    icon: <Archive className="w-4 h-4 shrink-0" />,
+    tabs: [{ id: 'master-registry', label: 'السجل المرجعي الشامل' }],
+  },
+  {
+    id: 'hub-system',
+    label: 'النظام والصلاحيات',
+    icon: <Settings className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'settings', label: 'الإعدادات والمظهر' },
+      { id: 'permissions', label: 'الصلاحيات والأدوار' },
+    ],
+  },
 ];
 
 const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>> = {
@@ -576,41 +660,16 @@ function MainApp() {
   const canExport = canUserExportView(currentUser, activeView);
   const access = getUserViewAccess(currentUser, activeView);
 
-  const renderNavItem = (
-    id: ViewId,
-    label: string,
-    collapsed: boolean
-  ) => {
-    if (!canUserAccessView(currentUser, id)) return null;
-    const isActive = activeView === id;
-    const showPendingBadge = id === 'approvals' && pendingApprovalsCount > 0;
+  const activeHub = useMemo(() => {
     return (
-      <button
-        key={id}
-        type="button"
-        onClick={() => navigate(id)}
-        title={collapsed ? label : undefined}
-        aria-label={label}
-        className={`w-full flex items-center ${
-          collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2'
-        } text-xs sm:text-[13px] rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
-          isActive
-            ? 'bg-[var(--app-sidebar-active)] text-white font-semibold shadow-xs'
-            : 'text-slate-200 hover:bg-white/10'
-        }`}
-      >
-        <span className="flex items-center gap-2.5 min-w-0">
-          {VIEW_ICONS[id]}
-          {!collapsed && <span className="truncate">{label}</span>}
-        </span>
-        {!collapsed && showPendingBadge && (
-          <span className="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-mono text-[10px] font-bold tabular-nums shrink-0">
-            {pendingApprovalsCount}
-          </span>
-        )}
-      </button>
+      NAV_HUBS.find((hub) => hub.tabs.some((t) => t.id === activeView)) ||
+      NAV_HUBS[0]
     );
-  };
+  }, [activeView]);
+
+  const activeHubTabs = useMemo(() => {
+    return activeHub.tabs.filter((t) => canUserAccessView(currentUser, t.id));
+  }, [activeHub, currentUser]);
 
   const renderNavContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full">
@@ -636,26 +695,52 @@ function MainApp() {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-3 overflow-y-auto sidebar-scroll px-1">
-        {SIDEBAR_GROUPS.map((groupName) => {
-          const visibleItems = ALL_VIEW_DEFS.filter(
-            (def) => def.group === groupName && canUserAccessView(currentUser, def.id)
-          );
-          if (visibleItems.length === 0) return null;
+      <nav className="flex-1 space-y-1 overflow-y-auto sidebar-scroll px-1">
+        {NAV_HUBS.map((hub) => {
+          const permittedTabs = hub.tabs.filter((t) => canUserAccessView(currentUser, t.id));
+          if (permittedTabs.length === 0) return null;
+
+          const isHubActive = permittedTabs.some((t) => t.id === activeView);
+          const targetView = isHubActive ? activeView : permittedTabs[0].id;
+          const showPendingBadge =
+            hub.id === 'hub-tasks' &&
+            canUserAccessView(currentUser, 'approvals') &&
+            pendingApprovalsCount > 0;
 
           return (
-            <div key={groupName}>
-              {collapsed ? (
-                <div className="my-2 border-t border-white/10" />
-              ) : (
-                <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400">
-                  {groupName}
-                </p>
+            <button
+              key={hub.id}
+              type="button"
+              onClick={() => navigate(targetView)}
+              title={collapsed ? hub.label : undefined}
+              aria-label={hub.label}
+              className={`w-full flex items-center ${
+                collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2.5'
+              } text-xs sm:text-[13px] rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+                isHubActive
+                  ? 'bg-[var(--app-sidebar-active)] text-white font-semibold shadow-xs'
+                  : 'text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                {hub.icon}
+                {!collapsed && <span className="truncate">{hub.label}</span>}
+              </span>
+              {!collapsed && (
+                <span className="flex items-center gap-1.5 shrink-0">
+                  {showPendingBadge && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-mono text-[10px] font-bold tabular-nums">
+                      {pendingApprovalsCount}
+                    </span>
+                  )}
+                  {permittedTabs.length > 1 && (
+                    <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                      {permittedTabs.length}
+                    </span>
+                  )}
+                </span>
               )}
-              <div className="space-y-0.5">
-                {visibleItems.map((def) => renderNavItem(def.id, def.label, collapsed))}
-              </div>
-            </div>
+            </button>
           );
         })}
       </nav>
@@ -777,6 +862,9 @@ function MainApp() {
               )}
             </button>
             <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--app-accent)] mb-0.5">
+                <span>{activeHub.label}</span>
+              </div>
               <h1 className="text-xl sm:text-2xl font-bold text-[var(--app-text)]">{headerInfo.title}</h1>
               <p className="text-xs sm:text-sm text-[var(--app-muted)] mt-1">{headerInfo.subtitle}</p>
             </div>
@@ -917,6 +1005,44 @@ function MainApp() {
             </button>
           </div>
         </header>
+
+        {activeHubTabs.length > 1 && (
+          <nav
+            aria-label={`أقسام ${activeHub.label}`}
+            className="mb-5 flex items-center gap-1.5 p-1.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] overflow-x-auto"
+          >
+            {activeHubTabs.map((tab) => {
+              const isTabActive = activeView === tab.id;
+              const showBadge = tab.id === 'approvals' && pendingApprovalsCount > 0;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => navigate(tab.id)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isTabActive
+                      ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                      : 'text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)]/70'
+                  }`}
+                >
+                  {VIEW_ICONS[tab.id]}
+                  <span>{tab.label}</span>
+                  {showBadge && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold tabular-nums ${
+                        isTabActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {pendingApprovalsCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         {globalSyncBanner && (
           <div

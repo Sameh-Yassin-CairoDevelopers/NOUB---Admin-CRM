@@ -103,6 +103,15 @@ export type EcosystemSectionMode =
   | 'finance'
   | 'verification';
 
+const DEFAULT_SUBTAB: Record<EcosystemSectionMode, string> = {
+  overview: 'programs',
+  '4b': 'summary',
+  'wikala-daro': 'all',
+  infra: 'facility',
+  finance: 'invoices',
+  verification: 'all',
+};
+
 const STATUS_TEXT_CLASS: Record<KnowledgeStatus, string> = {
   'مؤكد': 'text-emerald-600 dark:text-emerald-400',
   'جاري': 'text-blue-600 dark:text-blue-400',
@@ -150,6 +159,11 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [copiedPortal, setCopiedPortal] = useState<string | null>(null);
   const [inspector, setInspector] = useState<InspectorPayload | null>(null);
+  const [subTab, setSubTab] = useState<string>(DEFAULT_SUBTAB[sectionMode]);
+
+  useEffect(() => {
+    setSubTab(DEFAULT_SUBTAB[sectionMode]);
+  }, [sectionMode]);
 
   // Operational Live Seed States
   const [backupJobs, setBackupJobs] = useState<BackupJobRecord[]>([]);
@@ -503,6 +517,29 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       {/* SECTION: OVERVIEW */}
       {sectionMode === 'overview' && (
         <div className="space-y-6">
+          <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
+            {[
+              { id: 'programs', label: 'الشركة والبرامج (3)' },
+              { id: 'team', label: `الفريق ومصفوفة التوجيه (${MESHAWIR_TEAM_PROFILES.length})` },
+              { id: 'assets', label: 'الأصول والقانونية والأرشيف' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSubTab(tab.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  subTab === tab.id
+                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {subTab === 'programs' && (
+            <>
           {/* Enterprise Registration Strip */}
           <div className="card-2027 p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -637,7 +674,11 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
           )}
+            </>
+          )}
 
+          {subTab === 'team' && (
+            <>
           {/* Governance Boundary (Admin Only) */}
           {canViewAdminDetails && (
             <div className="card-2027 p-5 space-y-4">
@@ -800,7 +841,11 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </table>
             </div>
           </div>
+            </>
+          )}
 
+          {subTab === 'assets' && (
+            <>
           {/* 12 Digital Assets + 4 Legal Dossiers + Subsidiary + Kaggle */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             <div className="card-2027 p-5 space-y-3">
@@ -892,12 +937,38 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               ))}
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 
       {/* SECTION: 4B UNIFIED PLATFORM (PASSENGER + CAPTAIN + B2B PREPAID) */}
       {sectionMode === '4b' && (
         <div className="space-y-6">
+          <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
+            {[
+              { id: 'summary', label: 'نظرة عامة والمركبات' },
+              { id: 'features', label: 'المزايا (18) والكابتن (10)' },
+              { id: 'delivery', label: 'المراحل M1–M5 والتسليم التقني' },
+              { id: 'b2b', label: 'باقات الشركات B2B' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSubTab(tab.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  subTab === tab.id
+                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {subTab === 'summary' && (
+            <>
           {/* Governance Banner */}
           <div className="card-2027 p-4 text-xs text-[var(--app-text)] flex flex-wrap items-center justify-between gap-2 border-r-4 border-r-[var(--app-accent)]">
             <div>
@@ -1018,7 +1089,11 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               ))}
             </div>
           </div>
+            </>
+          )}
 
+          {subTab === 'features' && (
+            <>
           {/* 18 Features + 7-Layer Review */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 card-2027 overflow-hidden">
@@ -1098,7 +1173,11 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               ))}
             </div>
           </div>
+            </>
+          )}
 
+          {subTab === 'delivery' && (
+            <>
           {/* M1-M5 Table */}
           <div className="card-2027 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)]">
@@ -1231,7 +1310,11 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
           </div>
+            </>
+          )}
 
+          {subTab === 'b2b' && (
+            <>
           {/* 4B Prepaid Trips (B2B Corporate Rides) */}
           <div className="card-2027 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1413,6 +1496,8 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 
@@ -1513,7 +1598,31 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       {/* SECTION: INFRASTRUCTURE & SERVICES */}
       {sectionMode === 'infra' && (
         <div className="space-y-6">
+          <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
+            {[
+              { id: 'facility', label: `المقر والأجهزة (${MESHAWIR_HARDWARE.length})` },
+              { id: 'network', label: 'الشبكات وGPS وFirebase' },
+              { id: 'cctv-voip', label: 'الكاميرات (16) والسنترال' },
+              { id: 'portals', label: `الـ 20 بوابة والخدمات (${EXTERNAL_SERVICES_17.length})` },
+              { id: 'backup-sla', label: 'النسخ الاحتياطي وSLA' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSubTab(tab.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  subTab === tab.id
+                    ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                    : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           {/* 10 Maadi Facility Zones */}
+          {subTab === 'facility' && (
           <div className="card-2027 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)]">
               <h3 className="text-sm font-bold text-[var(--app-text)]">
@@ -1568,8 +1677,10 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </table>
             </div>
           </div>
+          )}
 
           {/* Static IP, WireGuard VPN + Grandstream Wave + ISO + R730 */}
+          {subTab === 'network' && (
           <div className="card-2027 p-5 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
               <h3 className="text-sm font-bold text-[var(--app-text)]">
@@ -1615,8 +1726,10 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           {/* GPS Test 01 + Firebase */}
+          {subTab === 'network' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             <div className="card-2027 p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -1670,8 +1783,10 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           {/* 17 External Services Matrix */}
+          {subTab === 'portals' && (
           <div className="card-2027 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)]">
               <h3 className="text-sm font-bold text-[var(--app-text)]">
@@ -1710,8 +1825,10 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </table>
             </div>
           </div>
+          )}
 
           {/* 4 Live Telecom & Fiber Circuits */}
+          {subTab === 'network' && (
           <div className="card-2027 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center gap-2">
               <Network className="w-4 h-4 text-[var(--app-accent)]" />
@@ -1758,8 +1875,10 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </table>
             </div>
           </div>
+          )}
 
           {/* Hardware Inventory */}
+          {subTab === 'facility' && (
           <div className="card-2027 p-5">
             <div className="flex items-center gap-2 mb-3">
               <Cpu className="w-4 h-4 text-[var(--app-accent)]" />
@@ -1800,8 +1919,10 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               ))}
             </div>
           </div>
+          )}
 
           {/* 16 CCTV + Sector VoIP */}
+          {subTab === 'cctv-voip' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="card-2027 overflow-hidden">
               <div className="px-4 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center gap-2">
@@ -1869,8 +1990,10 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           {/* 20-Portal Vault */}
+          {subTab === 'portals' && (
           <div className="card-2027 overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[var(--app-text)]">
@@ -1937,8 +2060,11 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               })}
             </div>
           </div>
+          )}
 
           {/* Backup Jobs & Disaster Recovery */}
+          {subTab === 'backup-sla' && (
+            <>
           <div className="card-2027 overflow-hidden space-y-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
               <div className="flex items-center gap-2">
@@ -2034,6 +2160,8 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </table>
             </div>
           </div>
+            </>
+          )}
         </div>
       )}
 
@@ -2077,6 +2205,29 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </button>
             </div>
 
+            <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
+              {[
+                { id: 'invoices', label: `الفواتير وعقود WE (${MESHAWIR_QUOTATIONS.length})` },
+                { id: 'ledger', label: `الدفتر العام والتسويات (${ledgerEntries.length})` },
+                { id: 'payments', label: `الدفعات والموردون (${suppliers.length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSubTab(tab.id)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    subTab === tab.id
+                      ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                      : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {subTab === 'invoices' && (
+              <>
             <div className="card-2027 overflow-hidden">
               <div className="px-5 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-[var(--app-accent)]" />
@@ -2194,8 +2345,12 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </table>
               </div>
             </div>
+              </>
+            )}
 
             {/* General Ledger & Revenue/Expense Journal */}
+            {subTab === 'ledger' && (
+              <>
             <div className="card-2027 overflow-hidden">
               <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -2406,8 +2561,12 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </div>
               </div>
             </div>
+              </>
+            )}
 
             {/* Payment Schedule (WE Fiber & Cloud Quarterly) */}
+            {subTab === 'payments' && (
+              <>
             <div className="card-2027 overflow-hidden">
               <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -2508,6 +2667,8 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </table>
               </div>
             </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="card-2027 p-8 text-center space-y-2">

@@ -206,12 +206,9 @@ CREATE TABLE IF NOT EXISTS public.documents (
 );
 
 ALTER TABLE public.documents
-    ADD COLUMN IF NOT EXISTS file_path TEXT DEFAULT '';
-
-ALTER TABLE public.documents
-    ALTER COLUMN file_path DROP NOT NULL;
-
-ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS file_name TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS file_path TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS mime_type TEXT DEFAULT 'text/plain',
     ADD COLUMN IF NOT EXISTS doc_code TEXT,
     ADD COLUMN IF NOT EXISTS category TEXT,
     ADD COLUMN IF NOT EXISTS department TEXT,
@@ -219,13 +216,18 @@ ALTER TABLE public.documents
     ADD COLUMN IF NOT EXISTS linked_entity_ref TEXT,
     ADD COLUMN IF NOT EXISTS confidentiality TEXT DEFAULT 'مقيد بالقسم',
     ADD COLUMN IF NOT EXISTS version INT DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS current_version INT DEFAULT 1,
     ADD COLUMN IF NOT EXISTS file_size_label TEXT DEFAULT '—',
     ADD COLUMN IF NOT EXISTS content_preview TEXT DEFAULT '',
     ADD COLUMN IF NOT EXISTS data_url TEXT,
     ADD COLUMN IF NOT EXISTS uploaded_by_name TEXT,
+    ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS archived BOOLEAN DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS access_log JSONB DEFAULT '[]'::jsonb,
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE public.documents
+    ALTER COLUMN file_path DROP NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.document_versions (
     id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -415,17 +417,36 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON public.audit_logs (creat
 CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON public.notifications (recipient_user_id, is_read);
 
 -- ============================================================================
--- 10. Clean Access & Security Controls
---     * Operational workspace tables align with the app's existing client access
---       model (no silent RLS lockouts on tasks/requests/documents/workspaces).
+-- 10. Clean Access & Security Controls (Existing + New Workspace Tables)
+--     * Aligns ALL operational, CRM, Meshawir & Phase 1 workspace tables with
+--       the app's client sync model (fixes "violates row-level security policy").
 --     * audit_logs enforces append-only access (INSERT/SELECT only, no UPDATE/DELETE).
 --     * api_secrets is strictly locked down from browser anon/authenticated roles.
 -- ============================================================================
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+
 DO $$
 DECLARE
   t TEXT;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
+    -- Core CRM & Assets
+    'app_users','approval_requests','task_assignments','marketing_topics',
+    'dashboard_questions','archived_questions','decisions_log','suppliers',
+    'invoices','payment_schedule','sla_agreements','backup_jobs','audit_log',
+    'master_registry','hardware_assets','telecom_lines','domains',
+    'wanted_domains','providers','api_keys','sites','payments','apps',
+    'deliverables','team',
+    -- Meshawir Workspace Tables
+    'meshawir_enterprises','projects','meshawir_project_milestones',
+    'meshawir_team_profiles','service_providers','meshawir_quotations',
+    'meshawir_server_racks','meshawir_rack_devices','meshawir_rack_ports',
+    'meshawir_4b_leased_lines','meshawir_cctv_cameras','meshawir_voip_extensions',
+    'mashweer_emails','meshawir_domains','project_tasks','meshawir_facility_zones',
+    'hardware_inventory','meshawir_legal_dossiers','system_inquiries',
+    'meshawir_general_ledger','meshawir_verification_checks','meshawir_joint_tasks',
+    'meshawir_floorplan_state',
+    -- Phase 1 Architecture, DMS & Workspaces
     'departments','job_positions','roles','user_roles','permissions',
     'role_permissions','user_permission_overrides','workflow_definitions',
     'workflow_steps','requests','approvals','workflow_history','tasks',
@@ -434,11 +455,19 @@ BEGIN
     'comments','notifications','activity_logs','integrations',
     'ai_suggestions','ai_training_datasets','ai_feedback'
   ] LOOP
-    EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', t);
+    IF EXISTS (
+      SELECT 1 FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = t
+    ) THEN
+      EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', t);
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO anon, authenticated', t);
+    END IF;
   END LOOP;
 END $$;
 
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+REVOKE UPDATE, DELETE ON public.audit_logs FROM anon, authenticated;
+GRANT SELECT, INSERT ON public.audit_logs TO anon, authenticated;
 DROP POLICY IF EXISTS "Protect audit logs insert only" ON public.audit_logs;
 DROP POLICY IF EXISTS "Protect audit logs select admin" ON public.audit_logs;
 DROP POLICY IF EXISTS "Allow audit logs append" ON public.audit_logs;

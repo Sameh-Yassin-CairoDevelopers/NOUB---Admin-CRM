@@ -36,6 +36,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [viewLayout, setViewLayout] = useState<'cards' | 'table'>('cards');
+  const [activeTab, setActiveTab] = useState<'deliverables' | 'metrics' | 'team'>('deliverables');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -325,8 +326,37 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         )}
       </div>
 
+      {/* Internal Workspace Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
+          {[
+            { id: 'deliverables' as const, label: `التسليمات (${appDeliverables.length})` },
+            { id: 'metrics' as const, label: `المؤشرات والتقدم (${overallPct}%)` },
+            { id: 'team' as const, label: `فريق التطبيق (${appTeam.length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === tab.id
+                  ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="text-xs text-[var(--app-muted)] font-medium">
+          {currentApp.name} · <strong className="font-mono text-[var(--app-accent)]">{overallPct}%</strong> جاهزية
+        </span>
+      </div>
+
       {/* App Overview Header + Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {activeTab === 'metrics' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <section className="lg:col-span-7 card-2027 p-6 space-y-5">
           <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--app-border)]">
             <div>
@@ -447,10 +477,12 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      )}
 
       {/* Deliverables Timeline Section */}
-      <section className="card-2027 overflow-hidden">
+      {activeTab === 'deliverables' && (
+        <section className="card-2027 overflow-hidden">
         <div className="p-5 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <CheckSquare className="w-4 h-4 text-[var(--app-accent)]" />
@@ -709,10 +741,12 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
             </table>
           </div>
         )}
-      </section>
+        </section>
+      )}
 
       {/* Team & Org Structure Section */}
-      <section className="card-2027 p-6 space-y-5">
+      {activeTab === 'team' && (
+        <section className="card-2027 p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--app-border)]">
           <div className="flex items-center gap-2.5">
             <Users className="w-4 h-4 text-[var(--app-accent)]" />
@@ -847,7 +881,8 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
             ))}
           </div>
         )}
-      </section>
+        </section>
+      )}
 
       <RecordModal
         open={modalState.open}

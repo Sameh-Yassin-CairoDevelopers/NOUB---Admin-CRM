@@ -1784,21 +1784,26 @@ ON CONFLICT (id) DO UPDATE SET
   question = EXCLUDED.question,
   archive_reason = EXCLUDED.archive_reason;
 
--- Disable RLS across all Meshawir, RBAC, Operational, Questions & Marketing tables
+-- Disable RLS across all Meshawir, CRM, RBAC, Operational, Questions & Workspace tables
 DO $$ DECLARE t TEXT; BEGIN
   FOREACH t IN ARRAY ARRAY[
     'app_users','marketing_topics','task_assignments','approval_requests','dashboard_questions',
     'decisions_log','suppliers','invoices','payment_schedule','sla_agreements','backup_jobs',
     'audit_log','master_registry','archived_questions',
+    'hardware_assets','telecom_lines','domains','wanted_domains','providers','api_keys',
+    'sites','payments','apps','deliverables','team',
+    'documents','legal_records','operations_cases','ledger_entries',
     'meshawir_enterprises','projects','meshawir_project_milestones','meshawir_team_profiles',
     'service_providers','meshawir_quotations','meshawir_server_racks','meshawir_rack_devices',
     'meshawir_rack_ports','meshawir_4b_leased_lines','meshawir_cctv_cameras','meshawir_voip_extensions',
     'mashweer_emails','meshawir_domains','project_tasks','meshawir_facility_zones',
     'hardware_inventory','meshawir_legal_dossiers','system_inquiries',
-    'meshawir_general_ledger','meshawir_verification_checks','meshawir_joint_tasks'
+    'meshawir_general_ledger','meshawir_verification_checks','meshawir_joint_tasks',
+    'meshawir_floorplan_state'
   ] LOOP
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name=t) THEN
       EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', t);
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO anon, authenticated', t);
     END IF;
   END LOOP;
 END $$;

@@ -255,6 +255,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
   const [draftEmail, setDraftEmail] = useState('');
   const [draftPhone, setDraftPhone] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [activeSubTab, setActiveSubTab] = useState<'depts' | 'sop' | 'partners'>('depts');
 
   useEffect(() => {
     let mounted = true;
@@ -360,46 +361,84 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
         </div>
       </div>
 
-      {/* 5-Stage Governance SOP */}
-      <div className="card-2027 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[var(--app-accent)]" />
-            <h3 className="text-sm font-bold">دورة التشغيل والحوكمة وفصل المهام بين الإدارات (SOP)</h3>
-          </div>
-          {onNavigateView && (
+      {/* Internal Sub-Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] overflow-x-auto">
+          {[
+            { id: 'depts' as const, label: `الأقسام العشرة (${TARGET_DEPARTMENTS.length})` },
+            { id: 'sop' as const, label: `دورة التشغيل (${SOP_STAGES.length} مراحل SOP)` },
+            { id: 'partners' as const, label: `الجهات الخارجية (${EXTERNAL_PARTNERS.length})` },
+          ].map((tab) => (
             <button
+              key={tab.id}
               type="button"
-              onClick={() => onNavigateView('approvals')}
-              className="text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+              onClick={() => setActiveSubTab(tab.id)}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeSubTab === tab.id
+                  ? 'bg-[var(--app-accent)] text-white shadow-xs'
+                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+              }`}
             >
-              فتح دورة الطلبات والاعتماد المالي ←
+              {tab.label}
             </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-          {SOP_STAGES.map((stage) => (
-            <div
-              key={stage.step}
-              className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/60 space-y-1.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-[var(--app-accent)]">
-                  STAGE {stage.step}
-                </span>
-              </div>
-              <h4 className="text-xs font-bold text-[var(--app-text)]">{stage.title}</h4>
-              <p className="text-[11px] font-semibold text-[var(--app-muted)]">{stage.owner}</p>
-              <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">{stage.detail}</p>
-            </div>
           ))}
         </div>
+
+        {canManageRoster && onNavigateView && (
+          <button
+            type="button"
+            onClick={() => onNavigateView('permissions')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>إدارة مصفوفة الصلاحيات (16 إجراء)</span>
+          </button>
+        )}
       </div>
 
+      {/* 5-Stage Governance SOP */}
+      {activeSubTab === 'sop' && (
+        <div className="card-2027 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[var(--app-accent)]" />
+              <h3 className="text-sm font-bold">دورة التشغيل والحوكمة وفصل المهام بين الإدارات (SOP)</h3>
+            </div>
+            {onNavigateView && (
+              <button
+                type="button"
+                onClick={() => onNavigateView('approvals')}
+                className="text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+              >
+                فتح دورة الطلبات والاعتماد المالي ←
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+            {SOP_STAGES.map((stage) => (
+              <div
+                key={stage.step}
+                className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/60 space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-[var(--app-accent)]">
+                    STAGE {stage.step}
+                  </span>
+                </div>
+                <h4 className="text-xs font-bold text-[var(--app-text)]">{stage.title}</h4>
+                <p className="text-[11px] font-semibold text-[var(--app-muted)]">{stage.owner}</p>
+                <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">{stage.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 10 Target Departments Directory */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {TARGET_DEPARTMENTS.map((dept) => {
+      {activeSubTab === 'depts' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {TARGET_DEPARTMENTS.map((dept) => {
           const members = dept.userIds
             .map((id) => usersById.get(id))
             .filter(Boolean) as AppUserAccount[];
@@ -623,62 +662,65 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
 
       {/* External Partners Section (Strictly separated from internal staff) */}
-      <div className="card-2027 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
-          <div className="flex items-center gap-2">
-            <ExternalLink className="w-4 h-4 text-[var(--app-accent)]" />
-            <div>
-              <h3 className="text-sm font-bold text-[var(--app-text)]">
-                الجهات الخارجية المتعاقدة (External Partners)
-              </h3>
-              <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                جهات خارجية ومكاتب متعاقدة منفصلة تماماً عن الهيكل الإداري والموظفين الداخليين.
-              </p>
-            </div>
-          </div>
-          <span className="text-xs font-mono font-bold text-[var(--app-muted)]">
-            {EXTERNAL_PARTNERS.length} جهات متعاقدة
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {EXTERNAL_PARTNERS.map((partner) => {
-            const linkedAccount = partner.linkedUserId
-              ? usersById.get(partner.linkedUserId)
-              : undefined;
-            return (
-              <div
-                key={partner.id}
-                className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h4 className="text-xs font-bold text-[var(--app-text)]">{partner.name}</h4>
-                    <p className="text-[11px] font-semibold text-[var(--app-accent)] mt-0.5">
-                      {partner.roleLabel}
-                    </p>
-                  </div>
-                  <span className="px-2 py-0.5 rounded border border-slate-500/30 text-[10px] font-semibold text-[var(--app-muted)] shrink-0">
-                    جهة خارجية
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">{partner.scope}</p>
-                <div className="pt-2 border-t border-[var(--app-border)] text-[10px] font-mono text-[var(--app-muted)] flex items-center justify-between gap-2">
-                  <span>{partner.statusText}</span>
-                  {linkedAccount && (
-                    <span dir="ltr" className="text-[var(--app-accent)] font-bold">
-                      @{linkedAccount.username}
-                    </span>
-                  )}
-                </div>
+      {activeSubTab === 'partners' && (
+        <div className="card-2027 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
+            <div className="flex items-center gap-2">
+              <ExternalLink className="w-4 h-4 text-[var(--app-accent)]" />
+              <div>
+                <h3 className="text-sm font-bold text-[var(--app-text)]">
+                  الجهات الخارجية المتعاقدة (External Partners)
+                </h3>
+                <p className="text-xs text-[var(--app-muted)] mt-0.5">
+                  جهات خارجية ومكاتب متعاقدة منفصلة تماماً عن الهيكل الإداري والموظفين الداخليين.
+                </p>
               </div>
-            );
-          })}
+            </div>
+            <span className="text-xs font-mono font-bold text-[var(--app-muted)]">
+              {EXTERNAL_PARTNERS.length} جهات متعاقدة
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {EXTERNAL_PARTNERS.map((partner) => {
+              const linkedAccount = partner.linkedUserId
+                ? usersById.get(partner.linkedUserId)
+                : undefined;
+              return (
+                <div
+                  key={partner.id}
+                  className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold text-[var(--app-text)]">{partner.name}</h4>
+                      <p className="text-[11px] font-semibold text-[var(--app-accent)] mt-0.5">
+                        {partner.roleLabel}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded border border-slate-500/30 text-[10px] font-semibold text-[var(--app-muted)] shrink-0">
+                      جهة خارجية
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">{partner.scope}</p>
+                  <div className="pt-2 border-t border-[var(--app-border)] text-[10px] font-mono text-[var(--app-muted)] flex items-center justify-between gap-2">
+                    <span>{partner.statusText}</span>
+                    {linkedAccount && (
+                      <span dir="ltr" className="text-[var(--app-accent)] font-bold">
+                        @{linkedAccount.username}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Footer note on strict role isolation */}
       <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--app-muted)]">
@@ -688,16 +730,6 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             كل موظف أو شريك خارجي مرتبط بمسمى وظيفي عربي واحد وقائمة جانبية معزولة لا تعرض سوى مساحته وصلاحياته المحددة.
           </span>
         </div>
-        {canManageRoster && onNavigateView && (
-          <button
-            type="button"
-            onClick={() => onNavigateView('permissions')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>إدارة مصفوفة الصلاحيات التفصيلية (16 إجراء)</span>
-          </button>
-        )}
       </div>
     </div>
   );

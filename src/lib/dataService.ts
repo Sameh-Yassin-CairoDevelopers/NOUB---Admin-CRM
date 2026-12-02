@@ -3879,7 +3879,13 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     message += ' · (تمت مزامنة app_users عبر الأعمدة الأساسية؛ شغّل كود SQL المحدث لإضافة الأعمدة الجديدة job_title وvoip_ext وغيرها)';
   }
   if (failedTables.length > 0) {
+    const hasRlsError = failedTables.some((f) =>
+      f.error.toLowerCase().includes('row-level security')
+    );
     message += ` · أخطاء جزئية في: ${failedTables.map((f) => `${f.table} (${f.error})`).join(', ')}`;
+    if (hasRlsError) {
+      message += ' · لتفعيل الكتابة في هذه الجداول، شغّل كود SQL المحدث (بدون بيانات) في Supabase SQL Editor ثم أعد المزامنة.';
+    }
   }
 
   return {

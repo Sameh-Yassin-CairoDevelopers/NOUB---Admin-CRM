@@ -18,7 +18,6 @@ import {
   Check,
   X,
   Fan,
-  Thermometer,
   Zap,
   Lock,
   ExternalLink,
@@ -30,7 +29,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   AlertTriangle,
+  Network,
+  MoveHorizontal,
 } from 'lucide-react';
+import { PerlaRack3DView } from './PerlaRack3DView';
 import {
   MESHAWIR_RACK_META,
   NETWORK_VPN_WAVE_SPEC,
@@ -89,8 +91,8 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
 
-  // Graphic toggles
-  const [is3D, setIs3D] = useState(false);
+  // View toggles (default to 3D WebGL view)
+  const [is3D, setIs3D] = useState(true);
   const [glassDoor, setGlassDoor] = useState(false);
   const [rackLight, setRackLight] = useState(true);
   const [showPatchCables, setShowPatchCables] = useState(true);
@@ -183,11 +185,11 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
-      port.label.toLowerCase().includes(q) ||
-      port.connected_device.toLowerCase().includes(q) ||
-      port.user_endpoint.toLowerCase().includes(q) ||
-      port.ip_address.toLowerCase().includes(q) ||
-      port.vlan_name.toLowerCase().includes(q)
+      (port.label || '').toLowerCase().includes(q) ||
+      (port.connected_device || '').toLowerCase().includes(q) ||
+      (port.user_endpoint || '').toLowerCase().includes(q) ||
+      (port.ip_address || '').toLowerCase().includes(q) ||
+      (port.vlan_name || '').toLowerCase().includes(q)
     );
   };
 
@@ -231,15 +233,20 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
 
   const stats = useMemo(() => {
     const activePorts = ciscoPorts.filter((p) => p.status === 'active').length;
+    const allActivePorts = ports.filter((p) => p.status === 'active').length;
     const totalPower = devices.reduce((s, d) => s + Number(d.power_watts || 0), 0);
+    const usedU = devices.reduce((s, d) => s + Number(d.u_height || 1), 0) + 2; // +2U PDU/UPS
     return {
       totalPorts: ciscoPorts.length,
       activePorts,
+      allActivePorts,
+      allTotalPorts: ports.length,
       freePorts: ciscoPorts.filter((p) => p.status === 'free').length,
       totalPower,
-      avgTemp: 28.4,
+      usedU: Math.min(MESHAWIR_RACK_META.total_units, usedU),
+      deviceCount: devices.length,
     };
-  }, [ciscoPorts, devices]);
+  }, [ciscoPorts, ports, devices]);
 
   const handleCopyUsername = (deviceId: string, username: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -423,8 +430,11 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
               <span className="font-mono font-bold text-amber-300">{stats.totalPower}W</span>
             </div>
             <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center gap-2">
-              <Thermometer className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="font-mono font-bold text-cyan-300">{stats.avgTemp}°C</span>
+              <Server className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="text-slate-400">الإشغال:</span>
+              <span className="font-mono font-bold text-cyan-300" dir="ltr">
+                {stats.usedU}/{MESHAWIR_RACK_META.total_units}U
+              </span>
             </div>
             {onOpenFloorPlan && (
               <button
@@ -486,12 +496,12 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
               onClick={() => setIs3D((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
                 is3D
-                  ? 'bg-cyan-600/20 border-cyan-500 text-cyan-300'
+                  ? 'bg-cyan-600/25 border-cyan-400 text-cyan-200'
                   : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
               }`}
             >
               <Box className="w-3.5 h-3.5" />
-              <span>{is3D ? 'منظور 3D' : 'مسطح 2D'}</span>
+              <span>{is3D ? 'عرض ثلاثي الأبعاد (3D)' : 'المخطط التفصيلي (2D)'}</span>
             </button>
 
             <button
@@ -717,9 +727,111 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
         </div>
       </div>
 
-      {/* Main Split View: Graphic Interactive 27U Rack + Collapsible Port Inspector Drawer */}
+      {/* Main Split View: Unified 8/4 Layout (3D WebGL Rack or Precision 2D Rack + Collapsible Port & Device Inspector Drawer) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* LEFT: Interactive 27U Graphic Rack Cabinet */}
+        {is3D ? (
+          <div
+            className={`${
+              inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
+            } bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-3 text-slate-100`}
+          >
+            <PerlaRack3DView
+              devices={devices}
+              ports={ports}
+              selectedDeviceId={selectedDevice?.id ?? null}
+              selectedPortId={selectedPort?.id ?? null}
+              r640SlidOut={r640SlidOut}
+              glassDoorClosed={glassDoor}
+              rackLightOn={rackLight}
+              showPatchCables={showPatchCables}
+              rearView={rearView}
+              activeVlanFilter={activeVlanFilter}
+              searchQuery={searchQuery}
+              onSelectDevice={(devId) => selectDeviceOnly(devId)}
+              onSelectPort={(port) => selectPortItem(port)}
+              onPortDoubleClick={(port) => handlePortDoubleClick(port)}
+              onInspectExtra={(info) => inspectExtra(info)}
+              onSelectCable={(cableId, info) => {
+                setActiveCableId(cableId);
+                inspectExtra(info);
+              }}
+              onToggleSlideOut={() => setR640SlidOut((v) => !v)}
+              onToggleGlassDoor={() => setGlassDoor((v) => !v)}
+              onToggleRackLight={() => setRackLight((v) => !v)}
+              onTogglePatchCables={() => setShowPatchCables((v) => !v)}
+              onRearViewChange={(isRear) => setRearView(isRear)}
+            />
+
+            {/* Compact Device Navigation & Selected Unit Summary */}
+            <div className="rounded-xl bg-slate-900 border border-slate-800 p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-1.5 pb-2.5 border-b border-slate-800">
+                {devices.map((dev) => (
+                  <button
+                    key={dev.id}
+                    type="button"
+                    onClick={() => selectDeviceOnly(dev.id)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-colors ${
+                      selectedDevice?.id === dev.id
+                        ? 'bg-cyan-600 border-cyan-400 text-white'
+                        : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-cyan-500/60'
+                    }`}
+                  >
+                    <span className="font-mono text-[10px] opacity-80 ml-1">U{dev.u_position_start}</span>
+                    {dev.name}
+                  </button>
+                ))}
+              </div>
+
+              {selectedDevice && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-slate-950 border border-slate-700 flex items-center justify-center shrink-0">
+                      <HardDrive className="w-4 h-4 text-cyan-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white truncate">
+                        {selectedDevice.arabic_name}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400 truncate" dir="ltr">
+                        U{selectedDevice.u_position_start}
+                        {selectedDevice.u_height > 1
+                          ? `-U${selectedDevice.u_position_start + selectedDevice.u_height - 1}`
+                          : ''}{' '}
+                        · {selectedDevice.model} · {selectedDevice.ip_management} · {selectedDevice.power_watts}W
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedDevice.id === 'dell-r640' && (
+                      <button
+                        type="button"
+                        onClick={() => setR640SlidOut((v) => !v)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border cursor-pointer ${
+                          r640SlidOut
+                            ? 'bg-emerald-600 border-emerald-400 text-white'
+                            : 'bg-slate-950 border-slate-700 text-cyan-200 hover:border-cyan-400'
+                        }`}
+                      >
+                        <MoveHorizontal className="w-3.5 h-3.5" />
+                        <span>{r640SlidOut ? 'إدخال R640' : 'سحب R640 للخارج'}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setIs3D(false)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Network className="w-3.5 h-3.5" />
+                      <span>المخطط التفصيلي (2D)</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
         <div
           className={`${
             inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
@@ -744,9 +856,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
           <div
             className="p-4 sm:p-6 transition-transform duration-150 origin-top"
             style={{
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) ${
-                is3D ? 'perspective(1200px) rotateY(-4deg) rotateX(1deg)' : ''
-              }`,
+              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             }}
           >
             {/* Steel Enclosure Frame */}
@@ -1542,6 +1652,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* RIGHT: Collapsible Live Port & Device Inspector Drawer */}
         {!inspectorCollapsed && (
@@ -1783,13 +1894,13 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
 
           {/* Selected Rack Device Card */}
           {selectedDevice && !editingDevice && (
-            <div className="pt-2 border-t border-slate-200 space-y-2">
+            <div className="pt-2 border-t border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-mono font-bold text-slate-500">
-                  DEVICE · U{selectedDevice.u_position_start} ({selectedDevice.u_height}U)
+                  بيانات الجهاز · U{selectedDevice.u_position_start} ({selectedDevice.u_height}U)
                 </span>
                 <span className="text-[11px] font-mono text-emerald-700 font-bold">
-                  {selectedDevice.power_watts}W · {selectedDevice.operating_temp_c}°C
+                  {selectedDevice.power_watts}W
                 </span>
               </div>
               <h4 className="text-sm font-bold text-slate-900">{selectedDevice.arabic_name}</h4>
@@ -1799,6 +1910,120 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
               {selectedDevice.notes && (
                 <p className="text-xs text-slate-600 leading-relaxed">{selectedDevice.notes}</p>
               )}
+
+              {/* In-Drawer Ports / Drives Selector for Selected Device */}
+              {selectedDevice.id === 'cisco-switch-48' && ciscoPorts.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <span className="text-[11px] font-semibold text-slate-600 block">
+                    منافذ السويتش (1–48):
+                  </span>
+                  <div className="grid grid-cols-12 gap-1" dir="ltr">
+                    {ciscoPorts.map((port) => {
+                      const isSel = selectedPort?.id === port.id;
+                      const visible = matchesFilter(port);
+                      return (
+                        <button
+                          key={port.id}
+                          type="button"
+                          onClick={() => selectPortItem(port)}
+                          onDoubleClick={() => handlePortDoubleClick(port)}
+                          title={`${port.label} — ${port.connected_device}`}
+                          className={`h-6 rounded text-[9px] font-mono border cursor-pointer ${
+                            isSel
+                              ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] font-bold'
+                              : visible
+                                ? port.status === 'active'
+                                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:border-slate-500'
+                                  : 'bg-slate-50 border-slate-200 text-slate-500'
+                                : 'opacity-25 bg-slate-50 border-slate-200 text-slate-400'
+                          }`}
+                        >
+                          {port.port_number}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {selectedDevice.id === 'tplink-er8411-fw' && er8411Ports.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <span className="text-[11px] font-semibold text-slate-600 block">
+                    منافذ الراوتر ER8411:
+                  </span>
+                  <div className="flex flex-wrap gap-1" dir="ltr">
+                    {er8411Ports.map((port) => (
+                      <button
+                        key={port.id}
+                        type="button"
+                        onClick={() => selectPortItem(port)}
+                        className={`px-2 py-1 rounded text-[10px] font-mono border cursor-pointer ${
+                          selectedPort?.id === port.id
+                            ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] font-bold'
+                            : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                        }`}
+                      >
+                        {port.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedDevice.id === 'grandstream-pbx-604a' && pbxPorts.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <span className="text-[11px] font-semibold text-slate-600 block">
+                    منافذ السنترال 604A:
+                  </span>
+                  <div className="flex flex-wrap gap-1" dir="ltr">
+                    {pbxPorts.map((port) => (
+                      <button
+                        key={port.id}
+                        type="button"
+                        onClick={() => selectPortItem(port)}
+                        className={`px-2 py-1 rounded text-[10px] font-mono border cursor-pointer ${
+                          selectedPort?.id === port.id
+                            ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] font-bold'
+                            : 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100'
+                        }`}
+                      >
+                        {port.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedDevice.id === 'dell-r640' && (
+                <div className="pt-1 space-y-1.5">
+                  <span className="text-[11px] font-semibold text-slate-600 block">
+                    أقراص Dell R640 (D0–D7):
+                  </span>
+                  <div className="grid grid-cols-4 gap-1" dir="ltr">
+                    {RACK_EXTRA_SPECS.r640DriveBays.map((drive) => (
+                      <button
+                        key={drive.bay}
+                        type="button"
+                        onClick={() =>
+                          inspectExtra({
+                            title: drive.label,
+                            subtitle: `${drive.capacity} · ${drive.raidRole}`,
+                            detail: `${drive.interfaceType} — ${drive.notes}`,
+                            statusNote:
+                              drive.status === 'hot_spare'
+                                ? 'Hot Spare جاهز للتعويض'
+                                : 'قرص نشط بالمصفوفة',
+                          })
+                        }
+                        className="px-1.5 py-1 rounded text-[10px] font-mono border bg-slate-50 border-slate-200 hover:border-slate-400 text-slate-800 cursor-pointer text-left"
+                      >
+                        {drive.bay}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {canEdit && (
                 <button
                   type="button"
