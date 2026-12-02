@@ -61,7 +61,7 @@ const BUDGET_ALLOCATION_ROWS = [
     focus: 'إطلاق أسماء التطبيقات الثلاثة (4B، WIKALA، DARO)',
     monthlyEgp: 3750,
     quarterlyEgp: 11250,
-    owner: 'محمد محسن (مسؤول التسويق والدعاية)',
+    owner: 'محمد محسن',
     notes: 'تأسيس الهوية البصرية والحملة التعريفية للـ 3 تطبيقات',
   },
   {
@@ -208,8 +208,8 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           </div>
           <h3 className="text-base font-bold">غير مصرح بالاطلاع على تكاليف وميزانية الدعاية</h3>
           <p className="text-xs text-[var(--app-muted)] max-w-md mx-auto leading-relaxed">
-            هذه الشاشة مخصصة حصرياً لمسؤول التسويق والدعاية (محمد محسن)، مدير المالية (هاني)، ومالك الشركة (فهد)، ومسؤول التكنولوجيا (سامح ياسين).
-            يمكن للمساعدين متابعة خطة النشر والمواضيع المعلقة بدون الأرقام المالية.
+            هذه الشاشة مخصصة لإدارة التسويق والدعاية، والإدارة المالية، والإدارة التنفيذية، وإدارة التكنولوجيا.
+            يمكن لأعضاء التسويق والدعاية متابعة خطة النشر والمواضيع المعلقة بدون الأرقام المالية.
           </p>
         </div>
       );
@@ -316,7 +316,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           <p className="text-xs text-[var(--app-muted)] font-medium">فريق الدعاية المعيّن</p>
           <p className="text-2xl font-bold mt-1 tabular-nums">{MARKETING_TEAM_MEMBERS.length} أفراد</p>
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">
-            بقيادة محمد محسن (مسؤول التسويق والدعاية)
+            إشراف: محمد محسن — التسويق والدعاية
           </p>
         </div>
 
@@ -376,7 +376,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             <TrendingUp className="w-4 h-4 text-[var(--app-accent)]" />
             <div>
               <h2 className="text-sm font-bold">
-                تقرير تقدم الحملات للتطبيقات الثلاثة (محدّث لمالك الشركة فهد ومسؤول التكنولوجيا سامح ياسين)
+                تقرير تقدم الحملات للتطبيقات الثلاثة
               </h2>
               <p className="text-[11px] text-[var(--app-muted)]">
                 يقوم فريق الدعاية بتحديث نسبة التنفيذ وعدد المواد المنشورة والمشتركين لكل تطبيق مباشرة.
@@ -566,32 +566,14 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                   subtitle: member.role,
                   fields: [
                     { label: 'الاسم', value: member.name },
-                    { label: 'الدور', value: member.role },
-                    { label: 'اسم الدخول بالمنظومة', value: member.accountUsername, dir: 'ltr' },
-                    { label: 'الحالة', value: member.status },
-                    {
-                      label: 'صلاحية الاطلاع على التكاليف',
-                      value:
-                        member.accountUsername === 'mohsen'
-                          ? 'مسموح (مدير الدعاية)'
-                          : 'محجوب (متابعة تنفيذية فقط)',
-                      fullWidth: true,
-                    },
+                    { label: 'الإدارة', value: member.role },
                   ],
                 })
               }
-              className="card-2027 card-2027-interactive p-3.5 text-right space-y-1.5 cursor-pointer"
+              className="card-2027 card-2027-interactive p-3.5 text-right space-y-1 cursor-pointer"
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-bold">{member.name}</p>
-                <span className="text-[10px] font-mono text-[var(--app-muted)]" dir="ltr">
-                  {member.accountUsername}
-                </span>
-              </div>
+              <p className="text-sm font-bold">{member.name}</p>
               <p className="text-xs text-[var(--app-muted)]">{member.role}</p>
-              <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                {member.status}
-              </p>
             </button>
           ))}
         </div>

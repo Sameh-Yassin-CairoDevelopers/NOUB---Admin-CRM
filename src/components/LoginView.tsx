@@ -19,6 +19,8 @@ import {
   authenticateUser,
   getAppUsers,
   loadAppUsersFromSupabase,
+  normalizeDepartmentName,
+  stripJobTitleSuffix,
 } from '../lib/authPermissions';
 import {
   resetSupabaseSchemaCache,
@@ -305,7 +307,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>دليل مفاتيح الدخول السريعة ({roleUsers.length} دوراً)</span>
+                <span>دليل مفاتيح الدخول السريعة ({roleUsers.length})</span>
                 {showRoleKeys ? (
                   <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
@@ -334,10 +336,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-[var(--app-text)] truncate">
-                        {acc.displayLabel}
+                        {stripJobTitleSuffix(acc.displayLabel)}
                       </p>
                       <p className="text-[10px] text-[var(--app-muted)] truncate">
-                        {acc.department || acc.jobTitle}
+                        {normalizeDepartmentName(acc.department) || 'الإدارة العامة'}
                       </p>
                     </div>
                     <span

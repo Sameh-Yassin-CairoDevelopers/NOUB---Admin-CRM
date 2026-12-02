@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { MASTER_REGISTRY } from '../data/masterRegistry';
 import { JOINT_TASKS_DATA } from '../data/jointTasks';
-import { getAppUsers } from '../lib/authPermissions';
+import { getAppUsers, normalizeDepartmentName, stripJobTitleSuffix } from '../lib/authPermissions';
 import {
   deleteTaskAssignment,
   getTaskAssignmentsLocal,
@@ -145,12 +145,12 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         taskTitle: item.title,
         category: item.category,
         assigneeUserId: targetUser.id,
-        assigneeName: targetUser.displayLabel,
-        assignedBy: currentUser.displayLabel,
+        assigneeName: stripJobTitleSuffix(targetUser.displayLabel),
+        assignedBy: stripJobTitleSuffix(currentUser.displayLabel),
         priority,
         status: 'لم يبدأ',
         notificationNote:
-          notificationNote.trim() || `مهمة مشتركة مسندة من ${currentUser.displayLabel} للمتابعة.`,
+          notificationNote.trim() || `مهمة مشتركة مسندة من ${stripJobTitleSuffix(currentUser.displayLabel)} للمتابعة.`,
         createdAt: now,
         updatedAt: now,
       }));
@@ -161,7 +161,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     setSelectedIds([]);
     setNotificationNote('');
     setSentBanner(
-      `تم إسناد ${newRecords.length} مهمة إلى «${targetUser.displayLabel}» وظهرت فوراً في إشعاراته.`
+      `تم إسناد ${newRecords.length} مهمة إلى «${stripJobTitleSuffix(targetUser.displayLabel)}» وظهرت فوراً في إشعاراته.`
     );
     setTimeout(() => setSentBanner(null), 4000);
   };
@@ -178,12 +178,12 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       taskTitle: customTitle.trim(),
       category: customCategory.trim() || 'متابعة تنفيذية',
       assigneeUserId: targetUser.id,
-      assigneeName: targetUser.displayLabel,
-      assignedBy: currentUser.displayLabel,
+      assigneeName: stripJobTitleSuffix(targetUser.displayLabel),
+      assignedBy: stripJobTitleSuffix(currentUser.displayLabel),
       priority: customPriority,
       status: 'لم يبدأ',
       notificationNote:
-        customNote.trim() || `مهمة مشتركة موجهة من ${currentUser.displayLabel} إلى ${targetUser.displayLabel}.`,
+        customNote.trim() || `مهمة مشتركة موجهة من ${stripJobTitleSuffix(currentUser.displayLabel)} إلى ${stripJobTitleSuffix(targetUser.displayLabel)}.`,
       createdAt: now,
       updatedAt: now,
     };
@@ -195,7 +195,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     setCustomNote('');
     setShowCustomForm(false);
     setPartnerFilterId(targetUser.id);
-    setSentBanner(`تمت إضافة المهمة المشتركة وإرسال إشعار لحساب «${targetUser.displayLabel}».`);
+    setSentBanner(`تمت إضافة المهمة المشتركة وإرسال إشعار لحساب «${stripJobTitleSuffix(targetUser.displayLabel)}».`);
     setTimeout(() => setSentBanner(null), 4000);
   };
 
@@ -224,7 +224,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     assignments.forEach((a) => {
       const curr = map.get(a.assigneeUserId) || {
         id: a.assigneeUserId,
-        name: a.assigneeName,
+        name: stripJobTitleSuffix(a.assigneeName),
         total: 0,
         pending: 0,
         done: 0,
@@ -405,7 +405,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
               >
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.displayLabel} ({u.username})
+                    {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
                   </option>
                 ))}
               </select>
@@ -565,13 +565,13 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                       {a.sourceRegistryId && (
                         <span className="font-mono font-bold">#{a.sourceRegistryId}</span>
                       )}
-                      <span className="font-bold text-[var(--app-accent)]">{a.assigneeName}</span>
+                      <span className="font-bold text-[var(--app-accent)]">{stripJobTitleSuffix(a.assigneeName)}</span>
                       <span>·</span>
                       <span>{a.category}</span>
                       <span>·</span>
                       <span>أولوية: {a.priority}</span>
                       <span>·</span>
-                      <span>من: {a.assignedBy}</span>
+                      <span>من: {stripJobTitleSuffix(a.assignedBy)}</span>
                     </div>
                     <p className="text-sm font-bold leading-snug">{a.taskTitle}</p>
                     {a.notificationNote && (
@@ -720,7 +720,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                 >
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>
-                      {u.displayLabel} ({u.username})
+                      {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
                     </option>
                   ))}
                 </select>

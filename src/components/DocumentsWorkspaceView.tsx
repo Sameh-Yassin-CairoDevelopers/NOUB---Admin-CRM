@@ -11,6 +11,7 @@ import {
   Search,
   Upload,
 } from 'lucide-react';
+import { normalizeDepartmentName, stripJobTitleSuffix } from '../lib/authPermissions';
 import {
   getDocumentsLocal,
   loadDocuments,
@@ -43,14 +44,14 @@ const CATEGORIES: DocumentItem['category'][] = [
 
 const DEPARTMENTS = [
   'الإدارة التنفيذية',
-  'إدارة تكنولوجيا المعلومات',
+  'إدارة التكنولوجيا',
   'إدارة العمليات',
-  'الإدارة المالية والمحاسبية',
+  'الإدارة المالية',
   'الشؤون القانونية',
   'خدمة العملاء',
-  'التسويق والدعاية والإعلان',
-  'المبيعات والشراكات التجارية',
-  'الموارد البشرية والشؤون الإدارية',
+  'التسويق والدعاية',
+  'المبيعات والشراكات',
+  'الموارد البشرية',
   'الجودة ومراقبة الأداء',
 ];
 
@@ -78,7 +79,9 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
   // Upload form state
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<DocumentItem['category']>('مذكرة داخلية');
-  const [department, setDepartment] = useState(currentUser.department || DEPARTMENTS[1]);
+  const [department, setDepartment] = useState(
+    normalizeDepartmentName(currentUser.department) || DEPARTMENTS[1]
+  );
   const [confidentiality, setConfidentiality] = useState<DocumentConfidentiality>('مقيد بالقسم');
   const [linkedEntityType, setLinkedEntityType] =
     useState<NonNullable<DocumentItem['linkedEntityType']>>('none');
@@ -159,14 +162,14 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
       fileSizeLabel: uploadedSize,
       contentPreview: contentPreview.trim() || 'مستند مرفوع ومؤرشف داخل مركز الوثائق.',
       dataUrl: uploadedDataUrl,
-      uploadedBy: currentUser.displayLabel,
+      uploadedBy: stripJobTitleSuffix(currentUser.displayLabel),
       uploadedAt: now,
       updatedAt: now,
       archived: false,
       accessLog: [
         {
           id: `dlog-${Date.now()}`,
-          actorName: currentUser.displayLabel,
+          actorName: stripJobTitleSuffix(currentUser.displayLabel),
           action: 'رفع',
           at: now,
         },
@@ -187,7 +190,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
   const handleInspectDoc = async (doc: DocumentItem) => {
     setSelectedDocId(doc.id);
     const next = await logDocumentAccess(doc.id, {
-      actorName: currentUser.displayLabel,
+      actorName: stripJobTitleSuffix(currentUser.displayLabel),
       action: 'معاينة',
     });
     setDocs(next);
@@ -195,7 +198,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
 
   const handleDownloadDoc = async (doc: DocumentItem) => {
     const next = await logDocumentAccess(doc.id, {
-      actorName: currentUser.displayLabel,
+      actorName: stripJobTitleSuffix(currentUser.displayLabel),
       action: 'تحميل',
     });
     setDocs(next);
@@ -237,7 +240,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
       accessLog: [
         {
           id: `dlog-${Date.now()}`,
-          actorName: currentUser.displayLabel,
+          actorName: stripJobTitleSuffix(currentUser.displayLabel),
           action: 'تعديل إصدار' as const,
           at: now,
         },
@@ -250,7 +253,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
 
   const handleToggleArchive = async (doc: DocumentItem) => {
     if (!canEdit) return;
-    const next = await toggleDocumentArchive(doc.id, !doc.archived, currentUser.displayLabel);
+    const next = await toggleDocumentArchive(doc.id, !doc.archived, stripJobTitleSuffix(currentUser.displayLabel));
     setDocs(next);
   };
 
@@ -357,7 +360,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
               <Upload className="w-4 h-4 text-[var(--app-accent)]" />
               <span>إيداع مستند جديد في مركز الوثائق</span>
             </h3>
-            <span className="text-[11px] text-[var(--app-muted)]">الرافع: {currentUser.displayLabel}</span>
+            <span className="text-[11px] text-[var(--app-muted)]">الرافع: {stripJobTitleSuffix(currentUser.displayLabel)}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -589,7 +592,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
               <div className="p-3 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs space-y-1.5">
                 <p>
                   <span className="text-[var(--app-muted)]">رافع المستند: </span>
-                  <strong>{selectedDoc.uploadedBy}</strong>
+                  <strong>{stripJobTitleSuffix(selectedDoc.uploadedBy)}</strong>
                 </p>
                 <p>
                   <span className="text-[var(--app-muted)]">الارتباط بالنظام: </span>
@@ -646,7 +649,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
                       className="flex items-center justify-between gap-2 text-[11px] p-2 rounded-md bg-[var(--app-surface-2)]/60"
                     >
                       <span className="truncate">
-                        <strong>{log.action}</strong> — {log.actorName}
+                        <strong>{log.action}</strong> — {stripJobTitleSuffix(log.actorName)}
                       </span>
                       <span className="font-mono text-[var(--app-muted)] shrink-0" dir="ltr">
                         {log.at.slice(0, 10)}

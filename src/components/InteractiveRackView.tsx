@@ -1020,7 +1020,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
                               title: psu.label,
                               subtitle: `Cisco Catalyst 3850 · ${psu.watts}W`,
                               detail: psu.conflictNote,
-                              statusNote: 'غير مؤكد — برجاء مراجعة مسؤول التكنولوجيا سامح ياسين (-48P-S vs -48P-L)',
+                              statusNote: 'غير مؤكد — برجاء المراجعة مع إدارة التكنولوجيا (سامح ياسين) (-48P-S vs -48P-L)',
                             });
                           }}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/40 hover:border-amber-400 text-emerald-300 cursor-pointer"
@@ -1362,7 +1362,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-400 block">ملاحظة حوكمة غير مؤكدة:</span>
-                        <strong className="text-amber-300">تأكيد بقاء 64GB أم ترقية 128GB مع مسؤول التكنولوجيا (سامح ياسين)</strong>
+                        <strong className="text-amber-300">تأكيد بقاء 64GB أم ترقية 128GB مع إدارة التكنولوجيا (سامح ياسين)</strong>
                       </div>
                     </div>
                   )}

@@ -7,6 +7,7 @@ import {
   Search,
   Truck,
 } from 'lucide-react';
+import { stripJobTitleSuffix } from '../lib/authPermissions';
 import {
   getOperationsCasesLocal,
   loadOperationsCases,
@@ -93,7 +94,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
       description: description.trim(),
       priority,
       status: 'جديد',
-      assigneeName: currentUser.displayLabel,
+      assigneeName: stripJobTitleSuffix(currentUser.displayLabel),
       reporterOrClient: reporter.trim() || (mode === 'operations' ? 'غرفة عمليات 4B' : 'مركز خدمة العملاء'),
       slaTargetHours: Math.max(1, Number(slaHours) || 24),
       createdAt: now,
@@ -323,7 +324,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
                   <h4 className="text-sm font-bold text-[var(--app-text)]">{item.title}</h4>
                   {item.description && <p className="text-xs text-[var(--app-muted)] leading-relaxed">{item.description}</p>}
                   <p className="text-[11px] text-[var(--app-muted)]">
-                    المسؤول: <strong className="text-[var(--app-text)]">{item.assigneeName}</strong> · الجهة: {item.reporterOrClient}
+                    المسؤول: <strong className="text-[var(--app-text)]">{stripJobTitleSuffix(item.assigneeName)}</strong> · الجهة: {item.reporterOrClient}
                   </p>
                 </div>
 

@@ -6,6 +6,7 @@ import {
   Scale,
   Search,
 } from 'lucide-react';
+import { stripJobTitleSuffix } from '../lib/authPermissions';
 import { getLegalRecordsLocal, loadLegalRecords, saveLegalRecord } from '../lib/dataService';
 import type { AppUserAccount, LegalRecordItem, LegalRecordKind } from '../types/crm';
 
@@ -99,7 +100,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
       issueDate: new Date().toISOString().slice(0, 10),
       expiryDate: expiryDate || undefined,
       status: 'قيد المراجعة',
-      counselName: currentUser.displayLabel,
+      counselName: stripJobTitleSuffix(currentUser.displayLabel),
       summary: summary.trim(),
       bodyText: bodyText.trim() || summary.trim(),
       updatedAt: new Date().toISOString(),
@@ -136,7 +137,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
         <h3>${item.title}</h3>
         <p><strong>الطرف المقابل:</strong> ${item.counterparty}</p>
         <p><strong>تاريخ الإصدار:</strong> ${item.issueDate} ${item.expiryDate ? `| <strong>تاريخ الانتهاء:</strong> ${item.expiryDate}` : ''}</p>
-        <p><strong>المستشار المسؤول:</strong> ${item.counselName}</p>
+        <p><strong>المسؤول:</strong> ${stripJobTitleSuffix(item.counselName)}</p>
         <p><strong>الحالة:</strong> ${item.status}</p>
         <h4>الملخص:</h4>
         <p>${item.summary}</p>
@@ -264,7 +265,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
         <form onSubmit={handleCreate} className="card-2027 p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <h3 className="text-sm font-bold">إنشاء {kind}</h3>
-            <span className="text-[11px] text-[var(--app-muted)]">المستشار: {currentUser.displayLabel}</span>
+            <span className="text-[11px] text-[var(--app-muted)]">المسؤول: {stripJobTitleSuffix(currentUser.displayLabel)}</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
@@ -390,7 +391,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
                   <span className="text-[11px] font-mono font-bold text-[var(--app-accent)]">{selected.refCode}</span>
                   <h3 className="text-base font-bold text-[var(--app-text)] mt-0.5">{selected.title}</h3>
                   <p className="text-xs text-[var(--app-muted)] mt-1">
-                    الطرف المقابل: {selected.counterparty} · المستشار: {selected.counselName}
+                    الطرف المقابل: {selected.counterparty} · المسؤول: {stripJobTitleSuffix(selected.counselName)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

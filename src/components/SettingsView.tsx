@@ -15,8 +15,10 @@ import {
   CloudUpload,
   KeyRound,
   History,
+  Users,
 } from 'lucide-react';
 import { changeOwnPassword } from '../lib/authPermissions';
+import { PermissionsView } from './PermissionsView';
 import type { AppUserAccount, AuditLogRecord } from '../types/crm';
 import { THEME_OPTIONS, type ThemeId } from '../lib/theme';
 import { LATEST_UNIFIED_SUPABASE_SQL } from '../data/latestUnifiedSql';
@@ -63,7 +65,9 @@ interface SettingsViewProps {
   canExport: boolean;
   canEdit: boolean;
   currentUser?: AppUserAccount;
+  initialTab?: 'appearance' | 'employees' | 'sync' | 'alerts' | 'audit';
   onUserUpdated?: (user: AppUserAccount) => void;
+  onUsersChanged?: (users: AppUserAccount[]) => void;
   onCacheSynced?: () => void;
   onAlertDaysChanged?: (days: number) => void;
 }
@@ -88,11 +92,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   canExport,
   canEdit,
   currentUser,
+  initialTab = 'appearance',
   onUserUpdated,
+  onUsersChanged,
   onCacheSynced,
   onAlertDaysChanged,
 }) => {
-  const [activeTab, setActiveTab] = useState<'appearance' | 'sync' | 'alerts' | 'audit'>('appearance');
+  const [activeTab, setActiveTab] = useState<'appearance' | 'employees' | 'sync' | 'alerts' | 'audit'>(initialTab);
+  const canManageEmployees =
+    currentUser?.id === 'acc-admin' || Boolean(currentUser?.canViewAdminDetails);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -323,12 +335,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Header + 3 clean internal sub-tabs */}
       <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="text-base font-bold">إعدادات النظام والمظهر والمزامنة</h3>
+          <h3 className="text-base font-bold">إعدادات النظام والموظفين والمظهر والمزامنة</h3>
           <p className="text-xs text-[var(--app-muted)] mt-1">
-            تم تجميع ألوان الواجهة، مركز تصدير SQL وExcel، وإعدادات تنبيهات المهام والبريد اليومي في شاشة موحدة.
+            تجميع إدارة الموظفين والحسابات، ألوان الواجهة، مركز تصدير SQL وExcel، وإعدادات التنبيهات في شاشة موحدة.
           </p>
         </div>
-        <div className="inline-flex rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] p-1 gap-1">
+        <div className="inline-flex flex-wrap rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] p-1 gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('appearance')}
@@ -341,6 +353,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Palette className="w-3.5 h-3.5" />
             <span>ألوان الواجهة</span>
           </button>
+          {canManageEmployees && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('employees')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                activeTab === 'employees'
+                  ? 'bg-[var(--app-accent)] text-white'
+                  : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>الموظفون والحسابات</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveTab('sync')}
@@ -381,6 +407,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* Tab: Employees & Accounts */}
+      {activeTab === 'employees' && canManageEmployees && currentUser && (
+        <PermissionsView
+          currentUserId={currentUser.id}
+          onUsersChanged={(updated) => onUsersChanged?.(updated)}
+        />
+      )}
 
       {/* Tab 1: Appearance Themes */}
       {activeTab === 'appearance' && (
@@ -572,7 +606,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div className="flex items-center gap-2">
                     <Database className="w-4 h-4 text-[var(--app-accent)]" />
                     <h4 className="text-sm font-bold">
-                      1) كود SQL الموحد لـ Supabase (صفر تعارضات · يشمل 19 دوراً ودورة الاعتماد والقرارات الـ 36)
+                      1) كود SQL الموحد لـ Supabase (صفر تعارضات)
                     </h4>
                   </div>
                   <span className="text-[11px] font-mono text-[var(--app-muted)]" dir="ltr">
@@ -580,7 +614,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يحتوي على تحديثات الجداول الـ 10، دمج 4B موحداً مع WIKALA وDARO (3 تطبيقات فقط)، أعمدة الصلاحيات المتقدمة (19 حساباً)، وجداول approval_requests وtask_assignments وdashboard_questions.
+                  يحتوي على تحديثات الجداول، دمج 4B موحداً مع WIKALA وDARO (3 تطبيقات فقط)، وحسابات الموظفين وجداول approval_requests وtask_assignments وdashboard_questions.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button

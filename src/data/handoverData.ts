@@ -40,7 +40,7 @@ export const HANDOVER_PHASES = [
     phase: 'المرحلة الأولى',
     title: 'تسليم مفاتيح الوصول والمصادقة الثنائية 2FA لـ عماد (تحت إشراف سامح ياسين)',
     detail:
-      'إضافة رقم هاتف عماد وبريده المؤسسي كصلاحية تشغيل ثانوية وتفعيل 2FA ومشاركة مفاتيح الوصول عبر خزنة مشفرة (Bitwarden / 1Password) مع بقاء الإشراف لـ سامح ياسين (مسؤول التكنولوجيا).',
+      'إضافة رقم هاتف عماد وبريده المؤسسي كصلاحية تشغيل ثانوية وتفعيل 2FA ومشاركة مفاتيح الوصول عبر خزنة مشفرة (Bitwarden / 1Password) تحت إشراف إدارة التكنولوجيا (سامح ياسين).',
   },
   {
     phase: 'المرحلة الثانية',
@@ -58,7 +58,7 @@ export const HANDOVER_PHASES = [
     phase: 'المرحلة الرابعة',
     title: 'اختبار التشغيل لمدة 48 ساعة + محضر استلام مفاتيح الوصول',
     detail:
-      'متابعة تشغيل المقر والاتصالات والدعم والسنترال لمدة يومين كاملين تحت إشراف سامح ياسين (مسؤول التكنولوجيا)، وإغلاق أي ثغرة صلاحيات قبل توقيع محضر استلام المفاتيح.',
+      'متابعة تشغيل المقر والاتصالات والدعم والسنترال لمدة يومين كاملين مع إدارة التكنولوجيا (سامح ياسين)، وإغلاق أي ثغرة صلاحيات قبل توقيع محضر استلام المفاتيح.',
   },
 ];
 
@@ -211,17 +211,17 @@ export const ZOHO_EMAILS: EmailAccountItem[] = [
     email: 'finance@mashweer.com.eg',
     role: 'الإدارة المالية والفواتير وبوابات الدفع والتسويات',
     quota: '5 GB',
-    status: 'نشط — مخصص لـ هاني (مدير المالية)',
+    status: 'نشط — مخصص لـ هاني (الإدارة المالية)',
   },
 ];
 
 export const PBX_EXTENSIONS: PbxExtension[] = [
-  { ext: '100', department: 'فهد — مالك الشركة', location: 'مكتب 1 — فهد', notes: 'قطاع 1xx · Grandstream Wave' },
+  { ext: '100', department: 'فهد — الإدارة التنفيذية', location: 'مكتب 1 — فهد', notes: 'قطاع 1xx · Grandstream Wave' },
   { ext: '300', department: 'محمد مصطفى — الشؤون القانونية', location: 'مكتب 3 — محمد مصطفى', notes: 'قطاع 3xx · Grandstream Wave / UCM6304A' },
-  { ext: '400', department: 'سامح ياسين — مسؤول التكنولوجيا', location: 'مكتب 5 — سامح ياسين', notes: 'قطاع 4xx · Grandstream Wave Desktop/Mobile' },
-  { ext: '401', department: 'أحمد عبيد — مساعد الدعم الفني', location: 'مكتب 5 — أحمد عبيد', notes: 'قطاع 4xx · Grandstream Wave / UCM6304A' },
-  { ext: '700', department: 'عمرو السيد — مدير العمليات', location: 'مكتب 4 — عمرو السيد', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
-  { ext: '701', department: 'موفق صقر — مدير العمليات', location: 'مكتب 4 — موفق صقر', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
+  { ext: '400', department: 'سامح ياسين — إدارة التكنولوجيا', location: 'مكتب 5 — سامح ياسين', notes: 'قطاع 4xx · Grandstream Wave Desktop/Mobile' },
+  { ext: '401', department: 'أحمد عبيد — إدارة التكنولوجيا', location: 'مكتب 5 — أحمد عبيد', notes: 'قطاع 4xx · Grandstream Wave / UCM6304A' },
+  { ext: '700', department: 'عمرو — إدارة العمليات', location: 'مكتب 4 — عمرو', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
+  { ext: '701', department: 'موفق — إدارة العمليات', location: 'مكتب 4 — موفق', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
   { ext: '2xx / 702+', department: 'قطاعات التوسعة المخططة (المالية 2xx · الكول سنتر 702+)', location: 'قيد الاستكمال على UCM6304A', notes: 'تم تفعيل الـ 6 تحويلات الأساسية أولاً' },
 ];
 

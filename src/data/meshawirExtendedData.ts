@@ -56,7 +56,7 @@ export const RACK_EXTRA_SPECS = {
       label: 'PSU-A (PWR-C1-715WAC)',
       watts: 715,
       status: 'active',
-      conflictNote: 'غير مؤكد — برجاء مراجعة مسؤول التكنولوجيا سامح ياسين: فاتورة QTS #1172 تثبت Dual 715W (-48P-S) مقابل جدول أقدم ذكر 435W (-48P-L).',
+      conflictNote: 'غير مؤكد — برجاء مراجعة إدارة التكنولوجيا (سامح ياسين): فاتورة QTS #1172 تثبت Dual 715W (-48P-S) مقابل جدول أقدم ذكر 435W (-48P-L).',
     },
     {
       id: 'psu-2',
@@ -80,7 +80,7 @@ export const RACK_EXTRA_SPECS = {
     resolution: '128×32 Monochrome Backlit LCD',
     displayLine1: 'UCM6304A · IP: 192.168.30.1',
     displayLine2: 'EXT: 100 | 300 | 400-401 | 700-701 | FXO-1: 0225177224',
-    conflictNote: 'غير مؤكد — برجاء مراجعة مسؤول التكنولوجيا سامح ياسين: تأكيد عنوان الإدارة النهائي (192.168.30.1 أم 192.168.10.50).',
+    conflictNote: 'غير مؤكد — برجاء مراجعة إدارة التكنولوجيا (سامح ياسين): تأكيد عنوان الإدارة النهائي (192.168.30.1 أم 192.168.10.50).',
   },
   directAdminLinks: [
     { deviceId: 'tplink-er8411-fw', label: 'دخول مباشر ER8411', url: 'https://192.168.10.1', username: 'admin', protocolNote: 'Omada / Standalone HTTPS' },
@@ -206,7 +206,7 @@ export const WE_CLOUD_AND_FIBER_BREAKDOWN: {
     { id: 'we-3', poNumber: '#6078933', item: '4B-Cache VM', specs: '2 vCPU / 2GB RAM / 20GB SSD', annualEgp: 46604, quarterlyEgp: 11651, notes: 'Redis 7 (noeviction) + Socket.IO' },
     { id: 'we-4', poNumber: '#6078933', item: 'خط إنترنت PVC 20 Mbps', specs: '20 Mbps Dedicated Cloud Link', annualEgp: 136000, quarterlyEgp: 34000, notes: 'ربط الخوادم السحابية' },
     { id: 'we-5', poNumber: '#6078933', item: 'جدار حماية F5 WAF (4B-VS)', specs: 'Managed WAF + 1,000 Concurrent', annualEgp: 220000, quarterlyEgp: 55000, notes: 'حماية تطبيقات الويب وSocket.IO' },
-    { id: 'we-6', poNumber: '#6078933', item: '7 حسابات SSL VPN', specs: '5 جهات رقابية LTRA + مسؤول التكنولوجيا سامح ياسين + مطور', annualEgp: 62706, quarterlyEgp: 15676.5, notes: 'شهادات في ظرف مغلق داخل A4' },
+    { id: 'we-6', poNumber: '#6078933', item: '7 حسابات SSL VPN', specs: '5 جهات رقابية LTRA + إدارة التكنولوجيا (سامح ياسين) + مطور', annualEgp: 62706, quarterlyEgp: 15676.5, notes: 'شهادات في ظرف مغلق داخل A4' },
     { id: 'we-7', poNumber: '#6078933', item: 'النسخ الاحتياطي اليومي والأسبوعي', specs: 'حفظ 3–6 أشهر (Backup Vault)', annualEgp: 155770, quarterlyEgp: 38942.5, notes: 'استعادة فورية لقواعد 4B' },
     { id: 'we-8', poNumber: '#6078927', item: 'فايبر 24Mbps + 6 فروع محافظات (4Mbps)', specs: 'L3VPN Hub (Smart Village ↔ Maadi HQ)', annualEgp: 360000, quarterlyEgp: 90000, notes: 'توريد 4–6 أسابيع (60,000 ج.م للفرع/سنة)' },
   ],
@@ -230,7 +230,7 @@ export const GOOGLE_DRIVE_ARCHIVE_TREE: DriveArchiveFolder[] = [
       'Hostinger_Mashweer_Net_Domain_Agreement.pdf (وسجلات DNS القديمة)',
       'Mashweer_Staff_Official_Emails_Directory.xlsx (قائمة الـ 10 موظفين الأقدم)',
       'Technical_Work_Delegation_and_Handover_Order.docx (قرار التفويض ومفاتيح الوصول)',
-      'محاضر التفويض ومراسلات الإدارة التنفيذية لفهد والملفات المالية لهاني',
+      'محاضر التفويض ومراسلات الإدارة التنفيذية والملفات المالية',
     ],
   },
   {
@@ -277,86 +277,12 @@ export const GOOGLE_DRIVE_ARCHIVE_TREE: DriveArchiveFolder[] = [
   },
 ];
 
-export interface TeamSimulationRule {
+export const TEAM_SIMULATION_ROUTING_10: Array<{
   id: string;
   name: string;
   efficiencyPct: number;
   supervisionRole: string;
   whenToRoute: string;
   redLine: string;
-}
+}> = [];
 
-export const TEAM_SIMULATION_ROUTING_10: TeamSimulationRule[] = [
-  {
-    id: 'sim-sameh',
-    name: 'سامح ياسين',
-    efficiencyPct: 99,
-    supervisionRole: 'مسؤول التكنولوجيا وإدارة المشروعات الرقمية؛ يشرف على البنية التحتية والدعم الفني والتطوير',
-    whenToRoute: 'معمارية البرمجيات، سورس كود 4B/وكالة/دارو، Supabase/PostGIS، الاعتماد الفني، والتفاوض التقني واستلام الأكواد',
-    redLine: 'الاعتماد المالي المباشر أو الأعمال اليدوية الشاقة لسحب الكابلات بمفرده',
-  },
-  {
-    id: 'sim-emad',
-    name: 'عماد',
-    efficiencyPct: 98,
-    supervisionRole: 'مهندس البنية التحتية والشبكات (تحت إشراف مسؤول التكنولوجيا)؛ يتابع التمديدات والبنية التحتية للمقر',
-    whenToRoute: 'السيرفرات المحلية (R640, Z440)، راك 27U، غرفة IT المعادي، Cisco 3850، الكاميرات، السنترال 604A، وخطوط WE/L3VPN',
-    redLine: 'كتابة أكواد التطبيقات العميقة، تدقيق برمجيات Flutter/NestJS، أو تشغيل الكباتن اليومي',
-  },
-  {
-    id: 'sim-obeid',
-    name: 'أحمد عبيد',
-    efficiencyPct: 68,
-    supervisionRole: 'مساعد الدعم الفني (تحويلة 401) — يعمل بتكليفات إدارة تكنولوجيا المعلومات',
-    whenToRoute: 'المشتريات السريعة في وسط البلد/البستان، تجميع وفحص أجهزة Dell/شاشات HP، وصلات الصوتيات، والدعم الفني السريع بالمقر',
-    redLine: 'تطوير البرمجيات أو القرارات المعمارية البرمجية أو بناء سيرفرات كاملة بدون مراجعة',
-  },
-  {
-    id: 'sim-ops',
-    name: 'موفق وعمرو',
-    efficiencyPct: 99,
-    supervisionRole: 'مديرا العمليات (تحويلة 700 عمرو · 701 موفق)',
-    whenToRoute: 'إدارة التشغيل الميداني لتطبيق 4B، الكباتن والحوافز، ومتابعة جودة الخدمة والأسطول',
-    redLine: 'مشاكل السيرفرات، العقود القانونية، أو برمجة التطبيقات',
-  },
-  {
-    id: 'sim-callcenter',
-    name: 'بسام وفريق خدمة العملاء',
-    efficiencyPct: 92,
-    supervisionRole: 'قائد فريق خدمة العملاء (تحويلة 703) ومتابعة الشكاوى والتصعيدات SLA',
-    whenToRoute: 'استقبال شكاوى الركاب والكباتن، متابعة تنبيهات SOS، واستخراج إحصائيات المكالمات، والتصعيد لمديري العمليات',
-    redLine: 'تعديل البرمجيات أو قواعد البيانات أو السياسات المالية',
-  },
-  {
-    id: 'sim-hany',
-    name: 'هاني',
-    efficiencyPct: 90,
-    supervisionRole: 'مدير المالية — مفصول تشغيلياً وتجارياً عن الاعتماد الفني',
-    whenToRoute: 'الاعتماد المالي، مطابقة الفواتير الضريبية ETA (قيد التسليم)، تسويات فوري، متابعة الاشتراكات والعمولات، وتجديد الدومينات',
-    redLine: 'تشغيل الكباتن في الشارع، السيرفرات، الشبكات، أو مراجعة الكود',
-  },
-  {
-    id: 'sim-lawyer',
-    name: 'محمد مصطفى وعبد الحليم',
-    efficiencyPct: 95,
-    supervisionRole: 'مستشاران قانونيان للشركة (تحويلة 300 و 301 — الشؤون القانونية)',
-    whenToRoute: 'تراخيص LTRA، إيداع ITIDA، السجل التجاري والشهر العقاري، أوراق DNS، عقود الخطوط، ومذكرات قيمة تك',
-    redLine: 'الأمور الهندسية، صيانة السيرفرات، أو تدقيق الكود',
-  },
-  {
-    id: 'sim-abukhaled',
-    name: 'فهد',
-    efficiencyPct: 95,
-    supervisionRole: 'مالك الشركة (تحويلة 100) — الاعتماد التنفيذي والاستثماري العام',
-    whenToRoute: 'اعتماد الميزانيات الكبرى، القرارات الإدارية، والتوسع التجاري لمنظومة التطبيقات الثلاثة (4B، وكالة، دارو)',
-    redLine: 'أعطال الشبكة اليومية أو تمديد الكابلات بمقر المعادي',
-  },
-  {
-    id: 'sim-hiring',
-    name: 'مهند (مطور واجهات ويب — منصب مخطط) والشواغر المستهدفة',
-    efficiencyPct: 88,
-    supervisionRole: 'كوادر مخطط انضمامها لإتمام هيكل الـ 10 إدارات تحت إشراف الإدارات المختصة',
-    whenToRoute: 'تطوير واجهات React.js بعد التفعيل الرسمي وتغطية شواغر المبيعات والموارد البشرية والجودة والدعاية',
-    redLine: 'إسناد ملفات حرجة قبل إتمام التفعيل والتسليم الفعلي',
-  },
-];

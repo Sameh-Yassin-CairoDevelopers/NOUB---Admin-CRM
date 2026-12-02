@@ -92,7 +92,6 @@ import { InteractiveRackView } from './components/InteractiveRackView';
 import { MaadiFloorPlanView } from './components/MaadiFloorPlanView';
 import { MeshawirEcosystemView } from './components/MeshawirEcosystemView';
 import { MarketingWorkspaceView } from './components/MarketingWorkspaceView';
-import { PermissionsView } from './components/PermissionsView';
 import { SettingsView } from './components/SettingsView';
 import { TaskRoutingView } from './components/TaskRoutingView';
 import { ApprovalsWorkspaceView } from './components/ApprovalsWorkspaceView';
@@ -261,11 +260,10 @@ const NAV_HUBS: NavHubDef[] = [
   },
   {
     id: 'hub-system',
-    label: 'النظام والصلاحيات',
+    label: 'النظام والإعدادات',
     icon: <Settings className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'settings', label: 'الإعدادات والمظهر' },
-      { id: 'permissions', label: 'الصلاحيات والأدوار' },
+      { id: 'settings', label: 'الإعدادات والموظفون' },
     ],
   },
 ];
@@ -280,8 +278,8 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'رفع طلبات الميزانية والتشغيل والمشتريات بين الإدارات وفق ضوابط فصل المهام والاعتماد المالي والإداري',
   },
   'org-hub': {
-    title: 'الهيكل التنظيمي والأقسام (10 أقسام وظيفية)',
-    subtitle: 'شركة مشاوير للمنصات الرقمية (ذ.م.م) · الأقسام العشرة المعتمدة والجهات الخارجية المتعاقدة ودورة التشغيل',
+    title: 'الهيكل التنظيمي والإدارات',
+    subtitle: 'شركة مشاوير للمنصات الرقمية (ذ.م.م) · الإدارات المعتمدة والجهات الخارجية المتعاقدة ودورة التشغيل',
   },
   'dash-alerts': {
     title: 'الإشعارات والتنبيهات وسجل القرارات',
@@ -317,10 +315,10 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   rack: {
     title: 'الراك التفاعلي وغرفة سيرفرات المعادي (Perla 27U)',
-    subtitle: 'سيسكو 3850 (48 بورت)، ER8411، وسنترال 604A — إشراف مسؤول التكنولوجيا سامح ياسين ومهندس البنية التحتية عماد',
+    subtitle: 'سيسكو 3850 (48 بورت)، ER8411، وسنترال 604A — إشراف إدارة التكنولوجيا (سامح ياسين وعماد)',
   },
   handover: {
-    title: 'حزمة تسليم مفاتيح الوصول — مهندس البنية التحتية والشبكات',
+    title: 'حزمة تسليم مفاتيح الوصول — إدارة التكنولوجيا',
     subtitle: 'البوابات، Zoho Lite، السنترال 604A، راوتر ER8411، راك 27U، وسحابة WE',
   },
   'eco-overview': {
@@ -344,7 +342,7 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'الفواتير الضريبية الموثقة (قيد التسليم)، الدفتر العام والقيود المحاسبية، الموردين، وتصدير Excel (مقيد بصلاحية التكاليف)',
   },
   'app-workspace': {
-    title: 'مسار استلام التطبيقات الثلاثة والهيكل الوظيفي',
+    title: 'مسار استلام التطبيقات الثلاثة والإدارات',
     subtitle: 'متابعة تسليمات وفرق 4B الموحد (العملاء + الكابتن) وWIKALA وDARO',
   },
   marketing: {
@@ -353,19 +351,15 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   'marketing-budget': {
     title: 'ميزانية وتكاليف الدعاية',
-    subtitle: 'عقد الدعاية السنوي وتوزيع الربع السنوي والشهري (مقيد بمسؤول التسويق والدعاية والإدارة المالية)',
+    subtitle: 'عقد الدعاية السنوي وتوزيع الربع السنوي والشهري (مقيد بإدارة التسويق والدعاية والإدارة المالية)',
   },
   'master-registry': {
     title: 'السجل المرجعي الشامل للمشروع',
     subtitle: 'الأرشيف الكامل للبنود الموثقة والمهام والأفكار والفواتير والأجهزة والقرارات مع التوثيق الميداني',
   },
-  permissions: {
-    title: 'إدارة الصلاحيات والأدوار والمستخدمين',
-    subtitle: 'تخصيص الشاشات، فصل الاعتماد المالي المباشر، الصلاحيات الـ 16 الدقيقة، والاستثناءات المؤقتة',
-  },
   settings: {
-    title: 'إعدادات النظام والمظهر والتصدير',
-    subtitle: 'التحكم في المظهر، تنبيهات المهام والبريد، تصدير SQL وExcel، وفحص Supabase',
+    title: 'إعدادات النظام والموظفين والمظهر',
+    subtitle: 'إدارة الموظفين والحسابات، ألوان الواجهة، تنبيهات المهام والبريد، تصدير SQL وExcel، وفحص Supabase',
   },
 };
 
@@ -376,6 +370,9 @@ function MainApp() {
     return u ? getDefaultViewForUser(u) : 'dash';
   });
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<
+    'appearance' | 'employees' | 'sync' | 'alerts' | 'audit'
+  >('appearance');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeId>(() => getSavedTheme());
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => getSavedSidebarCollapsed());
@@ -532,6 +529,16 @@ function MainApp() {
   }, [activeView, activeTable]);
 
   const navigate = (view: ViewId) => {
+    if (view === 'permissions') {
+      if (!canUserAccessView(currentUser, 'settings') && !canUserAccessView(currentUser, 'permissions')) {
+        return;
+      }
+      setSettingsInitialTab('employees');
+      setActiveView('settings');
+      setMobileNavOpen(false);
+      setNotifOpen(false);
+      return;
+    }
     const normalizedView: ViewId =
       view === 'questions-100'
         ? 'dash-alerts'
@@ -541,6 +548,9 @@ function MainApp() {
             ? 'task-routing'
             : view;
     if (!canUserAccessView(currentUser, normalizedView)) return;
+    if (normalizedView === 'settings') {
+      setSettingsInitialTab('appearance');
+    }
     setActiveView(normalizedView);
     setMobileNavOpen(false);
     setNotifOpen(false);
@@ -748,21 +758,9 @@ function MainApp() {
       <div className="pt-3 mt-3 border-t border-white/15 space-y-2 px-1">
         {!collapsed && (
           <div className="px-2.5 py-2 rounded-lg bg-white/8 text-[11px] space-y-0.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-100 font-semibold truncate">{currentUser.displayLabel}</span>
-              <span className="font-mono text-emerald-300 shrink-0" dir="ltr">
-                {currentUser.username}
-              </span>
-            </div>
-            {(currentUser.zohoEmail || currentUser.voipExt) && (
-              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-300">
-                <span className="font-mono truncate" dir="ltr">
-                  {currentUser.zohoEmail || ''}
-                </span>
-                {currentUser.voipExt && (
-                  <span className="font-mono shrink-0">Ext {currentUser.voipExt}</span>
-                )}
-              </div>
+            <p className="text-slate-100 font-semibold truncate">{currentUser.displayLabel}</p>
+            {currentUser.department && (
+              <p className="text-[10px] text-slate-300 truncate">{currentUser.department}</p>
             )}
           </div>
         )}
@@ -1274,13 +1272,6 @@ function MainApp() {
             />
           )}
 
-          {activeView === 'permissions' && canUserAccessView(currentUser, 'permissions') && (
-            <PermissionsView
-              currentUserId={currentUser.id}
-              onUsersChanged={handleUsersChanged}
-            />
-          )}
-
           {activeView === 'settings' && canUserAccessView(currentUser, 'settings') && (
             <SettingsView
               currentTheme={theme}
@@ -1288,7 +1279,9 @@ function MainApp() {
               canExport={canExport}
               canEdit={access.edit}
               currentUser={currentUser}
+              initialTab={settingsInitialTab}
               onUserUpdated={(updated) => setCurrentUser(updated)}
+              onUsersChanged={handleUsersChanged}
               onCacheSynced={() => setRefreshTick((n) => n + 1)}
               onAlertDaysChanged={() => setRefreshTick((n) => n + 1)}
             />

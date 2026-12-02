@@ -57,7 +57,7 @@ import type {
 } from '../types/crm';
 
 export const APP_PASSCODE = '12345678';
-export const SEED_SYNC_VERSION = '2026-12-01-v15';
+export const SEED_SYNC_VERSION = '2026-12-02-v16';
 const ACTIVE_QUESTION_IDS = Q26_ACTIVE_IDS;
 const FLOORPLAN_CACHE_KEY = 'noub_maadi_floorplan_v1';
 const QUESTIONS_100_CACHE_KEY = 'noub_questions_100_v1';
@@ -283,23 +283,22 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
     apps: INITIAL_APPS.map((a) => ({ ...a, created_at: now })),
     deliverables,
     team: [
-      { id: 'tm-1', created_at: now, app_id: 'app-4b', level: 'الإدارة التنفيذية', title: 'مالك الشركة', person: 'فهد', party: 'شركتنا', job_status: 'معيّن', duties: 'الاعتماد الاستثماري والتعاقدي والمالي العام' },
-      { id: 'tm-2', created_at: now, app_id: 'app-4b', level: 'تكنولوجيا المعلومات', title: 'مسؤول التكنولوجيا', person: 'سامح ياسين', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'الاعتماد الفني وإدارة المشروعات الرقمية والأمان والأصول التقنية والتطبيقات الثلاثة' },
-      { id: 'tm-3', created_at: now, app_id: 'app-4b', level: 'تكنولوجيا المعلومات', title: 'مهندس البنية التحتية والشبكات', person: 'عماد', party: 'شركتنا', job_status: 'معيّن', reports_to: 'سامح ياسين', duties: 'إدارة البنية التحتية بالمقر، TP-Link ER8411، السنترال 604A، WE، والربط الحكومي' },
-      { id: 'tm-4', created_at: now, app_id: 'app-4b', level: 'تكنولوجيا المعلومات', title: 'مساعد الدعم الفني', person: 'أحمد عبيد', party: 'شركتنا', job_status: 'معيّن', reports_to: 'سامح ياسين', duties: 'الدعم الفني المباشر وصيانة وتجهيز محطات العمل والأجهزة بالمقر' },
-      { id: 'tm-5', created_at: now, app_id: 'app-4b', level: 'تكنولوجيا المعلومات', title: 'مطور واجهات ويب', person: 'مهند', party: 'شركتنا', job_status: 'منصب مخطط', reports_to: 'سامح ياسين', duties: 'تطوير واجهات الويب React.js (خبرة سنتين — منصب مخطط)' },
-      { id: 'tm-6', created_at: now, app_id: 'app-4b', level: 'المالية والمحاسبة', title: 'مدير المالية', person: 'هاني', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'الاعتماد المالي، فوري، الفواتير الضريبية ETA، والرقابة المالية' },
-      { id: 'tm-7', created_at: now, app_id: 'app-4b', level: 'المالية والمحاسبة', title: 'محاسب مراجعة', person: 'أشرف', party: 'شركتنا', job_status: 'معيّن', reports_to: 'هاني', duties: 'مراجعة الفواتير والتسويات المحاسبية والدفتر العام' },
-      { id: 'tm-8', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: 'مدير العمليات', person: 'عمرو', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'إدارة العمليات لتطبيق 4B والأسطول والكباتن والتنسيق الميداني' },
-      { id: 'tm-9', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: 'مدير العمليات', person: 'موفق', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'إدارة العمليات الميدانية وغرفة المراقبة وحالات الطوارئ لتطبيق 4B' },
-      { id: 'tm-10', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: 'محلل بيانات العمليات', person: 'عمر', party: 'شركتنا', job_status: 'معيّن', reports_to: 'عمرو', duties: 'تحليل ومراجعة البيانات التشغيلية للرحلات والأداء' },
-      { id: 'tm-11', created_at: now, app_id: 'app-4b', level: 'خدمة العملاء', title: 'قائد فريق خدمة العملاء', person: 'بسام', party: 'شركتنا', job_status: 'معيّن', reports_to: 'عمرو', duties: 'قيادة فريق خدمة العملاء ومتابعة الشكاوى ومستويات الخدمة SLA' },
-      { id: 'tm-12', created_at: now, app_id: 'app-4b', level: 'الشؤون القانونية', title: 'مستشار قانوني', person: 'محمد مصطفى', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'تراخيص LTRA، حماية الملكية الفكرية، ومراجعة العقود الرسمية' },
-      { id: 'tm-13', created_at: now, app_id: 'app-4b', level: 'الشؤون القانونية', title: 'مستشار قانوني', person: 'عبد الحليم', party: 'شركتنا', job_status: 'معيّن', reports_to: 'محمد مصطفى', duties: 'صياغة العقود والمذكرات القانونية والمتابعة القضائية' },
-      { id: 'tm-14', created_at: now, app_id: 'app-4b', level: 'التسويق والدعاية', title: 'مسؤول التسويق والدعاية', person: 'محمد محسن', party: 'شركتنا', job_status: 'معيّن', reports_to: 'فهد', duties: 'نشر التطبيقات الثلاثة (4B، WIKALA، DARO) واستدامة الدعاية لمدة عام' },
-      { id: 'tm-15', created_at: now, app_id: 'app-4b', level: 'جهات خارجية متعاقدة', title: 'محاسب قانوني خارجي', person: 'مكتب محمد زيدان', party: 'جهة خارجية متعاقدة', job_status: 'متعاقد', reports_to: 'هاني', duties: 'المراجعة المحاسبية والضريبية المستقلة' },
-      { id: 'tm-16', created_at: now, app_id: 'app-4b', level: 'جهات خارجية متعاقدة', title: 'جهة تطوير برمجيات متعاقدة', person: 'شركة قيمة تك (ValueTech)', party: 'جهة خارجية متعاقدة', job_status: 'متعاقد', reports_to: 'سامح ياسين', duties: 'تطوير تطبيقات 4B ووكالة ودارو وتسليم الأكواد الموثقة' },
-      { id: 'tm-17', created_at: now, app_id: 'app-4b', level: 'التسويق والدعاية', title: 'مساعد دعاية وتسويق (شاغر 1-3)', person: 'شواغر قيد التعيين (3)', party: 'شركتنا', job_status: 'شاغر', reports_to: 'محمد محسن', duties: 'تنفيذ ومتابعة خطط النشر الشهرية للتطبيقات الثلاثة' },
+      { id: 'tm-1', created_at: now, app_id: 'app-4b', level: 'الإدارة التنفيذية', title: '', person: 'فهد', party: 'شركتنا' },
+      { id: 'tm-2', created_at: now, app_id: 'app-4b', level: 'إدارة التكنولوجيا', title: '', person: 'سامح ياسين', party: 'شركتنا' },
+      { id: 'tm-3', created_at: now, app_id: 'app-4b', level: 'إدارة التكنولوجيا', title: '', person: 'عماد', party: 'شركتنا' },
+      { id: 'tm-4', created_at: now, app_id: 'app-4b', level: 'إدارة التكنولوجيا', title: '', person: 'أحمد عبيد', party: 'شركتنا' },
+      { id: 'tm-5', created_at: now, app_id: 'app-4b', level: 'إدارة التكنولوجيا', title: '', person: 'مهند', party: 'شركتنا' },
+      { id: 'tm-6', created_at: now, app_id: 'app-4b', level: 'الإدارة المالية', title: '', person: 'هاني', party: 'شركتنا' },
+      { id: 'tm-7', created_at: now, app_id: 'app-4b', level: 'الإدارة المالية', title: '', person: 'أشرف', party: 'شركتنا' },
+      { id: 'tm-8', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: '', person: 'عمرو', party: 'شركتنا' },
+      { id: 'tm-9', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: '', person: 'موفق', party: 'شركتنا' },
+      { id: 'tm-10', created_at: now, app_id: 'app-4b', level: 'إدارة العمليات', title: '', person: 'عمر', party: 'شركتنا' },
+      { id: 'tm-11', created_at: now, app_id: 'app-4b', level: 'خدمة العملاء', title: '', person: 'بسام', party: 'شركتنا' },
+      { id: 'tm-12', created_at: now, app_id: 'app-4b', level: 'الشؤون القانونية', title: '', person: 'محمد مصطفى', party: 'شركتنا' },
+      { id: 'tm-13', created_at: now, app_id: 'app-4b', level: 'الشؤون القانونية', title: '', person: 'عبد الحليم', party: 'شركتنا' },
+      { id: 'tm-14', created_at: now, app_id: 'app-4b', level: 'التسويق والدعاية', title: '', person: 'محمد محسن', party: 'شركتنا' },
+      { id: 'tm-15', created_at: now, app_id: 'app-4b', level: 'جهات خارجية متعاقدة', title: '', person: 'مكتب محمد زيدان', party: 'جهة خارجية متعاقدة' },
+      { id: 'tm-16', created_at: now, app_id: 'app-4b', level: 'جهات خارجية متعاقدة', title: '', person: 'شركة قيمة تك (ValueTech)', party: 'جهة خارجية متعاقدة' },
     ],
   };
 }
@@ -371,10 +370,8 @@ function ensureLatestSeedSync(): void {
                 r.status === 'قيد التنفيذ' || r.status === 'جاري التنفيذ' ? 'جاري' : r.status,
             }));
         } else if (tableId === 'team') {
-          const purgedTeamIds = new Set(['tm-8', 'tm-10', 'tm-15', 'tm-17']);
-          currentRows = currentRows
-            .filter((r) => !purgedTeamIds.has(String(r.id || '')))
-            .map((r) => (r.app_id === 'app-captain' ? { ...r, app_id: 'app-4b' } : r));
+          synced[tableId] = fresh[tableId];
+          return;
         }
         synced[tableId] = mergeSeedRowsById(currentRows, fresh[tableId]);
       });
@@ -481,6 +478,7 @@ function ensureLatestSeedSync(): void {
   // Reset V1.2 workspace local caches to clean seeds if no custom user items exist, or normalize honorifics cleanly
   const cleanWorkspaceTexts = (raw: string): string =>
     raw
+      .replace(/\s*—\s*(?:مسؤول التكنولوجيا|مهندس البنية التحتية والشبكات|مالك الشركة|مدير المالية|محاسب مراجعة|مدير العمليات|مديرا العمليات|مساعد الدعم الفني|مستشار قانوني|مسؤول التسويق والدعاية|محلل بيانات العمليات|قائد فريق خدمة العملاء|محاسب قانوني خارجي|مطور واجهات ويب)/g, '')
       .replace(new RegExp('\\u0627\\u0644\\u0623\\u0633\\u062a\\u0627\\u0630\\s+', 'g'), '')
       .replace(new RegExp('\\u0623\\u0633\\u062a\\u0627\\u0630\\s+', 'g'), '')
       .replace(new RegExp('\\u0627\\u0644\\u0633\\u064a\\u0627\\u062f\\u064a\\u0629', 'g'), 'المباشرة')
@@ -659,11 +657,11 @@ export function sanitizeAuditValues(
 function getCurrentActorLabel(): string {
   try {
     const u = getActiveUser();
-    if (u) return `${u.displayLabel} (${u.username})`;
+    if (u) return u.displayLabel;
   } catch {
     // ignore
   }
-  return 'سامح ياسين — مسؤول التكنولوجيا (النظام)';
+  return 'سامح ياسين';
 }
 
 export function getAuditLogsLocal(): AuditLogRecord[] {
@@ -2085,36 +2083,36 @@ function resolveJointTaskCollaborator(jt: JointTaskItem): {
 } {
   const owner = jt.owner || '';
   if (owner.includes('فهد')) {
-    return { assigneeUserId: 'acc-user10', assigneeName: 'فهد — مالك الشركة' };
+    return { assigneeUserId: 'acc-user10', assigneeName: 'فهد' };
   }
   if (owner.includes('هاني')) {
-    return { assigneeUserId: 'acc-user9', assigneeName: 'هاني — مدير المالية' };
+    return { assigneeUserId: 'acc-user9', assigneeName: 'هاني' };
   }
   if (owner.includes('عماد')) {
-    return { assigneeUserId: 'acc-user6', assigneeName: 'عماد — مهندس البنية التحتية والشبكات' };
+    return { assigneeUserId: 'acc-user6', assigneeName: 'عماد' };
   }
   if (owner.includes('عبيد')) {
-    return { assigneeUserId: 'acc-user7', assigneeName: 'أحمد عبيد — مساعد الدعم الفني' };
+    return { assigneeUserId: 'acc-user7', assigneeName: 'أحمد عبيد' };
   }
   if (owner.includes('موفق')) {
-    return { assigneeUserId: 'acc-user13', assigneeName: 'موفق — مدير العمليات' };
+    return { assigneeUserId: 'acc-user13', assigneeName: 'موفق' };
   }
   if (owner.includes('عمرو')) {
-    return { assigneeUserId: 'acc-user8', assigneeName: 'عمرو — مدير العمليات' };
+    return { assigneeUserId: 'acc-user8', assigneeName: 'عمرو' };
   }
   if (owner.includes('محمد محسن')) {
-    return { assigneeUserId: 'acc-user1', assigneeName: 'محمد محسن — مسؤول التسويق والدعاية' };
+    return { assigneeUserId: 'acc-user1', assigneeName: 'محمد محسن' };
   }
   if (owner.includes('محمد مصطفى') || owner.includes('المحامي')) {
-    return { assigneeUserId: 'acc-user18', assigneeName: 'محمد مصطفى — مستشار قانوني' };
+    return { assigneeUserId: 'acc-user18', assigneeName: 'محمد مصطفى' };
   }
   if (owner.includes('أشرف')) {
-    return { assigneeUserId: 'acc-user17', assigneeName: 'أشرف — محاسب مراجعة' };
+    return { assigneeUserId: 'acc-user17', assigneeName: 'أشرف' };
   }
   if (jt.id <= 46 || jt.id >= 104) {
-    return { assigneeUserId: 'acc-user6', assigneeName: 'عماد — مهندس البنية التحتية والشبكات' };
+    return { assigneeUserId: 'acc-user6', assigneeName: 'عماد' };
   }
-  return { assigneeUserId: 'acc-admin', assigneeName: 'سامح ياسين — مسؤول التكنولوجيا' };
+  return { assigneeUserId: 'acc-admin', assigneeName: 'سامح ياسين' };
 }
 
 function mapJointStatusToAssignmentStatus(
@@ -2141,7 +2139,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
   const byId = new Map(
     existing
       .filter((t) => !PURGED_USER_IDS.has(t.assigneeUserId))
-      .map((t) => [t.id, { ...t, status: normalizeUnifiedTaskStatus(t.status), assignedBy: 'سامح ياسين — مسؤول التكنولوجيا' }])
+      .map((t) => [t.id, { ...t, status: normalizeUnifiedTaskStatus(t.status), assignedBy: 'سامح ياسين' }])
   );
   const baseDate = '2026-11-28T08:00:00.000Z';
 
@@ -2155,7 +2153,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
         status: normalizeUnifiedTaskStatus(prev.status),
         assigneeUserId: collaborator.assigneeUserId,
         assigneeName: collaborator.assigneeName,
-        assignedBy: 'سامح ياسين — مسؤول التكنولوجيا',
+        assignedBy: 'سامح ياسين',
       });
     } else {
       byId.set(id, {
@@ -2165,7 +2163,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
         category: jt.section,
         assigneeUserId: collaborator.assigneeUserId,
         assigneeName: collaborator.assigneeName,
-        assignedBy: 'سامح ياسين — مسؤول التكنولوجيا',
+        assignedBy: 'سامح ياسين',
         priority: jt.status === 'لم يبدأ' ? 'عالية' : 'متوسطة',
         status: mapJointStatusToAssignmentStatus(jt.status),
         notificationNote: `مهمة مشتركة (${jt.section}) — المسؤول: ${jt.owner}`,
@@ -2336,8 +2334,8 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     description: 'تمويل الحملة الإعلانية الممولة وتغطية أنشطة إدارة التسويق والدعاية لإطلاق شق العملاء والكابتن لـ 4B في القاهرة والجيزة.',
     amountEgp: 11250,
     requesterUserId: 'acc-user1',
-    requesterName: 'محمد محسن — مسؤول التسويق والدعاية',
-    requesterDepartment: 'التسويق والدعاية والإعلان',
+    requesterName: 'محمد محسن',
+    requesterDepartment: 'التسويق والدعاية',
     targetApproverRole: 'cfo',
     status: 'في انتظار الموافقة',
     decisionNote: '',
@@ -2354,8 +2352,8 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     description: 'تأمين السيرفر Dell R640 وسويتش Cisco 3850 ضد انقطاع التيار أثناء تشغيل الاختبارات المباشرة على خوادم المعادي.',
     amountEgp: 18500,
     requesterUserId: 'acc-user6',
-    requesterName: 'عماد — مهندس البنية التحتية والشبكات',
-    requesterDepartment: 'إدارة تكنولوجيا المعلومات',
+    requesterName: 'عماد',
+    requesterDepartment: 'إدارة التكنولوجيا',
     targetApproverRole: 'cfo',
     status: 'في انتظار الموافقة',
     decisionNote: '',
@@ -2372,12 +2370,12 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     description: 'جاهزية مسار الكابتن والعملاء لإجراء اختبارات المسار الحية في المعادي قبل الرفع النهائي للقرية الذكية.',
     amountEgp: 0,
     requesterUserId: 'acc-user8',
-    requesterName: 'عمرو — مدير العمليات',
+    requesterName: 'عمرو',
     requesterDepartment: 'إدارة العمليات',
     targetApproverRole: 'gm',
     status: 'معتمد نهائياً',
-    decisionNote: 'موافق عليه بالتنسيق مع مسؤول التكنولوجيا ومديري العمليات، بشرط رفع تقرير الاختبار خلال 48 ساعة.',
-    decidedBy: 'فهد — مالك الشركة',
+    decisionNote: 'موافق عليه بالتنسيق مع إدارة التكنولوجيا وإدارة العمليات، بشرط رفع تقرير الاختبار خلال 48 ساعة.',
+    decidedBy: 'فهد',
     decidedAt: '2026-11-27T14:20:00.000Z',
     createdAt: '2026-11-25T11:00:00.000Z',
     updatedAt: '2026-11-27T14:20:00.000Z',
@@ -2391,12 +2389,12 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     description: 'طلب اعتماد الإطار المالي للضمان المالي (Escrow) قبل إعادة فتح تطوير وحدة WIKALA بعد إطلاق 4B.',
     amountEgp: 0,
     requesterUserId: 'acc-admin',
-    requesterName: 'سامح ياسين — مسؤول التكنولوجيا',
-    requesterDepartment: 'إدارة تكنولوجيا المعلومات',
+    requesterName: 'سامح ياسين',
+    requesterDepartment: 'إدارة التكنولوجيا',
     targetApproverRole: 'cfo',
     status: 'مُعاد للمراجعة',
     decisionNote: 'يُرجى إرفاق نسب العمولة المقترحة لكل فئة ومؤجل تفعيله لحين استقرار إطلاق 4B.',
-    decidedBy: 'هاني — مدير المالية',
+    decidedBy: 'هاني',
     decidedAt: '2026-11-26T16:40:00.000Z',
     createdAt: '2026-11-24T13:15:00.000Z',
     updatedAt: '2026-11-26T16:40:00.000Z',
@@ -2410,12 +2408,12 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [
     description: 'تغطية مكاتب فريق التشغيل وخدمة العملاء وربط كل محطة بجهاز Grandstream VoIP وتفعيل العُهد الرسمية للموظفين.',
     amountEgp: 66500,
     requesterUserId: 'acc-user17',
-    requesterName: 'أشرف — محاسب مراجعة',
-    requesterDepartment: 'الإدارة المالية والمحاسبية',
+    requesterName: 'أشرف',
+    requesterDepartment: 'الإدارة المالية',
     targetApproverRole: 'cfo',
     status: 'معتمد مالياً',
-    decisionNote: 'معتمد مالياً للصرف على دفعتين بالتنسيق مع فواتير تكنو ستورز ومراجعة السيريالات مع إدارة تكنولوجيا المعلومات.',
-    decidedBy: 'هاني — مدير المالية',
+    decisionNote: 'معتمد مالياً للصرف على دفعتين بالتنسيق مع فواتير تكنو ستورز ومراجعة السيريالات مع إدارة التكنولوجيا.',
+    decidedBy: 'هاني',
     decidedAt: '2026-11-27T11:10:00.000Z',
     createdAt: '2026-11-23T09:00:00.000Z',
     updatedAt: '2026-11-27T11:10:00.000Z',
@@ -3151,7 +3149,7 @@ export async function rollbackAuditLog(entry: AuditLogRecord): Promise<{
 }> {
   const active = getActiveUser();
   if (!active || active.id !== 'acc-admin') {
-    return { ok: false, message: 'صلاحية التراجع (Rollback) محصورة لحساب مسؤول التكنولوجيا فقط.' };
+    return { ok: false, message: 'صلاحية التراجع (Rollback) محصورة لإدارة التكنولوجيا (سامح ياسين) فقط.' };
   }
 
   const tbl = entry.table_name;
@@ -4035,7 +4033,7 @@ const DOCUMENTS_SEED: DocumentItem[] = [
     docCode: 'DMS-2026-001',
     title: 'عقد السحابة وخط الفايبر مع المصرية للاتصالات WE (PO 6078927 / 6078933)',
     category: 'عقد',
-    department: 'إدارة تكنولوجيا المعلومات',
+    department: 'إدارة التكنولوجيا',
     linkedEntityType: 'contract',
     linkedEntityRef: 'WE-E6248558',
     confidentiality: 'سري إداري',
@@ -4044,13 +4042,13 @@ const DOCUMENTS_SEED: DocumentItem[] = [
     mimeType: 'application/pdf',
     fileSizeLabel: '1.8 MB',
     contentPreview: 'أوامر التوريد المعتمدة: 6078927 (الفايبر والربط) و 6078933 (الخوادم السحابية لـ 4B) + رخصة SSL VPN.',
-    uploadedBy: 'عماد — مهندس البنية التحتية والشبكات',
+    uploadedBy: 'عماد',
     uploadedAt: '2026-10-15T10:00:00.000Z',
     updatedAt: '2026-11-28T09:30:00.000Z',
     archived: false,
     accessLog: [
-      { id: 'log-d1-1', actorName: 'عماد — مهندس البنية التحتية والشبكات', action: 'رفع', at: '2026-10-15T10:00:00.000Z' },
-      { id: 'log-d1-2', actorName: 'هاني — مدير المالية', action: 'معاينة', at: '2026-11-20T14:15:00.000Z' },
+      { id: 'log-d1-1', actorName: 'عماد', action: 'رفع', at: '2026-10-15T10:00:00.000Z' },
+      { id: 'log-d1-2', actorName: 'هاني', action: 'معاينة', at: '2026-11-20T14:15:00.000Z' },
     ],
   },
   {
@@ -4067,12 +4065,12 @@ const DOCUMENTS_SEED: DocumentItem[] = [
     mimeType: 'application/pdf',
     fileSizeLabel: '2.4 MB',
     contentPreview: 'مستندات التوافق القانوني والتقني (GPS Integrity + تسجيل بيانات المركبات والسائقين) لتطبيق 4B.',
-    uploadedBy: 'محمد مصطفى — مستشار قانوني',
+    uploadedBy: 'محمد مصطفى',
     uploadedAt: '2026-11-02T11:20:00.000Z',
     updatedAt: '2026-11-29T12:00:00.000Z',
     archived: false,
     accessLog: [
-      { id: 'log-d2-1', actorName: 'محمد مصطفى — مستشار قانوني', action: 'رفع', at: '2026-11-02T11:20:00.000Z' },
+      { id: 'log-d2-1', actorName: 'محمد مصطفى', action: 'رفع', at: '2026-11-02T11:20:00.000Z' },
     ],
   },
   {
@@ -4080,7 +4078,7 @@ const DOCUMENTS_SEED: DocumentItem[] = [
     docCode: 'DMS-2026-003',
     title: 'حافظة فواتير العتاد والتوريدات الضريبية (قيد التسليم للمالية)',
     category: 'فاتورة',
-    department: 'الإدارة المالية والمحاسبية',
+    department: 'الإدارة المالية',
     linkedEntityType: 'invoice',
     linkedEntityRef: 'ETA-BATCH-2026',
     confidentiality: 'مقيد بالقسم',
@@ -4089,12 +4087,12 @@ const DOCUMENTS_SEED: DocumentItem[] = [
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     fileSizeLabel: '640 KB',
     contentPreview: 'تشمل فواتير QTS #1169 و #1172، تكنو ستورز، رد لاين البستان، فودافون، وإذن المنشاوي — جميعها في وضع قيد التسليم.',
-    uploadedBy: 'سامح ياسين — مسؤول التكنولوجيا',
+    uploadedBy: 'سامح ياسين',
     uploadedAt: '2026-11-27T16:10:00.000Z',
     updatedAt: '2026-11-27T16:10:00.000Z',
     archived: false,
     accessLog: [
-      { id: 'log-d3-1', actorName: 'سامح ياسين — مسؤول التكنولوجيا', action: 'رفع', at: '2026-11-27T16:10:00.000Z' },
+      { id: 'log-d3-1', actorName: 'سامح ياسين', action: 'رفع', at: '2026-11-27T16:10:00.000Z' },
     ],
   },
   {
@@ -4102,7 +4100,7 @@ const DOCUMENTS_SEED: DocumentItem[] = [
     docCode: 'DMS-2026-004',
     title: 'خطة استلام وتسليم الكود المصدري 4B من شركة قيمة تك (M1–M5)',
     category: 'ملف فني',
-    department: 'إدارة تكنولوجيا المعلومات',
+    department: 'إدارة التكنولوجيا',
     linkedEntityType: 'project',
     linkedEntityRef: 'ValueTech-4B',
     confidentiality: 'سري إداري',
@@ -4111,12 +4109,12 @@ const DOCUMENTS_SEED: DocumentItem[] = [
     mimeType: 'application/msword',
     fileSizeLabel: '420 KB',
     contentPreview: 'اشتراطات استلام مستودعات GitHub النظيفة، ملفات Keystore، ومتطلبات مطابقة التصميم في Figma.',
-    uploadedBy: 'سامح ياسين — مسؤول التكنولوجيا',
+    uploadedBy: 'سامح ياسين',
     uploadedAt: '2026-11-25T09:00:00.000Z',
     updatedAt: '2026-11-29T08:45:00.000Z',
     archived: false,
     accessLog: [
-      { id: 'log-d4-1', actorName: 'سامح ياسين — مسؤول التكنولوجيا', action: 'رفع', at: '2026-11-25T09:00:00.000Z' },
+      { id: 'log-d4-1', actorName: 'سامح ياسين', action: 'رفع', at: '2026-11-25T09:00:00.000Z' },
     ],
   },
 ];
@@ -4137,7 +4135,7 @@ function mapDocumentRow(row: any): DocumentItem {
     fileSizeLabel: row.file_size_label || row.fileSizeLabel || '—',
     contentPreview: row.content_preview || row.contentPreview || '',
     dataUrl: row.data_url || row.dataUrl || undefined,
-    uploadedBy: row.uploaded_by_name || row.uploadedBy || 'سامح ياسين — مسؤول التكنولوجيا',
+    uploadedBy: row.uploaded_by_name || row.uploadedBy || 'سامح ياسين',
     uploadedAt: row.created_at || row.uploadedAt || new Date().toISOString(),
     updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
     archived: Boolean(row.archived ?? row.is_archived ?? false),
@@ -4320,11 +4318,11 @@ const LEGAL_RECORDS_SEED: LegalRecordItem[] = [
     kind: 'ترخيص LTRA',
     title: 'ملف ترخيص مزاولة نشاط النقل الذكي عبر تطبيق 4B',
     counterparty: 'جهاز تنظيم النقل البري الداخلي والدولي (LTRA)',
-    departmentScope: '4B — التشغيل والتكنولوجيا',
+    departmentScope: 'إدارة العمليات والتكنولوجيا',
     issueDate: '2026-10-01',
     expiryDate: '2027-10-01',
     status: 'قيد المراجعة',
-    counselName: 'محمد مصطفى — مستشار قانوني',
+    counselName: 'محمد مصطفى',
     summary: 'استيفاء الاشتراطات التنظيمية وربط بيانات الرحلات والسائقين مع المنظومة الحكومية.',
     bodyText:
       'تم تجميع السجل التجاري والبطاقة الضريبية وعقود السيرفرات السحابية داخل القرية الذكية مع المصرية للاتصالات WE، وجارٍ استكمال نماذج الربط الفني لـ 4B قبل الإصدار النهائي للترخيص.',
@@ -4336,11 +4334,11 @@ const LEGAL_RECORDS_SEED: LegalRecordItem[] = [
     kind: 'عقد',
     title: 'عقد تطوير وتسليم المنصات البرمجية (4B / WIKALA / DARO)',
     counterparty: 'شركة قيمة تك للحلول البرمجية (ValueTech)',
-    departmentScope: 'إدارة تكنولوجيا المعلومات',
+    departmentScope: 'إدارة التكنولوجيا',
     issueDate: '2026-08-01',
     expiryDate: '2027-02-01',
     status: 'ساري',
-    counselName: 'محمد مصطفى — مستشار قانوني',
+    counselName: 'محمد مصطفى',
     summary: 'إلزام المطور بتسليم الكود المصدري النظيف وملفات التوقيع (Keystore) ومطابقة التصميم في المواعيد المحددة.',
     bodyText:
       'بموجب ملحق التنفيذ المعتمد، يلتزم الطرف الثاني بتسليم مراحل 4B كاملة مع تقارير الفحص الأمني والأداء قبل صرف الدفعات المربوطة بمحاضر الاستلام.',
@@ -4352,11 +4350,11 @@ const LEGAL_RECORDS_SEED: LegalRecordItem[] = [
     kind: 'مذكرة قانونية',
     title: 'مذكرة ضوابط حفظ الحقوق والملكية الفكرية وإيداع ITIDA',
     counterparty: 'هيئة تنمية صناعة تكنولوجيا المعلومات (ITIDA)',
-    departmentScope: 'الشؤون القانونية وتكنولوجيا المعلومات',
+    departmentScope: 'الشؤون القانونية وإدارة التكنولوجيا',
     issueDate: '2026-11-18',
     expiryDate: '2027-11-18',
     status: 'بانتظار التوقيع',
-    counselName: 'عبد الحليم — مستشار قانوني',
+    counselName: 'عبد الحليم',
     summary: 'توثيق ملكية شركة مشاوير للمنصات الرقمية ذ.م.م للكود المصدري والعلامة التجارية.',
     bodyText:
       'تُحفظ نسخة كاملة من الكود المصدري بعد اجتياز اختبارات القبول النهائية وتُودع باسم شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م لحماية حقوق الملكية الفكرية.',
@@ -4368,11 +4366,11 @@ const LEGAL_RECORDS_SEED: LegalRecordItem[] = [
     kind: 'خطاب رسمي',
     title: 'خطاب تفويض ومطابقة بيانات النطاق الرسمي mashawer.com.eg',
     counterparty: 'المصرية لنظم الشبكات EC / سجل النطاقات المصري',
-    departmentScope: 'تكنولوجيا المعلومات والشؤون القانونية',
+    departmentScope: 'إدارة التكنولوجيا والشؤون القانونية',
     issueDate: '2026-08-09',
     expiryDate: '2027-08-09',
     status: 'ساري',
-    counselName: 'عبد الحليم — مستشار قانوني',
+    counselName: 'عبد الحليم',
     summary: 'تثبيت ملكية النطاق والاستضافة حتى أغسطس 2027 وربط جهة الاتصال القانونية.',
     bodyText:
       'خطاب رسمي موجه لمزود الخدمة لتأكيد تبعية النطاق لشركة مشاوير للمنصات الرقمية ذ.م.م وتحديد المفوضين بإدارة إعدادات DNS.',
@@ -4488,7 +4486,7 @@ const OPERATIONS_CASES_SEED: OperationsCaseItem[] = [
     description: 'التحقق من استقرار استقبال الطلبات، تتبع المسار GPS على الخوادم، وإقفال الرحلة في قاعدة البيانات.',
     priority: 'حرجة',
     status: 'قيد المتابعة',
-    assigneeName: 'عمرو وموفق — مديرا العمليات',
+    assigneeName: 'عمرو وموفق',
     reporterOrClient: 'تشغيل 4B الميداني',
     slaTargetHours: 24,
     createdAt: '2026-11-28T08:00:00.000Z',
@@ -4503,7 +4501,7 @@ const OPERATIONS_CASES_SEED: OperationsCaseItem[] = [
     description: 'مطابقة عينات من 100 مسار تجريبي واكتشاف الفروق قبل الإطلاق التجاري لتطبيق 4B.',
     priority: 'عالية',
     status: 'جديد',
-    assigneeName: 'عمر — محلل بيانات العمليات',
+    assigneeName: 'عمر',
     reporterOrClient: 'إدارة العمليات',
     slaTargetHours: 48,
     createdAt: '2026-11-29T09:00:00.000Z',
@@ -4518,7 +4516,7 @@ const OPERATIONS_CASES_SEED: OperationsCaseItem[] = [
     description: 'مراجعة سجلات BroadNet SMS وتحويل المسار الاحتياطي ومراقبة وصول الرسائل في أقل من 10 ثوانٍ.',
     priority: 'عالية',
     status: 'مصعّد',
-    assigneeName: 'بسام — قائد فريق خدمة العملاء',
+    assigneeName: 'بسام',
     reporterOrClient: 'كباتن الاختبار التجريبي',
     slaTargetHours: 4,
     createdAt: '2026-11-28T13:30:00.000Z',
@@ -4530,10 +4528,10 @@ const OPERATIONS_CASES_SEED: OperationsCaseItem[] = [
     domain: 'customer_service',
     category: 'ربط السنترال وقنوات الدعم',
     title: 'إعداد نصوص الرد الصوتي IVR وتحويلات خدمة العملاء (قطاع 7xx) على سنترال 604A',
-    description: 'توجيه مكالمات الركاب والكباتن الطارئة إلى فريق خدمة العملاء ورفع تقارير وقت الاستجابة.',
+    description: 'توجيه مكالمات الركاب والكباتن الطارئة إلى خدمة العملاء ورفع تقارير وقت الاستجابة.',
     priority: 'متوسطة',
     status: 'قيد المتابعة',
-    assigneeName: 'بسام — قائد فريق خدمة العملاء',
+    assigneeName: 'بسام',
     reporterOrClient: 'مركز خدمة العملاء بالمقر',
     slaTargetHours: 24,
     createdAt: '2026-11-27T10:00:00.000Z',
@@ -4652,7 +4650,7 @@ const LEDGER_ENTRIES_SEED: LedgerEntryItem[] = [
     creditEgp: 0,
     invoiceRef: 'ETA #1169',
     status: 'مراجعة',
-    recordedBy: 'هاني — مدير المالية',
+    recordedBy: 'هاني',
   },
   {
     id: 'gl-002',
@@ -4666,7 +4664,7 @@ const LEDGER_ENTRIES_SEED: LedgerEntryItem[] = [
     creditEgp: 0,
     invoiceRef: 'ETA #1172',
     status: 'مراجعة',
-    recordedBy: 'أشرف — محاسب مراجعة',
+    recordedBy: 'أشرف',
   },
   {
     id: 'gl-003',
@@ -4680,7 +4678,7 @@ const LEDGER_ENTRIES_SEED: LedgerEntryItem[] = [
     creditEgp: 0,
     invoiceRef: 'ETA SA/2026/668',
     status: 'مرحّل',
-    recordedBy: 'هاني — مدير المالية',
+    recordedBy: 'هاني',
   },
   {
     id: 'gl-004',
@@ -4694,7 +4692,7 @@ const LEDGER_ENTRIES_SEED: LedgerEntryItem[] = [
     creditEgp: 0,
     invoiceRef: 'MKT-2026-Q1',
     status: 'مراجعة',
-    recordedBy: 'أشرف — محاسب مراجعة',
+    recordedBy: 'أشرف',
   },
 ];
 

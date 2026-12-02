@@ -10,7 +10,7 @@ import {
   ShieldAlert,
   XCircle,
 } from 'lucide-react';
-import { hasUserGranularAction } from '../lib/authPermissions';
+import { hasUserGranularAction, stripJobTitleSuffix } from '../lib/authPermissions';
 import {
   getApprovalRequestsLocal,
   loadApprovalRequests,
@@ -51,10 +51,10 @@ const REQUEST_TYPES: ApprovalRequestType[] = [
 ];
 
 const TARGET_ROLES: Array<{ value: ApprovalRequestRecord['targetApproverRole']; label: string }> = [
-  { value: 'cfo', label: 'هاني — مدير المالية' },
-  { value: 'accounting', label: 'أشرف — محاسب مراجعة' },
-  { value: 'gm', label: 'فهد — مالك الشركة' },
-  { value: 'admin', label: 'سامح ياسين — مسؤول التكنولوجيا (مراجعة تقنية فقط)' },
+  { value: 'cfo', label: 'هاني — الإدارة المالية' },
+  { value: 'accounting', label: 'أشرف — الإدارة المالية' },
+  { value: 'gm', label: 'فهد — الإدارة التنفيذية' },
+  { value: 'admin', label: 'سامح ياسين — إدارة التكنولوجيا' },
 ];
 
 const STATUS_STYLE: Record<ApprovalStatus, string> = {
@@ -190,7 +190,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
       description: description.trim(),
       amountEgp: Math.max(0, Number(amountEgp) || 0),
       requesterUserId: currentUser.id,
-      requesterName: currentUser.displayLabel,
+      requesterName: stripJobTitleSuffix(currentUser.displayLabel),
       requesterDepartment: currentUser.department || businessUnit,
       targetApproverRole: targetRole,
       status: 'في انتظار الموافقة',
@@ -219,7 +219,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
     }
     setDecidingId(req.id);
     const note = (decisionNotes[req.id] || '').trim();
-    const next = await updateApprovalDecision(req.id, nextStatus, currentUser.displayLabel, note);
+    const next = await updateApprovalDecision(req.id, nextStatus, stripJobTitleSuffix(currentUser.displayLabel), note);
     setRows(next);
     onApprovalsChanged?.(next);
     setDecidingId(null);
@@ -315,7 +315,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
           <ShieldAlert className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
           <span>
             <strong>ضوابط فصل المهام (Segregation of Duties): </strong>
-            يُمنع اعتماد أي طلب ذاتياً بواسطة مقدّمه، كما يُحصر الاعتماد المالي لطلبات الصرف والميزانيات لمدير المالية (هاني) أو مالك الشركة (فهد).
+            يُمنع اعتماد أي طلب ذاتياً بواسطة مقدّمه، كما يُحصر الاعتماد المالي لطلبات الصرف والميزانيات للإدارة المالية (هاني) أو الإدارة التنفيذية (فهد).
           </span>
         </div>
       </div>
@@ -412,7 +412,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
           <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <h4 className="text-sm font-bold">نموذج رفع طلب اعتماد رسمي بين الإدارات</h4>
             <span className="text-[11px] text-[var(--app-muted)]">
-              مقدم الطلب: {currentUser.displayLabel}
+              مقدم الطلب: {stripJobTitleSuffix(currentUser.displayLabel)}
             </span>
           </div>
 
@@ -560,7 +560,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
                       <span>{req.requestType}</span>
                       <span>·</span>
                       <span>
-                        بواسطة: <strong className="text-[var(--app-text)]">{req.requesterName}</strong>
+                        بواسطة: <strong className="text-[var(--app-text)]">{stripJobTitleSuffix(req.requesterName)}</strong>
                       </span>
                     </div>
                     <h4 className="text-sm font-bold text-[var(--app-text)] leading-snug">
@@ -592,7 +592,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
                   <div className="p-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]/60 text-xs flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-[var(--app-muted)]">قرار الاعتماد: </span>
-                      <strong className="text-[var(--app-text)]">{req.decidedBy || 'الإدارة'}</strong>
+                      <strong className="text-[var(--app-text)]">{req.decidedBy ? stripJobTitleSuffix(req.decidedBy) : 'الإدارة'}</strong>
                       {req.decisionNote && (
                         <span className="text-[var(--app-muted)]"> — {req.decisionNote}</span>
                       )}
@@ -615,7 +615,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
                     )}
                     {!isSelfRequest && isFinancialRequest && !canFinancialApprove && (
                       <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                        الاعتماد المالي محصور لمدير المالية (هاني) أو مالك الشركة (فهد).
+                        الاعتماد المالي محصور للإدارة المالية (هاني) أو الإدارة التنفيذية (فهد).
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-2">

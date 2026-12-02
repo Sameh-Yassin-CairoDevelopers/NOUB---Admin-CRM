@@ -1138,7 +1138,7 @@ export const PerlaRack3DView: React.FC<PerlaRack3DViewProps> = ({
                 title: psu.label,
                 subtitle: `Cisco Catalyst 3850 · ${psu.watts}W`,
                 detail: psu.conflictNote,
-                statusNote: 'غير مؤكد — برجاء مراجعة مسؤول التكنولوجيا سامح ياسين (-48P-S vs -48P-L)',
+                statusNote: 'غير مؤكد — برجاء مراجعة إدارة التكنولوجيا (سامح ياسين) (-48P-S vs -48P-L)',
               } satisfies ExtraHardwareInfo,
             });
             devGroup.add(psuMesh);

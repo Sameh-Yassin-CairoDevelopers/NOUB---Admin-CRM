@@ -47,7 +47,7 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   // 1. الملخص والمتابعة
   { id: 'dash', label: 'مؤشرات الأداء (KPIs)', group: 'الملخص والمتابعة' },
   { id: 'approvals', label: 'دورة الطلبات والاعتماد المالي', group: 'الملخص والمتابعة' },
-  { id: 'org-hub', label: 'الهيكل التنظيمي والأقسام (10 أقسام)', group: 'الملخص والمتابعة' },
+  { id: 'org-hub', label: 'الهيكل التنظيمي والإدارات', group: 'الملخص والمتابعة' },
   { id: 'task-routing', label: 'مهامي المشتركة وتوزيع المهام', group: 'الملخص والمتابعة' },
   { id: 'dash-alerts', label: 'الإشعارات والتنبيهات وسجل القرارات', group: 'الملخص والمتابعة' },
   { id: 'dash-charts', label: 'الرسوم البيانية والتحليلات', group: 'الملخص والمتابعة' },
@@ -87,7 +87,7 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
 
   // 7. الإدارة والنظام
   { id: 'master-registry', label: 'السجل المرجعي الشامل', group: 'الإدارة والنظام' },
-  { id: 'permissions', label: 'إدارة الصلاحيات والأدوار', group: 'الإدارة والنظام' },
+  { id: 'permissions', label: 'الموظفون والحسابات (بالإعدادات)', group: 'الإدارة والنظام' },
   { id: 'settings', label: 'إعدادات النظام والمظهر والتصدير', group: 'الإدارة والنظام' },
 ];
 
@@ -111,7 +111,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
   }
 > = {
   admin: {
-    label: 'إدارة تقنية شاملة (مسؤول التكنولوجيا)',
+    label: 'إدارة التكنولوجيا',
     allowedViews: ALL_VIEW_IDS,
     exportableViews: ALL_VIEW_IDS,
     canAdd: true,
@@ -138,7 +138,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
     ],
   },
   owner_exec: {
-    label: 'مالك الشركة (الاعتماد التنفيذي والمالي)',
+    label: 'الإدارة التنفيذية',
     allowedViews: [
       'dash',
       'approvals',
@@ -212,7 +212,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
     granularActions: ['view', 'create', 'edit', 'approve', 'reject', 'assign', 'export', 'download', 'upload', 'print', 'share'],
   },
   cfo: {
-    label: 'مدير المالية (الاعتماد المالي والدفتر العام)',
+    label: 'الإدارة المالية',
     allowedViews: [
       'dash',
       'approvals',
@@ -240,7 +240,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
     granularActions: ['view', 'create', 'edit', 'approve', 'reject', 'export', 'import', 'download', 'upload', 'print', 'archive', 'share'],
   },
   accounting: {
-    label: 'محاسب مراجعة (دفتر عام وفواتير)',
+    label: 'الإدارة المالية (مراجعة وفواتير)',
     allowedViews: ['approvals', 'task-routing', 'dash-alerts', 'documents', 'payments', 'eco-finance', 'domains', 'telecom_lines', 'hardware_assets', 'settings'],
     exportableViews: ['approvals', 'documents', 'payments', 'eco-finance'],
     canAdd: true,
@@ -300,7 +300,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
     granularActions: ['view', 'create', 'edit', 'assign', 'export', 'download', 'upload'],
   },
   marketing_head: {
-    label: 'مسؤول التسويق والدعاية',
+    label: 'التسويق والدعاية',
     allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'marketing', 'marketing-budget', 'eco-overview', 'settings'],
     exportableViews: ['approvals', 'documents', 'marketing', 'marketing-budget'],
     canAdd: true,
@@ -454,16 +454,14 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'sameh',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: false,
-    displayLabel: 'سامح ياسين — مسؤول التكنولوجيا',
-    adminNote: 'مسؤول التكنولوجيا وإدارة المنظومة الرقمية (تحويلة 400) — إدارة تقنية كاملة دون صلاحية الاعتماد المالي المباشر',
-    jobTitle: 'مسؤول التكنولوجيا',
-    department: 'إدارة تكنولوجيا المعلومات',
+    displayLabel: 'سامح ياسين',
+    adminNote: '',
+    jobTitle: '',
+    department: 'إدارة التكنولوجيا',
     accountType: 'internal',
-    reportsTo: 'acc-user10',
-    zohoEmail: 'sameh@mashawer.com.eg',
     phone: '',
-    voipExt: '400',
-    assignedDevice: 'Dell Precision / MacBook Pro',
+    voipExt: '',
+    assignedDevice: '',
     rolePreset: 'admin',
     active: true,
     allowedViews: ALL_VIEW_IDS,
@@ -481,13 +479,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'fahd',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'فهد — مالك الشركة',
-    adminNote: 'مالك الشركة (تحويلة 100) — الاعتماد التنفيذي والمالي العام ومتابعة تقارير القطاعات',
-    jobTitle: 'مالك الشركة',
+    displayLabel: 'فهد',
+    adminNote: '',
+    jobTitle: '',
     department: 'الإدارة التنفيذية',
     accountType: 'internal',
     phone: '',
-    voipExt: '100',
+    voipExt: '',
     rolePreset: 'owner_exec',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.owner_exec.allowedViews,
@@ -505,15 +503,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'hany',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'هاني — مدير المالية',
-    adminNote: 'مدير المالية — الاعتماد المالي للطلبات والفواتير وعقود WE وبوابة فوري والدفتر العام',
-    jobTitle: 'مدير المالية',
-    department: 'الإدارة المالية والمحاسبية',
+    displayLabel: 'هاني',
+    adminNote: '',
+    jobTitle: '',
+    department: 'الإدارة المالية',
     accountType: 'internal',
-    reportsTo: 'acc-user10',
-    zohoEmail: 'finance@mashweer.com.eg',
     phone: '',
-    voipExt: '200',
+    voipExt: '',
     rolePreset: 'cfo',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.cfo.allowedViews,
@@ -531,14 +527,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'ashraf',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أشرف — محاسب مراجعة',
-    adminNote: 'محاسب مراجعة بالإدارة المالية والمحاسبية تحت إشراف هاني',
-    jobTitle: 'محاسب مراجعة',
-    department: 'الإدارة المالية والمحاسبية',
+    displayLabel: 'أشرف',
+    adminNote: '',
+    jobTitle: '',
+    department: 'الإدارة المالية',
     accountType: 'internal',
-    reportsTo: 'acc-user9',
     phone: '',
-    voipExt: '201',
+    voipExt: '',
     rolePreset: 'accounting',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.accounting.allowedViews,
@@ -556,15 +551,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'amr',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'عمرو — مدير العمليات',
-    adminNote: 'مدير العمليات لتشغيل 4B والأسطول والكول سنتر (تحويلة 700)',
-    jobTitle: 'مدير العمليات',
+    displayLabel: 'عمرو',
+    adminNote: '',
+    jobTitle: '',
     department: 'إدارة العمليات',
     accountType: 'internal',
-    reportsTo: 'acc-user10',
-    zohoEmail: 'operation@mashweer.com.eg',
     phone: '',
-    voipExt: '700',
+    voipExt: '',
     rolePreset: 'ops',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.ops.allowedViews,
@@ -582,15 +575,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'mowaffaq',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'موفق — مدير العمليات',
-    adminNote: 'مدير العمليات — إدارة التشغيل الميداني والكباتن وغرفة العمليات (تحويلة 701)',
-    jobTitle: 'مدير العمليات',
+    displayLabel: 'موفق',
+    adminNote: '',
+    jobTitle: '',
     department: 'إدارة العمليات',
     accountType: 'internal',
-    reportsTo: 'acc-user10',
-    zohoEmail: 'operation@mashweer.com.eg',
     phone: '',
-    voipExt: '701',
+    voipExt: '',
     rolePreset: 'ops',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.ops.allowedViews,
@@ -608,15 +599,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'emad',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'عماد — مهندس البنية التحتية والشبكات',
-    adminNote: 'مهندس البنية التحتية والشبكات بمقر المعادي — الراك 27U والسنترال 604A وخطوط WE',
-    jobTitle: 'مهندس البنية التحتية والشبكات',
-    department: 'إدارة تكنولوجيا المعلومات',
+    displayLabel: 'عماد',
+    adminNote: '',
+    jobTitle: '',
+    department: 'إدارة التكنولوجيا',
     accountType: 'internal',
-    reportsTo: 'acc-admin',
-    zohoEmail: 'emad@mashawer.com.eg',
     phone: '',
-    voipExt: '403',
+    voipExt: '',
     rolePreset: 'it',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.it.allowedViews,
@@ -634,15 +623,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'obeid',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'أحمد عبيد — مساعد الدعم الفني',
-    adminNote: 'مساعد الدعم الفني وتجهيز المحطات والأجهزة بالمقر (تحويلة 401)',
-    jobTitle: 'مساعد الدعم الفني',
-    department: 'إدارة تكنولوجيا المعلومات',
+    displayLabel: 'أحمد عبيد',
+    adminNote: '',
+    jobTitle: '',
+    department: 'إدارة التكنولوجيا',
     accountType: 'internal',
-    reportsTo: 'acc-admin',
-    zohoEmail: 'support@mashweer.com.eg',
     phone: '',
-    voipExt: '401',
+    voipExt: '',
     rolePreset: 'it',
     active: true,
     allowedViews: ['task-routing', 'documents', 'floorplan', 'rack', 'hardware_assets', 'handover', 'sites', 'settings'],
@@ -659,15 +646,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'mohanad',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'مهند — مطور واجهات ويب',
-    adminNote: 'مطور واجهات ويب (React.js، خبرة سنتين — منصب مخطط ضمن إدارة تكنولوجيا المعلومات)',
-    jobTitle: 'مطور واجهات ويب',
-    department: 'إدارة تكنولوجيا المعلومات',
+    displayLabel: 'مهند',
+    adminNote: '',
+    jobTitle: '',
+    department: 'إدارة التكنولوجيا',
     accountType: 'internal',
-    reportsTo: 'acc-admin',
-    zohoEmail: 'mohanad@mashawer.com.eg',
     phone: '',
-    voipExt: '402',
+    voipExt: '',
     rolePreset: 'apps',
     active: true,
     allowedViews: ['task-routing', 'documents', 'app-workspace', 'eco-overview', 'eco-4b', 'eco-wikala-daro', 'settings'],
@@ -684,15 +669,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'omar',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'عمر — محلل بيانات العمليات',
-    adminNote: 'تحليل ومراجعة البيانات التشغيلية للأسطول والرحلات (تحويلة 702)',
-    jobTitle: 'محلل بيانات العمليات',
+    displayLabel: 'عمر',
+    adminNote: '',
+    jobTitle: '',
     department: 'إدارة العمليات',
     accountType: 'internal',
-    reportsTo: 'acc-user8',
-    zohoEmail: 'omar.ops@mashawer.com.eg',
     phone: '',
-    voipExt: '702',
+    voipExt: '',
     rolePreset: 'ops',
     active: true,
     allowedViews: ['dash', 'approvals', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'eco-4b', 'settings'],
@@ -709,15 +692,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'bassam',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'بسام — قائد فريق خدمة العملاء',
-    adminNote: 'قائد فريق خدمة العملاء ومتابعة الشكاوى والتصعيدات ومستويات الخدمة SLA (تحويلة 703)',
-    jobTitle: 'قائد فريق خدمة العملاء',
+    displayLabel: 'بسام',
+    adminNote: '',
+    jobTitle: '',
     department: 'خدمة العملاء',
     accountType: 'internal',
-    reportsTo: 'acc-user8',
-    zohoEmail: 'support.lead@mashawer.com.eg',
     phone: '',
-    voipExt: '703',
+    voipExt: '',
     rolePreset: 'cs',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.cs.allowedViews,
@@ -735,15 +716,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'legal',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'محمد مصطفى — مستشار قانوني',
-    adminNote: 'مستشار قانوني — ملفات تراخيص LTRA وحماية الملكية الفكرية والعقود (تحويلة 300)',
-    jobTitle: 'مستشار قانوني',
+    displayLabel: 'محمد مصطفى',
+    adminNote: '',
+    jobTitle: '',
     department: 'الشؤون القانونية',
     accountType: 'internal',
-    reportsTo: 'acc-user10',
-    zohoEmail: 'legal@mashawer.com.eg',
     phone: '',
-    voipExt: '300',
+    voipExt: '',
     rolePreset: 'legal',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.legal.allowedViews,
@@ -761,15 +740,13 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'abdelhalim',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'عبد الحليم — مستشار قانوني',
-    adminNote: 'مستشار قانوني — صياغة العقود والمذكرات والاستشارات القانونية (تحويلة 301)',
-    jobTitle: 'مستشار قانوني',
+    displayLabel: 'عبد الحليم',
+    adminNote: '',
+    jobTitle: '',
     department: 'الشؤون القانونية',
     accountType: 'internal',
-    reportsTo: 'acc-user18',
-    zohoEmail: 'legal2@mashawer.com.eg',
     phone: '',
-    voipExt: '301',
+    voipExt: '',
     rolePreset: 'legal',
     active: true,
     allowedViews: ROLE_PRESET_TEMPLATES.legal.allowedViews,
@@ -787,13 +764,11 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'mohsen',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'محمد محسن — مسؤول التسويق والدعاية',
-    adminNote: 'مسؤول التسويق والدعاية — إدارة الحملات وخطة النشر للتطبيقات الثلاثة',
-    jobTitle: 'مسؤول التسويق والدعاية',
-    department: 'التسويق والدعاية والإعلان',
+    displayLabel: 'محمد محسن',
+    adminNote: '',
+    jobTitle: '',
+    department: 'التسويق والدعاية',
     accountType: 'internal',
-    reportsTo: 'acc-user10',
-    zohoEmail: 'marketing@mashawer.com.eg',
     phone: '',
     voipExt: '',
     rolePreset: 'marketing_head',
@@ -813,13 +788,11 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     username: 'zidan',
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: 'مكتب محمد زيدان — محاسب قانوني خارجي',
-    adminNote: 'جهة خارجية متعاقدة — مراجعة محاسبية وضريبية مستقلة بصلاحيات عرض وتصدير محدودة',
-    jobTitle: 'محاسب قانوني خارجي',
-    department: 'الإدارة المالية والمحاسبية',
+    displayLabel: 'مكتب محمد زيدان',
+    adminNote: '',
+    jobTitle: '',
+    department: 'الإدارة المالية',
     accountType: 'external_partner',
-    reportsTo: 'acc-user9',
-    zohoEmail: 'accounting.zidan@mashawer.com.eg',
     phone: '',
     voipExt: '',
     rolePreset: 'external_partner',
@@ -836,8 +809,9 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
   },
 ];
 
-const USERS_CACHE_KEY = 'noub_crm_app_users_v7';
+const USERS_CACHE_KEY = 'noub_crm_app_users_v8';
 const LEGACY_CACHE_KEYS = [
+  'noub_crm_app_users_v7',
   'noub_crm_app_users_v6',
   'noub_crm_app_users_v5',
   'noub_crm_app_users_v4',
@@ -988,6 +962,22 @@ function sanitizePhoneVal(rawPhone: unknown): string {
   return s;
 }
 
+export function stripJobTitleSuffix(value?: string | null): string {
+  return String(value || '')
+    .replace(/\s*[—–-]\s*.*$/, '')
+    .replace(/\s*\(.*\)$/, '')
+    .trim();
+}
+
+export function normalizeDepartmentName(dept?: string | null): string {
+  const s = String(dept || '').trim();
+  if (!s) return '';
+  if (s === 'إدارة تكنولوجيا المعلومات') return 'إدارة التكنولوجيا';
+  if (s === 'الإدارة المالية والمحاسبية') return 'الإدارة المالية';
+  if (s === 'التسويق والدعاية والإعلان') return 'التسويق والدعاية';
+  return s;
+}
+
 function normalizeUserRecord(
   raw: Partial<AppUserAccount>,
   fallback?: AppUserAccount,
@@ -998,7 +988,7 @@ function normalizeUserRecord(
     username: String(raw.username || 'user').trim(),
     password: DEFAULT_INITIAL_PASSWORD,
     mustChangePassword: true,
-    displayLabel: String(raw.displayLabel || 'حساب مخصص').trim(),
+    displayLabel: stripJobTitleSuffix(String(raw.displayLabel || 'حساب مخصص')) || 'حساب مخصص',
     adminNote: '',
     jobTitle: '',
     department: 'إدارة العمليات',
@@ -1065,35 +1055,20 @@ function normalizeUserRecord(
       ? (rawVp.__profileMeta as Record<string, any>)
       : {};
 
-  const rawExt = String(raw.voipExt ?? rawMeta.voipExt ?? base.voipExt ?? '').trim();
-  const resolvedExt = fallback && !rawExt && base.voipExt ? base.voipExt : rawExt;
-
   const isLegacyNamedRow =
     Boolean(fallback) && LEGACY_PLACEHOLDER_USERNAMES.has(rawUsername.toLowerCase());
 
-  const candidateDisplayLabel = String(raw.displayLabel || '').trim();
+  const candidateDisplayLabel = stripJobTitleSuffix(String(raw.displayLabel || ''));
   const resolvedDisplayLabel =
     fallback && (containsStaleRoleText(candidateDisplayLabel) || (isLegacyNamedRow && candidateDisplayLabel.startsWith('حساب مخصص')))
       ? base.displayLabel
       : candidateDisplayLabel || base.displayLabel;
 
-  const candidateJobTitle = String(raw.jobTitle ?? rawMeta.jobTitle ?? '').trim();
-  const resolvedJobTitle =
-    fallback && containsStaleRoleText(candidateJobTitle)
-      ? base.jobTitle || ''
-      : candidateJobTitle || base.jobTitle || '';
-
-  const candidateDepartment = String(raw.department ?? rawMeta.department ?? '').trim();
+  const candidateDepartment = normalizeDepartmentName(String(raw.department ?? rawMeta.department ?? ''));
   const resolvedDepartment =
     fallback && (options?.upgradeFromLegacyCache || !candidateDepartment || containsStaleRoleText(candidateDepartment))
       ? base.department || ''
       : candidateDepartment || base.department || '';
-
-  const candidateAdminNote = String(raw.adminNote ?? '').trim();
-  const resolvedAdminNote =
-    fallback && containsStaleRoleText(candidateAdminNote)
-      ? base.adminNote
-      : candidateAdminNote || base.adminNote;
 
   const resolvedAccountType: 'internal' | 'external_partner' =
     raw.accountType || rawMeta.accountType || base.accountType || 'internal';
@@ -1125,17 +1100,17 @@ function normalizeUserRecord(
     password: upgradeLegacyCreds ? DEFAULT_INITIAL_PASSWORD : rawPwd || base.password,
     mustChangePassword: raw.id === 'acc-admin' ? false : mustChangeFlag,
     displayLabel: resolvedDisplayLabel,
-    adminNote: resolvedAdminNote,
-    jobTitle: resolvedJobTitle,
+    adminNote: '',
+    jobTitle: '',
     department: resolvedDepartment,
     accountType: resolvedAccountType,
-    reportsTo: raw.reportsTo ?? rawMeta.reportsTo ?? base.reportsTo,
+    reportsTo: undefined,
     joinedAt: raw.joinedAt ?? rawMeta.joinedAt ?? base.joinedAt,
     deactivatedAt: raw.deactivatedAt ?? rawMeta.deactivatedAt ?? base.deactivatedAt,
-    zohoEmail: String(raw.zohoEmail ?? rawMeta.zohoEmail ?? base.zohoEmail ?? '').trim(),
-    phone: sanitizePhoneVal(raw.phone ?? rawMeta.phone ?? base.phone),
-    voipExt: resolvedExt,
-    assignedDevice: String(raw.assignedDevice ?? rawMeta.assignedDevice ?? base.assignedDevice ?? '').trim(),
+    zohoEmail: '',
+    phone: '',
+    voipExt: '',
+    assignedDevice: '',
     rolePreset: normalizedPreset,
     active: raw.active !== undefined ? Boolean(raw.active) : base.active,
     allowedViews:
@@ -1515,7 +1490,7 @@ export function authenticateUser(
     return { ok: false, error: 'بيانات الدخول غير صحيحة. تأكد من اسم المستخدم وكلمة المرور.' };
   }
   if (!matched.active) {
-    return { ok: false, error: 'هذا الحساب معطل مؤقتاً — يرجى مراجعة مسؤول التكنولوجيا لتفعيله.' };
+    return { ok: false, error: 'هذا الحساب معطل مؤقتاً — يرجى مراجعة إدارة التكنولوجيا لتفعيله.' };
   }
 
   if (typeof window !== 'undefined') {

@@ -160,7 +160,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
     });
     const uncategorized = appTeam.filter((m) => !m.level || !TEAM_LEVELS.includes(m.level));
     if (uncategorized.length > 0) {
-      groups.push({ level: 'أدوار أخرى', members: uncategorized });
+      groups.push({ level: 'إدارات أخرى', members: uncategorized });
     }
     return groups;
   }, [appTeam]);
@@ -752,10 +752,10 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
             <Users className="w-4 h-4 text-[var(--app-accent)]" />
             <div>
               <h3 className="text-base font-bold">
-                الهيكل الوظيفي وفريق العمل — {currentApp.name} ({appTeam.length})
+                فريق التطبيق — {currentApp.name} ({appTeam.length})
               </h3>
               <p className="text-xs text-[var(--app-muted)]">
-                توضيح الإدارة العليا، مدراء التطبيق، وفرق التصميم والبرمجة والجودة والدعاية
+                عرض الأسماء والإدارات المرتبطة بالتطبيق
               </p>
             </div>
           </div>
@@ -768,20 +768,20 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                   open: true,
                   tableId: 'team',
                   record: null,
-                  prefill: { app_id: currentApp.id, job_status: 'معيّن', party: 'شركتنا' },
+                  prefill: { app_id: currentApp.id, party: 'شركتنا' },
                 })
               }
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[var(--app-accent)] hover:opacity-90 text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>إضافة دور وظيفي</span>
+              <span>إضافة عضو</span>
             </button>
           )}
         </div>
 
         {teamGrouped.length === 0 ? (
           <div className="py-8 text-center space-y-2">
-            <p className="text-sm text-[var(--app-muted)]">لم يُضف الهيكل الوظيفي لهذا التطبيق بعد.</p>
+            <p className="text-sm text-[var(--app-muted)]">لم يُضف أعضاء لهذا التطبيق بعد.</p>
           </div>
         ) : (
           <div className="space-y-6">
@@ -796,18 +796,11 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                       key={m.id}
                       onClick={() =>
                         setInspected({
-                          title: m.title,
-                          subtitle: m.person || 'وظيفة شاغرة',
-                          statusLabel: m.job_status || 'شاغر',
-                          statusTone: m.job_status === 'معيّن' ? 'ok' : m.job_status === 'شاغر' ? 'bad' : 'warn',
+                          title: m.person || '—',
+                          subtitle: m.level || grp.level,
                           fields: [
-                            { label: 'المسمى الوظيفي', value: m.title },
-                            { label: 'الشخص المسؤول', value: m.person || 'وظيفة شاغرة' },
-                            { label: 'الجهة / التبعية', value: `${m.party || 'شركتنا'}${m.reports_to ? ` · يتبع: ${m.reports_to}` : ''}` },
-                            { label: 'التواصل', value: m.contact || '—', dir: 'ltr' },
-                            ...(canViewAdminDetails
-                              ? [{ label: 'المهام والمسؤوليات', value: m.duties || '—', fullWidth: true }]
-                              : []),
+                            { label: 'الاسم', value: m.person || '—' },
+                            { label: 'الإدارة', value: m.level || grp.level },
                           ],
                           onEdit: canEdit
                             ? () => setModalState({ open: true, tableId: 'team', record: m })
@@ -817,40 +810,12 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                       className="card-2027 card-2027-interactive p-4 flex flex-col justify-between gap-3 cursor-pointer"
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-sm font-bold">{m.title}</p>
-                            <p className="text-sm font-semibold text-[var(--app-accent)] mt-0.5">
-                              {m.person || 'وظيفة شاغرة'}
-                            </p>
-                          </div>
-                          <span
-                            className={`text-xs font-bold whitespace-nowrap ${
-                              m.job_status === 'معيّن'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : m.job_status === 'شاغر'
-                                  ? 'text-red-600 dark:text-red-400'
-                                  : 'text-amber-600 dark:text-amber-400'
-                            }`}
-                          >
-                            {m.job_status || 'شاغر'}
-                          </span>
-                        </div>
-
-                        <div className="mt-2.5 text-xs text-[var(--app-muted)] space-y-1">
-                          <p>
-                            {m.party || 'شركتنا'}
-                            {m.reports_to ? ` · يتبع: ${m.reports_to}` : ''}
-                          </p>
-                          {canViewAdminDetails && m.duties && (
-                            <p className="line-clamp-2">{m.duties}</p>
-                          )}
-                          {m.contact && (
-                            <p className="font-mono text-[11px]" dir="ltr">
-                              {m.contact}
-                            </p>
-                          )}
-                        </div>
+                        <p className="text-sm font-bold text-[var(--app-text)]">
+                          {m.person || '—'}
+                        </p>
+                        <p className="text-xs font-semibold text-[var(--app-muted)] mt-1">
+                          {m.level || grp.level}
+                        </p>
                       </div>
 
                       {canEdit && (

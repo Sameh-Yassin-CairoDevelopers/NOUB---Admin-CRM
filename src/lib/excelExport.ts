@@ -360,20 +360,13 @@ export function buildLatestExcelWorkbook(input: ExcelBuildInput = {}): XLSX.Work
   ];
   appendRtlSheet(wb, 'التطبيقات ومسار الاستلام', appDeliverableRows);
 
-  // 10. Team Profiles
+  // 10. Team Profiles (Name + Department only)
   appendRtlSheet(
     wb,
-    `الهيكل الوظيفي (${MESHAWIR_TEAM_PROFILES.length})`,
+    `فريق العمل والإدارات (${MESHAWIR_TEAM_PROFILES.length})`,
     MESHAWIR_TEAM_PROFILES.map((t) => ({
-      الترتيب: t.priority_order,
-      الاسم_الكامل: t.full_name,
-      المسمى_الوظيفي: t.title,
-      القطاع: t.category,
-      الكفاءة: `${t.efficiency_rate}%`,
-      البريد: t.email || '—',
-      الهاتف: t.phone || '—',
-      الحالة: t.readiness_status,
-      المسؤوليات: t.role_description,
+      الاسم: t.full_name,
+      الإدارة: t.category,
     }))
   );
 

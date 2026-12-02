@@ -58,8 +58,6 @@ import {
   MESHAWIR_VOIP_EXTENSIONS,
   NETWORK_VPN_WAVE_SPEC,
   PBX_SECTOR_PLAN,
-  SAMEH_ROLE_BOUNDARY,
-  TEAM_SIMULATION_ROUTING_10,
   WE_CLOUD_AND_FIBER_BREAKDOWN,
   WEKALA_SPECS,
   type KnowledgeStatus,
@@ -481,7 +479,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               {sectionTitleMap[sectionMode]}
             </h2>
             <p className="text-[11px] text-[var(--app-muted)] truncate">
-              {MESHAWIR_ENTERPRISE.legal_name} · مسؤول التكنولوجيا: سامح ياسين · البنية التحتية: عماد
+              {MESHAWIR_ENTERPRISE.legal_name} · إدارة التكنولوجيا: سامح ياسين وعماد
             </p>
           </div>
         </div>
@@ -520,7 +518,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
           <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] rounded-xl border border-[var(--app-border)] w-fit max-w-full overflow-x-auto">
             {[
               { id: 'programs', label: 'الشركة والبرامج (3)' },
-              { id: 'team', label: `الفريق ومصفوفة التوجيه (${MESHAWIR_TEAM_PROFILES.length})` },
+              { id: 'team', label: `الفريق والإدارات (${MESHAWIR_TEAM_PROFILES.length})` },
               { id: 'assets', label: 'الأصول والقانونية والأرشيف' },
             ].map((tab) => (
               <button
@@ -562,10 +560,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 </strong>
               </span>
               <span>
-                مسؤول التكنولوجيا: <strong className="text-[var(--app-text)]">سامح ياسين</strong>
-              </span>
-              <span>
-                مهندس البنية التحتية والشبكات: <strong className="text-[var(--app-text)]">عماد</strong>
+                إدارة التكنولوجيا: <strong className="text-[var(--app-text)]">سامح ياسين وعماد</strong>
               </span>
             </div>
           </div>
@@ -679,168 +674,44 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
 
           {subTab === 'team' && (
             <>
-          {/* Governance Boundary (Admin Only) */}
-          {canViewAdminDetails && (
-            <div className="card-2027 p-5 space-y-4">
-              <div className="border-b border-[var(--app-border)] pb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-[var(--app-text)]">
-                    الحوكمة والصلاحيات — سامح ياسين ({SAMEH_ROLE_BOUNDARY.officialTitle})
-                  </h3>
-                  <p className="text-xs text-[var(--app-muted)] mt-1">{SAMEH_ROLE_BOUNDARY.governancePrinciple}</p>
-                </div>
-                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">مرجعية مؤكدة</span>
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                <div className="border border-emerald-500/30 bg-emerald-500/5 rounded-xl p-4 space-y-2">
-                  <h4 className="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>يشمل الدور التقني وإدارة المشروعات (11 اختصاصاً):</span>
-                  </h4>
-                  <ul className="space-y-1.5 text-[var(--app-text)]">
-                    {SAMEH_ROLE_BOUNDARY.included11.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="border border-red-500/30 bg-red-500/5 rounded-xl p-4 space-y-2">
-                  <h4 className="font-bold text-red-700 dark:text-red-300 flex items-center gap-1.5">
-                    <Lock className="w-4 h-4 shrink-0" />
-                    <span>لا يشمل الاعتماد المالي أو التعاقدي (5 حدود صارمة):</span>
-                  </h4>
-                  <ul className="space-y-2 text-[var(--app-text)]">
-                    {SAMEH_ROLE_BOUNDARY.excluded5.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Team Profiles */}
-          <div className="card-2027 p-5">
-            <h3 className="text-sm font-bold text-[var(--app-text)] mb-3">
-              ملفات الفريق ({MESHAWIR_TEAM_PROFILES.length} أعضاء — قيادة التكنولوجيا والعمليات والمالية والقانونية)
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {MESHAWIR_TEAM_PROFILES.filter(
-                (t) =>
-                  !q ||
-                  t.full_name.toLowerCase().includes(q) ||
-                  t.short_name.toLowerCase().includes(q) ||
-                  t.title.toLowerCase().includes(q) ||
-                  t.role_description.toLowerCase().includes(q)
-              ).map((member) => (
-                <button
-                  key={member.id}
-                  type="button"
-                  onClick={() =>
-                    setInspector({
-                      title: canViewAdminDetails ? member.full_name : member.short_name,
-                      subtitle: canViewAdminDetails ? member.title : member.category,
-                      statusLabel: member.readiness_status,
-                      statusTone: member.readiness_status.includes('يحتاج تحقق') ? 'bad' : 'ok',
-                      fields: [
-                        { label: 'التصنيف', value: member.category },
-                        { label: 'الحالة', value: member.readiness_status },
-                        ...(canViewAdminDetails
-                          ? [
-                              { label: 'نسبة الكفاءة التقديرية', value: `${member.efficiency_rate}%` },
-                              { label: 'البريد / الهاتف', value: [member.email, member.phone].filter(Boolean).join(' · ') || '—', dir: 'ltr' as const },
-                              { label: 'الوصف الوظيفي', value: member.role_description, fullWidth: true },
-                            ]
-                          : []),
-                      ],
-                    })
-                  }
-                  className="card-2027-interactive p-3.5 text-right space-y-1.5 cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-2 w-full">
-                    <span className="text-[11px] font-mono text-[var(--app-muted)]">#{member.priority_order}</span>
-                    <span
-                      className={`text-[11px] font-mono tabular-nums font-bold ${
-                        member.readiness_status.includes('يحتاج تحقق')
-                          ? 'text-red-600 dark:text-red-400'
-                          : 'text-emerald-600 dark:text-emerald-400'
-                      }`}
-                    >
-                      {canViewAdminDetails ? `${member.efficiency_rate}% · ` : ''}
-                      {member.readiness_status}
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-bold text-[var(--app-text)]">
-                    {canViewAdminDetails ? member.full_name : member.short_name}
-                  </h4>
-                  <p className="text-xs font-semibold text-[var(--app-accent)]">
-                    {canViewAdminDetails ? member.title : member.category}
-                  </p>
-                  {canViewAdminDetails && (
-                    <p className="text-xs text-[var(--app-muted)] leading-relaxed line-clamp-2">
-                      {member.role_description}
-                    </p>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 10-Role Routing Matrix */}
-          <div className="card-2027 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[var(--app-text)]">
-                مصفوفة توجيه المهام وحدود المسؤوليات الحمراء (10 أدوار وظيفية معتمدة)
-              </h3>
-              <span className="text-[11px] font-semibold text-[var(--app-accent)]">اضغط على أي صف للتفصيل</span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-xs text-[var(--app-muted)]">
-                  <tr>
-                    <th className="py-2.5 px-4 text-right">الدور / الاسم</th>
-                    {canViewAdminDetails && <th className="py-2.5 px-4 text-right">الكفاءة</th>}
-                    <th className="py-2.5 px-4 text-right">التبعية والإشراف</th>
-                    <th className="py-2.5 px-4 text-right">متى نوجّه له المهمة</th>
-                    <th className="py-2.5 px-4 text-right">الخط الأحمر (ممنوع)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--app-border)] text-xs">
-                  {TEAM_SIMULATION_ROUTING_10.map((r, idx) => (
-                    <tr
-                      key={r.id}
+              {/* Team Profiles (Name & Department ONLY) */}
+              <div className="card-2027 p-5">
+                <h3 className="text-sm font-bold text-[var(--app-text)] mb-3">
+                  فريق العمل والإدارات ({MESHAWIR_TEAM_PROFILES.length})
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {MESHAWIR_TEAM_PROFILES.filter(
+                    (t) =>
+                      !q ||
+                      t.full_name.toLowerCase().includes(q) ||
+                      t.short_name.toLowerCase().includes(q) ||
+                      t.category.toLowerCase().includes(q)
+                  ).map((member) => (
+                    <button
+                      key={member.id}
+                      type="button"
                       onClick={() =>
                         setInspector({
-                          title: r.name,
-                          subtitle: r.supervisionRole,
-                          statusLabel: canViewAdminDetails ? `كفاءة ${r.efficiencyPct}%` : undefined,
-                          statusTone: 'ok',
+                          title: member.full_name,
+                          subtitle: member.category,
                           fields: [
-                            { label: 'التبعية والإشراف', value: r.supervisionRole },
-                            ...(canViewAdminDetails ? [{ label: 'نسبة الكفاءة', value: `${r.efficiencyPct}%` }] : []),
-                            { label: 'متى نوجّه له المهمة', value: r.whenToRoute, fullWidth: true },
-                            { label: 'الخط الأحمر (ممنوع)', value: r.redLine, fullWidth: true },
+                            { label: 'الاسم', value: member.full_name },
+                            { label: 'الإدارة', value: member.category },
                           ],
                         })
                       }
-                      className={`cursor-pointer hover:bg-[var(--app-surface-2)] ${
-                        idx % 2 === 1 ? 'bg-[var(--app-surface-2)]/35' : ''
-                      }`}
+                      className="card-2027-interactive p-3.5 text-right space-y-1 cursor-pointer"
                     >
-                      <td className="py-2.5 px-4 font-bold text-[var(--app-text)] whitespace-nowrap">{r.name}</td>
-                      {canViewAdminDetails && (
-                        <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
-                          {r.efficiencyPct}%
-                        </td>
-                      )}
-                      <td className="py-2.5 px-4 text-[var(--app-muted)]">{r.supervisionRole}</td>
-                      <td className="py-2.5 px-4 text-[var(--app-text)]">{r.whenToRoute}</td>
-                      <td className="py-2.5 px-4 text-red-600 dark:text-red-400 font-semibold">{r.redLine}</td>
-                    </tr>
+                      <h4 className="text-sm font-bold text-[var(--app-text)]">
+                        {member.full_name}
+                      </h4>
+                      <p className="text-xs font-semibold text-[var(--app-accent)]">
+                        {member.category}
+                      </p>
+                    </button>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                </div>
+              </div>
             </>
           )}
 
@@ -871,7 +742,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               <div className="flex items-center gap-2">
                 <Scale className="w-4 h-4 text-[var(--app-accent)]" />
                 <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  الملفات القانونية الـ 4 (محمد مصطفى — مستشار قانوني)
+                  الملفات القانونية الـ 4 (الشؤون القانونية — محمد مصطفى)
                 </h3>
               </div>
               <div className="space-y-2.5">
@@ -2193,7 +2064,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             <div className="card-2027 p-3.5 text-xs text-[var(--app-text)] border-r-4 border-r-blue-500 bg-blue-500/5 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <strong>حالة أرشفة الفواتير: </strong>
-                كافة فواتير التوريدات والعتاد والخدمات في وضع <strong>&quot;قيد التسليم&quot;</strong> لأرشفتها الخاصة من قبل مسؤول التكنولوجيا (سامح ياسين)، بانتظار تسليمها رسمياً لمدير المالية (هاني) ومحاسب المراجعة (أشرف) للمراجعة والاعتماد النهائي.
+                كافة فواتير التوريدات والعتاد والخدمات في وضع <strong>&quot;قيد التسليم&quot;</strong> لأرشفتها من قبل إدارة التكنولوجيا (سامح ياسين)، بانتظار تسليمها رسمياً للإدارة المالية (هاني وأشرف) للمراجعة والاعتماد النهائي.
               </div>
               <button
                 type="button"
@@ -2261,7 +2132,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                               { label: 'الإجمالي', value: `${inv.total_egp.toLocaleString('en-US')} ج.م` },
                               { label: 'ETA UUID', value: inv.eta_uuid || '—', dir: 'ltr' },
                               { label: 'البيان الكامل', value: inv.title, fullWidth: true },
-                              { label: 'حالة التسليم', value: 'قيد التسليم (أرشفة سامح ياسين قبل تسليم المالية)' },
+                              { label: 'حالة التسليم', value: 'قيد التسليم (أرشفة إدارة التكنولوجيا — سامح ياسين قبل تسليم الإدارة المالية)' },
                             ],
                           })
                         }
@@ -2524,7 +2395,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                 <div className="flex items-center gap-2">
                   <Scale className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   <h3 className="text-sm font-bold text-[var(--app-text)]">
-                    لوحة متابعة مدير المالية (هاني) — الاشتراكات والعمولات والتسويات
+                    لوحة متابعة الإدارة المالية (هاني) — الاشتراكات والعمولات والتسويات
                   </h3>
                 </div>
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
@@ -2556,7 +2427,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                     ربط تكاليف السيرفرات وشبكة WE وخطوط الفايبر بموازنة كل تطبيق على حدة، وضمان استقلالية الذمة المالية بين التطبيقات الثلاثة.
                   </p>
                   <span className="inline-block text-[11px] font-bold text-purple-700 dark:text-purple-300">
-                    المراجعة الدورية مع محاسب المراجعة
+                    المراجعة الدورية مع الإدارة المالية
                   </span>
                 </div>
               </div>
@@ -2805,7 +2676,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
 
           <div className="card-2027 border border-amber-500/40 p-4 text-xs text-[var(--app-text)]">
             <strong className="text-amber-600 dark:text-amber-400">قاعدة العقود والمستندات القانونية المؤقتة: </strong>
-            أي نموذج اتفاقية عدم إفصاح (NDA) أو مسودة عقد سابقة أُعدّت كمستند تمهيدي/استرشادي فقط؛ لا تحل محل المراجعة القانونية ولا تُعتمد تجارياً إلا عبر المستشار القانوني <strong>محمد مصطفى</strong> وتوقيع مالك الشركة <strong>فهد</strong>.
+            أي نموذج اتفاقية عدم إفصاح (NDA) أو مسودة عقد سابقة أُعدّت كمستند تمهيدي/استرشادي فقط؛ لا تحل محل المراجعة القانونية ولا تُعتمد تجارياً إلا عبر الشؤون القانونية (<strong>محمد مصطفى</strong>) واعتماد الإدارة التنفيذية (<strong>فهد</strong>).
           </div>
 
           {/* Strategic Inquiries */}

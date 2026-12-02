@@ -230,7 +230,7 @@ export interface FloorPlanRoomOccupant {
   id: string;
   name: string;
   role: string;
-  phone: string;
+  phone?: string;
 }
 
 export interface FloorPlanWallJack {

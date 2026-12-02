@@ -624,7 +624,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <div className="flex items-center gap-2">
                   <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   <h2 className="text-sm font-bold text-[var(--app-text)]">
-                    أولوياتي اليوم — 29/11/2026 (خاصة بـ سامح ياسين — مسؤول التكنولوجيا)
+                    أولوياتي اليوم — 29/11/2026 (سامح ياسين — إدارة التكنولوجيا)
                   </h2>
                 </div>
                 <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300">
@@ -813,7 +813,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-[var(--app-accent)]" />
                   <h3 className="text-sm font-bold">
-                    تقرير تقدم الدعاية والتسويق للتطبيقات الثلاثة (تحديث فريق محمد محسن — مسؤول التسويق والدعاية)
+                    تقرير تقدم الدعاية والتسويق للتطبيقات الثلاثة (التسويق والدعاية — محمد محسن)
                   </h3>
                 </div>
                 <button

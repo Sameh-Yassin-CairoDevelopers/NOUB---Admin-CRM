@@ -115,7 +115,7 @@ export const HandoverView: React.FC = () => {
                     قائمة التحقق السريعة لجلسة التسليم المباشرة (محضر اليوم الأول)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    تسليم مفاتيح الوصول والصلاحيات التشغيلية لـ عماد (مهندس البنية التحتية والشبكات) تحت إشراف سامح ياسين (مسؤول التكنولوجيا)
+                    تسليم مفاتيح الوصول والصلاحيات التشغيلية لـ عماد تحت إشراف سامح ياسين (إدارة التكنولوجيا)
                   </p>
                 </div>
               </div>
@@ -242,7 +242,7 @@ export const HandoverView: React.FC = () => {
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-700">
                     <th className="py-3 px-4 text-right font-bold">#</th>
                     <th className="py-3 px-4 text-right font-bold">البريد الإلكتروني</th>
-                    <th className="py-3 px-4 text-right font-bold">الدور الوظيفي</th>
+                    <th className="py-3 px-4 text-right font-bold">الإدارة / النطاق</th>
                     <th className="py-3 px-4 text-right font-bold">السعة</th>
                     <th className="py-3 px-4 text-right font-bold">الحالة والتسليم</th>
                   </tr>
@@ -287,7 +287,7 @@ export const HandoverView: React.FC = () => {
                 FXO-1: الخط الأرضي 0225177224 · FXO-2: احتياطي
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                FXO-3 و FXO-4 جاهزة للتوسع + FXS-1 منفذ أنالوج للطوارئ (100 محجوزة لـ فهد — مالك الشركة)
+                FXO-3 و FXO-4 جاهزة للتوسع + FXS-1 منفذ أنالوج للطوارئ (100 محجوزة لـ فهد — الإدارة التنفيذية)
               </p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
