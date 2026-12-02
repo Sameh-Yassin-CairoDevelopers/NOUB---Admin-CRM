@@ -61,6 +61,7 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   // 3. مقر المعادي والبنية التحتية
   { id: 'floorplan', label: 'مخطط مقر المعادي (2D/3D)', group: 'مقر المعادي والبنية التحتية' },
   { id: 'rack', label: 'الراك التفاعلي 27U والراوتر', group: 'مقر المعادي والبنية التحتية' },
+  { id: 'broadnet-sms', label: 'إرسال الرسائل (BroadNet SMS)', group: 'مقر المعادي والبنية التحتية' },
   { id: 'hardware_assets', label: 'حصر الأجهزة والعُهد (PC / سرفرات)', group: 'مقر المعادي والبنية التحتية' },
   { id: 'handover', label: 'حزمة تسليم مفاتيح البنية التحتية', group: 'مقر المعادي والبنية التحتية' },
 
@@ -70,6 +71,8 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   { id: 'eco-wikala-daro', label: 'تطبيقا WIKALA و DARO (مؤجل)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-infra', label: 'السحابة والشبكات (20 بوابة)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'app-workspace', label: 'مسار استلام التطبيقات الثلاثة والهيكل', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
+  { id: 'partners', label: 'شبكة الشركاء الميدانيين (4B Partners)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
+  { id: 'tourism', label: 'إدارة السياحة والفنادق والطيران (دارو)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
 
   // 5. الدعاية والتسويق
   { id: 'marketing', label: 'إدارة الحملات وفريق الدعاية', group: 'الدعاية والتسويق' },
@@ -163,6 +166,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'hardware_assets',
       'eco-infra',
       'handover',
+      'broadnet-sms',
       'payments',
       'eco-finance',
       'providers',
@@ -334,6 +338,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'rack',
       'hardware_assets',
       'handover',
+      'broadnet-sms',
       'eco-infra',
       'telecom_lines',
       'domains',
@@ -501,6 +506,7 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
       'rack',
       'hardware_assets',
       'handover',
+      'broadnet-sms',
       'eco-overview',
       'eco-4b',
       'eco-wikala-daro',

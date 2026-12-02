@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   TrendingUp,
   HelpCircle,
+  CalendarClock,
 } from 'lucide-react';
 import { MESHAWIR_MILESTONES, type ProjectTaskItem } from '../data/meshawirMasterData';
 import { Questions100View } from './Questions100View';
@@ -682,120 +683,143 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div
-              className={`card-2027 p-5 ${
-                metrics.lateCount > 0 ? 'border-red-400/50 bg-red-500/8' : ''
-              }`}
-            >
-              <p className="text-xs font-semibold text-[var(--app-muted)]">بنود متأخرة عن السداد</p>
-              <p
-                className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
-                  metrics.lateCount > 0 ? 'text-red-600 dark:text-red-400' : ''
-                }`}
-              >
-                {metrics.lateCount}
-              </p>
-              <p className="mt-1 text-xs text-[var(--app-muted)]">تتطلب متابعة فورية</p>
+            <div className={`royal-kpi-card ${metrics.lateCount > 0 ? 'royal-kpi-red' : 'royal-kpi-sand'}`}>
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                    بنود متأخرة عن السداد
+                  </p>
+                  <AlertTriangle className="w-5 h-5 royal-kpi-icon shrink-0" />
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <p className="text-3xl font-bold font-mono tabular-nums royal-kpi-value">
+                    {metrics.lateCount}
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-[var(--app-muted)]">تتطلب متابعة فورية</p>
+              </div>
+              <div className="royal-kpi-bar" />
             </div>
 
             {canViewCosts && (
-              <div
-                className={`card-2027 p-5 ${
-                  metrics.lateCount > 0 ? 'border-red-400/50 bg-red-500/8' : ''
-                }`}
-              >
-                <p className="text-xs font-semibold text-[var(--app-muted)]">إجمالي المبلغ المتأخر</p>
-                <p
-                  className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
-                    metrics.lateCount > 0 ? 'text-red-600 dark:text-red-400' : ''
-                  }`}
-                >
-                  {formatMoney(metrics.lateAmount)}
-                </p>
-                <p className="mt-1 text-xs text-[var(--app-muted)]">جنيه مصري (ج.م)</p>
+              <div className={`royal-kpi-card ${metrics.lateCount > 0 ? 'royal-kpi-red' : 'royal-kpi-sand'}`}>
+                <div className="p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                      إجمالي المبلغ المتأخر
+                    </p>
+                    <Receipt className="w-5 h-5 royal-kpi-icon shrink-0" />
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <p className="text-3xl font-bold font-mono tabular-nums royal-kpi-value">
+                      {formatMoney(metrics.lateAmount)}
+                    </p>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--app-muted)]">جنيه مصري (ج.م)</p>
+                </div>
+                <div className="royal-kpi-bar" />
               </div>
             )}
 
-            <div
-              className={`card-2027 p-5 ${
-                metrics.w7Count > 0 ? 'border-amber-400/50 bg-amber-500/8' : ''
-              }`}
-            >
-              <p className="text-xs font-semibold text-[var(--app-muted)]">
-                مستحق خلال {formatDaysWindowLabel(alertLeadDays)}
-              </p>
-              <p
-                className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
-                  metrics.w7Count > 0 ? 'text-amber-600 dark:text-amber-400' : ''
-                }`}
-              >
-                {metrics.w7Count}
-              </p>
-              <p className="mt-1 text-xs text-[var(--app-muted)]">بنود قريبة الاستحقاق</p>
+            <div className={`royal-kpi-card ${metrics.w7Count > 0 ? 'royal-kpi-red' : 'royal-kpi-sand'}`}>
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                    مستحق خلال {formatDaysWindowLabel(alertLeadDays)}
+                  </p>
+                  <Clock className="w-5 h-5 royal-kpi-icon shrink-0" />
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <p className="text-3xl font-bold font-mono tabular-nums royal-kpi-value">
+                    {metrics.w7Count}
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-[var(--app-muted)]">بنود قريبة الاستحقاق</p>
+              </div>
+              <div className="royal-kpi-bar" />
             </div>
 
             {canViewCosts && (
-              <div className="card-2027 p-5">
-                <p className="text-xs font-semibold text-[var(--app-muted)]">مستحق خلال 30 يوماً</p>
-                <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[var(--app-accent)]">
-                  {formatMoney(metrics.m30Amount)}
-                </p>
-                <p className="mt-1 text-xs text-[var(--app-muted)]">جنيه مصري (ج.م)</p>
+              <div className="royal-kpi-card royal-kpi-blue">
+                <div className="p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                      مستحق خلال 30 يوماً
+                    </p>
+                    <CalendarClock className="w-5 h-5 royal-kpi-icon shrink-0" />
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <p className="text-3xl font-bold font-mono tabular-nums royal-kpi-value">
+                      {formatMoney(metrics.m30Amount)}
+                    </p>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--app-muted)]">جنيه مصري (ج.م)</p>
+                </div>
+                <div className="royal-kpi-bar" />
               </div>
             )}
           </div>
 
           {/* 3-column Operational & Financial KPIs */}
           <div className={`grid grid-cols-1 ${canViewCosts ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
-            <div className="card-2027 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[var(--app-muted)]">الدومينات والاستضافة النشطة</p>
-                <Globe className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
+            <div className="royal-kpi-card royal-kpi-green">
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                    الدومينات والاستضافة النشطة
+                  </p>
+                  <Globe className="w-5 h-5 royal-kpi-icon shrink-0" />
+                </div>
+                <p className="mt-2 text-3xl font-bold font-mono tabular-nums royal-kpi-value">
+                  {metrics.activeDomainsCount}
+                </p>
+                <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
+                  من إجمالي {metrics.totalDomainsCount} مسجلة ({metrics.activeDomainEntriesOnly} نطاقات)
+                </p>
               </div>
-              <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
-                {metrics.activeDomainsCount}
-              </p>
-              <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
-                من إجمالي {metrics.totalDomainsCount} مسجلة ({metrics.activeDomainEntriesOnly} نطاقات)
-              </p>
+              <div className="royal-kpi-bar" />
             </div>
 
             {canViewCosts && (
-              <div className="card-2027 p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-[var(--app-muted)]">إجمالي المدفوعات المسجلة</p>
-                  <Receipt className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
+              <div className="royal-kpi-card royal-kpi-blue">
+                <div className="p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                      إجمالي المدفوعات المسجلة
+                    </p>
+                    <Receipt className="w-5 h-5 royal-kpi-icon shrink-0" />
+                  </div>
+                  <p className="mt-2 text-3xl font-bold font-mono tabular-nums royal-kpi-value">
+                    {formatMoney(metrics.totalPaymentsAmount)}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
+                    ج.م · عبر {metrics.paymentsCount} عملية سداد
+                  </p>
                 </div>
-                <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[var(--app-accent)]">
-                  {formatMoney(metrics.totalPaymentsAmount)}
-                </p>
-                <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
-                  ج.م · عبر {metrics.paymentsCount} عملية سداد
-                </p>
+                <div className="royal-kpi-bar" />
               </div>
             )}
 
             <div
-              className={`card-2027 p-5 ${
-                metrics.pendingTasksCount > 0 ? 'border-amber-400/50 bg-amber-500/8' : ''
+              className={`royal-kpi-card ${
+                metrics.pendingTasksCount > 0 ? 'royal-kpi-red' : 'royal-kpi-green'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[var(--app-muted)]">عدد المهام المعلقة</p>
-                <ListTodo className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                    عدد المهام المعلقة
+                  </p>
+                  <ListTodo className="w-5 h-5 royal-kpi-icon shrink-0" />
+                </div>
+                <p className="mt-2 text-3xl font-bold font-mono tabular-nums royal-kpi-value">
+                  {metrics.pendingTasksCount}
+                </p>
+                <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
+                  {metrics.pendingJointCount} مشتركة (لم يتم) · {metrics.pendingMeshawirCount} مشاوير معلقة
+                </p>
               </div>
-              <p
-                className={`mt-2 text-3xl font-bold font-mono tabular-nums ${
-                  metrics.pendingTasksCount > 0
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                {metrics.pendingTasksCount}
-              </p>
-              <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
-                {metrics.pendingJointCount} مشتركة (لم يتم) · {metrics.pendingMeshawirCount} مشاوير معلقة
-              </p>
+              <div className="royal-kpi-bar" />
             </div>
           </div>
 

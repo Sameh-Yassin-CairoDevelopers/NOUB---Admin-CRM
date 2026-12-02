@@ -291,9 +291,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
             <button
               type="submit"
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[var(--app-sidebar)] hover:opacity-95 text-white text-sm font-semibold rounded-lg transition-opacity cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[var(--app-sidebar)] hover:opacity-95 text-[var(--app-sidebar-text)] border border-[var(--app-gold)] text-sm font-semibold rounded-lg transition-opacity cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4" />
+              <ShieldCheck className="w-4 h-4 text-[var(--app-gold)]" />
               <span>دخول إلى لوحة التحكم</span>
             </button>
           </form>

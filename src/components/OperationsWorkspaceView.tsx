@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   Clock,
   FilePlus2,
   Headphones,
@@ -123,32 +124,66 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
   return (
     <div className="space-y-5">
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">
-            {isOps ? 'بلاغات ومهام التشغيل' : 'تذاكر خدمة العملاء'}
-          </p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-[var(--app-accent)]">
-            {domainCases.length}
-          </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="royal-kpi-card royal-kpi-blue">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                {isOps ? 'بلاغات ومهام التشغيل' : 'تذاكر خدمة العملاء'}
+              </p>
+              {isOps ? (
+                <Truck className="w-5 h-5 royal-kpi-icon shrink-0" />
+              ) : (
+                <Headphones className="w-5 h-5 royal-kpi-icon shrink-0" />
+              )}
+            </div>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-1.5 royal-kpi-value">
+              {domainCases.length}
+            </p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">حالات مصعّدة / حرجة</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-red-600 dark:text-red-400">
-            {domainCases.filter((c) => c.status === 'مصعّد' || c.priority === 'حرجة').length}
-          </p>
+        <div className="royal-kpi-card royal-kpi-red">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                حالات مصعّدة / حرجة
+              </p>
+              <AlertTriangle className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-1.5 royal-kpi-value">
+              {domainCases.filter((c) => c.status === 'مصعّد' || c.priority === 'حرجة').length}
+            </p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">قيد المتابعة النشطة</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-amber-600 dark:text-amber-400">
-            {domainCases.filter((c) => c.status === 'جديد' || c.status === 'قيد المتابعة').length}
-          </p>
+        <div className="royal-kpi-card royal-kpi-sand">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                قيد المتابعة النشطة
+              </p>
+              <Clock className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-1.5 royal-kpi-value">
+              {domainCases.filter((c) => c.status === 'جديد' || c.status === 'قيد المتابعة').length}
+            </p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">تم الحل والإغلاق</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">
-            {domainCases.filter((c) => c.status === 'تم الحل' || c.status === 'مغلق').length}
-          </p>
+        <div className="royal-kpi-card royal-kpi-green">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                تم الحل والإغلاق
+              </p>
+              <CheckCircle2 className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <p className="text-2xl font-bold font-mono tabular-nums mt-1.5 royal-kpi-value">
+              {domainCases.filter((c) => c.status === 'تم الحل' || c.status === 'مغلق').length}
+            </p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
       </div>
 

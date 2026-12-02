@@ -11,14 +11,19 @@ import {
   Square,
   Plus,
   UserCheck,
+  Building2,
 } from 'lucide-react';
-import { MASTER_REGISTRY } from '../data/masterRegistry';
+import type { MasterRegistryItem } from '../data/masterRegistry';
 import { JOINT_TASKS_DATA } from '../data/jointTasks';
 import { getAppUsers, normalizeDepartmentName, stripJobTitleSuffix } from '../lib/authPermissions';
 import {
   deleteTaskAssignment,
+  getMasterRegistryLocal,
   getTaskAssignmentsLocal,
+  loadMasterRegistryItems,
   loadTaskAssignments,
+  markRegistryItemAsCompanyInfo,
+  purgeRegistryItemPermanently,
   saveTaskAssignmentsBatch,
   updateTaskAssignmentStatus,
 } from '../lib/dataService';
@@ -47,8 +52,11 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [assignments, setAssignments] = useState<TaskAssignmentRecord[]>(() =>
     getTaskAssignmentsLocal()
   );
+  const [registryItems, setRegistryItems] = useState<MasterRegistryItem[]>(() =>
+    getMasterRegistryLocal()
+  );
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [assigneeId, setAssigneeId] = useState<string>('acc-sameh-tech');
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(['acc-sameh-tech']);
   const [priority, setPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [notificationNote, setNotificationNote] = useState<string>('');
   const [search, setSearch] = useState('');
@@ -66,7 +74,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customCategory, setCustomCategory] = useState('متابعة تنفيذية مشتركة');
-  const [customAssigneeId, setCustomAssigneeId] = useState('acc-sameh-tech');
+  const [customAssigneeIds, setCustomAssigneeIds] = useState<string[]>(['acc-sameh-tech']);
   const [customPriority, setCustomPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [customNote, setCustomNote] = useState('');
 
@@ -80,11 +88,33 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       setAssignments(rows);
       onAssignmentsChanged?.(rows);
     });
+    loadMasterRegistryItems().then((rows) => {
+      setRegistryItems(rows);
+    });
   }, []);
 
   useEffect(() => {
     setPartnerFilterId(isExecutiveOrAdmin ? 'all' : currentUser.id);
   }, [currentUser.id, isExecutiveOrAdmin]);
+
+  useEffect(() => {
+    if (users.length === 0) return;
+    setAssigneeIds((prev) => {
+      const valid = prev.filter((id) => users.some((u) => u.id === id));
+      return valid.length > 0 ? valid : [users[0].id];
+    });
+    setCustomAssigneeIds((prev) => {
+      const valid = prev.filter((id) => users.some((u) => u.id === id));
+      return valid.length > 0 ? valid : [users[0].id];
+    });
+  }, [users]);
+
+  const toggleUserSelection = (
+    uid: string,
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
+    setter((prev) => (prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]));
+  };
 
   const assignedRegistryIds = useMemo(() => {
     const set = new Set<number>();
@@ -96,25 +126,32 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     return set;
   }, [assignments]);
 
-  const receivedJointCount = JOINT_TASKS_DATA.length;
-  const totalMasterCount = MASTER_REGISTRY.length;
-  const explicitAssignedCount = assignedRegistryIds.size;
-  const remainingUnassignedCount = Math.max(
-    0,
-    totalMasterCount - receivedJointCount - explicitAssignedCount
+  const jointIdSet = useMemo(() => new Set(JOINT_TASKS_DATA.map((j) => j.id)), []);
+  const totalMasterCount = registryItems.length;
+  const openRegistryItems = useMemo(
+    () =>
+      registryItems.filter(
+        (item) =>
+          !assignedRegistryIds.has(item.id) &&
+          item.kind !== 'معلومة تخص الشركة فقط' &&
+          !jointIdSet.has(item.id)
+      ),
+    [registryItems, assignedRegistryIds, jointIdSet]
   );
+  const remainingUnassignedCount = openRegistryItems.length;
 
   const categories = useMemo(() => {
     const set = new Set<string>();
-    MASTER_REGISTRY.forEach((r) => set.add(r.category));
+    registryItems.forEach((r) => set.add(r.category));
     return ['الكل', ...Array.from(set)];
-  }, []);
+  }, [registryItems]);
 
   const filteredRegistry = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return MASTER_REGISTRY.filter((item) => {
+    return registryItems.filter((item) => {
       const isAssigned = assignedRegistryIds.has(item.id);
-      if (onlyUnassigned && isAssigned) return false;
+      const isCompanyInfo = item.kind === 'معلومة تخص الشركة فقط';
+      if (onlyUnassigned && (isAssigned || isCompanyInfo)) return false;
       if (categoryFilter !== 'الكل' && item.category !== categoryFilter) return false;
       if (!term) return true;
       return (
@@ -123,7 +160,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         item.owners.toLowerCase().includes(term)
       );
     });
-  }, [search, categoryFilter, onlyUnassigned, assignedRegistryIds]);
+  }, [registryItems, search, categoryFilter, onlyUnassigned, assignedRegistryIds]);
 
   const visibleRegistry = filteredRegistry.slice(0, 80);
 
@@ -135,36 +172,79 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
 
   const handleBatchAssign = async () => {
     if (!canAdd || selectedIds.length === 0) return;
-    const targetUser = users.find((u) => u.id === assigneeId) || users[0];
-    if (!targetUser) return;
+    const targetUsers = users.filter((u) => assigneeIds.includes(u.id));
+    if (targetUsers.length === 0) return;
 
-    const now = new Date().toISOString();
-    const newRecords: TaskAssignmentRecord[] = selectedIds
-      .map((regId) => MASTER_REGISTRY.find((r) => r.id === regId))
-      .filter((r): r is NonNullable<typeof r> => Boolean(r))
-      .map((item) => ({
-        id: `assign-${item.id}-${targetUser.id}-${Date.now()}`,
-        sourceRegistryId: item.id,
-        taskTitle: item.title,
-        category: item.category,
-        assigneeUserId: targetUser.id,
-        assigneeName: stripJobTitleSuffix(targetUser.displayLabel),
-        assignedBy: stripJobTitleSuffix(currentUser.displayLabel),
-        priority,
-        status: 'لم يبدأ',
-        notificationNote:
-          notificationNote.trim() || `مهمة مشتركة مسندة من ${stripJobTitleSuffix(currentUser.displayLabel)} للمتابعة.`,
-        createdAt: now,
-        updatedAt: now,
-      }));
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const assignedByClean = stripJobTitleSuffix(currentUser.displayLabel);
+    const chosenItems = selectedIds
+      .map((regId) => registryItems.find((r) => r.id === regId))
+      .filter((r): r is MasterRegistryItem => Boolean(r));
+
+    const newRecords: TaskAssignmentRecord[] = [];
+    chosenItems.forEach((item, itemIdx) => {
+      targetUsers.forEach((targetUser, userIdx) => {
+        newRecords.push({
+          id: `assign-${item.id}-${targetUser.id}-${nowMs}-${itemIdx}-${userIdx}`,
+          sourceRegistryId: item.id,
+          taskTitle: item.title,
+          category: item.category,
+          assigneeUserId: targetUser.id,
+          assigneeName: stripJobTitleSuffix(targetUser.displayLabel),
+          assignedBy: assignedByClean,
+          priority,
+          status: 'لم يبدأ',
+          notificationNote:
+            notificationNote.trim() || `مهمة مشتركة مسندة من ${assignedByClean} للمتابعة.`,
+          createdAt: now,
+          updatedAt: now,
+        });
+      });
+    });
 
     const next = await saveTaskAssignmentsBatch(newRecords);
     setAssignments(next);
     onAssignmentsChanged?.(next);
     setSelectedIds([]);
     setNotificationNote('');
+    const names = targetUsers.map((u) => stripJobTitleSuffix(u.displayLabel)).join('، ');
     setSentBanner(
-      `تم إسناد ${newRecords.length} مهمة إلى «${stripJobTitleSuffix(targetUser.displayLabel)}» وظهرت فوراً في إشعاراته.`
+      `تم إسناد ${chosenItems.length} بند إلى (${names}) وظهرت فوراً في إشعاراتهم.`
+    );
+    setTimeout(() => setSentBanner(null), 4000);
+  };
+
+  const handleMarkRegistryCompanyInfo = async (itemsToMark: MasterRegistryItem[]) => {
+    if (!canEdit || itemsToMark.length === 0) return;
+    const actor = stripJobTitleSuffix(currentUser.displayLabel);
+    let updatedRegistry = registryItems;
+    for (const item of itemsToMark) {
+      updatedRegistry = await markRegistryItemAsCompanyInfo(item, actor);
+    }
+    setRegistryItems(updatedRegistry);
+    const markedSet = new Set(itemsToMark.map((i) => i.id));
+    setSelectedIds((prev) => prev.filter((id) => !markedSet.has(id)));
+    setSentBanner(
+      `تم تصنيف ${itemsToMark.length} بند كمعلومة تخص الشركة فقط وإزالتها من المهام المعلقة.`
+    );
+    setTimeout(() => setSentBanner(null), 4000);
+  };
+
+  const handlePurgeRegistryItems = async (idsToPurge: number[]) => {
+    if (!canEdit || idsToPurge.length === 0) return;
+    let updatedRegistry = registryItems;
+    for (const id of idsToPurge) {
+      updatedRegistry = await purgeRegistryItemPermanently(id);
+    }
+    setRegistryItems(updatedRegistry);
+    const purgedSet = new Set(idsToPurge);
+    setSelectedIds((prev) => prev.filter((id) => !purgedSet.has(id)));
+    const nextAssignments = getTaskAssignmentsLocal();
+    setAssignments(nextAssignments);
+    onAssignmentsChanged?.(nextAssignments);
+    setSentBanner(
+      `تم إلغاء وحذف ${idsToPurge.length} بند نهائياً من قاعدة البيانات بدون أي أثر.`
     );
     setTimeout(() => setSentBanner(null), 4000);
   };
@@ -172,33 +252,42 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const handleCreateCustomTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canAdd || !customTitle.trim()) return;
-    const targetUser = users.find((u) => u.id === customAssigneeId) || users[0];
-    if (!targetUser) return;
+    const targetUsers = users.filter((u) => customAssigneeIds.includes(u.id));
+    if (targetUsers.length === 0) return;
 
-    const now = new Date().toISOString();
-    const newTask: TaskAssignmentRecord = {
-      id: `custom-${targetUser.id}-${Date.now()}`,
-      taskTitle: customTitle.trim(),
-      category: customCategory.trim() || 'متابعة تنفيذية',
-      assigneeUserId: targetUser.id,
-      assigneeName: stripJobTitleSuffix(targetUser.displayLabel),
-      assignedBy: stripJobTitleSuffix(currentUser.displayLabel),
-      priority: customPriority,
-      status: 'لم يبدأ',
-      notificationNote:
-        customNote.trim() || `مهمة مشتركة موجهة من ${stripJobTitleSuffix(currentUser.displayLabel)} إلى ${stripJobTitleSuffix(targetUser.displayLabel)}.`,
-      createdAt: now,
-      updatedAt: now,
-    };
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const assignedByClean = stripJobTitleSuffix(currentUser.displayLabel);
 
-    const next = await saveTaskAssignmentsBatch([newTask]);
+    const newTasks: TaskAssignmentRecord[] = targetUsers.map((targetUser, idx) => {
+      const targetName = stripJobTitleSuffix(targetUser.displayLabel);
+      return {
+        id: `custom-${targetUser.id}-${nowMs}-${idx}`,
+        taskTitle: customTitle.trim(),
+        category: customCategory.trim() || 'متابعة تنفيذية',
+        assigneeUserId: targetUser.id,
+        assigneeName: targetName,
+        assignedBy: assignedByClean,
+        priority: customPriority,
+        status: 'لم يبدأ',
+        notificationNote:
+          customNote.trim() || `مهمة مشتركة موجهة من ${assignedByClean} إلى ${targetName}.`,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+
+    const next = await saveTaskAssignmentsBatch(newTasks);
     setAssignments(next);
     onAssignmentsChanged?.(next);
     setCustomTitle('');
     setCustomNote('');
     setShowCustomForm(false);
-    setPartnerFilterId(targetUser.id);
-    setSentBanner(`تمت إضافة المهمة المشتركة وإرسال إشعار لحساب «${stripJobTitleSuffix(targetUser.displayLabel)}».`);
+    if (targetUsers.length === 1) {
+      setPartnerFilterId(targetUsers[0].id);
+    }
+    const names = targetUsers.map((u) => stripJobTitleSuffix(u.displayLabel)).join('، ');
+    setSentBanner(`تمت إضافة المهمة المشتركة وإرسال إشعار فوري إلى (${names}).`);
     setTimeout(() => setSentBanner(null), 4000);
   };
 
@@ -210,6 +299,10 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     const next = await updateTaskAssignmentStatus(id, status);
     setAssignments(next);
     onAssignmentsChanged?.(next);
+    if (status === 'ملغي') {
+      setSentBanner('تم إلغاء المهمة وحذفها نهائياً من قاعدة البيانات بدون أثر.');
+      setTimeout(() => setSentBanner(null), 4000);
+    }
   };
 
   const handleRemoveAssignment = async (id: string) => {
@@ -217,6 +310,8 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     const next = await deleteTaskAssignment(id);
     setAssignments(next);
     onAssignmentsChanged?.(next);
+    setSentBanner('تم حذف المهمة نهائياً من المتصفح وقاعدة البيانات بدون أثر.');
+    setTimeout(() => setSentBanner(null), 4000);
   };
 
   const workloadByUser = useMemo(() => {
@@ -399,21 +494,48 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                 className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
               />
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                توجيه إلى الحساب
-              </label>
-              <select
-                value={customAssigneeId}
-                onChange={(e) => setCustomAssigneeId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-              >
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
-                  </option>
-                ))}
-              </select>
+            <div className="md:col-span-2">
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-semibold text-[var(--app-muted)]">
+                  توجيه إلى الموظفين (اختيار واحد أو أكثر — {customAssigneeIds.length})
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCustomAssigneeIds((prev) =>
+                      prev.length === users.length ? [] : users.map((u) => u.id)
+                    )
+                  }
+                  className="text-[10px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+                >
+                  {customAssigneeIds.length === users.length ? 'إلغاء الكل' : 'تحديد الكل'}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto p-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
+                {users.map((u) => {
+                  const checked = customAssigneeIds.includes(u.id);
+                  return (
+                    <label
+                      key={u.id}
+                      className={`flex items-center gap-2 px-2 py-1 rounded text-xs cursor-pointer ${
+                        checked
+                          ? 'bg-[var(--app-accent)]/10 font-bold text-[var(--app-text)]'
+                          : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleUserSelection(u.id, setCustomAssigneeIds)}
+                        className="rounded accent-[var(--app-accent)]"
+                      />
+                      <span className="truncate">
+                        {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
@@ -429,7 +551,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                 <option value="متوسطة">متوسطة</option>
               </select>
             </div>
-            <div className="md:col-span-2">
+            <div>
               <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
                 القسم / التصنيف
               </label>
@@ -456,10 +578,11 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           <div className="flex justify-end">
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+              disabled={customAssigneeIds.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>حفظ وإرسال إشعار فوري</span>
+              <span>حفظ وإرسال إشعار فوري ({customAssigneeIds.length})</span>
             </button>
           </div>
         </form>
@@ -533,7 +656,6 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                   { id: 'جاري', label: 'جاري' },
                   { id: 'متوقف', label: 'متوقف' },
                   { id: 'مكتمل', label: 'مكتمل' },
-                  { id: 'ملغي', label: 'ملغي' },
                 ] as const
               ).map((opt) => (
                 <button
@@ -590,7 +712,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                     >
                       {UNIFIED_TASK_STATUSES.map((st) => (
                         <option key={st} value={st}>
-                          {st}
+                          {st === 'ملغي' ? 'ملغي (حذف نهائي)' : st}
                         </option>
                       ))}
                     </select>
@@ -615,6 +737,23 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
               })
             )}
           </div>
+        </div>
+      ) : visibleRegistry.length === 0 && onlyUnassigned && !search && categoryFilter === 'الكل' ? (
+        <div className="card-2027 p-8 text-center space-y-2.5">
+          <CheckCircle2 className="w-9 h-9 text-emerald-600 dark:text-emerald-400 mx-auto" />
+          <h4 className="text-sm font-bold text-[var(--app-text)]">
+            تم توزيع أو تصنيف كافة البنود المعلقة في السجل العام
+          </h4>
+          <p className="text-xs text-[var(--app-muted)] max-w-md mx-auto leading-relaxed">
+            لا توجد أي بنود غير مسندة حالياً؛ تم إخفاء لوحة التوزيع وأزرارها تلقائياً. يمكنك عرض البنود المسندة أو المعلومات المصنفة بتعطيل خيار «غير المسندة فقط».
+          </p>
+          <button
+            type="button"
+            onClick={() => setOnlyUnassigned(false)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+          >
+            <span>عرض كافة بنود السجل</span>
+          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
@@ -653,40 +792,75 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
               </label>
             </div>
 
-            <div className="divide-y divide-[var(--app-border)] max-h-[540px] overflow-y-auto">
+            <div className="divide-y divide-[var(--app-border)] max-h-[560px] overflow-y-auto">
               {visibleRegistry.map((item) => {
                 const checked = selectedIds.includes(item.id);
                 const already = assignedRegistryIds.has(item.id);
+                const isCompanyInfo = item.kind === 'معلومة تخص الشركة فقط';
                 return (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
-                    onClick={() => toggleSelect(item.id)}
-                    className={`w-full text-right px-3 py-2.5 flex items-start gap-3 hover:bg-[var(--app-surface-2)]/70 transition-colors cursor-pointer ${
+                    className={`px-3 py-2.5 flex flex-wrap items-start justify-between gap-2.5 hover:bg-[var(--app-surface-2)]/70 transition-colors ${
                       checked ? 'bg-blue-500/8' : ''
                     }`}
                   >
-                    {checked ? (
-                      <CheckSquare className="w-4 h-4 text-[var(--app-accent)] shrink-0 mt-0.5" />
-                    ) : (
-                      <Square className="w-4 h-4 text-[var(--app-muted)] shrink-0 mt-0.5" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--app-muted)]">
-                        <span className="font-mono font-bold tabular-nums">#{item.id}</span>
-                        <span>·</span>
-                        <span>{item.category}</span>
-                        <span>·</span>
-                        <span>{item.owners}</span>
-                        {already && (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                            · تم إسناده
-                          </span>
-                        )}
+                    <button
+                      type="button"
+                      onClick={() => toggleSelect(item.id)}
+                      className="flex-1 min-w-[220px] text-right flex items-start gap-3 cursor-pointer"
+                    >
+                      {checked ? (
+                        <CheckSquare className="w-4 h-4 text-[var(--app-accent)] shrink-0 mt-0.5" />
+                      ) : (
+                        <Square className="w-4 h-4 text-[var(--app-muted)] shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--app-muted)]">
+                          <span className="font-mono font-bold tabular-nums">#{item.id}</span>
+                          <span>·</span>
+                          <span>{item.category}</span>
+                          <span>·</span>
+                          <span>{item.kind}</span>
+                          {already && (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                              · تم إسناده
+                            </span>
+                          )}
+                          {isCompanyInfo && (
+                            <span className="text-sky-600 dark:text-sky-400 font-semibold">
+                              · معلومة تخص الشركة فقط
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-semibold mt-0.5 leading-snug">{item.title}</p>
                       </div>
-                      <p className="text-xs font-semibold mt-0.5 leading-snug">{item.title}</p>
-                    </div>
-                  </button>
+                    </button>
+
+                    {canEdit && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!isCompanyInfo && (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkRegistryCompanyInfo([item])}
+                            title="تصنيف كمعلومة تخص الشركة فقط وإزالته من المهام المعلقة"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-[10px] font-bold text-sky-700 dark:text-sky-300 cursor-pointer"
+                          >
+                            <Building2 className="w-3 h-3" />
+                            <span>معلومة للشركة</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handlePurgeRegistryItems([item.id])}
+                          title="إلغاء وحذف البند نهائياً من قاعدة البيانات بدون أثر"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-[10px] font-bold text-red-700 dark:text-red-300 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>حذف نهائي</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
               {visibleRegistry.length === 0 && (
@@ -702,29 +876,67 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             )}
           </div>
 
-          {/* Right Col: Assignment Composer */}
+          {/* Right Col: Multi-User Assignment Composer */}
           <div className="card-2027 p-4 space-y-4">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[var(--app-accent)]" />
-              <h4 className="text-sm font-bold">توجيه المهام المختارة ({selectedIds.length})</h4>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-[var(--app-accent)]" />
+                <h4 className="text-sm font-bold">توجيه البنود المختارة ({selectedIds.length})</h4>
+              </div>
+              {selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="text-[11px] text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                >
+                  إلغاء التحديد
+                </button>
+              )}
             </div>
 
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  تعيين إلى المستخدم / المسؤول
-                </label>
-                <select
-                  value={assigneeId}
-                  onChange={(e) => setAssigneeId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs font-medium bg-[var(--app-surface)]"
-                >
-                  {users.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--app-muted)]">
+                    تعيين إلى المستخدمين (اختيار متعدد — {assigneeIds.length})
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAssigneeIds((prev) =>
+                        prev.length === users.length ? [] : users.map((u) => u.id)
+                      )
+                    }
+                    className="text-[10px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+                  >
+                    {assigneeIds.length === users.length ? 'إلغاء الكل' : 'تحديد الكل'}
+                  </button>
+                </div>
+                <div className="max-h-44 overflow-y-auto p-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] space-y-1">
+                  {users.map((u) => {
+                    const checked = assigneeIds.includes(u.id);
+                    return (
+                      <label
+                        key={u.id}
+                        className={`flex items-center gap-2 px-2 py-1 rounded text-xs cursor-pointer ${
+                          checked
+                            ? 'bg-[var(--app-accent)]/10 font-bold text-[var(--app-text)]'
+                            : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleUserSelection(u.id, setAssigneeIds)}
+                          className="rounded accent-[var(--app-accent)]"
+                        />
+                        <span className="truncate">
+                          {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
@@ -759,13 +971,40 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
 
               <button
                 type="button"
-                disabled={!canAdd || selectedIds.length === 0}
+                disabled={!canAdd || selectedIds.length === 0 || assigneeIds.length === 0}
                 onClick={handleBatchAssign}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>إسناد ({selectedIds.length}) وإرسال إشعار فوري</span>
+                <span>
+                  إسناد ({selectedIds.length}) لـ {assigneeIds.length} مستخدم وإرسال إشعار
+                </span>
               </button>
+
+              {canEdit && selectedIds.length > 0 && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleMarkRegistryCompanyInfo(
+                        registryItems.filter((item) => selectedIds.includes(item.id))
+                      )
+                    }
+                    className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer"
+                  >
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>معلومة للشركة ({selectedIds.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePurgeRegistryItems(selectedIds)}
+                    className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-[11px] font-bold cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>حذف نهائي ({selectedIds.length})</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

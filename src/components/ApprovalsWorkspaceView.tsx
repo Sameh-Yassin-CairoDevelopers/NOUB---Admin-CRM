@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BadgeCheck,
   Check,
+  Clock,
   Download,
   FilePlus2,
   Printer,
   RotateCcw,
   Search,
   ShieldAlert,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { hasUserGranularAction, stripJobTitleSuffix } from '../lib/authPermissions';
@@ -270,42 +272,66 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
     <div className="space-y-5">
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="card-2027 p-5">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">طلبات في انتظار الموافقة</p>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
-              {kpis.pendingCount}
-            </span>
-            <span className="text-xs font-mono tabular-nums text-[var(--app-muted)]">
-              {canViewCosts ? `${kpis.pendingSum.toLocaleString('en-US')} ج.م` : 'مقيد بصلاحية التكاليف'}
-            </span>
+        <div className="royal-kpi-card royal-kpi-red">
+          <div className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                طلبات في انتظار الموافقة
+              </p>
+              <Clock className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono tabular-nums royal-kpi-value">
+                {kpis.pendingCount}
+              </span>
+              <span className="text-xs font-mono tabular-nums text-[var(--app-muted)]">
+                {canViewCosts ? `${kpis.pendingSum.toLocaleString('en-US')} ج.م` : 'مقيد بصلاحية التكاليف'}
+              </span>
+            </div>
           </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-5">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">الطلبات المعتمدة مالياً ونهائياً</p>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-              {kpis.approvedCount}
-            </span>
-            <span className="text-xs font-mono tabular-nums text-[var(--app-muted)]">
-              {canViewCosts ? `${kpis.approvedSum.toLocaleString('en-US')} ج.م` : 'مقيد بصلاحية التكاليف'}
-            </span>
+        <div className="royal-kpi-card royal-kpi-green">
+          <div className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                الطلبات المعتمدة مالياً ونهائياً
+              </p>
+              <BadgeCheck className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono tabular-nums royal-kpi-value">
+                {kpis.approvedCount}
+              </span>
+              <span className="text-xs font-mono tabular-nums text-[var(--app-muted)]">
+                {canViewCosts ? `${kpis.approvedSum.toLocaleString('en-US')} ج.م` : 'مقيد بصلاحية التكاليف'}
+              </span>
+            </div>
           </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-5">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">طلبات حسابك الحالية</p>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tabular-nums text-[var(--app-accent)]">
-              {kpis.mineCount}
-            </span>
-            <span className="text-xs text-[var(--app-muted)]">
-              {canFinancialApprove
-                ? 'صلاحية الاعتماد المالي مفعّلة'
-                : isApprover
-                  ? 'صلاحية مراجعة تقنية فقط (بدون اعتماد مالي)'
-                  : 'صلاحية رفع ومتابعة'}
-            </span>
+        <div className="royal-kpi-card royal-kpi-blue">
+          <div className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                طلبات حسابك الحالية
+              </p>
+              <Users className="w-5 h-5 royal-kpi-icon shrink-0" />
+            </div>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono tabular-nums royal-kpi-value">
+                {kpis.mineCount}
+              </span>
+              <span className="text-xs text-[var(--app-muted)]">
+                {canFinancialApprove
+                  ? 'صلاحية الاعتماد المالي مفعّلة'
+                  : isApprover
+                    ? 'صلاحية مراجعة تقنية فقط (بدون اعتماد مالي)'
+                    : 'صلاحية رفع ومتابعة'}
+              </span>
+            </div>
           </div>
+          <div className="royal-kpi-bar" />
         </div>
       </div>
 

@@ -26,6 +26,7 @@ import {
   SLA_AGREEMENTS_SEED,
   SUPPLIERS_SEED,
 } from '../data/qbitOperationalSeeds';
+import { EXTRACTED_DOCUMENT_BATCH } from '../data/documentExtractionBatch';
 export { normalizeUnifiedTaskStatus };
 import { getActiveUser, getAppUsers, PURGED_USER_IDS, syncMissingAppUsersOnlyToSupabase } from './authPermissions';
 import type {
@@ -81,6 +82,90 @@ const PASSCODE_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
 const LOCAL_DB_KEY = 'noub_crm_local_db_v3';
 const SEED_VERSION_KEY = 'noub_crm_seed_sync_version_v1';
 const MESHAWIR_CACHE_PREFIX = 'noub_meshawir_cache_v1_';
+const PURGED_QUESTIONS_CACHE_KEY = 'noub_purged_questions_v1';
+const PURGED_REGISTRY_CACHE_KEY = 'noub_purged_registry_v1';
+const PURGED_ASSIGNMENT_IDS_KEY = 'noub_purged_task_assignments_v1';
+const COMPANY_INFO_REGISTRY_KEY = 'noub_company_info_registry_v1';
+const DOCUMENT_EXTRACTION_MIGRATION_KEY = 'noub_doc_extraction_migrated_v1';
+const DOCUMENT_MIGRATION_DISMISSED_KEY = 'noub_doc_migration_dismissed_v1';
+
+export interface CompanyInfoEntry {
+  id: string;
+  sourceType: 'question' | 'registry';
+  sourceId: string;
+  category: string;
+  title: string;
+  markedBy: string;
+  markedAt: string;
+}
+
+function readStringSetFromStorage(key: string): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map((x) => String(x))) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function addStringIdToStorageSet(key: string, id: string): void {
+  if (typeof window === 'undefined') return;
+  const set = readStringSetFromStorage(key);
+  set.add(String(id));
+  try {
+    window.localStorage.setItem(key, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getPurgedQuestionIds(): Set<string> {
+  return readStringSetFromStorage(PURGED_QUESTIONS_CACHE_KEY);
+}
+
+export function getPurgedRegistryIds(): Set<number> {
+  const rawSet = readStringSetFromStorage(PURGED_REGISTRY_CACHE_KEY);
+  const out = new Set<number>();
+  rawSet.forEach((v) => {
+    const num = Number(v);
+    if (Number.isFinite(num)) out.add(num);
+  });
+  return out;
+}
+
+export function getPurgedAssignmentIds(): Set<string> {
+  return readStringSetFromStorage(PURGED_ASSIGNMENT_IDS_KEY);
+}
+
+export function getCompanyInfoRegistryLocal(): CompanyInfoEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(COMPANY_INFO_REGISTRY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CompanyInfoEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordCompanyInfoEntry(entry: CompanyInfoEntry): CompanyInfoEntry[] {
+  const current = getCompanyInfoRegistryLocal().filter(
+    (e) => !(e.sourceType === entry.sourceType && e.sourceId === entry.sourceId)
+  );
+  const next = [entry, ...current];
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(COMPANY_INFO_REGISTRY_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+  return next;
+}
 
 let cachedSchemaTables: Set<string> | null = null;
 let schemaProbePromise: Promise<Set<string> | null> | null = null;
@@ -1481,6 +1566,8 @@ function parseQuestionMetadata(
       resolutionStatus = 'postponed';
     } else if (selectedOption.includes('[قرار: السؤال خاطئ]')) {
       resolutionStatus = 'invalid_question';
+    } else if (selectedOption.includes('[قرار: معلومة تخص الشركة فقط]')) {
+      resolutionStatus = 'answered';
     } else if (selectedOption.includes('[قرار: توجيه إلى:')) {
       resolutionStatus = 'assigned';
       const m = selectedOption.match(/\[قرار: توجيه إلى:\s*([^\]]+)\]/);
@@ -1544,12 +1631,13 @@ function smartMergeQuestionLists(
   localRows: Question100Item[],
   remoteStored: Partial<Question100Item>[]
 ): Question100Item[] {
+  const purged = getPurgedQuestionIds();
   const normalizedLocal = mergeQuestions100(localRows);
   const normalizedRemote = mergeQuestions100(remoteStored);
   const localById = new Map(normalizedLocal.map((q) => [q.id, q]));
   const remoteById = new Map(normalizedRemote.map((q) => [q.id, q]));
 
-  return QUESTIONS_100_SEED.map((seed) => {
+  return QUESTIONS_100_SEED.filter((seed) => !purged.has(seed.id)).map((seed) => {
     const l = localById.get(seed.id) || seed;
     const r = remoteById.get(seed.id) || seed;
     const lAnswered = isQuestionRowAnswered(l);
@@ -1570,8 +1658,9 @@ function smartMergeQuestionLists(
 }
 
 function mergeQuestions100(stored: Partial<Question100Item>[]): Question100Item[] {
+  const purged = getPurgedQuestionIds();
   const byId = new Map(stored.map((q) => [q.id, q]));
-  return QUESTIONS_100_SEED.map((seed) => {
+  return QUESTIONS_100_SEED.filter((seed) => !purged.has(seed.id)).map((seed) => {
     const saved = byId.get(seed.id);
     if (!saved) return seed;
     const selectedOption = typeof saved.selectedOption === 'string' ? saved.selectedOption : '';
@@ -1589,10 +1678,13 @@ function mergeQuestions100(stored: Partial<Question100Item>[]): Question100Item[
 }
 
 export function getQuestions100Local(): Question100Item[] {
-  if (typeof window === 'undefined') return QUESTIONS_100_SEED;
+  const purged = getPurgedQuestionIds();
+  if (typeof window === 'undefined') return QUESTIONS_100_SEED.filter((q) => !purged.has(q.id));
   try {
     const raw = window.localStorage.getItem(QUESTIONS_100_CACHE_KEY);
-    const primary = raw ? mergeQuestions100(JSON.parse(raw)) : QUESTIONS_100_SEED;
+    const primary = raw
+      ? mergeQuestions100(JSON.parse(raw))
+      : QUESTIONS_100_SEED.filter((q) => !purged.has(q.id));
     const primaryAnswered = primary.filter((q) => isQuestionRowAnswered(q)).length;
     if (primaryAnswered === 0) {
       const backupRaw = window.localStorage.getItem(QUESTIONS_100_BACKUP_KEY);
@@ -1607,21 +1699,28 @@ export function getQuestions100Local(): Question100Item[] {
     }
     return primary;
   } catch {
-    return QUESTIONS_100_SEED;
+    return QUESTIONS_100_SEED.filter((q) => !purged.has(q.id));
   }
 }
 
 export async function loadQuestions100(): Promise<Question100Item[]> {
   const local = getQuestions100Local();
+  const purged = getPurgedQuestionIds();
   try {
     if (!(await isSupabaseTableReady('dashboard_questions'))) return local;
     const sb = getSupabaseClient();
+    const purgedList = Array.from(purged);
+    if (purgedList.length > 0) {
+      await sb.from('dashboard_questions').delete().in('id', purgedList);
+    }
     const { data, error } = await sb
       .from('dashboard_questions')
       .select('*')
       .order('question_number', { ascending: true });
     if (!error && Array.isArray(data) && data.length > 0) {
-      const activeRemote = data.filter((row: any) => ACTIVE_QUESTION_IDS.has(row.id));
+      const activeRemote = data.filter(
+        (row: any) => ACTIVE_QUESTION_IDS.has(row.id) && !purged.has(row.id)
+      );
       const mapped = activeRemote.map((row: any) => ({
         id: row.id,
         selectedOption: row.selected_option || '',
@@ -1714,7 +1813,7 @@ export async function saveQuestion100AnswerWithStatus(
               ? finalSelectedOption
                   .split(' | ')
                   .map((s) => s.trim())
-                  .filter(Boolean)
+                  .filter((s) => s && !s.startsWith('[قرار:'))
               : [],
           customAnswer,
           resolutionStatus: finalStatus,
@@ -1760,6 +1859,91 @@ export async function saveQuestion100AnswerWithStatus(
     }
   }
   return { list: next, savedRemote, error: remoteError };
+}
+
+export async function markQuestionAsCompanyInfo(
+  questionId: string,
+  actorName?: string
+): Promise<Question100Item[]> {
+  const current = getQuestions100Local();
+  const target = current.find((q) => q.id === questionId);
+  if (target) {
+    recordCompanyInfoEntry({
+      id: `cinfo-q-${questionId}`,
+      sourceType: 'question',
+      sourceId: questionId,
+      category: target.category,
+      title: target.question,
+      markedBy: actorName || getCurrentActorLabel(),
+      markedAt: new Date().toISOString(),
+    });
+  }
+  const res = await saveQuestion100AnswerWithStatus(
+    questionId,
+    '[قرار: معلومة تخص الشركة فقط]',
+    'معلومة مؤسسية تخص الشركة فقط — لا تمثل مهمة تنفيذية',
+    { resolutionStatus: 'answered' }
+  );
+  return res.list;
+}
+
+export async function purgeQuestionPermanently(questionId: string): Promise<Question100Item[]> {
+  const current = getQuestions100Local();
+  const oldRow = current.find((q) => q.id === questionId) || null;
+  addStringIdToStorageSet(PURGED_QUESTIONS_CACHE_KEY, questionId);
+
+  const filtered = current.filter((q) => q.id !== questionId);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(QUESTIONS_100_CACHE_KEY, JSON.stringify(filtered));
+      const backupRaw = window.localStorage.getItem(QUESTIONS_100_BACKUP_KEY);
+      if (backupRaw) {
+        const parsedBackup = JSON.parse(backupRaw) as Partial<Question100Item>[];
+        if (Array.isArray(parsedBackup)) {
+          window.localStorage.setItem(
+            QUESTIONS_100_BACKUP_KEY,
+            JSON.stringify(parsedBackup.filter((q) => q.id !== questionId))
+          );
+        }
+      }
+      // Remove any linked task assignments created from this question
+      const assignCurrent = getTaskAssignmentsLocal();
+      const linkedIds = assignCurrent
+        .filter((a) => a.id.startsWith(`admin-q-${questionId}-`))
+        .map((a) => a.id);
+      if (linkedIds.length > 0) {
+        linkedIds.forEach((aid) => addStringIdToStorageSet(PURGED_ASSIGNMENT_IDS_KEY, aid));
+        window.localStorage.setItem(
+          TASK_ASSIGNMENTS_CACHE_KEY,
+          JSON.stringify(assignCurrent.filter((a) => !a.id.startsWith(`admin-q-${questionId}-`)))
+        );
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  try {
+    const sb = getSupabaseClient();
+    if (await isSupabaseTableReady('dashboard_questions')) {
+      await sb.from('dashboard_questions').delete().eq('id', questionId);
+    }
+    if (await isSupabaseTableReady('task_assignments')) {
+      await sb.from('task_assignments').delete().like('id', `admin-q-${questionId}-%`);
+    }
+  } catch {
+    // local deletion persisted cleanly
+  }
+
+  await recordAuditLog({
+    tableName: 'dashboard_questions',
+    recordId: questionId,
+    action: 'DELETE',
+    oldValues: oldRow ? { question: oldRow.question, category: oldRow.category } : null,
+    newValues: null,
+  });
+
+  return filtered;
 }
 
 export async function saveQuestion100Answer(
@@ -1995,13 +2179,15 @@ export async function syncAllQuestionsToSupabase(): Promise<{
     }
 
     const remoteRowsAll = Array.isArray(existingRemote) ? existingRemote : [];
+    const purgedQIds = getPurgedQuestionIds();
     const obsoleteUnansweredIds = remoteRowsAll
       .filter(
         (row: any) =>
-          !ACTIVE_QUESTION_IDS.has(row.id) &&
-          !row.answered &&
-          !String(row.selected_option || '').trim() &&
-          !String(row.custom_answer || '').trim()
+          purgedQIds.has(String(row.id)) ||
+          (!ACTIVE_QUESTION_IDS.has(row.id) &&
+            !row.answered &&
+            !String(row.selected_option || '').trim() &&
+            !String(row.custom_answer || '').trim())
       )
       .map((row: any) => String(row.id));
 
@@ -2010,7 +2196,7 @@ export async function syncAllQuestionsToSupabase(): Promise<{
     }
 
     const remoteMapped = remoteRowsAll
-      .filter((row: any) => ACTIVE_QUESTION_IDS.has(row.id))
+      .filter((row: any) => ACTIVE_QUESTION_IDS.has(row.id) && !purgedQIds.has(String(row.id)))
       .map((row: any) => ({
         id: row.id,
         selectedOption: row.selected_option || '',
@@ -2123,6 +2309,8 @@ function mapJointStatusToAssignmentStatus(
 
 export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
   if (typeof window === 'undefined') return [];
+  const purgedAssignments = getPurgedAssignmentIds();
+  const purgedReg = getPurgedRegistryIds();
   let existing: TaskAssignmentRecord[] = [];
   try {
     const raw =
@@ -2138,7 +2326,12 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
 
   const byId = new Map(
     existing
-      .filter((t) => !PURGED_USER_IDS.has(t.assigneeUserId))
+      .filter(
+        (t) =>
+          !PURGED_USER_IDS.has(t.assigneeUserId) &&
+          !purgedAssignments.has(t.id) &&
+          !(t.sourceRegistryId != null && purgedReg.has(Number(t.sourceRegistryId)))
+      )
       .map((t) => [
         t.id,
         {
@@ -2152,6 +2345,7 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
 
   JOINT_TASKS_DATA.forEach((jt) => {
     const id = `joint-${jt.id}`;
+    if (purgedAssignments.has(id) || purgedReg.has(jt.id)) return;
     const prev = byId.get(id);
     const collaborator = resolveJointTaskCollaborator(jt);
     if (prev) {
@@ -2192,15 +2386,22 @@ export function seedJointTasksIntoTaskAssignments(): TaskAssignmentRecord[] {
 export function getTaskAssignmentsLocal(): TaskAssignmentRecord[] {
   if (typeof window === 'undefined') return [];
   ensureLatestSeedSync();
+  const purgedAssignments = getPurgedAssignmentIds();
+  const purgedReg = getPurgedRegistryIds();
   try {
     const raw = window.localStorage.getItem(TASK_ASSIGNMENTS_CACHE_KEY);
     if (!raw) return seedJointTasksIntoTaskAssignments();
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || !parsed.some((t: any) => String(t?.id || '').startsWith('joint-'))) {
+    if (!Array.isArray(parsed)) {
       return seedJointTasksIntoTaskAssignments();
     }
     return (parsed as TaskAssignmentRecord[])
-      .filter((t) => !PURGED_USER_IDS.has(t.assigneeUserId))
+      .filter(
+        (t) =>
+          !PURGED_USER_IDS.has(t.assigneeUserId) &&
+          !purgedAssignments.has(t.id) &&
+          !(t.sourceRegistryId != null && purgedReg.has(Number(t.sourceRegistryId)))
+      )
       .map((t) => ({ ...t, status: normalizeUnifiedTaskStatus(t.status) }));
   } catch {
     return seedJointTasksIntoTaskAssignments();
@@ -2209,16 +2410,30 @@ export function getTaskAssignmentsLocal(): TaskAssignmentRecord[] {
 
 export async function loadTaskAssignments(): Promise<TaskAssignmentRecord[]> {
   const local = getTaskAssignmentsLocal();
+  const purgedAssignments = getPurgedAssignmentIds();
+  const purgedReg = getPurgedRegistryIds();
   try {
     if (!(await isSupabaseTableReady('task_assignments'))) return local;
     const sb = getSupabaseClient();
+    const purgedArr = Array.from(purgedAssignments);
+    if (purgedArr.length > 0) {
+      await sb.from('task_assignments').delete().in('id', purgedArr);
+    }
     const { data, error } = await sb
       .from('task_assignments')
       .select('*')
       .order('created_at', { ascending: false });
     if (!error && Array.isArray(data) && data.length > 0) {
       const mapped: TaskAssignmentRecord[] = data
-        .filter((row: any) => !PURGED_USER_IDS.has(String(row.assignee_user_id || '')))
+        .filter((row: any) => {
+          const idStr = String(row.id || '');
+          const regId = row.source_registry_id != null ? Number(row.source_registry_id) : null;
+          return (
+            !PURGED_USER_IDS.has(String(row.assignee_user_id || '')) &&
+            !purgedAssignments.has(idStr) &&
+            !(regId != null && purgedReg.has(regId))
+          );
+        })
         .map((row: any) => ({
           id: row.id,
           sourceRegistryId: row.source_registry_id != null ? Number(row.source_registry_id) : undefined,
@@ -2290,6 +2505,10 @@ export async function updateTaskAssignmentStatus(
   id: string,
   status: TaskAssignmentRecord['status']
 ): Promise<TaskAssignmentRecord[]> {
+  // Any task marked as "ملغي" must be permanently purged from both local storage and Supabase with zero trace
+  if (status === 'ملغي' || normalizeUnifiedTaskStatus(status) === 'ملغي') {
+    return deleteTaskAssignment(id);
+  }
   const current = getTaskAssignmentsLocal();
   const now = new Date().toISOString();
   const next = current.map((t) => (t.id === id ? { ...t, status, updatedAt: now } : t));
@@ -2314,17 +2533,50 @@ export async function updateTaskAssignmentStatus(
 }
 
 export async function deleteTaskAssignment(id: string): Promise<TaskAssignmentRecord[]> {
-  const next = getTaskAssignmentsLocal().filter((t) => t.id !== id);
+  const current = getTaskAssignmentsLocal();
+  const oldRow = current.find((t) => t.id === id) || null;
+  addStringIdToStorageSet(PURGED_ASSIGNMENT_IDS_KEY, id);
+  const next = current.filter((t) => t.id !== id);
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(TASK_ASSIGNMENTS_CACHE_KEY, JSON.stringify(next));
+    if (id.startsWith('joint-')) {
+      const jointNum = Number(id.replace('joint-', ''));
+      try {
+        const rawJt = window.localStorage.getItem('noub_crm_joint_tasks_v1');
+        const listJt: JointTaskItem[] = rawJt ? JSON.parse(rawJt) : JOINT_TASKS_DATA;
+        if (Array.isArray(listJt)) {
+          window.localStorage.setItem(
+            'noub_crm_joint_tasks_v1',
+            JSON.stringify(listJt.filter((jt) => jt.id !== jointNum))
+          );
+        }
+      } catch {
+        // ignore
+      }
+    }
   }
   try {
+    const sb = getSupabaseClient();
     if (await isSupabaseTableReady('task_assignments')) {
-      const sb = getSupabaseClient();
       await sb.from('task_assignments').delete().eq('id', id);
+    }
+    if (id.startsWith('joint-') && (await isSupabaseTableReady('meshawir_joint_tasks'))) {
+      const jointNum = Number(id.replace('joint-', ''));
+      if (Number.isFinite(jointNum)) {
+        await sb.from('meshawir_joint_tasks').delete().eq('id', jointNum);
+      }
     }
   } catch {
     // Local delete succeeded
+  }
+  if (oldRow) {
+    await recordAuditLog({
+      tableName: 'task_assignments',
+      recordId: id,
+      action: 'DELETE',
+      oldValues: { taskTitle: oldRow.taskTitle, assigneeName: oldRow.assigneeName },
+      newValues: null,
+    });
   }
   return next;
 }
@@ -3053,28 +3305,39 @@ export async function saveBackupJob(job: BackupJobRecord): Promise<BackupJobReco
 }
 
 export function getMasterRegistryLocal(): MasterRegistryItem[] {
-  return readMeshawirCache<MasterRegistryItem>('master_registry', MASTER_REGISTRY);
+  const purged = getPurgedRegistryIds();
+  return readMeshawirCache<MasterRegistryItem>('master_registry', MASTER_REGISTRY).filter(
+    (item) => !purged.has(item.id)
+  );
 }
 
 export async function loadMasterRegistryItems(): Promise<MasterRegistryItem[]> {
   const cached = getMasterRegistryLocal();
+  const purged = getPurgedRegistryIds();
   try {
     if (!(await isSupabaseTableReady('master_registry'))) return cached;
     const sb = getSupabaseClient();
+    const purgedList = Array.from(purged);
+    if (purgedList.length > 0) {
+      await sb.from('master_registry').delete().in('id', purgedList);
+    }
     const { data, error } = await sb.from('master_registry').select('*').order('id');
     if (!error && Array.isArray(data) && data.length > 0) {
-      const remoteById = new Map((data as MasterRegistryItem[]).map((r) => [r.id, r]));
-      const merged = MASTER_REGISTRY.map((seed) => {
+      const remoteById = new Map((data as MasterRegistryItem[]).map((r) => [Number(r.id), r]));
+      const cachedById = new Map(cached.map((c) => [c.id, c]));
+      const merged = MASTER_REGISTRY.filter((seed) => !purged.has(seed.id)).map((seed) => {
         const r = remoteById.get(seed.id);
+        const c = cachedById.get(seed.id);
         return r
           ? {
               ...seed,
-              status: r.status || seed.status,
-              verified: Boolean(r.verified),
-              verified_by: r.verified_by || '',
-              verified_at: r.verified_at || undefined,
+              kind: r.kind || c?.kind || seed.kind,
+              status: r.status || c?.status || seed.status,
+              verified: Boolean(r.verified ?? c?.verified),
+              verified_by: r.verified_by || c?.verified_by || '',
+              verified_at: r.verified_at || c?.verified_at || undefined,
             }
-          : cached.find((c) => c.id === seed.id) || seed;
+          : c || seed;
       });
       writeMeshawirCache('master_registry', merged);
       if (typeof window !== 'undefined') {
@@ -3086,6 +3349,137 @@ export async function loadMasterRegistryItems(): Promise<MasterRegistryItem[]> {
     // fallback
   }
   return cached;
+}
+
+export async function markRegistryItemAsCompanyInfo(
+  item: MasterRegistryItem,
+  actorName?: string
+): Promise<MasterRegistryItem[]> {
+  const now = new Date().toISOString();
+  const actor = actorName || getCurrentActorLabel();
+  recordCompanyInfoEntry({
+    id: `cinfo-reg-${item.id}`,
+    sourceType: 'registry',
+    sourceId: String(item.id),
+    category: item.category,
+    title: item.title,
+    markedBy: actor,
+    markedAt: now,
+  });
+
+  const current = getMasterRegistryLocal();
+  const next = current.map((m) =>
+    m.id === item.id
+      ? {
+          ...m,
+          kind: 'معلومة تخص الشركة فقط',
+          status: 'معلومة موثقة',
+          verified: true,
+          verified_by: actor,
+          verified_at: now,
+        }
+      : m
+  );
+  writeMeshawirCache('master_registry', next);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(MASTER_REGISTRY_CACHE_KEY, JSON.stringify(next));
+  }
+  const target = next.find((m) => m.id === item.id);
+  if (target) {
+    try {
+      if (await isSupabaseTableReady('master_registry')) {
+        const sb = getSupabaseClient();
+        await sb.from('master_registry').upsert(
+          {
+            id: target.id,
+            category: target.category,
+            kind: target.kind,
+            title: target.title,
+            owners: target.owners,
+            status: target.status,
+            verified: true,
+            verified_by: target.verified_by || actor,
+            verified_at: now,
+            updated_at: now,
+          },
+          { onConflict: 'id' }
+        );
+      }
+    } catch {
+      // saved locally
+    }
+    await recordAuditLog({
+      tableName: 'master_registry',
+      recordId: String(item.id),
+      action: 'UPDATE',
+      oldValues: { kind: item.kind, status: item.status },
+      newValues: { kind: 'معلومة تخص الشركة فقط', status: 'معلومة موثقة' },
+      changedBy: actor,
+    });
+  }
+  return next;
+}
+
+export async function purgeRegistryItemPermanently(
+  registryId: number
+): Promise<MasterRegistryItem[]> {
+  const current = getMasterRegistryLocal();
+  const oldRow = current.find((m) => m.id === registryId) || null;
+  addStringIdToStorageSet(PURGED_REGISTRY_CACHE_KEY, String(registryId));
+  const next = current.filter((m) => m.id !== registryId);
+  writeMeshawirCache('master_registry', next);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(MASTER_REGISTRY_CACHE_KEY, JSON.stringify(next));
+    // Also clean any task assignments linked to this registry ID
+    const assignCurrent = getTaskAssignmentsLocal();
+    const linked = assignCurrent.filter((a) => a.sourceRegistryId === registryId);
+    if (linked.length > 0) {
+      linked.forEach((a) => addStringIdToStorageSet(PURGED_ASSIGNMENT_IDS_KEY, a.id));
+      window.localStorage.setItem(
+        TASK_ASSIGNMENTS_CACHE_KEY,
+        JSON.stringify(assignCurrent.filter((a) => a.sourceRegistryId !== registryId))
+      );
+    }
+    try {
+      const rawJt = window.localStorage.getItem('noub_crm_joint_tasks_v1');
+      if (rawJt) {
+        const parsedJt = JSON.parse(rawJt) as JointTaskItem[];
+        if (Array.isArray(parsedJt)) {
+          window.localStorage.setItem(
+            'noub_crm_joint_tasks_v1',
+            JSON.stringify(parsedJt.filter((jt) => jt.id !== registryId))
+          );
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    const sb = getSupabaseClient();
+    if (await isSupabaseTableReady('master_registry')) {
+      await sb.from('master_registry').delete().eq('id', registryId);
+    }
+    if (await isSupabaseTableReady('task_assignments')) {
+      await sb.from('task_assignments').delete().eq('source_registry_id', registryId);
+    }
+    if (await isSupabaseTableReady('meshawir_joint_tasks')) {
+      await sb.from('meshawir_joint_tasks').delete().eq('id', registryId);
+    }
+  } catch {
+    // local deletion persisted cleanly
+  }
+
+  await recordAuditLog({
+    tableName: 'master_registry',
+    recordId: String(registryId),
+    action: 'DELETE',
+    oldValues: oldRow ? { title: oldRow.title, category: oldRow.category } : null,
+    newValues: null,
+  });
+
+  return next;
 }
 
 export async function updateMasterRegistryVerification(
@@ -3333,8 +3727,14 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     if (purgedIds.length > 0) {
       await sb.from('task_assignments').delete().in('assignee_user_id', purgedIds);
     }
+    const purgedAssignmentIds = Array.from(getPurgedAssignmentIds());
+    for (let i = 0; i < purgedAssignmentIds.length; i += 100) {
+      await sb.from('task_assignments').delete().in('id', purgedAssignmentIds.slice(i, i + 100));
+    }
     const assignments = getTaskAssignmentsLocal().filter(
-      (item) => !PURGED_USER_IDS.has(item.assigneeUserId)
+      (item) =>
+        !PURGED_USER_IDS.has(item.assigneeUserId) &&
+        !getPurgedAssignmentIds().has(item.id)
     );
     if (assignments.length > 0) {
       const { error } = await sb.from('task_assignments').upsert(
@@ -3409,13 +3809,15 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
       recordTableFailure('dashboard_questions', fetchQErr);
     } else {
       const remoteRowsAll = Array.isArray(remoteRows) ? remoteRows : [];
+      const purgedQIds = getPurgedQuestionIds();
       const obsoleteUnansweredIds = remoteRowsAll
         .filter(
           (row: any) =>
-            !ACTIVE_QUESTION_IDS.has(row.id) &&
-            !row.answered &&
-            !String(row.selected_option || '').trim() &&
-            !String(row.custom_answer || '').trim()
+            purgedQIds.has(String(row.id)) ||
+            (!ACTIVE_QUESTION_IDS.has(row.id) &&
+              !row.answered &&
+              !String(row.selected_option || '').trim() &&
+              !String(row.custom_answer || '').trim())
         )
         .map((row: any) => String(row.id));
 
@@ -3424,7 +3826,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
       }
 
       const mappedRemote = remoteRowsAll
-        .filter((row: any) => ACTIVE_QUESTION_IDS.has(row.id))
+        .filter((row: any) => ACTIVE_QUESTION_IDS.has(row.id) && !purgedQIds.has(String(row.id)))
         .map((row: any) => ({
           id: row.id,
           selectedOption: row.selected_option || '',
@@ -3585,24 +3987,41 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     }
   }
 
-  // 10) meshawir_joint_tasks (from local joint tasks cache)
+  // 10) meshawir_joint_tasks (from local joint tasks cache, excluding purged items)
   if (!isReady('meshawir_joint_tasks')) {
     missingTables.push('meshawir_joint_tasks');
   } else {
+    const purgedReg = getPurgedRegistryIds();
+    const purgedAssign = getPurgedAssignmentIds();
+    const purgedJointIds: number[] = [];
+    purgedReg.forEach((n) => purgedJointIds.push(n));
+    purgedAssign.forEach((aid) => {
+      if (aid.startsWith('joint-')) {
+        const n = Number(aid.replace('joint-', ''));
+        if (Number.isFinite(n)) purgedJointIds.push(n);
+      }
+    });
+    if (purgedJointIds.length > 0) {
+      await sb.from('meshawir_joint_tasks').delete().in('id', purgedJointIds);
+    }
+
     let jointTasks: JointTaskItem[] = JOINT_TASKS_DATA;
     if (typeof window !== 'undefined') {
       try {
         const rawJt = window.localStorage.getItem('noub_crm_joint_tasks_v1');
         if (rawJt) {
           const parsedJt = JSON.parse(rawJt);
-          if (Array.isArray(parsedJt) && parsedJt.length > 0) jointTasks = parsedJt as JointTaskItem[];
+          if (Array.isArray(parsedJt)) jointTasks = parsedJt as JointTaskItem[];
         }
       } catch {
         // use seed
       }
     }
+    const cleanJointTasks = jointTasks.filter(
+      (jt) => !purgedReg.has(jt.id) && !purgedAssign.has(`joint-${jt.id}`)
+    );
     const { error } = await sb.from('meshawir_joint_tasks').upsert(
-      jointTasks.map((jt) => ({
+      cleanJointTasks.map((jt) => ({
         id: jt.id,
         section: jt.section,
         title: jt.title,
@@ -3615,7 +4034,7 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     if (error) recordTableFailure('meshawir_joint_tasks', error);
     else {
       syncedTables.push('meshawir_joint_tasks');
-      syncedRowsCount += jointTasks.length;
+      syncedRowsCount += cleanJointTasks.length;
     }
   }
 
@@ -3745,18 +4164,24 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
   if (!isReady('master_registry')) {
     missingTables.push('master_registry');
   } else {
+    const purgedReg = Array.from(getPurgedRegistryIds());
+    if (purgedReg.length > 0) {
+      await sb.from('master_registry').delete().in('id', purgedReg);
+    }
     const localReg = getMasterRegistryLocal();
     const { data: remoteReg } = await sb
       .from('master_registry')
-      .select('id, verified, verified_by, verified_at');
+      .select('id, kind, status, verified, verified_by, verified_at');
     const remoteRegMap = new Map(
       ((remoteReg as Array<any>) || []).map((r) => [Number(r.id), r])
     );
     const mergedReg = localReg.map((item) => {
       const r = remoteRegMap.get(item.id);
-      if (!item.verified && r?.verified) {
+      if (r && !item.verified && r.verified) {
         return {
           ...item,
+          kind: item.kind === 'معلومة تخص الشركة فقط' ? item.kind : r.kind || item.kind,
+          status: r.status || item.status,
           verified: true,
           verified_by: r.verified_by || '',
           verified_at: r.verified_at || undefined,
@@ -4799,6 +5224,142 @@ export async function saveLedgerEntry(entry: LedgerEntryItem): Promise<LedgerEnt
   });
   return next;
 }
+
+// ---------- Staged Document Extraction Batch Migration (One-Click Settings Transfer) ----------
+
+export function isDocumentBatchMigrated(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.localStorage.getItem(DOCUMENT_EXTRACTION_MIGRATION_KEY) ===
+    EXTRACTED_DOCUMENT_BATCH.batchId
+  );
+}
+
+export function isDocumentMigrationDismissed(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(DOCUMENT_MIGRATION_DISMISSED_KEY) === '1';
+}
+
+export function dismissDocumentMigrationPanel(): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(DOCUMENT_MIGRATION_DISMISSED_KEY, '1');
+}
+
+function mergeArrayById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  const incomingIds = new Set(incoming.map((x) => x.id));
+  const kept = existing.filter((x) => !incomingIds.has(x.id));
+  return [...incoming, ...kept];
+}
+
+export async function migrateExtractedDocumentData(): Promise<{
+  ok: boolean;
+  migratedCount: number;
+  supabaseSyncedTables: string[];
+  message: string;
+}> {
+  const batch = EXTRACTED_DOCUMENT_BATCH;
+  let migratedCount = 0;
+
+  // 1) Suppliers
+  const nextSuppliers = mergeArrayById(getSuppliersLocal(), batch.suppliers);
+  writeMeshawirCache('suppliers', nextSuppliers);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(SUPPLIERS_CACHE_KEY, JSON.stringify(nextSuppliers));
+  }
+  migratedCount += batch.suppliers.length;
+
+  // 2) Invoices (strictly preserving "قيد التسليم")
+  const lockedInvoices: InvoiceRecord[] = batch.invoices.map((inv) => ({
+    ...inv,
+    delivery_status: 'قيد التسليم' as const,
+  }));
+  const nextInvoices = mergeArrayById(getInvoicesLocal(), lockedInvoices);
+  writeMeshawirCache('invoices', nextInvoices);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(INVOICES_CACHE_KEY, JSON.stringify(nextInvoices));
+  }
+  migratedCount += lockedInvoices.length;
+
+  // 3) Payment Schedule
+  const nextSchedules = mergeArrayById(getPaymentScheduleLocal(), batch.paymentSchedules);
+  writeMeshawirCache('payment_schedule', nextSchedules);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(PAYMENT_SCHEDULE_CACHE_KEY, JSON.stringify(nextSchedules));
+  }
+  migratedCount += batch.paymentSchedules.length;
+
+  // 4) SLA Agreements
+  const nextSla = mergeArrayById(getSlaAgreementsLocal(), batch.slaAgreements);
+  writeMeshawirCache('sla_agreements', nextSla);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(SLA_AGREEMENTS_CACHE_KEY, JSON.stringify(nextSla));
+  }
+  migratedCount += batch.slaAgreements.length;
+
+  // 5) DMS Documents
+  const nextDocs = mergeArrayById(getDocumentsLocal(), batch.documents);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(DOCUMENTS_CACHE_KEY, JSON.stringify(nextDocs));
+  }
+  migratedCount += batch.documents.length;
+
+  // 6) Legal Records
+  const nextLegal = mergeArrayById(getLegalRecordsLocal(), batch.legalRecords);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(LEGAL_RECORDS_CACHE_KEY, JSON.stringify(nextLegal));
+  }
+  migratedCount += batch.legalRecords.length;
+
+  // 7) General Ledger Entries
+  const nextLedger = mergeArrayById(getLedgerEntriesLocal(), batch.ledgerEntries);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(LEDGER_ENTRIES_CACHE_KEY, JSON.stringify(nextLedger));
+  }
+  migratedCount += batch.ledgerEntries.length;
+
+  // 8) Internal Team Table enrichment (e.g. tm-5 Mohand Hisham contact & qualifications without adding job titles to user cards)
+  const localDb = getLocalDb();
+  const teamRows = Array.isArray(localDb.team) ? localDb.team : [];
+  const updateMap = new Map(batch.teamUpdates.map((u) => [u.id, u]));
+  localDb.team = teamRows.map((row) => {
+    const upd = updateMap.get(String(row.id));
+    if (!upd) return row;
+    return {
+      ...row,
+      person: upd.person,
+      contact: upd.contact,
+      duties: upd.duties,
+    };
+  });
+  saveLocalDb(localDb);
+  migratedCount += batch.teamUpdates.length;
+
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(DOCUMENT_EXTRACTION_MIGRATION_KEY, batch.batchId);
+  }
+
+  const syncRes = await pushAllBrowserDataToSupabase();
+
+  await recordAuditLog({
+    tableName: 'document_extraction_batch',
+    recordId: batch.batchId,
+    action: 'INSERT',
+    newValues: {
+      migratedCount,
+      files: batch.sourceFiles.map((f) => f.fileName),
+    },
+  });
+
+  return {
+    ok: true,
+    migratedCount,
+    supabaseSyncedTables: syncRes.syncedTables,
+    message: syncRes.ok
+      ? `تم ترحيل ${migratedCount} سجلاً مستخرجاً من الملفات إلى قاعدة البيانات المحلية ومزامنة ${syncRes.syncedTables.length} جدولاً مع Supabase بنجاح.`
+      : `تم ترحيل ${migratedCount} سجلاً إلى قاعدة البيانات المحلية بنجاح (${syncRes.message}).`,
+  };
+}
+
 
 
 

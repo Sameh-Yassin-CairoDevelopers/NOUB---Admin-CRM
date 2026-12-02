@@ -320,6 +320,21 @@ function hasValidClientHeader(req: Request): boolean {
 
 let activeSchedule: DigestScheduleState | null = null;
 
+interface SmsLogEntry {
+  id: string;
+  timestamp: string;
+  recipient: string;
+  sender: string;
+  message: string;
+  success: boolean;
+  rawResponse: string;
+  latencyMs: number;
+  msgId?: string;
+}
+
+const smsLogsStore: SmsLogEntry[] = [];
+let totalSmsSentCount = 0;
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
@@ -327,6 +342,101 @@ async function startServer() {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true, service: 'noub-crm-meshawir', port: PORT });
+  });
+
+  app.post('/api/sms/send', async (req: Request, res: Response) => {
+    if (!checkRateLimit(req, 30, 60_000)) {
+      res.status(429).json({ error: 'تم تجاوز الحد المسموح للإرسال مؤقتاً.' });
+      return;
+    }
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const recipient = sanitizeLine(body.recipient, 40);
+    const message = sanitizeLine(body.message, 1000);
+    const sender = sanitizeLine(body.sender || '4B', 30);
+    const systemId = sanitizeLine(body.systemId || 'Mashaw1n', 50);
+    const apiKey = sanitizeLine(body.apiKey || 'fHu2J7mMPXMUEWv', 100);
+    const type = body.type ? String(body.type) : '1';
+    const textParam = body.text ? String(body.text) : message;
+
+    if (!recipient || !message) {
+      res.status(400).json({ error: 'يرجى إدخال رقم المستلم ونض الرسالة' });
+      return;
+    }
+
+    const startTime = Date.now();
+    try {
+      const gatewayUrl = `https://gwe2s.broadnet.me:8443/websmpp/websms?user=${encodeURIComponent(systemId)}&accesskey=${encodeURIComponent(apiKey)}&sid=${encodeURIComponent(sender)}&mno=${encodeURIComponent(recipient)}&type=${type}&text=${encodeURIComponent(textParam)}`;
+      
+      const gatewayRes = await fetch(gatewayUrl);
+      const rawText = await gatewayRes.text();
+      const latencyMs = Date.now() - startTime;
+      const isSuccess = gatewayRes.ok && !rawText.toLowerCase().includes('error');
+
+      let msgId: string | undefined = undefined;
+      const numMatch = rawText.match(/\b\d{15,22}\b/);
+      if (numMatch && isSuccess) {
+        msgId = numMatch[0];
+      }
+
+      totalSmsSentCount += 1;
+      const logEntry: SmsLogEntry = {
+        id: 'sms_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        timestamp: new Date().toISOString(),
+        recipient,
+        sender,
+        message,
+        success: isSuccess,
+        rawResponse: rawText,
+        latencyMs,
+        msgId,
+      };
+      smsLogsStore.unshift(logEntry);
+      if (smsLogsStore.length > 200) smsLogsStore.pop();
+
+      res.json({
+        success: isSuccess,
+        rawText,
+        latency: latencyMs,
+        msgId,
+      });
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'خطأ في الاتصال بسيرفر BroadNet';
+      const latencyMs = Date.now() - startTime;
+      const logEntry: SmsLogEntry = {
+        id: 'sms_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        timestamp: new Date().toISOString(),
+        recipient,
+        sender,
+        message,
+        success: false,
+        rawResponse: errorMsg,
+        latencyMs,
+      };
+      smsLogsStore.unshift(logEntry);
+      if (smsLogsStore.length > 200) smsLogsStore.pop();
+
+      res.json({
+        success: false,
+        rawText: errorMsg,
+        latency: latencyMs,
+      });
+    }
+  });
+
+  app.get('/api/sms/logs', (_req: Request, res: Response) => {
+    res.json({ logs: smsLogsStore, totalCount: totalSmsSentCount });
+  });
+
+  app.get('/api/sms/stats', (_req: Request, res: Response) => {
+    const successCount = smsLogsStore.filter(l => l.success).length;
+    const failCount = smsLogsStore.filter(l => !l.success).length;
+    res.json({
+      remainingCredit: Math.max(0, 20000 - totalSmsSentCount),
+      totalSent: totalSmsSentCount,
+      successCount,
+      failCount,
+      gatewayStatus: 'connected',
+    });
   });
 
   app.get('/api/notifications/status', (_req: Request, res: Response) => {

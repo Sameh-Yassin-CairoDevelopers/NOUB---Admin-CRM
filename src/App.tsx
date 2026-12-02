@@ -38,11 +38,11 @@ import {
   HardDrive,
   BadgeCheck,
   Building2,
-  CloudUpload,
   FolderOpen,
   Scale,
   Truck,
   Headphones,
+  Smartphone,
 } from 'lucide-react';
 import { TABLES } from './data/tables';
 import {
@@ -61,10 +61,8 @@ import {
   loadApprovalRequests,
   loadQuestions100,
   loadTaskAssignments,
-  pushAllBrowserDataToSupabase,
   subscribeToSupabaseRealtime,
   updateTaskAssignmentStatus,
-  type GlobalSupabaseSyncResult,
 } from './lib/dataService';
 import { normalizeUnifiedTaskStatus } from './data/qbitOperationalSeeds';
 import {
@@ -99,6 +97,9 @@ import { OrgGovernanceView } from './components/OrgGovernanceView';
 import { DocumentsWorkspaceView } from './components/DocumentsWorkspaceView';
 import { LegalWorkspaceView } from './components/LegalWorkspaceView';
 import { OperationsWorkspaceView } from './components/OperationsWorkspaceView';
+import { BroadNetSmsView } from './components/BroadNetSmsView';
+import { PartnersManagementView } from './components/PartnersManagementView';
+import { TourismManagementView } from './components/TourismManagementView';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -148,6 +149,7 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   'cs-workspace': <Headphones className="w-4 h-4 shrink-0" />,
   floorplan: <MapIcon className="w-4 h-4 shrink-0" />,
   rack: <Server className="w-4 h-4 shrink-0" />,
+  'broadnet-sms': <Smartphone className="w-4 h-4 shrink-0" />,
   hardware_assets: <HardDrive className="w-4 h-4 shrink-0" />,
   handover: <ShieldCheck className="w-4 h-4 shrink-0" />,
   'eco-overview': <Network className="w-4 h-4 shrink-0" />,
@@ -171,6 +173,8 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   'master-registry': <Archive className="w-4 h-4 shrink-0" />,
   permissions: <UserCog className="w-4 h-4 shrink-0" />,
   settings: <Settings className="w-4 h-4 shrink-0" />,
+  partners: <Users className="w-4 h-4 shrink-0" />,
+  tourism: <Ticket className="w-4 h-4 shrink-0" />,
 };
 
 interface NavHubDef {
@@ -223,6 +227,21 @@ const NAV_HUBS: NavHubDef[] = [
       { id: 'app-workspace', label: 'التسليمات والفرق' },
       { id: 'eco-overview', label: 'ملخص المنظومة والأصول' },
       { id: 'eco-wikala-daro', label: 'WIKALA و DARO' },
+    ],
+  },
+  {
+    id: 'hub-sms',
+    label: 'رسائل BroadNet SMS',
+    icon: <Smartphone className="w-4 h-4 shrink-0" />,
+    tabs: [{ id: 'broadnet-sms', label: 'إرسال الرسائل (SMS)' }],
+  },
+  {
+    id: 'hub-partners',
+    label: 'شبكة الشركاء والسياحة',
+    icon: <Users className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'partners', label: 'شبكة الشركاء (4B)' },
+      { id: 'tourism', label: 'السياحة والفنادق (دارو)' },
     ],
   },
   {
@@ -317,6 +336,18 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     title: 'الراك التفاعلي وغرفة السيرفرات (27U)',
     subtitle: 'تجهيزات الشبكة والسيرفر والسنترال تحت إشراف إدارة التكنولوجيا',
   },
+  'broadnet-sms': {
+    title: 'بوابة إرسال الرسائل القصيرة (BroadNet SMS)',
+    subtitle: 'إرسال رسائل التحقق OTP والحملات عبر حساب Mashaw1n الممول',
+  },
+  partners: {
+    title: 'شبكة الشركاء الميدانيين والمحطات (4B Partner Platform)',
+    subtitle: 'توثيق وفحص مركبات الكباتن، وإدارة الشركاء والمغاسل والورش',
+  },
+  tourism: {
+    title: 'إدارة السياحة والفنادق والطيران (Tourism & Hospitality Division)',
+    subtitle: 'إدارة مزودي الطيران، الفنادق والإقامات، والرحلات السياحية لتطبيق دارو',
+  },
   handover: {
     title: 'حزمة تسليم مفاتيح البنية التحتية',
     subtitle: 'البوابات وZoho والسنترال والراوتر والراك وسحابة WE',
@@ -384,8 +415,6 @@ function MainApp() {
     getApprovalRequestsLocal()
   );
   const [notifOpen, setNotifOpen] = useState(false);
-  const [globalSyncing, setGlobalSyncing] = useState(false);
-  const [globalSyncBanner, setGlobalSyncBanner] = useState<GlobalSupabaseSyncResult | null>(null);
   const [firstLoginPwd, setFirstLoginPwd] = useState('');
   const [firstLoginConfirm, setFirstLoginConfirm] = useState('');
   const [firstLoginErr, setFirstLoginErr] = useState<string | null>(null);
@@ -502,14 +531,6 @@ function MainApp() {
     () => approvalRequests.filter((r) => r.status === 'في انتظار الموافقة').length,
     [approvalRequests]
   );
-
-  const handleGlobalPush = async () => {
-    setGlobalSyncing(true);
-    const res = await pushAllBrowserDataToSupabase();
-    setGlobalSyncBanner(res);
-    setRefreshTick((n) => n + 1);
-    setGlobalSyncing(false);
-  };
 
   const handleNotificationStatus = async (
     id: string,
@@ -684,7 +705,7 @@ function MainApp() {
   const renderNavContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full">
       <div
-        className={`pb-4 mb-3 border-b border-white/15 flex items-center ${
+        className={`pb-4 mb-3 border-b border-[var(--app-border)] flex items-center ${
           collapsed ? 'flex-col gap-2.5 px-1' : 'justify-between gap-2 px-1'
         }`}
       >
@@ -699,13 +720,13 @@ function MainApp() {
           onClick={toggleSidebarCollapse}
           title={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
           aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
-          className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-200 hover:text-white hover:bg-white/12 transition-colors cursor-pointer shrink-0"
+          className="hidden lg:inline-flex p-1.5 rounded-lg text-[var(--app-gold)] hover:text-[var(--app-sidebar-text)] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
         >
           {collapsed ? <PanelRightOpen className="w-4 h-4" /> : <PanelRightClose className="w-4 h-4" />}
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto sidebar-scroll px-1">
+      <nav className="flex-1 space-y-1.5 overflow-y-auto sidebar-scroll px-1">
         {NAV_HUBS.map((hub) => {
           const permittedTabs = hub.tabs.filter((t) => canUserAccessView(currentUser, t.id));
           if (permittedTabs.length === 0) return null;
@@ -726,25 +747,25 @@ function MainApp() {
               aria-label={hub.label}
               className={`w-full flex items-center ${
                 collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2.5'
-              } text-xs sm:text-[13px] rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+              } text-xs sm:text-[13px] rounded-xl border transition-colors whitespace-nowrap cursor-pointer ${
                 isHubActive
-                  ? 'bg-[var(--app-sidebar-active)] text-white font-semibold shadow-xs'
-                  : 'text-slate-200 hover:bg-white/10'
+                  ? 'bg-[var(--app-sidebar-active)] border-[var(--app-gold)] text-[var(--app-sidebar-text)] font-bold shadow-xs'
+                  : 'border-transparent text-[var(--app-sidebar-text)]/90 hover:bg-white/10 hover:text-[var(--app-sidebar-text)]'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                {hub.icon}
+                <span className="text-[var(--app-gold)] shrink-0">{hub.icon}</span>
                 {!collapsed && <span className="truncate">{hub.label}</span>}
               </span>
               {!collapsed && (
                 <span className="flex items-center gap-1.5 shrink-0">
                   {showPendingBadge && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-mono text-[10px] font-bold tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--app-danger)] text-[var(--app-sidebar-text)] font-mono text-[10px] font-bold tabular-nums">
                       {pendingApprovalsCount}
                     </span>
                   )}
                   {permittedTabs.length > 1 && (
-                    <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                    <span className="text-[10px] font-mono tabular-nums text-[var(--app-gold)]/90">
                       {permittedTabs.length}
                     </span>
                   )}
@@ -755,12 +776,12 @@ function MainApp() {
         })}
       </nav>
 
-      <div className="pt-3 mt-3 border-t border-white/15 space-y-2 px-1">
+      <div className="pt-3 mt-3 border-t border-[var(--app-border)] space-y-2 px-1">
         {!collapsed && (
-          <div className="px-2.5 py-2 rounded-lg bg-white/8 text-[11px] space-y-0.5">
-            <p className="text-slate-100 font-semibold truncate">{currentUser.displayLabel}</p>
+          <div className="px-2.5 py-2 rounded-lg bg-[var(--app-sidebar-surface)] border border-[var(--app-border)] text-[11px] space-y-0.5">
+            <p className="text-[var(--app-sidebar-text)] font-semibold truncate">{currentUser.displayLabel}</p>
             {currentUser.department && (
-              <p className="text-[10px] text-slate-300 truncate">{currentUser.department}</p>
+              <p className="text-[10px] text-[var(--app-gold)] truncate">{currentUser.department}</p>
             )}
           </div>
         )}
@@ -771,9 +792,9 @@ function MainApp() {
           title={collapsed ? 'تسجيل الخروج' : undefined}
           className={`w-full flex items-center justify-center gap-2 ${
             collapsed ? 'px-2 py-2.5' : 'px-3 py-2'
-          } text-xs font-medium text-slate-200 hover:bg-white/10 rounded-xl transition-colors whitespace-nowrap cursor-pointer`}
+          } text-xs font-medium text-[var(--app-sidebar-text)] hover:bg-white/10 rounded-xl transition-colors whitespace-nowrap cursor-pointer`}
         >
-          <LogOut className="w-4 h-4 shrink-0" />
+          <LogOut className="w-4 h-4 shrink-0 text-[var(--app-gold)]" />
           {!collapsed && <span>تسجيل الخروج</span>}
         </button>
       </div>
@@ -783,7 +804,7 @@ function MainApp() {
   return (
     <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)] flex flex-col lg:flex-row">
       {/* Mobile Header */}
-      <div className="lg:hidden bg-[var(--app-sidebar)] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+      <div className="lg:hidden bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-b border-[var(--app-border)] px-4 py-3 flex items-center justify-between sticky top-0 z-30">
         <NoubBrandLogo compact inverted />
         <div className="flex items-center gap-2">
           <button
@@ -792,9 +813,9 @@ function MainApp() {
             aria-label="إشعارات المهام"
             className="relative p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
           >
-            <Bell className="w-4 h-4" />
+            <Bell className="w-4 h-4 text-[var(--app-gold)]" />
             {myUnreadCount > 0 && (
-              <span className="absolute -top-1 -left-1 px-1.5 py-0.2 rounded-full bg-red-600 text-[10px] font-mono font-bold text-white">
+              <span className="absolute -top-1 -left-1 px-1.5 py-0.2 rounded-full bg-[var(--app-danger)] text-[10px] font-mono font-bold text-white">
                 {myUnreadCount}
               </span>
             )}
@@ -805,7 +826,7 @@ function MainApp() {
             aria-label="الإعدادات"
             className="p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-4 h-4 text-[var(--app-gold)]" />
           </button>
           <button
             type="button"
@@ -821,7 +842,7 @@ function MainApp() {
       {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="lg:hidden fixed inset-0 z-40 flex">
-          <div className="w-72 bg-[var(--app-sidebar)] text-white p-4 h-full overflow-y-auto sidebar-scroll">
+          <div className="w-72 bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-l border-[var(--app-border)] p-4 h-full overflow-y-auto sidebar-scroll">
             {renderNavContent(false)}
           </div>
           <button
@@ -835,7 +856,7 @@ function MainApp() {
 
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden lg:block bg-[var(--app-sidebar)] text-white sticky top-0 h-screen shrink-0 transition-[width] duration-200 ease-out ${
+        className={`hidden lg:block bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-l border-[var(--app-border)] sticky top-0 h-screen shrink-0 transition-[width] duration-200 ease-out ${
           sidebarCollapsed ? 'w-[76px] p-2.5' : 'w-68 p-4'
         }`}
       >
@@ -851,7 +872,7 @@ function MainApp() {
               onClick={toggleSidebarCollapse}
               title={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
               aria-label={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
-              className="hidden lg:inline-flex mt-1 p-2 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer shrink-0"
+              className="hidden lg:inline-flex mt-1 p-2 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-heading)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer shrink-0"
             >
               {sidebarCollapsed ? (
                 <PanelRightOpen className="w-4 h-4" />
@@ -863,24 +884,12 @@ function MainApp() {
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--app-accent)] mb-0.5">
                 <span>{activeHub.label}</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-bold text-[var(--app-text)]">{headerInfo.title}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-[var(--app-heading,var(--app-text))]">{headerInfo.title}</h1>
               <p className="text-xs sm:text-sm text-[var(--app-muted)] mt-1">{headerInfo.subtitle}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            {(currentUser.id === 'acc-admin' || access.edit) && (
-              <button
-                type="button"
-                disabled={globalSyncing}
-                onClick={handleGlobalPush}
-                title="مزامنة كافة بيانات المتصفح فوراً مع Supabase"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[var(--app-surface)] border border-[var(--app-border)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] rounded-xl whitespace-nowrap cursor-pointer"
-              >
-                <CloudUpload className="w-4 h-4 text-[var(--app-accent)]" />
-                <span>{globalSyncing ? 'جاري المزامنة...' : 'مزامنة Supabase'}</span>
-              </button>
-            )}
             {/* Live Notification Bell */}
             <div className="relative">
               <button
@@ -1003,27 +1012,6 @@ function MainApp() {
             </button>
           </div>
         </header>
-
-        {globalSyncBanner && (
-          <div
-            className={`mb-4 p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
-              globalSyncBanner.ok &&
-              globalSyncBanner.missingTables.length === 0 &&
-              !globalSyncBanner.schemaUpgradeRecommended
-                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-            }`}
-          >
-            <span className="font-semibold">{globalSyncBanner.message}</span>
-            <button
-              type="button"
-              onClick={() => setGlobalSyncBanner(null)}
-              className="px-2 py-0.5 rounded border border-current/25 text-[11px] font-semibold cursor-pointer"
-            >
-              إغلاق
-            </button>
-          </div>
-        )}
 
         {activeHubTabs.length > 1 && (
           <nav
@@ -1188,6 +1176,27 @@ function MainApp() {
 
           {activeView === 'handover' && canUserAccessView(currentUser, 'handover') && (
             <HandoverView />
+          )}
+
+          {activeView === 'broadnet-sms' && canUserAccessView(currentUser, 'broadnet-sms') && (
+            <BroadNetSmsView
+              currentUser={currentUser}
+              canEdit={access.edit}
+            />
+          )}
+
+          {activeView === 'partners' && canUserAccessView(currentUser, 'partners') && (
+            <PartnersManagementView
+              currentUser={currentUser}
+              canEdit={access.edit}
+            />
+          )}
+
+          {activeView === 'tourism' && canUserAccessView(currentUser, 'tourism') && (
+            <TourismManagementView
+              currentUser={currentUser}
+              canEdit={access.edit}
+            />
           )}
 
           {activeView === 'eco-overview' && canUserAccessView(currentUser, 'eco-overview') && (

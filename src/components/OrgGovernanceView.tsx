@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Building2,
+  Clock,
   ExternalLink,
+  Handshake,
   Layers,
   ShieldCheck,
   UserCheck,
@@ -215,33 +218,78 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header Summary Strip */}
+      {/* Royal Egyptian KPI Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-semibold">الإدارات المعتمدة (ذ.م.م)</p>
-          <p className="text-2xl font-bold tabular-nums mt-1">10 إدارات</p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">نطاق العمل: 4B ثم WIKALA ثم DARO</p>
+        <div className="royal-kpi-card royal-kpi-blue">
+          <div className="p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                الإدارات المعتمدة (ذ.م.م)
+              </p>
+              <Building2 className="w-6 h-6 royal-kpi-icon shrink-0" />
+            </div>
+            <div className="flex items-center gap-2">
+              <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
+                10 إدارات
+              </p>
+            </div>
+            <p className="text-[11px] text-[var(--app-muted)]">نطاق العمل: 4B ثم WIKALA ثم DARO</p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-semibold">الأعضاء المسجلون</p>
-          <p className="text-2xl font-bold tabular-nums mt-1 text-[var(--app-accent)]">
-            {internalUsersCount}
-          </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">معروضون بالاسم والإدارة فقط</p>
+
+        <div className="royal-kpi-card royal-kpi-sand">
+          <div className="p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                الأعضاء المسجلون
+              </p>
+              <Users className="w-6 h-6 royal-kpi-icon shrink-0" />
+            </div>
+            <div className="flex items-center gap-2">
+              <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
+                {internalUsersCount}
+              </p>
+            </div>
+            <p className="text-[11px] text-[var(--app-muted)]">معروضون بالاسم والإدارة فقط</p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-semibold">الجهات الخارجية المتعاقدة</p>
-          <p className="text-2xl font-bold tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">
-            {EXTERNAL_PARTNERS.length} جهات
-          </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">معزولة تماماً عن الهيكل الداخلي</p>
+
+        <div className="royal-kpi-card royal-kpi-green">
+          <div className="p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
+                الجهات الخارجية المتعاقدة
+              </p>
+              <Handshake className="w-6 h-6 royal-kpi-icon shrink-0" />
+            </div>
+            <div className="flex items-center gap-2">
+              <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
+                {EXTERNAL_PARTNERS.length} جهات
+              </p>
+            </div>
+            <p className="text-[11px] text-[var(--app-muted)]">معزولة تماماً عن الهيكل الداخلي</p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
-        <div className="card-2027 p-4">
-          <p className="text-xs text-[var(--app-muted)] font-semibold">الإدارات المفعلة حالياً</p>
-          <p className="text-2xl font-bold tabular-nums mt-1 text-amber-600 dark:text-amber-400">
-            {activeDeptsCount} من 10
-          </p>
-          <p className="text-[11px] text-[var(--app-muted)] mt-1">تُدار بيانات الموظفين من الإعدادات</p>
+
+        <div className="royal-kpi-card royal-kpi-red">
+          <div className="p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--app-danger)]">
+                الإدارات المفعلة حالياً
+              </p>
+              <Clock className="w-6 h-6 royal-kpi-icon shrink-0" />
+            </div>
+            <div className="flex items-center gap-2">
+              <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
+                {activeDeptsCount} من 10
+              </p>
+            </div>
+            <p className="text-[11px] text-[var(--app-muted)]">تُدار بيانات الموظفين من الإعدادات</p>
+          </div>
+          <div className="royal-kpi-bar" />
         </div>
       </div>
 
@@ -322,62 +370,71 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             const members = dept.userIds
               .map((id) => usersById.get(id))
               .filter(Boolean) as AppUserAccount[];
+            const useRedHeader = dept.id === 'dept-exec' || members.length === 0;
 
             return (
-              <div key={dept.id} className="card-2027 p-5 space-y-4">
-                <div className="flex items-start justify-between gap-3 border-b border-[var(--app-border)] pb-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[var(--app-accent)]">
+              <div key={dept.id} className="royal-dept-card flex flex-col justify-between">
+                <div>
+                  {/* Colored Royal Department Header */}
+                  <div
+                    className={`px-4 py-3 flex items-center justify-between gap-3 ${
+                      useRedHeader ? 'royal-dept-header-red' : 'royal-dept-header-green'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="px-2 py-0.5 rounded-full font-mono text-xs font-extrabold tabular-nums royal-dept-num-badge shrink-0">
                         {dept.number}
                       </span>
-                      <Building2 className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
-                      <h4 className="text-sm font-bold text-[var(--app-text)]">{dept.title}</h4>
+                      <Building2 className="w-4 h-4 text-[var(--app-gold)] shrink-0" />
+                      <h4 className="text-sm font-bold truncate">{dept.title}</h4>
                     </div>
-                    <p className="text-xs text-[var(--app-muted)] leading-relaxed">{dept.subtitle}</p>
-                  </div>
-                  <div className="flex flex-col items-end gap-1.5 shrink-0">
-                    <span
-                      className={`text-[11px] font-bold ${
-                        members.length === 0
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-emerald-600 dark:text-emerald-400'
-                      }`}
-                    >
-                      {members.length === 0 ? 'بدون تسكين حالياً' : `${members.length} عضو`}
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold font-mono tabular-nums shrink-0">
+                      <Users className="w-3.5 h-3.5 text-[var(--app-gold)]" />
+                      <span>{members.length === 0 ? 'بدون تسكين' : `${members.length} عضو`}</span>
                     </span>
-                    {dept.targetView && onNavigateView && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigateView(dept.targetView!)}
-                        className="text-[11px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
-                      >
-                        فتح المساحة
-                      </button>
-                    )}
                   </div>
-                </div>
 
-                <div className="divide-y divide-[var(--app-border)]">
-                  {members.length === 0 ? (
-                    <p className="py-2 text-xs text-[var(--app-muted)]">
-                      لا يوجد موظفون مسكنون في هذه الإدارة بعد — يتم التسكين من الإعدادات.
-                    </p>
-                  ) : (
-                    members.map((member) => (
-                      <div key={member.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span className="text-xs font-bold text-[var(--app-text)] truncate">
-                            {stripJobTitleSuffix(member.displayLabel)}
-                          </span>
-                        </div>
-                        <span className="text-[11px] font-semibold text-[var(--app-muted)] shrink-0">
-                          {normalizeDepartmentName(member.department) || dept.title}
-                        </span>
-                      </div>
-                    ))
-                  )}
+                  {/* Warm Sand Card Body */}
+                  <div className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-[var(--app-border)]">
+                      <p className="text-xs text-[var(--app-muted)] leading-relaxed">{dept.subtitle}</p>
+                      {dept.targetView && onNavigateView && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigateView(dept.targetView!)}
+                          className="royal-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <span>فتح الصفحة</span>
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="divide-y divide-[var(--app-border)]">
+                      {members.length === 0 ? (
+                        <p className="py-1.5 text-xs text-[var(--app-muted)]">
+                          لا يوجد موظفون مسكنون في هذه الإدارة بعد — يتم التسكين من الإعدادات.
+                        </p>
+                      ) : (
+                        members.map((member) => (
+                          <div
+                            key={member.id}
+                            className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <UserCheck className="w-3.5 h-3.5 text-[var(--app-success)] shrink-0" />
+                              <span className="text-xs font-bold text-[var(--app-heading,var(--app-text))] truncate">
+                                {stripJobTitleSuffix(member.displayLabel)}
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-semibold text-[var(--app-accent)] shrink-0">
+                              {normalizeDepartmentName(member.department) || dept.title}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             );

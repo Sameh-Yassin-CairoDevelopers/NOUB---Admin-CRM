@@ -1,4 +1,4 @@
-export type ThemeId = 'light' | 'dark' | 'ocean' | 'emerald' | 'sand';
+export type ThemeId = 'royal' | 'light' | 'dark' | 'ocean' | 'emerald' | 'sand';
 
 export interface ThemeOption {
   id: ThemeId;
@@ -10,6 +10,14 @@ export interface ThemeOption {
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
+  {
+    id: 'royal',
+    label: 'المصري الملكي (الافتراضي)',
+    shortLabel: 'ملكي',
+    swatchBg: '#F4D7A2',
+    swatchSidebar: '#03263B',
+    swatchAccent: '#08734A',
+  },
   {
     id: 'light',
     label: 'نهاري كلاسيكي',
@@ -52,20 +60,27 @@ export const THEME_OPTIONS: ThemeOption[] = [
   },
 ];
 
-const THEME_STORAGE_KEY = 'noub_crm_theme_v1';
+const THEME_STORAGE_KEY = 'noub_crm_theme_v2';
 const SIDEBAR_COLLAPSED_KEY = 'noub_crm_sidebar_collapsed_v1';
 
 export function getSavedTheme(): ThemeId {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined') return 'royal';
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === 'light' || raw === 'dark' || raw === 'ocean' || raw === 'emerald' || raw === 'sand') {
+    if (
+      raw === 'royal' ||
+      raw === 'light' ||
+      raw === 'dark' ||
+      raw === 'ocean' ||
+      raw === 'emerald' ||
+      raw === 'sand'
+    ) {
       return raw;
     }
   } catch {
     // ignore storage restriction
   }
-  return 'light';
+  return 'royal';
 }
 
 export function applyTheme(theme: ThemeId): void {

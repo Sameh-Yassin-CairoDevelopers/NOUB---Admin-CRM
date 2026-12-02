@@ -115,6 +115,9 @@ export type ViewId =
   | 'master-registry'
   | 'permissions'
   | 'settings'
+  | 'broadnet-sms'
+  | 'partners'
+  | 'tourism'
   | TableId;
 
 export type RolePreset =

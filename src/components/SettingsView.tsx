@@ -16,6 +16,9 @@ import {
   KeyRound,
   History,
   Users,
+  FileUp,
+  EyeOff,
+  CheckCircle2,
 } from 'lucide-react';
 import { changeOwnPassword } from '../lib/authPermissions';
 import { PermissionsView } from './PermissionsView';
@@ -23,10 +26,15 @@ import type { AppUserAccount, AuditLogRecord } from '../types/crm';
 import { THEME_OPTIONS, type ThemeId } from '../lib/theme';
 import { LATEST_UNIFIED_SUPABASE_SQL } from '../data/latestUnifiedSql';
 import { JOINT_TASKS_DATA, type JointTaskItem } from '../data/jointTasks';
+import { EXTRACTED_DOCUMENT_BATCH } from '../data/documentExtractionBatch';
 import {
+  dismissDocumentMigrationPanel,
   forceSyncCachesWithLatestSeed,
   getFullLocalSnapshot,
+  isDocumentBatchMigrated,
+  isDocumentMigrationDismissed,
   loadAuditLogs,
+  migrateExtractedDocumentData,
   normalizeUnifiedTaskStatus,
   pushAllBrowserDataToSupabase,
   rollbackAuditLog,
@@ -101,16 +109,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [activeTab, setActiveTab] = useState<'appearance' | 'employees' | 'sync' | 'alerts' | 'audit'>(initialTab);
   const canManageEmployees =
     currentUser?.id === 'acc-admin' || Boolean(currentUser?.canViewAdminDetails);
+  const canManageSupabaseSync =
+    currentUser?.id === 'acc-admin' ||
+    currentUser?.rolePreset === 'it' ||
+    currentUser?.department === 'إدارة التكنولوجيا';
+  const canViewSyncTab = canManageSupabaseSync || canExport;
 
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+    if (initialTab === 'sync' && !canViewSyncTab) {
+      setActiveTab('appearance');
+    } else if (initialTab === 'employees' && !canManageEmployees) {
+      setActiveTab('appearance');
+    } else if (initialTab === 'audit' && currentUser?.id !== 'acc-admin') {
+      setActiveTab('appearance');
+    } else {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab, canViewSyncTab, canManageEmployees, currentUser?.id]);
+
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [savingPwd, setSavingPwd] = useState(false);
 
-  // Sync / Export state
+  // Sync / Export / Staged Document Migration state
   const [copiedSql, setCopiedSql] = useState(false);
   const [showSqlPreview, setShowSqlPreview] = useState(false);
   const [downloadingXlsx, setDownloadingXlsx] = useState(false);
@@ -119,6 +141,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [testingDb, setTestingDb] = useState(false);
   const [pushingAll, setPushingAll] = useState(false);
   const [pushResult, setPushResult] = useState<GlobalSupabaseSyncResult | null>(null);
+  const [migratingDocs, setMigratingDocs] = useState(false);
+  const [docBatchMigrated, setDocBatchMigrated] = useState(() => isDocumentBatchMigrated());
+  const [migrationDismissed, setMigrationDismissed] = useState(() => isDocumentMigrationDismissed());
+  const [migrateMsg, setMigrateMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Audit Log & Rollback state (Admin only)
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
@@ -258,11 +284,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handlePushAllToSupabase = async () => {
+    if (!canManageSupabaseSync) return;
     setPushingAll(true);
     const res = await pushAllBrowserDataToSupabase();
     setPushResult(res);
     onCacheSynced?.();
     setPushingAll(false);
+  };
+
+  const handleMigrateExtractedDocs = async () => {
+    if (!canManageSupabaseSync) return;
+    setMigratingDocs(true);
+    setMigrateMsg(null);
+    const res = await migrateExtractedDocumentData();
+    setMigratingDocs(false);
+    setDocBatchMigrated(true);
+    setMigrateMsg({ ok: res.ok, text: res.message });
+    onCacheSynced?.();
+  };
+
+  const handleDismissMigrationPanel = () => {
+    dismissDocumentMigrationPanel();
+    setMigrationDismissed(true);
   };
 
   const handleSaveAlertSettings = async () => {
@@ -359,14 +402,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span>الموظفون والحسابات</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setActiveTab('sync')}
-            className={`ui-tab-btn ${activeTab === 'sync' ? 'ui-tab-btn-active' : ''}`}
-          >
-            <Database className="w-3.5 h-3.5" />
-            <span>تصدير SQL وExcel</span>
-          </button>
+          {canViewSyncTab && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('sync')}
+              className={`ui-tab-btn ${activeTab === 'sync' ? 'ui-tab-btn-active' : ''}`}
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span>{canManageSupabaseSync ? 'مزامنة Supabase وتصدير SQL/Excel' : 'تصدير SQL وExcel'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveTab('alerts')}
@@ -405,7 +450,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               اختر السمة المريحة للعمل؛ يتم حفظ تفضيلك محلياً فوراً عبر جميع الشاشات.
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {THEME_OPTIONS.map((t) => {
               const selected = currentTheme === t.id;
               return (
@@ -512,68 +557,144 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Tab 2: SQL + Excel + Supabase Sync */}
-      {activeTab === 'sync' && (
+      {/* Tab 2: SQL + Excel + Supabase Sync (IT & Super Admin only for Supabase Sync & Migration) */}
+      {activeTab === 'sync' && canViewSyncTab && (
         <div className="space-y-4">
-          <div className="card-2027 p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <CloudUpload className="w-4 h-4 text-[var(--app-accent)]" />
-                  <h4 className="text-sm font-bold">
-                    مزامنة وتحديث مباشر لكافة بيانات المتصفح مع Supabase الآن
-                  </h4>
-                </div>
-                <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-                  يحدّث ويزامن فوراً سجل القرارات المعتمدة (36 قراراً محورياً)، الحسابات، دورة الموافقات، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك مع Supabase.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={pushingAll}
-                onClick={handlePushAllToSupabase}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-accent)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer shrink-0"
-              >
-                <CloudUpload className="w-4 h-4" />
-                <span>{pushingAll ? 'جاري التحديث والمزامنة...' : 'مزامنة وتحديث مباشر مع Supabase'}</span>
-              </button>
-            </div>
-
-            {pushResult && (
-              <div
-                className={`p-3 rounded-lg border text-xs space-y-1.5 ${
-                  pushResult.ok && pushResult.missingTables.length === 0 && !pushResult.schemaUpgradeRecommended
-                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                }`}
-              >
-                <p className="font-bold">{pushResult.message}</p>
-                <p className="text-[11px]">
-                  الجداول المتزامنة: {pushResult.syncedTables.join(' · ')}
-                </p>
-                {pushResult.failedTables.length > 0 && (
-                  <p className="text-[11px] text-red-600 dark:text-red-400 font-semibold">
-                    تفاصيل الأخطاء: {pushResult.failedTables.map((f) => `${f.table}: ${f.error}`).join(' | ')}
-                  </p>
-                )}
-                {(pushResult.missingTables.length > 0 || pushResult.schemaUpgradeRecommended) && canExport && (
-                  <div className="pt-1 flex flex-wrap items-center gap-2">
-                    <span className="text-[11px]">
-                      مطلوب تشغيل كود SQL المحدث مرة واحدة داخل Supabase SQL Editor لإنشاء/تحديث الجداول والأعمدة الجديدة.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopySql}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-current/30 text-[11px] font-bold cursor-pointer"
-                    >
-                      {copiedSql ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedSql ? 'تم نسخ SQL' : 'نسخ كود SQL المحدث الآن'}</span>
-                    </button>
+          {canManageSupabaseSync && !migrationDismissed && (
+            <div className="card-2027 p-5 space-y-3 border-emerald-500/35 bg-emerald-500/5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <FileUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <h4 className="text-sm font-bold">
+                      ترحيل البيانات المستخرجة من الملفات الرسمية المرفوعة ({EXTRACTED_DOCUMENT_BATCH.sourceFiles.length} مجموعات ملفات)
+                    </h4>
+                    {docBatchMigrated && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>تم الترحيل</span>
+                      </span>
+                    )}
                   </div>
-                )}
+                  <p className="text-xs text-[var(--app-muted)] leading-relaxed">
+                    البيانات التالية مُجهزة وجاهزة للترحيل الفوري إلى جداول الموردين، الفواتير (قيد التسليم)، جدول الدفعات، SLA، العقود القانونية، الدفتر العام، والأرشيف DMS:
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={migratingDocs}
+                    onClick={handleMigrateExtractedDocs}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <FileUp className="w-3.5 h-3.5" />
+                    <span>
+                      {migratingDocs
+                        ? 'جاري الترحيل إلى قاعدة البيانات...'
+                        : docBatchMigrated
+                          ? 'إعادة ترحيل وتحديث البيانات'
+                          : 'ترحيل البيانات المستخرجة إلى قاعدة البيانات'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDismissMigrationPanel}
+                    title="إزالة زر ولوحة الترحيل بعد الانتهاء"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold text-[var(--app-muted)] cursor-pointer"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    <span>إخفاء لوحة الترحيل</span>
+                  </button>
+                </div>
               </div>
-            )}
-          </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+                {EXTRACTED_DOCUMENT_BATCH.sourceFiles.map((f) => (
+                  <div
+                    key={f.fileName}
+                    className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] space-y-0.5"
+                  >
+                    <p className="font-bold text-[var(--app-text)]">{f.label}</p>
+                    <p className="text-[var(--app-muted)] leading-relaxed">{f.extractedSummary}</p>
+                  </div>
+                ))}
+              </div>
+
+              {migrateMsg && (
+                <div
+                  className={`p-3 rounded-lg border text-xs font-semibold ${
+                    migrateMsg.ok
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  {migrateMsg.text}
+                </div>
+              )}
+            </div>
+          )}
+
+          {canManageSupabaseSync && (
+            <div className="card-2027 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <CloudUpload className="w-4 h-4 text-[var(--app-accent)]" />
+                    <h4 className="text-sm font-bold">
+                      مزامنة وتحديث مباشر لكافة بيانات المتصفح مع Supabase الآن (مخصص لإدارة التكنولوجيا والمشرف العام)
+                    </h4>
+                  </div>
+                  <p className="text-xs text-[var(--app-muted)] leading-relaxed">
+                    يحدّث ويزامن فوراً سجل القرارات المعتمدة (36 قراراً محورياً)، الحسابات، دورة الموافقات، إسنادات المهام، مواضيع الدعاية، بنود العمل المشتركة، والراك مع Supabase.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={pushingAll}
+                  onClick={handlePushAllToSupabase}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-accent)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer shrink-0"
+                >
+                  <CloudUpload className="w-4 h-4" />
+                  <span>{pushingAll ? 'جاري التحديث والمزامنة...' : 'مزامنة وتحديث مباشر مع Supabase'}</span>
+                </button>
+              </div>
+
+              {pushResult && (
+                <div
+                  className={`p-3 rounded-lg border text-xs space-y-1.5 ${
+                    pushResult.ok && pushResult.missingTables.length === 0 && !pushResult.schemaUpgradeRecommended
+                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  <p className="font-bold">{pushResult.message}</p>
+                  <p className="text-[11px]">
+                    الجداول المتزامنة: {pushResult.syncedTables.join(' · ')}
+                  </p>
+                  {pushResult.failedTables.length > 0 && (
+                    <p className="text-[11px] text-red-600 dark:text-red-400 font-semibold">
+                      تفاصيل الأخطاء: {pushResult.failedTables.map((f) => `${f.table}: ${f.error}`).join(' | ')}
+                    </p>
+                  )}
+                  {(pushResult.missingTables.length > 0 || pushResult.schemaUpgradeRecommended) && canExport && (
+                    <div className="pt-1 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px]">
+                        مطلوب تشغيل كود SQL المحدث مرة واحدة داخل Supabase SQL Editor لإنشاء/تحديث الجداول والأعمدة الجديدة.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopySql}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-current/30 text-[11px] font-bold cursor-pointer"
+                      >
+                        {copiedSql ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedSql ? 'تم نسخ SQL' : 'نسخ كود SQL المحدث الآن'}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {!canExport ? (
             <div className="card-2027 p-6 text-center text-sm text-[var(--app-muted)]">
@@ -657,35 +778,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </>
           )}
 
-          <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold">فحص الاتصال بـ Supabase ومزامنة الذاكرة المحلية</p>
-              {dbTestResult && (
-                <p className={`text-[11px] mt-1 ${dbTestResult.ok ? 'text-emerald-600' : 'text-amber-600'}`}>
-                  {dbTestResult.message}
-                </p>
-              )}
+          {canManageSupabaseSync && (
+            <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold">فحص الاتصال بـ Supabase ومزامنة الذاكرة المحلية</p>
+                {dbTestResult && (
+                  <p className={`text-[11px] mt-1 ${dbTestResult.ok ? 'text-emerald-600' : 'text-amber-600'}`}>
+                    {dbTestResult.message}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleTestDb}
+                  disabled={testingDb}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{testingDb ? 'جاري الفحص...' : 'اختبار اتصال Supabase'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSyncCache}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                >
+                  {syncedMsg ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                  <span>{syncedMsg ? 'تم تحديث البذور' : 'تحديث البذور المحلية'}</span>
+                </button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleTestDb}
-                disabled={testingDb}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>{testingDb ? 'جاري الفحص...' : 'اختبار اتصال Supabase'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSyncCache}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
-              >
-                {syncedMsg ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                <span>{syncedMsg ? 'تم تحديث البذور' : 'تحديث البذور المحلية'}</span>
-              </button>
-            </div>
-          </div>
+          )}
         </div>
       )}
 

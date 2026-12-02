@@ -190,9 +190,9 @@ export const WE_CLOUD_AND_FIBER_BREAKDOWN: {
   maadiCircuits: Array<{ ref: string; provider: string; ip: string; port: string; role: string; monthlyEgp: number }>;
   items: WePurchaseLineItem[];
 } = {
-  poCloudRef: 'order#6078933',
-  poCloudAnnualEgp: 807496,
-  poCloudQuarterlyEgp: 201874,
+  poCloudRef: 'Contract E6248558 (Annex 2 · Nov 2026)',
+  poCloudAnnualEgp: 924421.44,
+  poCloudQuarterlyEgp: 231105.36,
   poFiberRef: 'order#6078927 (OID#6796982..994)',
   poFiberAnnualEgp: 360000,
   poFiberQuarterlyEgp: 90000,
@@ -201,14 +201,16 @@ export const WE_CLOUD_AND_FIBER_BREAKDOWN: {
     { ref: 'VF-CAI-5G-WAN2', provider: 'Vodafone Egypt 5G', ip: '192.168.1.1 (WAN2)', port: 'ER8411 WAN2', role: 'خط الطوارئ الاحتياطي Failover عبر راوتر H153-381 بالمعادي', monthlyEgp: 750 },
   ],
   items: [
-    { id: 'we-1', poNumber: '#6078933', item: '4B-App VM', specs: '4 vCPU / 8GB RAM / 40GB SSD', annualEgp: 93208, quarterlyEgp: 23302, notes: 'API :3000 + Admin :3001 + Worker' },
-    { id: 'we-2', poNumber: '#6078933', item: '4B-DB VM', specs: '4 vCPU / 8GB RAM / 100–200GB SSD', annualEgp: 93208, quarterlyEgp: 23302, notes: 'PostgreSQL 16 + PostGIS 3.4' },
-    { id: 'we-3', poNumber: '#6078933', item: '4B-Cache VM', specs: '2 vCPU / 2GB RAM / 20GB SSD', annualEgp: 46604, quarterlyEgp: 11651, notes: 'Redis 7 (noeviction) + Socket.IO' },
-    { id: 'we-4', poNumber: '#6078933', item: 'خط إنترنت PVC 20 Mbps', specs: '20 Mbps Dedicated Cloud Link', annualEgp: 136000, quarterlyEgp: 34000, notes: 'ربط الخوادم السحابية' },
-    { id: 'we-5', poNumber: '#6078933', item: 'جدار حماية F5 WAF (4B-VS)', specs: 'Managed WAF + 1,000 Concurrent', annualEgp: 220000, quarterlyEgp: 55000, notes: 'حماية تطبيقات الويب وSocket.IO' },
-    { id: 'we-6', poNumber: '#6078933', item: '7 حسابات SSL VPN', specs: '5 جهات رقابية LTRA + إدارة التكنولوجيا (سامح ياسين) + مطور', annualEgp: 62706, quarterlyEgp: 15676.5, notes: 'شهادات في ظرف مغلق داخل A4' },
-    { id: 'we-7', poNumber: '#6078933', item: 'النسخ الاحتياطي اليومي والأسبوعي', specs: 'حفظ 3–6 أشهر (Backup Vault)', annualEgp: 155770, quarterlyEgp: 38942.5, notes: 'استعادة فورية لقواعد 4B' },
-    { id: 'we-8', poNumber: '#6078927', item: 'فايبر 24Mbps + 6 فروع محافظات (4Mbps)', specs: 'L3VPN Hub (Smart Village ↔ Maadi HQ)', annualEgp: 360000, quarterlyEgp: 90000, notes: 'توريد 4–6 أسابيع (60,000 ج.م للفرع/سنة)' },
+    { id: 'we-1', poNumber: 'Order #6835316', item: 'Managed WAF (3M) — حماية التطبيقات', specs: 'Web Application Firewall (Contract Annex 2)', annualEgp: 250800, quarterlyEgp: 62700, notes: 'فاتورة E-2359364: 20,670.33 (نوفمبر) + 21,127.18 (ديسمبر)' },
+    { id: 'we-2', poNumber: 'Order #6835316', item: 'SSL VPN (QTY 7.00 · 3M)', specs: '7 حسابات وصول آمن (5 LTRA + إدارة التكنولوجيا + مطور)', annualEgp: 71484.84, quarterlyEgp: 17871.21, notes: 'فاتورة E-2359364: 5,891.61 (نوفمبر) + 6,021.82 (ديسمبر)' },
+    { id: 'we-3', poNumber: 'Order #6835316', item: 'Dedicated Hosting Unmanaged (3M) #1', specs: 'استضافة سحابية غير مدارة', annualEgp: 106257.12, quarterlyEgp: 26564.28, notes: 'فاتورة E-2359364: 8,757.46 (نوفمبر) + 8,951.01 (ديسمبر)' },
+    { id: 'we-4', poNumber: 'Order #6835361', item: 'IP Transit over Fiber 20 Mbps (3M)', specs: '20 Mbps Dedicated Fiber Link', annualEgp: 158916, quarterlyEgp: 39729, notes: 'فاتورة E-2359364: 10,041.39 (08–30 نوفمبر) + 13,386.94 (ديسمبر)' },
+    { id: 'we-5', poNumber: 'Order #6835362', item: 'Backup (3M) — النسخ الاحتياطي الرئيسي', specs: 'Cloud Backup Vault (حزمة أساسية)', annualEgp: 148464.48, quarterlyEgp: 37116.12, notes: 'فاتورة E-2359364: 12,236.09 (نوفمبر) + 12,506.52 (ديسمبر)' },
+    { id: 'we-6', poNumber: 'Order #6835362', item: 'Dedicated Hosting Unmanaged (3M) #2', specs: 'استضافة سحابية غير مدارة (قاعدة البيانات)', annualEgp: 106257.12, quarterlyEgp: 26564.28, notes: 'فاتورة E-2359364: 8,757.46 (نوفمبر) + 8,951.01 (ديسمبر)' },
+    { id: 'we-7', poNumber: 'Order #6835363', item: 'Backup (3M) — النسخ الاحتياطي المساند', specs: 'Cloud Backup Vault (حزمة ثانية)', annualEgp: 29113.32, quarterlyEgp: 7278.33, notes: 'فاتورة E-2359364: 2,399.45 (نوفمبر) + 2,452.48 (ديسمبر)' },
+    { id: 'we-8', poNumber: 'Order #6835363', item: 'Dedicated Hosting Unmanaged (3M) #3', specs: 'استضافة سحابية غير مدارة (الكاش/المساند)', annualEgp: 53128.56, quarterlyEgp: 13282.14, notes: 'فاتورة E-2359364: 4,378.73 (نوفمبر) + 4,475.50 (ديسمبر)' },
+    { id: 'we-9', poNumber: 'PO 2026-11-29', item: 'SSL VPN إضافي (1 Account)', specs: 'رخصة إضافية موقعة ومختومة (مدير الحساب Ahmed Gharib)', annualEgp: 8958, quarterlyEgp: 2239.5, notes: 'غير شامل الضرائب (VAT & DF Excluded) · التوريد 4–6 أسابيع' },
+    { id: 'we-10', poNumber: '#6078927', item: 'فايبر 24Mbps + 6 فروع محافظات (4Mbps)', specs: 'L3VPN Hub (Smart Village ↔ Maadi HQ)', annualEgp: 360000, quarterlyEgp: 90000, notes: 'توريد 4–6 أسابيع (60,000 ج.م للفرع/سنة)' },
   ],
 };
 

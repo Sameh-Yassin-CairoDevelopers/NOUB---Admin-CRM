@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Building2,
   Check,
   CheckCircle2,
   Download,
@@ -9,6 +10,8 @@ import {
   Search,
   Send,
   ShieldCheck,
+  Trash2,
+  Users,
 } from 'lucide-react';
 import { getAppUsers, normalizeDepartmentName, stripJobTitleSuffix } from '../lib/authPermissions';
 import type { DecisionLogRecord, Question100Item, TaskAssignmentRecord } from '../types/crm';
@@ -17,6 +20,8 @@ import {
   getQuestions100Local,
   loadDecisionsLog,
   loadQuestions100,
+  markQuestionAsCompanyInfo,
+  purgeQuestionPermanently,
   saveQuestion100AnswerWithStatus,
   saveTaskAssignmentsBatch,
   updateDecisionLogReview,
@@ -37,14 +42,14 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
 
   // Pending open questions state (Super Admin brainstorming)
   const [questions, setQuestions] = useState<Question100Item[]>(() => getQuestions100Local());
-  const [qFilter, setQFilter] = useState<'pending' | 'answered' | 'all'>('pending');
+  const [qFilter, setQFilter] = useState<'pending' | 'company_info' | 'answered' | 'all'>('pending');
   const [qSearch, setQSearch] = useState('');
   const [draftCustom, setDraftCustom] = useState<Record<string, string>>({});
   const [savingQId, setSavingQId] = useState<string | null>(null);
 
-  // Quick dispatch to task inbox state (for both questions and decisions)
+  // Quick dispatch to task inbox state (multi-recipient checkboxes for both questions and decisions)
   const [dispatchTargetId, setDispatchTargetId] = useState<string | null>(null);
-  const [dispatchUserId, setDispatchUserId] = useState<string>('acc-sameh-tech');
+  const [dispatchUserIds, setDispatchUserIds] = useState<string[]>(['acc-sameh-tech']);
   const [dispatchPriority, setDispatchPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [dispatchNote, setDispatchNote] = useState('');
   const [dispatchFeedback, setDispatchFeedback] = useState<string | null>(null);
@@ -70,19 +75,48 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
   }, []);
 
   useEffect(() => {
-    if (activeUsers.length > 0 && !activeUsers.some((u) => u.id === dispatchUserId)) {
-      setDispatchUserId(activeUsers[0].id);
-    }
-  }, [activeUsers, dispatchUserId]);
+    if (activeUsers.length === 0) return;
+    setDispatchUserIds((prev) => {
+      const valid = prev.filter((id) => activeUsers.some((u) => u.id === id));
+      return valid.length > 0 ? valid : [activeUsers[0].id];
+    });
+  }, [activeUsers]);
 
-  const answeredQCount = useMemo(() => questions.filter((q) => q.answered).length, [questions]);
-  const pendingQCount = questions.length - answeredQCount;
+  const toggleDispatchUser = (uid: string) => {
+    setDispatchUserIds((prev) =>
+      prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]
+    );
+  };
+
+  const toggleAllDispatchUsers = () => {
+    setDispatchUserIds((prev) =>
+      prev.length === activeUsers.length ? [] : activeUsers.map((u) => u.id)
+    );
+  };
+
+  const isCompanyInfoQuestion = (q: Question100Item) =>
+    (q.selectedOption || '').includes('[قرار: معلومة تخص الشركة فقط]');
+
+  const companyInfoQCount = useMemo(
+    () => questions.filter((q) => isCompanyInfoQuestion(q)).length,
+    [questions]
+  );
+  const answeredQCount = useMemo(
+    () => questions.filter((q) => q.answered && !isCompanyInfoQuestion(q)).length,
+    [questions]
+  );
+  const pendingQCount = useMemo(
+    () => questions.filter((q) => !q.answered).length,
+    [questions]
+  );
 
   const filteredQuestions = useMemo(() => {
     const term = qSearch.trim().toLowerCase();
     return questions.filter((q) => {
+      const isInfo = isCompanyInfoQuestion(q);
       if (qFilter === 'pending' && q.answered) return false;
-      if (qFilter === 'answered' && !q.answered) return false;
+      if (qFilter === 'company_info' && !isInfo) return false;
+      if (qFilter === 'answered' && (!q.answered || isInfo)) return false;
       if (!term) return true;
       return (
         String(q.num).includes(term) ||
@@ -130,6 +164,28 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
     setSavingQId(null);
   };
 
+  const handleMarkCompanyInfo = async (q: Question100Item) => {
+    if (!canEdit) return;
+    setSavingQId(q.id);
+    const updated = await markQuestionAsCompanyInfo(q.id, stripJobTitleSuffix(actorName));
+    setQuestions(updated);
+    setSavingQId(null);
+    if (dispatchTargetId === q.id) setDispatchTargetId(null);
+    setDispatchFeedback(`تم تصنيف البند #${q.num} كمعلومة تخص الشركة فقط وإزالته من المهام المعلقة.`);
+    setTimeout(() => setDispatchFeedback(null), 4000);
+  };
+
+  const handlePurgeQuestion = async (q: Question100Item) => {
+    if (!canEdit) return;
+    setSavingQId(q.id);
+    const updated = await purgeQuestionPermanently(q.id);
+    setQuestions(updated);
+    setSavingQId(null);
+    if (dispatchTargetId === q.id) setDispatchTargetId(null);
+    setDispatchFeedback(`تم إلغاء وحذف البند #${q.num} نهائياً من المتصفح وقاعدة البيانات بدون أي أثر.`);
+    setTimeout(() => setDispatchFeedback(null), 4000);
+  };
+
   const handleDispatchTask = async (payload: {
     key: string;
     title: string;
@@ -137,26 +193,35 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
     defaultNote: string;
     questionItem?: Question100Item;
   }) => {
-    const targetUser = activeUsers.find((u) => u.id === dispatchUserId) || activeUsers[0];
-    if (!targetUser) return;
-    const targetName = stripJobTitleSuffix(targetUser.displayLabel);
-    const now = new Date().toISOString();
+    const targetUsers = activeUsers.filter((u) => dispatchUserIds.includes(u.id));
+    if (targetUsers.length === 0) return;
 
-    const task: TaskAssignmentRecord = {
-      id: `admin-q-${payload.key}-${targetUser.id}-${Date.now()}`,
-      taskTitle: payload.title,
-      category: payload.category || 'مهام موجهة',
-      assigneeUserId: targetUser.id,
-      assigneeName: targetName,
-      assignedBy: stripJobTitleSuffix(actorName) || 'المشرف العام',
-      priority: dispatchPriority,
-      status: 'لم يبدأ',
-      notificationNote: dispatchNote.trim() || payload.defaultNote,
-      createdAt: now,
-      updatedAt: now,
-    };
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const assignedByClean = stripJobTitleSuffix(actorName) || 'المشرف العام';
 
-    await saveTaskAssignmentsBatch([task]);
+    const tasks: TaskAssignmentRecord[] = targetUsers.map((targetUser, idx) => {
+      const targetName = stripJobTitleSuffix(targetUser.displayLabel);
+      return {
+        id: `admin-q-${payload.key}-${targetUser.id}-${nowMs}-${idx}`,
+        taskTitle: payload.title,
+        category: payload.category || 'مهام موجهة',
+        assigneeUserId: targetUser.id,
+        assigneeName: targetName,
+        assignedBy: assignedByClean,
+        priority: dispatchPriority,
+        status: 'لم يبدأ',
+        notificationNote: dispatchNote.trim() || payload.defaultNote,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+
+    await saveTaskAssignmentsBatch(tasks);
+
+    const targetNamesJoined = targetUsers
+      .map((u) => stripJobTitleSuffix(u.displayLabel))
+      .join('، ');
 
     if (payload.questionItem) {
       const res = await saveQuestion100AnswerWithStatus(
@@ -165,7 +230,7 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
         dispatchNote.trim() || payload.questionItem.customAnswer || '',
         {
           resolutionStatus: 'assigned',
-          assignedTo: targetName,
+          assignedTo: targetNamesJoined,
         }
       );
       setQuestions(res.list);
@@ -173,7 +238,7 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
 
     setDispatchTargetId(null);
     setDispatchNote('');
-    setDispatchFeedback(`تم توجيه المهمة إلى «${targetName}» وظهرت فوراً في صندوق مهامه.`);
+    setDispatchFeedback(`تم توجيه المهمة إلى (${targetNamesJoined}) وظهرت فوراً في صناديق مهامهم.`);
     setTimeout(() => setDispatchFeedback(null), 4000);
   };
 
@@ -272,6 +337,13 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setQFilter('company_info')}
+                  className={`ui-tab-btn ${qFilter === 'company_info' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  معلومات الشركة ({companyInfoQCount})
+                </button>
+                <button
+                  type="button"
                   onClick={() => setQFilter('answered')}
                   className={`ui-tab-btn ${qFilter === 'answered' ? 'ui-tab-btn-active' : ''}`}
                 >
@@ -293,8 +365,20 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
           </div>
 
           {filteredQuestions.length === 0 ? (
-            <div className="card-2027 p-8 text-center text-xs text-[var(--app-muted)]">
-              لا توجد عناصر مطابقة للفلتر الحالي.
+            <div className="card-2027 p-8 text-center space-y-2">
+              {qFilter === 'pending' && pendingQCount === 0 && !qSearch ? (
+                <>
+                  <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
+                  <p className="text-sm font-bold text-[var(--app-text)]">
+                    تم الانتهاء من كافة المناقشات والمهام المعلقة
+                  </p>
+                  <p className="text-xs text-[var(--app-muted)]">
+                    تم توزيع أو تصنيف أو حذف كافة البنود المعلقة؛ تم إخفاء إجراءات التوجيه تلقائياً ويمكنك مراجعة البنود من التبويبات الأخرى عند الحاجة.
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-[var(--app-muted)]">لا توجد عناصر مطابقة للفلتر الحالي.</p>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
@@ -388,36 +472,91 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
 
                     {canEdit && (
                       <div className="pt-2.5 border-t border-[var(--app-border)] space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] text-[var(--app-muted)]">
-                            {q.selectedOption ? `المختار: ${q.selectedOption}` : `المقترح: ${q.suggestedOption}`}
+                            {isCompanyInfoQuestion(q)
+                              ? 'معلومة تخص الشركة فقط'
+                              : q.selectedOption
+                                ? `المختار: ${q.selectedOption}`
+                                : `المقترح: ${q.suggestedOption}`}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDispatchTargetId(isDispatchOpen ? null : q.id)
-                            }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] hover:border-[var(--app-accent)] text-[11px] font-bold text-[var(--app-text)] cursor-pointer shrink-0"
-                          >
-                            <Send className="w-3 h-3 text-[var(--app-accent)]" />
-                            <span>{isDispatchOpen ? 'إغلاق التوجيه' : 'توجيه كمهمة'}</span>
-                          </button>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {!isCompanyInfoQuestion(q) && (
+                              <button
+                                type="button"
+                                disabled={isSaving}
+                                onClick={() => handleMarkCompanyInfo(q)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-[11px] font-bold text-sky-700 dark:text-sky-300 cursor-pointer shrink-0"
+                              >
+                                <Building2 className="w-3 h-3" />
+                                <span>معلومة تخص الشركة فقط</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() => handlePurgeQuestion(q)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-[11px] font-bold text-red-700 dark:text-red-300 cursor-pointer shrink-0"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>إلغاء وحذف نهائي</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDispatchTargetId(isDispatchOpen ? null : q.id)
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] hover:border-[var(--app-accent)] text-[11px] font-bold text-[var(--app-text)] cursor-pointer shrink-0"
+                            >
+                              <Send className="w-3 h-3 text-[var(--app-accent)]" />
+                              <span>{isDispatchOpen ? 'إغلاق التوجيه' : 'توجيه كمهمة'}</span>
+                            </button>
+                          </div>
                         </div>
 
                         {isDispatchOpen && (
-                          <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              <select
-                                value={dispatchUserId}
-                                onChange={(e) => setDispatchUserId(e.target.value)}
-                                className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                              >
-                                {activeUsers.map((u) => (
-                                  <option key={u.id} value={u.id}>
-                                    {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
-                                  </option>
-                                ))}
-                              </select>
+                          <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5">
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--app-text)]">
+                                  <Users className="w-3 h-3 text-[var(--app-accent)]" />
+                                  <span>اختر الموظفين المستلمين ({dispatchUserIds.length}):</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={toggleAllDispatchUsers}
+                                  className="text-[10px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+                                >
+                                  {dispatchUserIds.length === activeUsers.length ? 'إلغاء الكل' : 'تحديد الكل'}
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto p-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
+                                {activeUsers.map((u) => {
+                                  const isChecked = dispatchUserIds.includes(u.id);
+                                  return (
+                                    <label
+                                      key={u.id}
+                                      className={`flex items-center gap-2 px-2 py-1 rounded text-[11px] cursor-pointer ${
+                                        isChecked
+                                          ? 'bg-[var(--app-accent)]/10 text-[var(--app-text)] font-bold'
+                                          : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
+                                      }`}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={isChecked}
+                                        onChange={() => toggleDispatchUser(u.id)}
+                                        className="rounded accent-[var(--app-accent)]"
+                                      />
+                                      <span className="truncate">
+                                        {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
+                                      </span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
                               <select
                                 value={dispatchPriority}
                                 onChange={(e) =>
@@ -431,17 +570,16 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
                                 <option value="عالية">أولوية عالية</option>
                                 <option value="متوسطة">أولوية متوسطة</option>
                               </select>
-                            </div>
-                            <div className="flex items-center gap-2">
                               <input
                                 type="text"
                                 value={dispatchNote}
                                 onChange={(e) => setDispatchNote(e.target.value)}
-                                placeholder="تعليمات التنفيذ للموظف..."
-                                className="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                                placeholder="تعليمات التنفيذ للموظفين..."
+                                className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
                               />
                               <button
                                 type="button"
+                                disabled={dispatchUserIds.length === 0}
                                 onClick={() =>
                                   handleDispatchTask({
                                     key: q.id,
@@ -453,10 +591,10 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
                                     questionItem: q,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-[11px] font-bold cursor-pointer shrink-0"
                               >
                                 <Send className="w-3 h-3" />
-                                <span>إرسال المهمة</span>
+                                <span>إرسال المهمة ({dispatchUserIds.length})</span>
                               </button>
                             </div>
                           </div>
@@ -606,19 +744,48 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
                     </div>
 
                     {canEdit && isDispatchOpen && (
-                      <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <select
-                            value={dispatchUserId}
-                            onChange={(e) => setDispatchUserId(e.target.value)}
-                            className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs text-[var(--app-text)]"
-                          >
-                            {activeUsers.map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
-                              </option>
-                            ))}
-                          </select>
+                      <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--app-text)]">
+                              <Users className="w-3 h-3 text-[var(--app-accent)]" />
+                              <span>اختر الموظفين المستلمين ({dispatchUserIds.length}):</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={toggleAllDispatchUsers}
+                              className="text-[10px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+                            >
+                              {dispatchUserIds.length === activeUsers.length ? 'إلغاء الكل' : 'تحديد الكل'}
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto p-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
+                            {activeUsers.map((u) => {
+                              const isChecked = dispatchUserIds.includes(u.id);
+                              return (
+                                <label
+                                  key={u.id}
+                                  className={`flex items-center gap-2 px-2 py-1 rounded text-[11px] cursor-pointer ${
+                                    isChecked
+                                      ? 'bg-[var(--app-accent)]/10 text-[var(--app-text)] font-bold'
+                                      : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => toggleDispatchUser(u.id)}
+                                    className="rounded accent-[var(--app-accent)]"
+                                  />
+                                  <span className="truncate">
+                                    {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
                           <select
                             value={dispatchPriority}
                             onChange={(e) =>
@@ -632,17 +799,16 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
                             <option value="عالية">أولوية عالية</option>
                             <option value="متوسطة">أولوية متوسطة</option>
                           </select>
-                        </div>
-                        <div className="flex items-center gap-2">
                           <input
                             type="text"
                             value={dispatchNote}
                             onChange={(e) => setDispatchNote(e.target.value)}
                             placeholder="تفاصيل المتابعة المطلوبة..."
-                            className="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs text-[var(--app-text)]"
+                            className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs text-[var(--app-text)]"
                           />
                           <button
                             type="button"
+                            disabled={dispatchUserIds.length === 0}
                             onClick={() =>
                               handleDispatchTask({
                                 key: d.id,
@@ -651,10 +817,10 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
                                 defaultNote: `القرار المعتمد: ${d.selected_option}`,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-[11px] font-bold cursor-pointer shrink-0"
                           >
                             <Send className="w-3 h-3" />
-                            <span>إرسال</span>
+                            <span>إرسال ({dispatchUserIds.length})</span>
                           </button>
                         </div>
                       </div>
