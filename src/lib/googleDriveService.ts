@@ -13,9 +13,52 @@ export const GOOGLE_DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive'];
 const app: FirebaseApp = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
-const provider = new GoogleAuthProvider();
-for (const scope of GOOGLE_DRIVE_SCOPES) {
-  provider.addScope(scope);
+export class InsufficientDriveScopeError extends Error {
+  grantedScopes: string[];
+
+  constructor(grantedScopes: string[] = []) {
+    super(
+      'لم يتم منح صلاحية الوصول إلى Google Drive في نافذة موافقة Google. يرجى إعادة الربط وتحديد مربع اختيار صلاحية Google Drive قبل الضغط على «متابعة».'
+    );
+    this.name = 'InsufficientDriveScopeError';
+    this.grantedScopes = grantedScopes;
+  }
+}
+
+function buildGoogleDriveProvider(loginHint?: string | null): GoogleAuthProvider {
+  const driveProvider = new GoogleAuthProvider();
+  for (const scope of GOOGLE_DRIVE_SCOPES) {
+    driveProvider.addScope(scope);
+  }
+  const customParams: Record<string, string> = {
+    prompt: loginHint ? 'consent' : 'select_account consent',
+    include_granted_scopes: 'true',
+  };
+  if (loginHint) {
+    customParams.login_hint = loginHint;
+  }
+  driveProvider.setCustomParameters(customParams);
+  return driveProvider;
+}
+
+export async function inspectGoogleTokenScopes(accessToken: string): Promise<string[] | null> {
+  try {
+    const res = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { scope?: string };
+    return (data.scope || '').split(/\s+/).map((s) => s.trim()).filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+export function hasRequiredDriveScope(scopes: string[]): boolean {
+  return (
+    scopes.includes('https://www.googleapis.com/auth/drive') ||
+    scopes.includes('https://www.googleapis.com/auth/drive.file')
+  );
 }
 
 // Strict in-memory token cache (never stored in localStorage/sessionStorage)
@@ -41,17 +84,26 @@ export function initGoogleDriveAuth(
   });
 }
 
-export async function signInWithGoogleDrive(): Promise<{
+export async function signInWithGoogleDrive(forceAccountSelect = false): Promise<{
   user: User;
   accessToken: string;
 } | null> {
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
+    const loginHint = !forceAccountSelect ? auth.currentUser?.email : null;
+    const driveProvider = buildGoogleDriveProvider(loginHint);
+    const result = await signInWithPopup(auth, driveProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('لم يتم استلام رمز الوصول من Google — يرجى إعادة المحاولة والموافقة على صلاحية Google Drive.');
     }
+
+    const grantedScopes = await inspectGoogleTokenScopes(credential.accessToken);
+    if (grantedScopes && !hasRequiredDriveScope(grantedScopes)) {
+      cachedAccessToken = null;
+      throw new InsufficientDriveScopeError(grantedScopes);
+    }
+
     cachedAccessToken = credential.accessToken;
     return { user: result.user, accessToken: cachedAccessToken };
   } finally {
@@ -231,6 +283,10 @@ async function driveFetchJson<T>(
     }
     if (res.status === 401) {
       cachedAccessToken = null;
+    }
+    if (res.status === 403 && /insufficient.*scope/i.test(msg)) {
+      cachedAccessToken = null;
+      throw new InsufficientDriveScopeError([]);
     }
     throw new Error(msg);
   }

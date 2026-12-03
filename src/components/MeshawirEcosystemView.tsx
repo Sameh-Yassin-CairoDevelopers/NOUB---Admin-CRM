@@ -59,7 +59,7 @@ import {
   NETWORK_VPN_WAVE_SPEC,
   PBX_SECTOR_PLAN,
   WE_CLOUD_AND_FIBER_BREAKDOWN,
-  WEKALA_SPECS,
+  WIKALA_SPECS,
   type KnowledgeStatus,
   type ProjectTaskItem,
   type SystemInquiryItem,
@@ -414,13 +414,13 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
         url: fourB?.figma_url,
       },
       {
-        id: 'unified-wekala',
-        code: wekala?.code || 'WEKALA',
+        id: 'unified-wikala',
+        code: 'WIKALA',
         name: wekala?.name || 'WIKALA — سوق وكالة الإلكتروني',
-        status: wekala?.status || 'مؤجل لما بعد 4B',
+        status: wekala?.status || 'تم استلام الداش بورد للمعاينة فقط — الـ APK لم يصل بعد',
         knowledgeStatus: 'مؤجل' as KnowledgeStatus,
-        summary: wekala?.description || WEKALA_SPECS.summary,
-        details: wekala?.context_hints || [WEKALA_SPECS.deferralRule, WEKALA_SPECS.commissionNote],
+        summary: wekala?.description || WIKALA_SPECS.summary,
+        details: wekala?.context_hints || [WIKALA_SPECS.handoverNote, WIKALA_SPECS.deferralRule, WIKALA_SPECS.commissionNote],
         url: wekala?.figma_url,
       },
       {
@@ -1374,9 +1374,15 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       {/* SECTION: WIKALA & DARO (DEFERRED) */}
       {sectionMode === 'wikala-daro' && (
         <div className="space-y-6">
-          <div className="card-2027 p-4 text-xs text-[var(--app-text)] border-r-4 border-r-amber-500">
-            <strong>حالة المنصتين: </strong>
-            كل من <strong>DARO</strong> و<strong>WIKALA</strong> مؤجلان رسمياً لحين استلام وتشغيل <strong>4B الموحد</strong> بالكامل في الإنتاج؛ وتُعرض هنا المواصفات والتدقيقات المرجعية المعتمدة دون فريق تشغيل مستقل حالياً.
+          <div className="card-2027 p-4 text-xs text-[var(--app-text)] border-r-4 border-r-amber-500 space-y-1.5">
+            <p>
+              <strong>حالة الاستلام الحالية للتطبيقين (DARO و WIKALA): </strong>
+              تم استلام <strong>لوحة التحكم (الداش بورد)</strong> لكل من <strong>WIKALA</strong> و<strong>DARO</strong> لمعاينة الصلاحيات والميزات والهيكل الداخلي فقط،{' '}
+              <strong className="text-red-600 dark:text-red-400">بينما ملفات التطبيقات (APK للأندرويد / iOS) لم تصل بعد</strong>.
+            </p>
+            <p className="text-[var(--app-muted)]">
+              يظل الإطلاق التشغيلي الكامل لكل من <strong>DARO</strong> و<strong>WIKALA</strong> مؤجلاً لحين استلام وتشغيل <strong>4B الموحد</strong> بالكامل في الإنتاج.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1384,7 +1390,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--app-text)]">
-                    DARO — تدقيق Figma الفعلي ({DARO_FIGMA_AUDIT.auditDate}) · مؤجل لما بعد 4B
+                    DARO — تدقيق Figma الفعلي ({DARO_FIGMA_AUDIT.auditDate}) · استُلم الداش بورد فقط
                   </h3>
                   <p className="text-[var(--app-muted)] mt-0.5">{DARO_FIGMA_AUDIT.targetAudience}</p>
                 </div>
@@ -1397,6 +1403,14 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                   <span>node-id=3214-2</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[var(--app-text)] space-y-1">
+                <p className="font-bold text-emerald-700 dark:text-emerald-300">
+                  الداش بورد: تم الاستلام لمعاينة الصلاحيات والميزات فقط
+                </p>
+                <p className="font-bold text-red-600 dark:text-red-400">
+                  ملفات التطبيق (APK): لم تُستلم حتى الآن
+                </p>
               </div>
               <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1">
                 <p className="font-semibold text-[var(--app-text)]">{DARO_FIGMA_AUDIT.flightConstraint}</p>
@@ -1442,18 +1456,26 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--app-text)]">
-                    WIKALA — سوق وكالة الإلكتروني (Marketplace) · مؤجل لما بعد 4B
+                    WIKALA — سوق وكالة الإلكتروني (Marketplace) · استُلم الداش بورد فقط
                   </h3>
-                  <p className="text-[var(--app-muted)] mt-0.5">{WEKALA_SPECS.summary}</p>
+                  <p className="text-[var(--app-muted)] mt-0.5">{WIKALA_SPECS.summary}</p>
                 </div>
-                <span className="font-bold text-[var(--app-muted)] shrink-0">مؤجل</span>
+                <span className="font-bold text-amber-600 dark:text-amber-400 shrink-0">داش بورد فقط</span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[var(--app-text)] space-y-1">
+                <p className="font-bold text-emerald-700 dark:text-emerald-300">
+                  الداش بورد: تم الاستلام لمعاينة الصلاحيات والميزات فقط
+                </p>
+                <p className="font-bold text-red-600 dark:text-red-400">
+                  ملفات التطبيق (APK): لم تُستلم حتى الآن
+                </p>
               </div>
               <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text)] space-y-1">
-                <p>{WEKALA_SPECS.deferralRule}</p>
-                <p className="text-red-600 dark:text-red-400 font-semibold">{WEKALA_SPECS.commissionNote}</p>
+                <p>{WIKALA_SPECS.deferralRule}</p>
+                <p className="text-red-600 dark:text-red-400 font-semibold">{WIKALA_SPECS.commissionNote}</p>
               </div>
               <div className="space-y-2">
-                {WEKALA_SPECS.modules5.map((mod) => (
+                {WIKALA_SPECS.modules5.map((mod) => (
                   <div key={mod.id} className="p-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]/50">
                     <p className="font-bold text-[var(--app-text)]">{mod.name}</p>
                     <p className="text-[var(--app-muted)] mt-0.5">{mod.description}</p>

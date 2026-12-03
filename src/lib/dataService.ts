@@ -58,7 +58,7 @@ import type {
 } from '../types/crm';
 
 export const APP_PASSCODE = '12345678';
-export const SEED_SYNC_VERSION = '2026-12-02-v17';
+export const SEED_SYNC_VERSION = '2026-12-02-v18';
 const ACTIVE_QUESTION_IDS = Q26_ACTIVE_IDS;
 const FLOORPLAN_CACHE_KEY = 'noub_maadi_floorplan_v1';
 const QUESTIONS_100_CACHE_KEY = 'noub_questions_100_v1';
@@ -81,6 +81,8 @@ const LEDGER_ENTRIES_CACHE_KEY = 'noub_general_ledger_v1';
 const PASSCODE_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
 const LOCAL_DB_KEY = 'noub_crm_local_db_v3';
 const SEED_VERSION_KEY = 'noub_crm_seed_sync_version_v1';
+const PENDING_CRM_OPS_KEY = 'noub_pending_crm_ops_v1';
+const CRM_SB_RECONCILE_KEY = 'noub_crm_sb_reconcile_v18';
 const MESHAWIR_CACHE_PREFIX = 'noub_meshawir_cache_v1_';
 const PURGED_QUESTIONS_CACHE_KEY = 'noub_purged_questions_v1';
 const PURGED_REGISTRY_CACHE_KEY = 'noub_purged_registry_v1';
@@ -88,6 +90,38 @@ const PURGED_ASSIGNMENT_IDS_KEY = 'noub_purged_task_assignments_v1';
 const COMPANY_INFO_REGISTRY_KEY = 'noub_company_info_registry_v1';
 const DOCUMENT_EXTRACTION_MIGRATION_KEY = 'noub_doc_extraction_migrated_v1';
 const DOCUMENT_MIGRATION_DISMISSED_KEY = 'noub_doc_migration_dismissed_v1';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function generateUuidV4(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const rand = (Math.random() * 16) | 0;
+    const val = ch === 'x' ? rand : (rand & 0x3) | 0x8;
+    return val.toString(16);
+  });
+}
+
+export function notifyLocalDataChanged(tableName: string): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent('noub:data-changed', { detail: { table: tableName } })
+  );
+}
+
+export function subscribeLocalDataChanged(
+  onChanged: (tableName: string) => void
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (ev: Event) => {
+    const detail = (ev as CustomEvent<{ table?: string }>).detail;
+    onChanged(detail?.table || '*');
+  };
+  window.addEventListener('noub:data-changed', handler);
+  return () => window.removeEventListener('noub:data-changed', handler);
+}
 
 export interface CompanyInfoEntry {
   id: string;
@@ -232,21 +266,21 @@ const INITIAL_APPS: AppRecord[] = [
   },
   {
     id: 'app-wikala',
-    name: 'WIKALA (وكالة — السوق الإلكتروني · مؤجل)',
-    description: 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — مؤجل لحين تشغيل 4B وتحديد العمولات والضمان',
-    platforms: 'أندرويد · iOS · صفحات تجار',
+    name: 'WIKALA (سوق وكالة Marketplace — استُلم الداش بورد فقط)',
+    description: 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — تم استلام لوحة التحكم (الداش بورد) لمعاينة الصلاحيات والميزات فقط، وملفات التطبيق (APK) لم تصل بعد',
+    platforms: 'أندرويد · iOS · لوحة إدارة (الداش بورد فقط)',
     start_date: '2026-06-15',
     launch_date: '2027-01-15',
-    status: 'متوقف',
+    status: 'جاري',
   },
   {
     id: 'app-daro',
-    name: 'DARO (دارو — سوبر آب الزوار والسياح · مؤجل)',
-    description: 'تطبيق شامل للزوار العرب والسياح بمصر (إقامة، سيارات، طيران داخلي بمصر فقط عبر Amadeus/EgyptAir، مطاعم، طب) — مؤجل لحين تشغيل 4B وحل عيوب Figma الـ 8',
-    platforms: 'أندرويد · iOS · 6 قطاعات و5 أدوار',
+    name: 'DARO (سوبر آب دارو للزوار والسياح — استُلم الداش بورد فقط)',
+    description: 'تطبيق شامل للزوار العرب والسياح بمصر (إقامة، سيارات، طيران داخلي بمصر فقط عبر Amadeus/EgyptAir، مطاعم، طب) — تم استلام لوحة التحكم (الداش بورد) لمعاينة الصلاحيات والميزات فقط، وملفات التطبيق (APK) لم تصل بعد',
+    platforms: 'أندرويد · iOS · لوحة إدارة (الداش بورد فقط)',
     start_date: '2026-07-01',
     launch_date: '2027-02-01',
-    status: 'متوقف',
+    status: 'جاري',
   },
 ];
 
@@ -275,6 +309,11 @@ const DELIVERABLE_TEMPLATE: Array<[string, string]> = [
   ['الإطلاق والتشغيل', 'خطة الدعم بعد الإطلاق'],
 ];
 
+const DASHBOARD_ONLY_RECEIVED_NOTE =
+  'تم استلام لوحة التحكم (الداش بورد) لمعاينة الصلاحيات والميزات فقط — ملفات التطبيق (APK) لم تصل بعد';
+const APK_PENDING_NOTE =
+  'لم يتم استلام ملف التطبيق (APK) حتى الآن — تم استلام الداش بورد فقط لمعاينة الصلاحيات';
+
 function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
   const now = new Date().toISOString();
   const deliverables: DeliverableRecord[] = [];
@@ -282,19 +321,37 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
     DELIVERABLE_TEMPLATE.forEach(([stage, item], idx) => {
       const done4B = app.id === 'app-4b' && idx < 8;
       const inProg4B = app.id === 'app-4b' && idx >= 8 && idx < 15;
+      const isWikalaOrDaro = app.id === 'app-wikala' || app.id === 'app-daro';
+      const isDashboardReceived = isWikalaOrDaro && item === 'لوحة تحكم الإدارة';
+      const isApkPending =
+        isWikalaOrDaro && (item === 'تطبيق الأندرويد' || item === 'تطبيق iOS / نسخة الويب');
+
       deliverables.push({
         id: `dl-${app.id}-${idx + 1}`,
         created_at: now,
         app_id: app.id,
         stage,
         item,
-        owner: done4B ? 'سامح ياسين' : inProg4B ? 'قيمة تك + سامح ياسين' : null,
+        owner: done4B
+          ? 'سامح ياسين'
+          : inProg4B
+            ? 'قيمة تك + سامح ياسين'
+            : isDashboardReceived
+              ? 'سامح ياسين'
+              : null,
         start_date: null,
         end_date: null,
-        received_on: done4B ? '2026-09-25' : null,
-        status: done4B ? 'تم الاستلام' : inProg4B ? 'جاري' : 'لم يبدأ',
+        received_on: done4B ? '2026-09-25' : isDashboardReceived ? '2026-12-02' : null,
+        status: done4B || isDashboardReceived ? 'تم الاستلام' : inProg4B ? 'جاري' : 'لم يبدأ',
         acceptance: done4B ? 'اجتاز' : 'لم يُختبر',
-        notes: app.id === 'app-4b' ? 'يشمل شقي 4B (العملاء + الكابتن)' : null,
+        notes:
+          app.id === 'app-4b'
+            ? 'يشمل شقي 4B (العملاء + الكابتن)'
+            : isDashboardReceived
+              ? DASHBOARD_ONLY_RECEIVED_NOTE
+              : isApkPending
+                ? APK_PENDING_NOTE
+                : null,
       });
     });
   });
@@ -388,17 +445,302 @@ function buildInitialLocalDb(): Record<TableId, AnyRecord[]> {
   };
 }
 
-function mergeSeedRowsById(existing: AnyRecord[], seedRows: AnyRecord[]): AnyRecord[] {
-  const seedMap = new Map(seedRows.map((row) => [row.id, row]));
-  const seen = new Set<string>();
+function getAppCanonicalKey(appOrText: Record<string, any> | string | null | undefined): string {
+  if (!appOrText) return '';
+  if (typeof appOrText === 'string') {
+    const raw = appOrText.trim().toLowerCase();
+    if (
+      raw === 'app-4b' ||
+      raw === 'app-captain' ||
+      raw === '4b' ||
+      raw.startsWith('4b ') ||
+      raw.startsWith('4b—') ||
+      raw.startsWith('4b —') ||
+      raw.includes('النقل الذكي') ||
+      raw.includes('كابتن مشاوير')
+    ) {
+      return '4b';
+    }
+    if (
+      raw === 'app-wikala' ||
+      raw === 'app-wekala' ||
+      raw === 'wikala' ||
+      raw === 'wekala' ||
+      raw.includes('wikala') ||
+      raw.includes('wekala') ||
+      raw.includes('سوق وكالة') ||
+      raw.includes('وكالة —') ||
+      raw.includes('وكالة -') ||
+      raw.includes('تطبيق وكالة')
+    ) {
+      return 'wikala';
+    }
+    if (
+      raw === 'app-daro' ||
+      raw === 'daro' ||
+      raw.includes('daro') ||
+      raw.includes('دارو') ||
+      raw.includes('داره')
+    ) {
+      return 'daro';
+    }
+    return raw;
+  }
+  const byId = getAppCanonicalKey(String(appOrText.id || ''));
+  if (byId === '4b' || byId === 'wikala' || byId === 'daro') return byId;
+  const byName = getAppCanonicalKey(String(appOrText.name || ''));
+  if (byName === '4b' || byName === 'wikala' || byName === 'daro') return byName;
+  return String(appOrText.id || appOrText.name || '').trim().toLowerCase();
+}
+
+function getCanonicalAppSeedByKey(key: string): AppRecord | undefined {
+  if (key === '4b') return INITIAL_APPS[0];
+  if (key === 'wikala') return INITIAL_APPS[1];
+  if (key === 'daro') return INITIAL_APPS[2];
+  return undefined;
+}
+
+function getNaturalKeyForRow(
+  tableId: TableId,
+  row: Record<string, any>,
+  appKeyById?: Map<string, string>
+): string {
+  const norm = (val: unknown) => String(val ?? '').trim().toLowerCase();
+  if (tableId === 'apps') return `app::${getAppCanonicalKey(row)}`;
+  if (tableId === 'deliverables') {
+    const appKey = appKeyById?.get(String(row.app_id || '')) || getAppCanonicalKey(String(row.app_id || ''));
+    return `dl::${appKey}::${norm(row.item)}`;
+  }
+  if (tableId === 'team') {
+    const appKey = appKeyById?.get(String(row.app_id || '')) || getAppCanonicalKey(String(row.app_id || ''));
+    return `tm::${appKey}::${norm(row.person)}::${norm(row.level)}`;
+  }
+  if (tableId === 'hardware_assets') return `hw::${norm(row.asset_code || row.name)}`;
+  if (tableId === 'api_keys') return `api::${norm(row.key_label || `${row.provider}:${row.service}`)}`;
+  if (tableId === 'payments') return `pay::${norm(row.paid_on)}::${norm(row.item)}`;
+  return `${tableId}::${norm(row.name || row.id)}`;
+}
+
+function normalizeDeliverableStatusText(status: unknown): string {
+  const s = String(status || '').trim();
+  if (s === 'قيد التنفيذ' || s === 'جاري التنفيذ') return 'جاري';
+  return s || 'لم يبدأ';
+}
+
+function deliverablePriorityScore(d: AnyRecord): number {
+  let score = 0;
+  if (UUID_REGEX.test(String(d.id || ''))) score += 10;
+  if (d.status && d.status !== 'لم يبدأ') score += 5;
+  if (d.received_on) score += 2;
+  if (d.owner) score += 1;
+  if (d.notes) score += 1;
+  return score;
+}
+
+function deduplicateCrmAppsBundle(
+  rawApps: AnyRecord[],
+  rawDeliverables: AnyRecord[],
+  rawTeam: AnyRecord[]
+): {
+  apps: AnyRecord[];
+  deliverables: AnyRecord[];
+  team: AnyRecord[];
+  duplicateAppIds: string[];
+  appKeyById: Map<string, string>;
+  appIdByKey: Map<string, string>;
+} {
+  const groups = new Map<string, AnyRecord[]>();
+  rawApps.forEach((app) => {
+    const key = getAppCanonicalKey(app) || String(app.id || '');
+    const arr = groups.get(key) || [];
+    arr.push(app);
+    groups.set(key, arr);
+  });
+
+  const remap = new Map<string, string>();
+  const duplicateAppIds: string[] = [];
+  const dedupedApps: AnyRecord[] = [];
+  const appKeyById = new Map<string, string>();
+  const appIdByKey = new Map<string, string>();
+
+  const scoreAppRow = (row: AnyRecord) => {
+    let s = 0;
+    if (UUID_REGEX.test(String(row.id || ''))) s += 100;
+    const nameStr = String(row.name || '');
+    if (/wikala/i.test(nameStr) && !/wekala/i.test(nameStr)) s += 20;
+    if (/wekala/i.test(nameStr)) s -= 20;
+    if (String(row.id || '') !== 'app-captain') s += 5;
+    return s;
+  };
+
+  groups.forEach((candidates, key) => {
+    const sorted = [...candidates].sort((a, b) => scoreAppRow(b) - scoreAppRow(a));
+    const winnerRaw = sorted[0];
+    const seedMeta = getCanonicalAppSeedByKey(key);
+    let winner = { ...winnerRaw };
+
+    if (seedMeta) {
+      const hasOldWekalaSpelling = /wekala/i.test(String(winner.name || '')) || /wekala/i.test(String(winner.description || ''));
+      const isWikalaOrDaroNeedingHandoverUpdate =
+        (key === 'wikala' || key === 'daro') &&
+        (hasOldWekalaSpelling ||
+          !String(winner.description || '').includes('الداش بورد') ||
+          !String(winner.name || '').includes('الداش بورد'));
+
+      if (key === '4b' || isWikalaOrDaroNeedingHandoverUpdate) {
+        winner = {
+          ...seedMeta,
+          ...winner,
+          id: winnerRaw.id,
+          name: seedMeta.name,
+          description: seedMeta.description,
+          platforms: seedMeta.platforms,
+          status:
+            key === 'wikala' || key === 'daro'
+              ? winnerRaw.status === 'تم الإطلاق' || winnerRaw.status === 'مكتمل'
+                ? winnerRaw.status
+                : 'جاري'
+              : winnerRaw.status || seedMeta.status,
+        };
+      }
+    }
+
+    sorted.forEach((c) => {
+      remap.set(String(c.id), String(winner.id));
+      if (String(c.id) !== String(winner.id)) {
+        duplicateAppIds.push(String(c.id));
+      }
+    });
+
+    appKeyById.set(String(winner.id), key);
+    appIdByKey.set(key, String(winner.id));
+    dedupedApps.push(winner);
+  });
+
+  // Sort canonical apps in clean order: 4B -> WIKALA -> DARO -> custom
+  const orderRank = (row: AnyRecord) => {
+    const k = getAppCanonicalKey(row);
+    if (k === '4b') return 0;
+    if (k === 'wikala') return 1;
+    if (k === 'daro') return 2;
+    return 3;
+  };
+  dedupedApps.sort((a, b) => orderRank(a) - orderRank(b));
+
+  // Remap & deduplicate deliverables
+  const dlMap = new Map<string, AnyRecord>();
+  rawDeliverables.forEach((rawDl) => {
+    const targetAppId = remap.get(String(rawDl.app_id || '')) || String(rawDl.app_id || '');
+    const appKey = appKeyById.get(targetAppId) || getAppCanonicalKey(targetAppId);
+    const normalizedStatus = normalizeDeliverableStatusText(rawDl.status);
+    let nextDl: AnyRecord = {
+      ...rawDl,
+      app_id: targetAppId,
+      status: normalizedStatus,
+    };
+
+    if (appKey === 'wikala' || appKey === 'daro') {
+      if (nextDl.item === 'لوحة تحكم الإدارة' && nextDl.status === 'لم يبدأ') {
+        nextDl = {
+          ...nextDl,
+          status: 'تم الاستلام',
+          owner: nextDl.owner || 'سامح ياسين',
+          received_on: nextDl.received_on || '2026-12-02',
+          notes: DASHBOARD_ONLY_RECEIVED_NOTE,
+        };
+      } else if (
+        (nextDl.item === 'تطبيق الأندرويد' || nextDl.item === 'تطبيق iOS / نسخة الويب') &&
+        !String(nextDl.notes || '').trim()
+      ) {
+        nextDl = {
+          ...nextDl,
+          notes: APK_PENDING_NOTE,
+        };
+      }
+    }
+
+    const dlKey = `${targetAppId}::${String(nextDl.item || '').trim().toLowerCase()}`;
+    const prev = dlMap.get(dlKey);
+    if (!prev || deliverablePriorityScore(nextDl) > deliverablePriorityScore(prev)) {
+      dlMap.set(dlKey, nextDl);
+    }
+  });
+
+  // Remap & deduplicate team
+  const tmMap = new Map<string, AnyRecord>();
+  rawTeam.forEach((rawTm) => {
+    const targetAppId = remap.get(String(rawTm.app_id || '')) || String(rawTm.app_id || '');
+    const nextTm: AnyRecord = { ...rawTm, app_id: targetAppId };
+    const tmKey = `${targetAppId}::${String(nextTm.person || '').trim().toLowerCase()}::${String(nextTm.level || '').trim().toLowerCase()}`;
+    const prev = tmMap.get(tmKey);
+    if (!prev || (UUID_REGEX.test(String(nextTm.id || '')) && !UUID_REGEX.test(String(prev.id || '')))) {
+      tmMap.set(tmKey, nextTm);
+    }
+  });
+
+  return {
+    apps: dedupedApps,
+    deliverables: Array.from(dlMap.values()),
+    team: Array.from(tmMap.values()),
+    duplicateAppIds,
+    appKeyById,
+    appIdByKey,
+  };
+}
+
+function mergeSeedRowsById(
+  existing: AnyRecord[],
+  seedRows: AnyRecord[],
+  tableId?: TableId,
+  appKeyById?: Map<string, string>,
+  appIdByKey?: Map<string, string>
+): AnyRecord[] {
+  const seedById = new Map(seedRows.map((row) => [String(row.id), row]));
+  const seedByNatural = new Map(
+    seedRows.map((row) => [
+      tableId ? getNaturalKeyForRow(tableId, row) : String(row.id),
+      row,
+    ])
+  );
+  const seenIds = new Set<string>();
+  const seenNaturals = new Set<string>();
+
   const merged = existing.map((row) => {
-    seen.add(row.id);
-    const canonical = seedMap.get(row.id);
+    const natKey = tableId ? getNaturalKeyForRow(tableId, row, appKeyById) : String(row.id);
+    seenIds.add(String(row.id));
+    seenNaturals.add(natKey);
+    const canonical = seedById.get(String(row.id)) || seedByNatural.get(natKey);
     if (!canonical) return row;
-    // Refresh canonical metadata while keeping user status/acceptance if modified
+
+    // For deliverables, NEVER overwrite user-edited status/received_on/acceptance/owner unless untouched default
+    if (tableId === 'deliverables') {
+      const nextStatus = normalizeDeliverableStatusText(row.status);
+      const isWikalaOrDaroDashboard =
+        (getAppCanonicalKey(String(canonical.app_id || '')) === 'wikala' ||
+          getAppCanonicalKey(String(canonical.app_id || '')) === 'daro') &&
+        canonical.item === 'لوحة تحكم الإدارة';
+      const shouldUpgradeDashboard = isWikalaOrDaroDashboard && nextStatus === 'لم يبدأ';
+
+      return {
+        ...canonical,
+        ...row,
+        id: row.id,
+        app_id: row.app_id,
+        status: shouldUpgradeDashboard ? canonical.status : nextStatus,
+        owner: shouldUpgradeDashboard ? canonical.owner : row.owner ?? canonical.owner,
+        received_on: shouldUpgradeDashboard
+          ? canonical.received_on
+          : row.received_on ?? canonical.received_on,
+        notes: row.notes || canonical.notes,
+      };
+    }
+
+    // Refresh canonical metadata while keeping existing UUID id and user statuses if modified
     return {
       ...canonical,
       ...row,
+      id: row.id,
+      app_id: row.app_id ?? canonical.app_id,
       name: canonical.name ?? row.name,
       description: canonical.description ?? row.description,
       platforms: canonical.platforms ?? row.platforms,
@@ -420,9 +762,20 @@ function mergeSeedRowsById(existing: AnyRecord[], seedRows: AnyRecord[]): AnyRec
       amount: canonical.amount ?? row.amount,
     };
   });
+
   seedRows.forEach((seedRow) => {
-    if (!seen.has(seedRow.id)) {
-      merged.push(seedRow);
+    const natKey = tableId ? getNaturalKeyForRow(tableId, seedRow) : String(seedRow.id);
+    if (!seenIds.has(String(seedRow.id)) && !seenNaturals.has(natKey)) {
+      let rowToAdd = seedRow;
+      if ((tableId === 'deliverables' || tableId === 'team') && appIdByKey) {
+        const seedAppKey = getAppCanonicalKey(String(seedRow.app_id || ''));
+        const mappedAppId = appIdByKey.get(seedAppKey);
+        if (mappedAppId) {
+          rowToAdd = { ...seedRow, app_id: mappedAppId };
+        }
+      }
+      merged.push(rowToAdd);
+      seenNaturals.add(natKey);
     }
   });
   return merged;
@@ -441,24 +794,35 @@ function ensureLatestSeedSync(): void {
     try {
       const parsed = JSON.parse(rawDb) as Partial<Record<TableId, AnyRecord[]>>;
       const synced = {} as Record<TableId, AnyRecord[]>;
+
+      const preApps = Array.isArray(parsed.apps) ? parsed.apps : [];
+      const preDeliverables = Array.isArray(parsed.deliverables) ? parsed.deliverables : [];
+      const preTeam = Array.isArray(parsed.team) ? parsed.team : [];
+
+      const deduped = deduplicateCrmAppsBundle(preApps, preDeliverables, preTeam);
+      const mergedApps = mergeSeedRowsById(deduped.apps, fresh.apps, 'apps');
+      const finalBundle = deduplicateCrmAppsBundle(mergedApps, deduped.deliverables, deduped.team);
+
+      synced.apps = finalBundle.apps;
+      synced.deliverables = mergeSeedRowsById(
+        finalBundle.deliverables,
+        fresh.deliverables,
+        'deliverables',
+        finalBundle.appKeyById,
+        finalBundle.appIdByKey
+      );
+      synced.team = mergeSeedRowsById(
+        finalBundle.team,
+        fresh.team,
+        'team',
+        finalBundle.appKeyById,
+        finalBundle.appIdByKey
+      );
+
       (Object.keys(fresh) as TableId[]).forEach((tableId) => {
-        let currentRows = Array.isArray(parsed[tableId]) ? parsed[tableId]! : [];
-        // Consolidate legacy separate app-captain into unified app-4b (strictly 3 apps)
-        if (tableId === 'apps') {
-          currentRows = currentRows.filter((r) => r.id !== 'app-captain');
-        } else if (tableId === 'deliverables') {
-          currentRows = currentRows
-            .filter((r) => !String(r.id || '').startsWith('dl-app-captain-'))
-            .map((r) => ({
-              ...r,
-              status:
-                r.status === 'قيد التنفيذ' || r.status === 'جاري التنفيذ' ? 'جاري' : r.status,
-            }));
-        } else if (tableId === 'team') {
-          synced[tableId] = fresh[tableId];
-          return;
-        }
-        synced[tableId] = mergeSeedRowsById(currentRows, fresh[tableId]);
+        if (tableId === 'apps' || tableId === 'deliverables' || tableId === 'team') return;
+        const currentRows = Array.isArray(parsed[tableId]) ? parsed[tableId]! : [];
+        synced[tableId] = mergeSeedRowsById(currentRows, fresh[tableId], tableId);
       });
       window.localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(synced));
     } catch {
@@ -692,20 +1056,609 @@ export async function testDirectSupabaseConnection(): Promise<{
   }
 }
 
+interface PendingCrmOp {
+  op: 'insert' | 'update' | 'delete';
+  tableId: TableId;
+  id: string;
+  payload?: Record<string, any>;
+  naturalHint?: AnyRecord | null;
+  queuedAt: string;
+}
+
+function readPendingCrmOps(): PendingCrmOp[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(PENDING_CRM_OPS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PendingCrmOp[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingCrmOps(ops: PendingCrmOp[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PENDING_CRM_OPS_KEY, JSON.stringify(ops));
+  } catch {
+    // ignore quota
+  }
+}
+
+function enqueuePendingCrmOp(op: PendingCrmOp): void {
+  const current = readPendingCrmOps().filter(
+    (item) => !(item.tableId === op.tableId && item.id === op.id && op.op !== 'insert')
+  );
+  current.push(op);
+  writePendingCrmOps(current);
+}
+
+function stripNonColumnFieldsForTable(tableId: TableId, payload: Record<string, any>): Record<string, any> {
+  const copy = { ...payload };
+  delete copy.id;
+  delete copy.created_at;
+  if (tableId !== 'deliverables' && tableId !== 'team') {
+    // Keep as-is
+  }
+  return copy;
+}
+
+async function resolveRemoteAppId(
+  sb: ReturnType<typeof getSupabaseClient>,
+  candidateAppId: string | null | undefined,
+  localApps?: AnyRecord[]
+): Promise<string | null> {
+  if (!candidateAppId) return null;
+  const rawId = String(candidateAppId);
+  if (UUID_REGEX.test(rawId)) return rawId;
+
+  const matchedLocal = (localApps || getLocalDb().apps || []).find((a) => String(a.id) === rawId);
+  const canonicalKey = getAppCanonicalKey(matchedLocal || rawId);
+
+  const { data: remoteApps } = await sb.from('apps').select('id, name');
+  if (Array.isArray(remoteApps) && remoteApps.length > 0) {
+    const found = remoteApps.find((r: any) => getAppCanonicalKey(r) === canonicalKey);
+    if (found?.id) return String(found.id);
+  }
+
+  const seed = getCanonicalAppSeedByKey(canonicalKey) || matchedLocal;
+  if (seed) {
+    const newAppId = generateUuidV4();
+    const { data: inserted } = await sb
+      .from('apps')
+      .insert({
+        id: newAppId,
+        name: seed.name,
+        description: seed.description || null,
+        platforms: seed.platforms || null,
+        start_date: seed.start_date || null,
+        launch_date: seed.launch_date || null,
+        status: seed.status || 'جاري',
+      })
+      .select('id')
+      .single();
+    if (inserted?.id) return String(inserted.id);
+  }
+  return null;
+}
+
+async function findRemoteCrmRowId(
+  sb: ReturnType<typeof getSupabaseClient>,
+  tableId: TableId,
+  rowHint: Record<string, any> | null | undefined
+): Promise<string | null> {
+  if (!rowHint) return null;
+  if (UUID_REGEX.test(String(rowHint.id || ''))) {
+    return String(rowHint.id);
+  }
+
+  if (tableId === 'apps') {
+    const key = getAppCanonicalKey(rowHint);
+    const { data } = await sb.from('apps').select('id, name');
+    const match = (data || []).find((r: any) => getAppCanonicalKey(r) === key);
+    return match?.id ? String(match.id) : null;
+  }
+
+  if (tableId === 'deliverables') {
+    const remoteAppId = await resolveRemoteAppId(sb, rowHint.app_id);
+    if (!remoteAppId || !rowHint.item) return null;
+    const { data } = await sb
+      .from('deliverables')
+      .select('id, item')
+      .eq('app_id', remoteAppId)
+      .eq('item', rowHint.item);
+    return data && data[0]?.id ? String(data[0].id) : null;
+  }
+
+  if (tableId === 'team') {
+    const remoteAppId = await resolveRemoteAppId(sb, rowHint.app_id);
+    if (!remoteAppId || !rowHint.person) return null;
+    const { data } = await sb
+      .from('team')
+      .select('id, person, level')
+      .eq('app_id', remoteAppId)
+      .eq('person', rowHint.person);
+    const match = (data || []).find(
+      (r: any) => !rowHint.level || String(r.level || '') === String(rowHint.level || '')
+    );
+    return match?.id ? String(match.id) : null;
+  }
+
+  if (rowHint.name) {
+    const { data } = await sb.from(tableId).select('id, name').eq('name', rowHint.name);
+    return data && data[0]?.id ? String(data[0].id) : null;
+  }
+  if (rowHint.asset_code) {
+    const { data } = await sb.from(tableId).select('id, asset_code').eq('asset_code', rowHint.asset_code);
+    return data && data[0]?.id ? String(data[0].id) : null;
+  }
+  return null;
+}
+
+function replaceLocalRowId(tableId: TableId, oldId: string, newId: string): void {
+  if (!oldId || !newId || oldId === newId) return;
+  const db = getLocalDb();
+  db[tableId] = (db[tableId] || []).map((r) => (String(r.id) === oldId ? { ...r, id: newId } : r));
+  if (tableId === 'apps') {
+    db.deliverables = (db.deliverables || []).map((d) =>
+      String(d.app_id) === oldId ? { ...d, app_id: newId } : d
+    );
+    db.team = (db.team || []).map((t) =>
+      String(t.app_id) === oldId ? { ...t, app_id: newId } : t
+    );
+  }
+  saveLocalDb(db);
+}
+
+let flushInFlightPromise: Promise<void> | null = null;
+async function flushPendingCrmOps(): Promise<void> {
+  if (flushInFlightPromise) return flushInFlightPromise;
+  const ops = readPendingCrmOps();
+  if (ops.length === 0) return;
+
+  flushInFlightPromise = (async () => {
+    const sb = getSupabaseClient();
+    const remaining: PendingCrmOp[] = [];
+    for (let idx = 0; idx < ops.length; idx++) {
+      const item = ops[idx];
+      try {
+        if (!(await isSupabaseTableReady(item.tableId))) {
+          remaining.push(item);
+          continue;
+        }
+        if (item.op === 'insert' && item.payload) {
+          const clean = stripNonColumnFieldsForTable(item.tableId, item.payload);
+          if ((item.tableId === 'deliverables' || item.tableId === 'team') && clean.app_id) {
+            clean.app_id = (await resolveRemoteAppId(sb, clean.app_id)) || clean.app_id;
+          }
+          const idToUse = UUID_REGEX.test(item.id) ? item.id : generateUuidV4();
+          const { error } = await sb.from(item.tableId).upsert({ id: idToUse, ...clean }, { onConflict: 'id' });
+          if (error) {
+            remaining.push(item);
+          } else if (idToUse !== item.id) {
+            replaceLocalRowId(item.tableId, item.id, idToUse);
+          }
+        } else if (item.op === 'update' && item.payload) {
+          const clean = stripNonColumnFieldsForTable(item.tableId, item.payload);
+          if ((item.tableId === 'deliverables' || item.tableId === 'team') && clean.app_id) {
+            clean.app_id = (await resolveRemoteAppId(sb, clean.app_id)) || clean.app_id;
+          }
+          let targetId = UUID_REGEX.test(item.id)
+            ? item.id
+            : await findRemoteCrmRowId(sb, item.tableId, item.naturalHint || item.payload);
+
+          if (targetId) {
+            const { data, error } = await sb
+              .from(item.tableId)
+              .update(clean)
+              .eq('id', targetId)
+              .select('id');
+            if (error) {
+              remaining.push(item);
+            } else if (!data || data.length === 0) {
+              const fallbackRemoteId = await findRemoteCrmRowId(
+                sb,
+                item.tableId,
+                item.naturalHint || item.payload
+              );
+              if (fallbackRemoteId) {
+                const { error: err2 } = await sb
+                  .from(item.tableId)
+                  .update(clean)
+                  .eq('id', fallbackRemoteId);
+                if (err2) remaining.push(item);
+                else replaceLocalRowId(item.tableId, item.id, fallbackRemoteId);
+              } else {
+                const newId = UUID_REGEX.test(item.id) ? item.id : generateUuidV4();
+                const { error: errIns } = await sb
+                  .from(item.tableId)
+                  .insert({ id: newId, ...clean });
+                if (errIns) remaining.push(item);
+                else replaceLocalRowId(item.tableId, item.id, newId);
+              }
+            } else if (targetId !== item.id) {
+              replaceLocalRowId(item.tableId, item.id, targetId);
+            }
+          } else {
+            const newId = generateUuidV4();
+            const { error: errIns } = await sb.from(item.tableId).insert({ id: newId, ...clean });
+            if (errIns) remaining.push(item);
+            else replaceLocalRowId(item.tableId, item.id, newId);
+          }
+        } else if (item.op === 'delete') {
+          const targetId = UUID_REGEX.test(item.id)
+            ? item.id
+            : await findRemoteCrmRowId(sb, item.tableId, item.naturalHint);
+          if (targetId) {
+            const { error } = await sb.from(item.tableId).delete().eq('id', targetId);
+            if (error) remaining.push(item);
+          }
+        }
+      } catch {
+        remaining.push(item);
+      }
+    }
+    writePendingCrmOps(remaining);
+  })();
+
+  try {
+    await flushInFlightPromise;
+  } finally {
+    flushInFlightPromise = null;
+  }
+}
+
+let reconcileCrmPromise: Promise<void> | null = null;
+async function reconcileSupabaseCrmIfNeeded(force = false): Promise<void> {
+  if (typeof window === 'undefined') return;
+  if (!force && window.localStorage.getItem(CRM_SB_RECONCILE_KEY) === SEED_SYNC_VERSION) {
+    return;
+  }
+  if (reconcileCrmPromise) return reconcileCrmPromise;
+
+  reconcileCrmPromise = (async () => {
+    try {
+      await flushPendingCrmOps();
+      const readyApps = await isSupabaseTableReady('apps');
+      const readyDeliv = await isSupabaseTableReady('deliverables');
+      const readyTeam = await isSupabaseTableReady('team');
+      if (!readyApps || !readyDeliv) return;
+
+      const sb = getSupabaseClient();
+      const [appsRes, dlRes, tmRes] = await Promise.all([
+        sb.from('apps').select('*').order('created_at'),
+        sb.from('deliverables').select('*').order('created_at'),
+        readyTeam ? sb.from('team').select('*').order('created_at') : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (appsRes.error || dlRes.error) return;
+
+      const remoteApps = Array.isArray(appsRes.data) ? (appsRes.data as AnyRecord[]) : [];
+      const remoteDls = Array.isArray(dlRes.data) ? (dlRes.data as AnyRecord[]) : [];
+      const remoteTeam = Array.isArray(tmRes.data) ? (tmRes.data as AnyRecord[]) : [];
+
+      const localDb = getLocalDb();
+
+      // If Supabase apps table is empty, seed all canonical apps + deliverables + team with valid UUIDs
+      if (remoteApps.length === 0) {
+        const keyToUuid = new Map<string, string>();
+        const appPayloads = INITIAL_APPS.map((a) => {
+          const newId = generateUuidV4();
+          keyToUuid.set(getAppCanonicalKey(a), newId);
+          return {
+            id: newId,
+            name: a.name,
+            description: a.description || null,
+            platforms: a.platforms || null,
+            start_date: a.start_date || null,
+            launch_date: a.launch_date || null,
+            status: a.status || 'جاري',
+          };
+        });
+        const { error: insAppErr } = await sb.from('apps').upsert(appPayloads, { onConflict: 'id' });
+        if (insAppErr) return;
+
+        const dlPayloads = (localDb.deliverables || []).map((d) => {
+          const appKey = getAppCanonicalKey(
+            (localDb.apps || []).find((a) => String(a.id) === String(d.app_id)) || String(d.app_id)
+          );
+          const clean = stripNonColumnFieldsForTable('deliverables', d);
+          return {
+            id: UUID_REGEX.test(String(d.id || '')) ? String(d.id) : generateUuidV4(),
+            ...clean,
+            app_id: keyToUuid.get(appKey) || appPayloads[0].id,
+          };
+        });
+        if (dlPayloads.length > 0) {
+          await sb.from('deliverables').upsert(dlPayloads, { onConflict: 'id' });
+        }
+
+        if (readyTeam && (localDb.team || []).length > 0) {
+          const tmPayloads = (localDb.team || []).map((t) => {
+            const appKey = getAppCanonicalKey(
+              (localDb.apps || []).find((a) => String(a.id) === String(t.app_id)) || String(t.app_id)
+            );
+            const clean = stripNonColumnFieldsForTable('team', t);
+            return {
+              id: UUID_REGEX.test(String(t.id || '')) ? String(t.id) : generateUuidV4(),
+              ...clean,
+              app_id: keyToUuid.get(appKey) || appPayloads[0].id,
+            };
+          });
+          await sb.from('team').upsert(tmPayloads, { onConflict: 'id' });
+        }
+
+        window.localStorage.setItem(CRM_SB_RECONCILE_KEY, SEED_SYNC_VERSION);
+        return;
+      }
+
+      // Deduplicate existing Supabase apps (e.g. WEKALA vs WIKALA) & reconcile WIKALA / DARO handover updates
+      const bundle = deduplicateCrmAppsBundle(remoteApps, remoteDls, remoteTeam);
+
+      // Ensure every canonical app exists in Supabase
+      for (const seedApp of INITIAL_APPS) {
+        const k = getAppCanonicalKey(seedApp);
+        if (!bundle.appIdByKey.has(k)) {
+          const newId = generateUuidV4();
+          const created = {
+            id: newId,
+            name: seedApp.name,
+            description: seedApp.description || null,
+            platforms: seedApp.platforms || null,
+            start_date: seedApp.start_date || null,
+            launch_date: seedApp.launch_date || null,
+            status: seedApp.status || 'جاري',
+          };
+          const { error } = await sb.from('apps').insert(created);
+          if (!error) {
+            bundle.apps.push(created);
+            bundle.appIdByKey.set(k, newId);
+            bundle.appKeyById.set(newId, k);
+          }
+        }
+      }
+
+      // Update any changed app metadata (e.g. removing WEKALA spelling or updating WIKALA/DARO dashboard status)
+      const remoteAppById = new Map(remoteApps.map((r) => [String(r.id), r]));
+      for (const app of bundle.apps) {
+        const orig = remoteAppById.get(String(app.id));
+        if (
+          orig &&
+          (orig.name !== app.name ||
+            orig.description !== app.description ||
+            orig.platforms !== app.platforms ||
+            orig.status !== app.status)
+        ) {
+          await sb
+            .from('apps')
+            .update({
+              name: app.name,
+              description: app.description || null,
+              platforms: app.platforms || null,
+              status: app.status || null,
+            })
+            .eq('id', app.id);
+        }
+      }
+
+      // Merge any non-default local deliverable edits into Supabase if local had edits that never reached Supabase
+      const localDeliverables = localDb.deliverables || [];
+      const localAppById = new Map((localDb.apps || []).map((a) => [String(a.id), a]));
+      const localEditedByNat = new Map<string, AnyRecord>();
+      localDeliverables.forEach((ld) => {
+        const lApp = localAppById.get(String(ld.app_id || ''));
+        const appKey = getAppCanonicalKey(lApp || String(ld.app_id || ''));
+        const nat = `${appKey}::${String(ld.item || '').trim().toLowerCase()}`;
+        if (ld.status && ld.status !== 'لم يبدأ' && !UUID_REGEX.test(String(ld.id || ''))) {
+          localEditedByNat.set(nat, ld);
+        }
+      });
+
+      // Upsert canonical/updated deliverables and add missing template items for any app
+      const remoteDlById = new Map(remoteDls.map((r) => [String(r.id), r]));
+      const keptDlIds = new Set<string>();
+      const dlUpserts: AnyRecord[] = [];
+      const dlKeysPresent = new Set<string>();
+
+      for (const dl of bundle.deliverables) {
+        const idStr = String(dl.id);
+        keptDlIds.add(idStr);
+        const appKey = bundle.appKeyById.get(String(dl.app_id)) || getAppCanonicalKey(String(dl.app_id));
+        const nat = `${appKey}::${String(dl.item || '').trim().toLowerCase()}`;
+        dlKeysPresent.add(nat);
+
+        let effective = dl;
+        const localUnsynced = localEditedByNat.get(nat);
+        if (localUnsynced && effective.status === 'لم يبدأ') {
+          effective = {
+            ...effective,
+            status: normalizeDeliverableStatusText(localUnsynced.status),
+            received_on: localUnsynced.received_on ?? effective.received_on,
+            owner: localUnsynced.owner ?? effective.owner,
+            notes: localUnsynced.notes ?? effective.notes,
+          };
+        }
+
+        const orig = remoteDlById.get(idStr);
+        if (
+          !orig ||
+          orig.app_id !== effective.app_id ||
+          orig.status !== effective.status ||
+          orig.notes !== effective.notes ||
+          orig.received_on !== effective.received_on ||
+          orig.owner !== effective.owner
+        ) {
+          dlUpserts.push({
+            id: UUID_REGEX.test(idStr) ? idStr : generateUuidV4(),
+            app_id: effective.app_id,
+            stage: effective.stage,
+            item: effective.item,
+            owner: effective.owner ?? null,
+            start_date: effective.start_date ?? null,
+            end_date: effective.end_date ?? null,
+            received_on: effective.received_on ?? null,
+            status: effective.status || 'لم يبدأ',
+            acceptance: effective.acceptance || 'لم يُختبر',
+            notes: effective.notes ?? null,
+          });
+        }
+      }
+
+      // Ensure all 22 template items exist for 4B, WIKALA, DARO in Supabase
+      const freshDeliverables = buildInitialLocalDb().deliverables;
+      freshDeliverables.forEach((seedDl) => {
+        const seedAppKey = getAppCanonicalKey(String(seedDl.app_id || ''));
+        const nat = `${seedAppKey}::${String(seedDl.item || '').trim().toLowerCase()}`;
+        const targetAppId = bundle.appIdByKey.get(seedAppKey);
+        if (targetAppId && !dlKeysPresent.has(nat)) {
+          const clean = stripNonColumnFieldsForTable('deliverables', seedDl);
+          dlUpserts.push({
+            id: generateUuidV4(),
+            ...clean,
+            app_id: targetAppId,
+          });
+          dlKeysPresent.add(nat);
+        }
+      });
+
+      if (dlUpserts.length > 0) {
+        await sb.from('deliverables').upsert(dlUpserts, { onConflict: 'id' });
+      }
+
+      // Remove duplicate deliverables from Supabase (that collapsed during deduplication)
+      const duplicateDlIds = remoteDls
+        .map((r) => String(r.id))
+        .filter((id) => !keptDlIds.has(id));
+      if (duplicateDlIds.length > 0) {
+        await sb.from('deliverables').delete().in('id', duplicateDlIds);
+      }
+
+      // Reassign/deduplicate team rows from any dropped duplicate app
+      if (readyTeam && bundle.duplicateAppIds.length > 0) {
+        const remoteTmById = new Map(remoteTeam.map((r) => [String(r.id), r]));
+        const keptTmIds = new Set<string>();
+        const tmUpdates: AnyRecord[] = [];
+        for (const tm of bundle.team) {
+          keptTmIds.add(String(tm.id));
+          const orig = remoteTmById.get(String(tm.id));
+          if (orig && orig.app_id !== tm.app_id) {
+            tmUpdates.push({ id: tm.id, app_id: tm.app_id });
+          }
+        }
+        for (const upd of tmUpdates) {
+          await sb.from('team').update({ app_id: upd.app_id }).eq('id', upd.id);
+        }
+        const dupTmIds = remoteTeam
+          .map((r) => String(r.id))
+          .filter((id) => !keptTmIds.has(id));
+        if (dupTmIds.length > 0) {
+          await sb.from('team').delete().in('id', dupTmIds);
+        }
+      }
+
+      // Finally delete duplicate apps (like redundant WEKALA row)
+      if (bundle.duplicateAppIds.length > 0) {
+        await sb.from('apps').delete().in('id', bundle.duplicateAppIds);
+      }
+
+      window.localStorage.setItem(CRM_SB_RECONCILE_KEY, SEED_SYNC_VERSION);
+    } catch {
+      // Non-fatal; will retry automatically next fetch
+    }
+  })();
+
+  try {
+    await reconcileCrmPromise;
+  } finally {
+    reconcileCrmPromise = null;
+  }
+}
+
 export async function listTableRows(tableId: TableId): Promise<AnyRecord[]> {
+  try {
+    await flushPendingCrmOps();
+    if (tableId === 'apps' || tableId === 'deliverables' || tableId === 'team') {
+      await reconcileSupabaseCrmIfNeeded();
+    }
+  } catch {
+    // proceed cleanly
+  }
+
   const localRows = getLocalDb()[tableId] || [];
   try {
     if (!(await isSupabaseTableReady(tableId))) return [...localRows];
     const sb = getSupabaseClient();
     const { data, error } = await sb.from(tableId).select('*').order('created_at');
-    if (!error && Array.isArray(data) && data.length > 0) {
-      const db = getLocalDb();
-      db[tableId] = data as AnyRecord[];
-      saveLocalDb(db);
-      return data as AnyRecord[];
+    if (!error && Array.isArray(data)) {
+      if (data.length === 0 && localRows.length > 0) {
+        // Auto-seed empty Supabase CRM table from local state using valid UUIDs
+        const seededPayloads = await Promise.all(
+          localRows.map(async (row) => {
+            const clean = stripNonColumnFieldsForTable(tableId, row);
+            if ((tableId === 'deliverables' || tableId === 'team') && clean.app_id) {
+              clean.app_id = (await resolveRemoteAppId(sb, clean.app_id)) || clean.app_id;
+            }
+            return {
+              id: UUID_REGEX.test(String(row.id || '')) ? String(row.id) : generateUuidV4(),
+              ...clean,
+            };
+          })
+        );
+        const { error: seedErr } = await sb.from(tableId).upsert(seededPayloads, { onConflict: 'id' });
+        if (!seedErr) {
+          const db = getLocalDb();
+          db[tableId] = seededPayloads as AnyRecord[];
+          saveLocalDb(db);
+          return seededPayloads;
+        }
+      } else if (data.length > 0) {
+        let rowsToStore = data as AnyRecord[];
+        if (tableId === 'apps') {
+          const byKey = new Map<string, AnyRecord>();
+          rowsToStore.forEach((app) => {
+            const key = getAppCanonicalKey(app) || String(app.id);
+            const prev = byKey.get(key);
+            if (!prev || (/wekala/i.test(String(prev.name || '')) && !/wekala/i.test(String(app.name || '')))) {
+              byKey.set(key, app);
+            }
+          });
+          rowsToStore = Array.from(byKey.values());
+        } else if (tableId === 'deliverables') {
+          rowsToStore = rowsToStore.map((d) => ({
+            ...d,
+            status: normalizeDeliverableStatusText(d.status),
+          }));
+        }
+
+        // Preserve any unsynced offline mutations on top of remote rows
+        const pendingForTable = readPendingCrmOps().filter((op) => op.tableId === tableId);
+        if (pendingForTable.length > 0) {
+          pendingForTable.forEach((op) => {
+            if (op.op === 'delete') {
+              rowsToStore = rowsToStore.filter((r) => String(r.id) !== op.id);
+            } else if (op.op === 'update' && op.payload) {
+              const nat = getNaturalKeyForRow(tableId, op.payload);
+              rowsToStore = rowsToStore.map((r) =>
+                String(r.id) === op.id || getNaturalKeyForRow(tableId, r) === nat
+                  ? { ...r, ...op.payload, id: r.id }
+                  : r
+              );
+            } else if (op.op === 'insert' && op.payload) {
+              if (!rowsToStore.some((r) => String(r.id) === op.id)) {
+                rowsToStore.push({ id: op.id, ...op.payload });
+              }
+            }
+          });
+        }
+
+        const db = getLocalDb();
+        db[tableId] = rowsToStore;
+        saveLocalDb(db);
+        return rowsToStore;
+      }
     }
   } catch {
-    // Fallback cleanly to local seeded rows when table isn't created yet or RLS blocks anon
+    // Fallback cleanly to local seeded rows when offline or RLS blocks anon
   }
   return [...localRows];
 }
@@ -886,21 +1839,51 @@ export async function listDueRows(): Promise<DueRow[]> {
 
 export async function insertTableRow(tableId: TableId, payload: Record<string, any>): Promise<void> {
   const db = getLocalDb();
-  const localId = `${tableId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const row = { id: localId, created_at: new Date().toISOString(), ...payload };
+  const newId = generateUuidV4();
+  const now = new Date().toISOString();
+  const row: AnyRecord = { id: newId, created_at: now, ...payload };
   db[tableId] = [...(db[tableId] || []), row];
   saveLocalDb(db);
+  notifyLocalDataChanged(tableId);
 
+  let synced = false;
   try {
-    const sb = getSupabaseClient();
-    await sb.from(tableId).insert(payload);
+    if (await isSupabaseTableReady(tableId)) {
+      const sb = getSupabaseClient();
+      const clean = stripNonColumnFieldsForTable(tableId, payload);
+      if ((tableId === 'deliverables' || tableId === 'team') && clean.app_id) {
+        clean.app_id = (await resolveRemoteAppId(sb, clean.app_id, db.apps)) || clean.app_id;
+      }
+      const { data, error } = await sb
+        .from(tableId)
+        .insert({ id: newId, ...clean })
+        .select('*')
+        .single();
+      if (!error && data) {
+        const nextDb = getLocalDb();
+        nextDb[tableId] = (nextDb[tableId] || []).map((r) => (String(r.id) === newId ? data : r));
+        saveLocalDb(nextDb);
+        synced = true;
+      }
+    }
   } catch {
-    // Saved locally even if Supabase table needs SQL unlock
+    // Will queue below
+  }
+
+  if (!synced) {
+    enqueuePendingCrmOp({
+      op: 'insert',
+      tableId,
+      id: newId,
+      payload: row,
+      naturalHint: row,
+      queuedAt: now,
+    });
   }
 
   await recordAuditLog({
     tableName: tableId,
-    recordId: localId,
+    recordId: newId,
     action: 'INSERT',
     oldValues: null,
     newValues: row,
@@ -913,21 +1896,102 @@ export async function updateTableRow(
   payload: Record<string, any>
 ): Promise<void> {
   const db = getLocalDb();
-  const oldRow = (db[tableId] || []).find((row) => row.id === id) || null;
-  db[tableId] = (db[tableId] || []).map((row) => (row.id === id ? { ...row, ...payload } : row));
-  const newRow = (db[tableId] || []).find((row) => row.id === id) || payload;
+  const oldRow = (db[tableId] || []).find((row) => String(row.id) === String(id)) || null;
+  db[tableId] = (db[tableId] || []).map((row) =>
+    String(row.id) === String(id) ? { ...row, ...payload } : row
+  );
+  const newRow: AnyRecord = (db[tableId] || []).find((row) => String(row.id) === String(id)) || {
+    id: String(id),
+    ...oldRow,
+    ...payload,
+  };
   saveLocalDb(db);
+  notifyLocalDataChanged(tableId);
 
+  let synced = false;
+  let effectiveId = String(id);
   try {
-    const sb = getSupabaseClient();
-    await sb.from(tableId).update(payload).eq('id', id);
+    if (await isSupabaseTableReady(tableId)) {
+      const sb = getSupabaseClient();
+      const clean = stripNonColumnFieldsForTable(tableId, payload);
+      if ((tableId === 'deliverables' || tableId === 'team') && clean.app_id) {
+        clean.app_id = (await resolveRemoteAppId(sb, clean.app_id, db.apps)) || clean.app_id;
+      }
+
+      if (UUID_REGEX.test(effectiveId)) {
+        const { data, error } = await sb
+          .from(tableId)
+          .update(clean)
+          .eq('id', effectiveId)
+          .select('id');
+        if (!error && Array.isArray(data) && data.length > 0) {
+          synced = true;
+        } else if (!error) {
+          const remoteId = await findRemoteCrmRowId(sb, tableId, newRow);
+          if (remoteId) {
+            const { error: err2 } = await sb.from(tableId).update(clean).eq('id', remoteId);
+            if (!err2) {
+              replaceLocalRowId(tableId, effectiveId, remoteId);
+              effectiveId = remoteId;
+              synced = true;
+            }
+          } else {
+            const insertPayload = stripNonColumnFieldsForTable(tableId, newRow);
+            if ((tableId === 'deliverables' || tableId === 'team') && insertPayload.app_id) {
+              insertPayload.app_id =
+                (await resolveRemoteAppId(sb, insertPayload.app_id, db.apps)) ||
+                insertPayload.app_id;
+            }
+            const { error: errIns } = await sb
+              .from(tableId)
+              .upsert({ id: effectiveId, ...insertPayload }, { onConflict: 'id' });
+            if (!errIns) synced = true;
+          }
+        }
+      } else {
+        // Legacy non-UUID local id: find or create matching Supabase UUID row automatically
+        const remoteId = await findRemoteCrmRowId(sb, tableId, oldRow || newRow);
+        if (remoteId) {
+          const { error: err2 } = await sb.from(tableId).update(clean).eq('id', remoteId);
+          if (!err2) {
+            replaceLocalRowId(tableId, effectiveId, remoteId);
+            effectiveId = remoteId;
+            synced = true;
+          }
+        } else {
+          const freshId = generateUuidV4();
+          const insertPayload = stripNonColumnFieldsForTable(tableId, newRow);
+          if ((tableId === 'deliverables' || tableId === 'team') && insertPayload.app_id) {
+            insertPayload.app_id =
+              (await resolveRemoteAppId(sb, insertPayload.app_id, db.apps)) || insertPayload.app_id;
+          }
+          const { error: errIns } = await sb.from(tableId).insert({ id: freshId, ...insertPayload });
+          if (!errIns) {
+            replaceLocalRowId(tableId, effectiveId, freshId);
+            effectiveId = freshId;
+            synced = true;
+          }
+        }
+      }
+    }
   } catch {
-    // Local cache already updated
+    // Queue below for auto-retry
+  }
+
+  if (!synced) {
+    enqueuePendingCrmOp({
+      op: 'update',
+      tableId,
+      id: effectiveId,
+      payload: newRow,
+      naturalHint: oldRow || newRow,
+      queuedAt: new Date().toISOString(),
+    });
   }
 
   await recordAuditLog({
     tableName: tableId,
-    recordId: id,
+    recordId: effectiveId,
     action: 'UPDATE',
     oldValues: oldRow,
     newValues: newRow,
@@ -936,19 +2000,45 @@ export async function updateTableRow(
 
 export async function deleteTableRow(tableId: TableId, id: string): Promise<void> {
   const db = getLocalDb();
-  const oldRow = (db[tableId] || []).find((row) => row.id === id) || null;
-  db[tableId] = (db[tableId] || []).filter((row) => row.id !== id);
+  const oldRow = (db[tableId] || []).find((row) => String(row.id) === String(id)) || null;
+  db[tableId] = (db[tableId] || []).filter((row) => String(row.id) !== String(id));
   if (tableId === 'apps') {
-    db.deliverables = (db.deliverables || []).filter((d) => d.app_id !== id);
-    db.team = (db.team || []).filter((t) => t.app_id !== id);
+    db.deliverables = (db.deliverables || []).filter((d) => String(d.app_id) !== String(id));
+    db.team = (db.team || []).filter((t) => String(t.app_id) !== String(id));
   }
   saveLocalDb(db);
+  notifyLocalDataChanged(tableId);
+  if (tableId === 'apps') {
+    notifyLocalDataChanged('deliverables');
+    notifyLocalDataChanged('team');
+  }
 
+  let synced = false;
   try {
-    const sb = getSupabaseClient();
-    await sb.from(tableId).delete().eq('id', id);
+    if (await isSupabaseTableReady(tableId)) {
+      const sb = getSupabaseClient();
+      const targetId = UUID_REGEX.test(String(id))
+        ? String(id)
+        : await findRemoteCrmRowId(sb, tableId, oldRow);
+      if (targetId) {
+        const { error } = await sb.from(tableId).delete().eq('id', targetId);
+        if (!error) synced = true;
+      } else {
+        synced = true;
+      }
+    }
   } catch {
-    // Local cache already updated
+    // Queue below
+  }
+
+  if (!synced) {
+    enqueuePendingCrmOp({
+      op: 'delete',
+      tableId,
+      id: String(id),
+      naturalHint: oldRow,
+      queuedAt: new Date().toISOString(),
+    });
   }
 
   await recordAuditLog({
@@ -3633,8 +4723,6 @@ export interface GlobalSupabaseSyncResult {
   message: string;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function isMissingSupabaseTableError(
   error: { code?: string; message?: string } | null | undefined
 ): boolean {
@@ -4038,9 +5126,14 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     }
   }
 
-  // 11) UUID-based CRM tables (sync only valid UUID rows to prevent Postgres type errors)
+  // 11) All 11 UUID-based CRM tables (apps, deliverables, team, and infra/finance tables)
+  await flushPendingCrmOps();
+  await reconcileSupabaseCrmIfNeeded(true);
   const localDb = getLocalDb();
   const uuidTables: TableId[] = [
+    'apps',
+    'deliverables',
+    'team',
     'hardware_assets',
     'telecom_lines',
     'domains',
@@ -4049,20 +5142,41 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     'api_keys',
     'sites',
     'payments',
-    'apps',
   ];
   for (const tbl of uuidTables) {
     if (!isReady(tbl)) {
-      if (tbl === 'hardware_assets') missingTables.push(tbl);
+      if (tbl === 'hardware_assets' || tbl === 'apps' || tbl === 'deliverables') {
+        missingTables.push(tbl);
+      }
       continue;
     }
-    const rows = (localDb[tbl] || []).filter((r) => UUID_REGEX.test(String(r.id || '')));
-    if (rows.length > 0) {
-      const { error } = await sb.from(tbl).upsert(rows, { onConflict: 'id' });
+    const localRows = localDb[tbl] || [];
+    if (localRows.length === 0) {
+      syncedTables.push(tbl);
+      continue;
+    }
+
+    const validRows: AnyRecord[] = [];
+    for (const r of localRows) {
+      let id = String(r.id || '');
+      if (!UUID_REGEX.test(id)) {
+        const remoteMatchId = await findRemoteCrmRowId(sb, tbl, r);
+        id = remoteMatchId || generateUuidV4();
+        replaceLocalRowId(tbl, String(r.id || ''), id);
+      }
+      const clean = stripNonColumnFieldsForTable(tbl, r);
+      if ((tbl === 'deliverables' || tbl === 'team') && clean.app_id) {
+        clean.app_id = (await resolveRemoteAppId(sb, clean.app_id, localDb.apps)) || clean.app_id;
+      }
+      validRows.push({ id, ...clean });
+    }
+
+    if (validRows.length > 0) {
+      const { error } = await sb.from(tbl).upsert(validRows, { onConflict: 'id' });
       if (error) recordTableFailure(tbl, error);
       else {
         syncedTables.push(tbl);
-        syncedRowsCount += rows.length;
+        syncedRowsCount += validRows.length;
       }
     } else {
       syncedTables.push(tbl);
@@ -4441,6 +5555,83 @@ export function subscribeToSupabaseRealtime(
         { event: '*', schema: 'public', table: 'ledger_entries' },
         () => {
           loadLedgerEntries().then(() => onTablesChanged('ledger_entries'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'apps' },
+        () => {
+          listTableRows('apps').then(() => onTablesChanged('apps'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'deliverables' },
+        () => {
+          listTableRows('deliverables').then(() => onTablesChanged('deliverables'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'team' },
+        () => {
+          listTableRows('team').then(() => onTablesChanged('team'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'hardware_assets' },
+        () => {
+          listTableRows('hardware_assets').then(() => onTablesChanged('hardware_assets'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'telecom_lines' },
+        () => {
+          listTableRows('telecom_lines').then(() => onTablesChanged('telecom_lines'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'domains' },
+        () => {
+          listTableRows('domains').then(() => onTablesChanged('domains'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'wanted_domains' },
+        () => {
+          listTableRows('wanted_domains').then(() => onTablesChanged('wanted_domains'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'providers' },
+        () => {
+          listTableRows('providers').then(() => onTablesChanged('providers'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'api_keys' },
+        () => {
+          listTableRows('api_keys').then(() => onTablesChanged('api_keys'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'sites' },
+        () => {
+          listTableRows('sites').then(() => onTablesChanged('sites'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'payments' },
+        () => {
+          listTableRows('payments').then(() => onTablesChanged('payments'));
         }
       )
       .subscribe();

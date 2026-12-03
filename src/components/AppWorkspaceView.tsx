@@ -11,7 +11,13 @@ import {
   List,
 } from 'lucide-react';
 import { DELIVERABLE_STATUSES, STAGES, TABLES, TEAM_LEVELS } from '../data/tables';
-import { deleteTableRow, insertTableRow, listTableRows, updateTableRow } from '../lib/dataService';
+import {
+  deleteTableRow,
+  insertTableRow,
+  listTableRows,
+  subscribeLocalDataChanged,
+  updateTableRow,
+} from '../lib/dataService';
 import type { AnyRecord, AppRecord, DeliverableRecord, TableId, TeamRecord } from '../types/crm';
 import { RecordModal } from './RecordModal';
 import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
@@ -21,6 +27,7 @@ interface AppWorkspaceViewProps {
   canAdd?: boolean;
   canEdit?: boolean;
   canViewAdminDetails?: boolean;
+  refreshTick?: number;
 }
 
 export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
@@ -28,6 +35,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
   canAdd = true,
   canEdit = true,
   canViewAdminDetails = false,
+  refreshTick = 0,
 }) => {
   const [apps, setApps] = useState<AppRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
@@ -56,8 +64,8 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
     onEdit?: () => void;
   } | null>(null);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
+  const fetchAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const [appList, dlList, teamList] = await Promise.all([
@@ -77,14 +85,30 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         });
       }
     } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل بيانات التطبيقات.');
+      if (!silent) {
+        setError(err?.message || 'تعذر تحميل بيانات التطبيقات.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [initialAppId]);
 
   useEffect(() => {
-    fetchAll();
+    fetchAll(false);
+  }, [fetchAll]);
+
+  useEffect(() => {
+    if (refreshTick > 0) {
+      fetchAll(true);
+    }
+  }, [refreshTick, fetchAll]);
+
+  useEffect(() => {
+    return subscribeLocalDataChanged((tbl) => {
+      if (tbl === '*' || tbl === 'apps' || tbl === 'deliverables' || tbl === 'team') {
+        fetchAll(true);
+      }
+    });
   }, [fetchAll]);
 
   useEffect(() => {
@@ -117,15 +141,21 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
   }, [appDeliverables, stageFilter, statusFilter]);
 
   const stageProgress = useMemo(() => {
+    const isRunning = (st?: string | null) =>
+      st === 'جاري' || st === 'قيد التنفيذ' || st === 'جاري التنفيذ';
     return STAGES.map((stage) => {
       const items = appDeliverables.filter((d) => d.stage === stage);
       const done = items.filter((d) => d.status === 'تم الاستلام').length;
+      const inProg = items.filter((d) => isRunning(d.status)).length;
+      const revision = items.filter((d) => d.status === 'يحتاج تعديل').length;
       const pct = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
-      return { stage, total: items.length, done, pct };
+      return { stage, total: items.length, done, inProg, revision, pct };
     });
   }, [appDeliverables]);
 
   const statusBreakdown = useMemo(() => {
+    const isRunning = (st?: string | null) =>
+      st === 'جاري' || st === 'قيد التنفيذ' || st === 'جاري التنفيذ';
     const counts = [
       {
         label: 'تم الاستلام',
@@ -133,8 +163,8 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         color: '#16A34A',
       },
       {
-        label: 'قيد التنفيذ',
-        count: appDeliverables.filter((d) => d.status === 'قيد التنفيذ').length,
+        label: 'جاري / قيد التنفيذ',
+        count: appDeliverables.filter((d) => isRunning(d.status)).length,
         color: '#D97706',
       },
       {
@@ -169,10 +199,6 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
     if (!canEdit) return;
     try {
       const receivedOn = newStatus === 'تم الاستلام' ? new Date().toISOString().slice(0, 10) : null;
-      await updateTableRow('deliverables', deliverableId, {
-        status: newStatus,
-        ...(receivedOn ? { received_on: receivedOn } : {}),
-      });
       setDeliverables((prev) =>
         prev.map((item) =>
           item.id === deliverableId
@@ -180,6 +206,11 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
             : item
         )
       );
+      await updateTableRow('deliverables', deliverableId, {
+        status: newStatus,
+        ...(receivedOn ? { received_on: receivedOn } : {}),
+      });
+      await fetchAll(true);
     } catch (err: any) {
       setError(err?.message || 'تعذر تحديث الحالة.');
     }
@@ -211,7 +242,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         ? 'ok'
         : d.status === 'يحتاج تعديل'
           ? 'bad'
-          : d.status === 'قيد التنفيذ'
+          : d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ'
             ? 'warn'
             : 'neutral';
     setInspected({
@@ -255,7 +286,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         <p className="text-sm">{error}</p>
         <button
           type="button"
-          onClick={fetchAll}
+          onClick={() => fetchAll(false)}
           className="inline-flex items-center gap-2 px-4 py-2 bg-red-700 text-white text-xs font-semibold rounded-lg cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
@@ -377,24 +408,49 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs font-bold">
               <span>تقدم مراحل الاستلام الخمس</span>
-              <span className="font-mono tabular-nums text-[var(--app-accent)]">{overallPct}% مكتمل</span>
+              <span className="font-mono tabular-nums text-[var(--app-accent)]">
+                {overallPct}% مستلم
+                {statusBreakdown.counts[1].count > 0
+                  ? ` · ${statusBreakdown.counts[1].count} جاري التنفيذ`
+                  : ''}
+              </span>
             </div>
-            {stageProgress.map((sp) => (
-              <div key={sp.stage} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">{sp.stage}</span>
-                  <span className="font-mono tabular-nums text-[var(--app-muted)]">
-                    {sp.done}/{sp.total} ({sp.pct}%)
-                  </span>
+            {stageProgress.map((sp) => {
+              const doneW = sp.total > 0 ? (sp.done / sp.total) * 100 : 0;
+              const progW = sp.total > 0 ? (sp.inProg / sp.total) * 100 : 0;
+              const revW = sp.total > 0 ? (sp.revision / sp.total) * 100 : 0;
+              return (
+                <div key={sp.stage} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium">{sp.stage}</span>
+                    <span className="font-mono tabular-nums text-[var(--app-muted)]">
+                      {sp.done}/{sp.total} مستلم ({sp.pct}%)
+                      {sp.inProg > 0 ? ` · ${sp.inProg} جاري` : ''}
+                    </span>
+                  </div>
+                  <div className="h-2.5 bg-[var(--app-surface-2)] rounded-full overflow-hidden flex">
+                    {doneW > 0 && (
+                      <div
+                        className="h-full bg-emerald-600 transition-all"
+                        style={{ width: `${doneW}%` }}
+                      />
+                    )}
+                    {progW > 0 && (
+                      <div
+                        className="h-full bg-amber-500 transition-all"
+                        style={{ width: `${progW}%` }}
+                      />
+                    )}
+                    {revW > 0 && (
+                      <div
+                        className="h-full bg-red-500 transition-all"
+                        style={{ width: `${revW}%` }}
+                      />
+                    )}
+                  </div>
                 </div>
-                <div className="h-2 bg-[var(--app-surface-2)] rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-[var(--app-accent)] rounded-full transition-all"
-                    style={{ width: `${sp.pct}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -596,7 +652,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                           ? 'text-emerald-600 dark:text-emerald-400'
                           : d.status === 'يحتاج تعديل'
                             ? 'text-red-600 dark:text-red-400'
-                            : d.status === 'قيد التنفيذ'
+                            : d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ'
                               ? 'text-amber-600 dark:text-amber-400'
                               : ''
                       }`}
@@ -679,7 +735,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : d.status === 'يحتاج تعديل'
                                 ? 'text-red-600 dark:text-red-400'
-                                : d.status === 'قيد التنفيذ'
+                                : d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ'
                                   ? 'text-amber-600 dark:text-amber-400'
                                   : ''
                           }`}

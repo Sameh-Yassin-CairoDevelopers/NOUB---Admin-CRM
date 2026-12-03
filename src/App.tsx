@@ -1052,7 +1052,7 @@ function MainApp() {
           </nav>
         )}
 
-        <div key={`${currentUser.id}-${refreshTick}`}>
+        <div key={currentUser.id}>
           {activeView === 'dash' && canUserAccessView(currentUser, 'dash') && (
             <ExecutiveDashboard
               sectionMode="overview"
@@ -1063,6 +1063,7 @@ function MainApp() {
               canViewCosts={canViewCosts}
               canEdit={access.edit}
               canExport={canExport}
+              refreshTick={refreshTick}
               onOpenSettings={() => navigate('settings')}
               onNavigateView={navigate}
             />
@@ -1096,6 +1097,7 @@ function MainApp() {
               canViewCosts={canViewCosts}
               canEdit={access.edit}
               canExport={canExport}
+              refreshTick={refreshTick}
               onOpenSettings={() => navigate('settings')}
               onNavigateView={navigate}
             />
@@ -1111,6 +1113,7 @@ function MainApp() {
               canViewCosts={canViewCosts}
               canEdit={access.edit}
               canExport={canExport}
+              refreshTick={refreshTick}
               onOpenSettings={() => navigate('settings')}
               onNavigateView={navigate}
             />
@@ -1262,6 +1265,7 @@ function MainApp() {
               canAdd={access.add}
               canEdit={access.edit}
               canViewAdminDetails={canViewAdminDetails}
+              refreshTick={refreshTick}
             />
           )}
 
@@ -1316,6 +1320,7 @@ function MainApp() {
               canExport={canExport}
               canViewCosts={canViewCosts}
               canViewAdminDetails={canViewAdminDetails}
+              refreshTick={refreshTick}
             />
           )}
         </div>

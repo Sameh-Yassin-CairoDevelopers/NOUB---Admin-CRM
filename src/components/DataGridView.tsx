@@ -16,6 +16,7 @@ import {
   insertTableRow,
   listAppsRef,
   listTableRows,
+  subscribeLocalDataChanged,
   updateTableRow,
 } from '../lib/dataService';
 import { daysLeft, exportRowsToCsv, formatMoney, getDueStatus } from '../lib/supabase';
@@ -30,6 +31,7 @@ interface DataGridViewProps {
   canExport?: boolean;
   canViewCosts?: boolean;
   canViewAdminDetails?: boolean;
+  refreshTick?: number;
 }
 
 export const DataGridView: React.FC<DataGridViewProps> = ({
@@ -39,6 +41,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
   canExport = true,
   canViewCosts = true,
   canViewAdminDetails = false,
+  refreshTick = 0,
 }) => {
   const [rows, setRows] = useState<AnyRecord[]>([]);
   const [appsRef, setAppsRef] = useState<Array<{ id: string; name: string }>>([]);
@@ -55,8 +58,8 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
   const [editingRecord, setEditingRecord] = useState<AnyRecord | null>(null);
   const [inspectedRow, setInspectedRow] = useState<AnyRecord | null>(null);
 
-  const fetchTable = useCallback(async () => {
-    setLoading(true);
+  const fetchTable = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const needsApps = table.fields.some((f) => f.type === 'ref');
@@ -67,9 +70,11 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
       setRows(rowsData);
       setAppsRef(appsData);
     } catch (err: any) {
-      setError(err?.message || `تعذر تحميل جدول ${table.name}`);
+      if (!silent) {
+        setError(err?.message || `تعذر تحميل جدول ${table.name}`);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [table.id, table.fields, table.name]);
 
@@ -79,7 +84,21 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
     setSortKey(null);
     setConfirmDeleteId(null);
     setInspectedRow(null);
-    fetchTable();
+    fetchTable(false);
+  }, [table.id, fetchTable]);
+
+  useEffect(() => {
+    if (refreshTick > 0) {
+      fetchTable(true);
+    }
+  }, [refreshTick, fetchTable]);
+
+  useEffect(() => {
+    return subscribeLocalDataChanged((tbl) => {
+      if (tbl === '*' || tbl === table.id || tbl === 'apps') {
+        fetchTable(true);
+      }
+    });
   }, [table.id, fetchTable]);
 
   const filterableFields = useMemo(
@@ -386,7 +405,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
           <p className="text-sm">{error}</p>
           <button
             type="button"
-            onClick={fetchTable}
+            onClick={() => fetchTable(false)}
             className="inline-flex items-center gap-2 px-4 py-2 bg-red-700 text-white text-xs font-semibold rounded-lg cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />

@@ -46,6 +46,7 @@ import {
   loadPaymentSchedule,
   loadTaskAssignments,
   normalizeUnifiedTaskStatus,
+  subscribeLocalDataChanged,
   updateMeshawirTaskStatus,
 } from '../lib/dataService';
 import {
@@ -79,6 +80,7 @@ interface ExecutiveDashboardProps {
   canViewCosts?: boolean;
   canEdit?: boolean;
   canExport?: boolean;
+  refreshTick?: number;
   onOpenSettings?: () => void;
   onNavigateView?: (view: ViewId) => void;
 }
@@ -97,6 +99,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   canViewCosts = true,
   canEdit = true,
   canExport = true,
+  refreshTick = 0,
   onOpenSettings,
   onNavigateView,
 }) => {
@@ -135,8 +138,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const [alertsSubTab, setAlertsSubTab] = useState<'alerts' | 'decisions'>('alerts');
   const [overviewSubTab, setOverviewSubTab] = useState<'kpis' | 'sameh'>('kpis');
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const [dueData, appsData, dlData, domainsData, paymentsData, mTasksData, assignData, mktProgData, bJobsData, pSchedData, decLogData] =
@@ -165,16 +168,27 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       setPaymentSchedule(pSchedData);
       setDecisionsLog(decLogData);
     } catch (err: any) {
-      setError(err?.message || 'تعذر تحميل بيانات الملخص.');
+      if (!silent) {
+        setError(err?.message || 'تعذر تحميل بيانات الملخص.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchData();
+    fetchData(false);
     fetchEmailServiceStatus();
+    return subscribeLocalDataChanged(() => {
+      fetchData(true);
+    });
   }, []);
+
+  useEffect(() => {
+    if (refreshTick > 0) {
+      fetchData(true);
+    }
+  }, [refreshTick]);
 
   const metrics = useMemo(() => {
     const late = dueRows.filter((r) => r.days_left < 0);
@@ -237,7 +251,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     return apps.map((app) => {
       const items = deliverables.filter((d) => d.app_id === app.id);
       const done = items.filter((d) => d.status === 'تم الاستلام').length;
-      const inProg = items.filter((d) => d.status === 'قيد التنفيذ').length;
+      const inProg = items.filter(
+        (d) => d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ'
+      ).length;
       const revision = items.filter((d) => d.status === 'يحتاج تعديل').length;
       const notStarted = items.length - done - inProg - revision;
       const pct = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
@@ -538,7 +554,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         <p className="text-sm">{error}</p>
         <button
           type="button"
-          onClick={fetchData}
+          onClick={() => fetchData(false)}
           className="inline-flex items-center gap-2 px-4 py-2 bg-red-700 hover:bg-red-800 text-white text-xs font-semibold rounded-lg cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
@@ -1459,7 +1475,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
-                  قيد التنفيذ
+                  جاري / قيد التنفيذ
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-red-500 inline-block" />
@@ -1494,7 +1510,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="text-xs text-[var(--app-muted)] font-mono tabular-nums">
-                            {done}/{total} بند
+                            {done}/{total} مستلم{inProg > 0 ? ` · ${inProg} جاري` : ''}
                           </span>
                           <span className="text-sm font-bold font-mono tabular-nums text-[var(--app-accent)]">
                             {pct}%
@@ -1504,14 +1520,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                       </div>
 
                       <div className="h-3 w-full bg-[var(--app-surface-2)] rounded-md overflow-hidden flex">
-                        {doneW > 0 && <div style={{ width: `${doneW}%` }} className="bg-emerald-600 h-full" />}
-                        {progW > 0 && <div style={{ width: `${progW}%` }} className="bg-amber-500 h-full" />}
-                        {revW > 0 && <div style={{ width: `${revW}%` }} className="bg-red-500 h-full" />}
+                        {doneW > 0 && <div style={{ width: `${doneW}%` }} className="bg-emerald-600 h-full transition-all" />}
+                        {progW > 0 && <div style={{ width: `${progW}%` }} className="bg-amber-500 h-full transition-all" />}
+                        {revW > 0 && <div style={{ width: `${revW}%` }} className="bg-red-500 h-full transition-all" />}
                       </div>
 
                       <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-[var(--app-muted)] tabular-nums">
-                        <span>تم الاستلام: {done}</span>
-                        <span>قيد التنفيذ: {inProg}</span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-semibold">تم الاستلام: {done}</span>
+                        <span className="text-amber-700 dark:text-amber-400 font-semibold">جاري التنفيذ: {inProg}</span>
                         <span>يحتاج تعديل: {revision}</span>
                         <span>لم يبدأ: {notStarted}</span>
                       </div>

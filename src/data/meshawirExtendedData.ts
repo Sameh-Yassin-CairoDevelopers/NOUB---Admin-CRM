@@ -248,20 +248,21 @@ export const GOOGLE_DRIVE_ARCHIVE_TREE: DriveArchiveFolder[] = [
   },
   {
     id: 'drv-03',
-    folderName: '03_WEKALA_FLEET_AGENCIES/',
-    scope: 'منصة وكالة (WIKALA Marketplace) — مؤجلة بعد 4B',
+    folderName: '03_WIKALA_MARKETPLACE/',
+    scope: 'منصة وكالة (WIKALA Marketplace) — استُلم الداش بورد للمعاينة والـ APK لم يصل بعد',
     files: [
-      'WIKALA_Contract_Deliverables_Checklist.docx (استلام Flutter وKeystore)',
-      'WIKALA_Agency_Commission_Structure_2026.docx (عمولات الوكلاء 0.15 ونسب الإعلانات)',
-      'WIKALA_Vector_Logos_and_Assets_Pack.zip',
+      'تم استلام لوحة التحكم (الداش بورد) لمراجعة الصلاحيات والميزات فقط — ملفات الـ APK لم تصل بعد',
+      'WIKALA_Contract_Deliverables_Checklist.docx (بانتظار استلام السورس وKeystore وAPK)',
+      'WIKALA_Agency_Commission_Structure_2026.docx (عمولات الوكلاء ونسب الإعلانات قيد المراجعة)',
       'لوحة Vercel الحية: https://wikala-admin-panel.vercel.app/login (Figma node-id=0-1)',
     ],
   },
   {
     id: 'drv-04',
     folderName: '04_DARO_CARGO_LOGISTICS/',
-    scope: 'منصة دارو (Daro) — مؤجلة بعد 4B',
+    scope: 'منصة دارو (DARO) — استُلم الداش بورد للمعاينة والـ APK لم يصل بعد',
     files: [
+      'تم استلام لوحة التحكم (الداش بورد) لمراجعة الصلاحيات والميزات فقط — ملفات الـ APK لم تصل بعد',
       'Daro_Cargo_Hubs_Operating_Agreement.pdf (أوزان الطرود والمحطات والتأمين)',
       'Daro_Barcode_Scanner_and_Hub_Architecture.md (Google ML Kit)',
       'Figma node-id=3214-2 / node-id=0-1 (تضم الملاحظات الـ 8 المفتوحة)',

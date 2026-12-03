@@ -30,10 +30,12 @@ import {
   createDriveFolder,
   DRIVE_ROOT_FOLDER_NAME,
   enableDriveAnyoneReadLink,
+  ensureAgreedDriveStructure,
   formatDriveFileSize,
   getDriveAccessToken,
   getSavedDriveStructure,
   initGoogleDriveAuth,
+  InsufficientDriveScopeError,
   isDriveFolder,
   listDriveFolderContents,
   renameDriveEntry,
@@ -65,6 +67,7 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
   const [needsAuth, setNeedsAuth] = useState<boolean>(true);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [scopeIssueDetected, setScopeIssueDetected] = useState<boolean>(false);
 
   const [structure, setStructure] = useState<StoredDriveStructureSnapshot | null>(() =>
     getSavedDriveStructure()
@@ -103,6 +106,28 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
     return () => unsub();
   }, []);
 
+  const handleDriveError = (err: unknown, fallbackText: string) => {
+    const message = err instanceof Error ? err.message : fallbackText;
+    if (
+      err instanceof InsufficientDriveScopeError ||
+      /insufficient.*scope/i.test(message)
+    ) {
+      setNeedsAuth(true);
+      setScopeIssueDetected(true);
+      setAuthError(
+        err instanceof InsufficientDriveScopeError
+          ? err.message
+          : 'صلاحية الوصول إلى Google Drive غير مفعّلة في جلسة الدخول الحالية.'
+      );
+      setBanner(null);
+      return;
+    }
+    setBanner({
+      ok: false,
+      text: message || fallbackText,
+    });
+  };
+
   const loadFolder = async (folderId: string, pushTrail?: { id: string; name: string }) => {
     const token = await getDriveAccessToken();
     if (!token) {
@@ -122,33 +147,40 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
           return [...prev, pushTrail];
         });
       }
-    } catch (err: any) {
-      setBanner({
-        ok: false,
-        text: err?.message || 'تعذر قراءة محتويات المجلد من Google Drive.',
-      });
+    } catch (err) {
+      handleDriveError(err, 'تعذر قراءة محتويات المجلد من Google Drive.');
     } finally {
       setLoadingEntries(false);
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (forceAccountSelect = false) => {
     setIsSigningIn(true);
     setAuthError(null);
+    setScopeIssueDetected(false);
     setBanner(null);
     try {
-      const res = await signInWithGoogleDrive();
+      const res = await signInWithGoogleDrive(forceAccountSelect);
       if (res) {
         setDriveUser(res.user);
         setNeedsAuth(false);
+        setScopeIssueDetected(false);
         const saved = getSavedDriveStructure();
         if (saved?.rootFolderId) {
           setBreadcrumbs([{ id: saved.rootFolderId, name: saved.rootName }]);
           await loadFolder(saved.rootFolderId);
         }
       }
-    } catch (err: any) {
-      setAuthError(err?.message || 'تعذر تسجيل الدخول عبر Google.');
+    } catch (err) {
+      if (err instanceof InsufficientDriveScopeError) {
+        setScopeIssueDetected(true);
+        setNeedsAuth(true);
+        setAuthError(err.message);
+      } else {
+        setAuthError(
+          err instanceof Error ? err.message : 'تعذر تسجيل الدخول عبر Google.'
+        );
+      }
     } finally {
       setIsSigningIn(false);
     }
@@ -158,6 +190,8 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
     await signOutGoogleDrive();
     setDriveUser(null);
     setNeedsAuth(true);
+    setScopeIssueDetected(false);
+    setAuthError(null);
     setEntries([]);
   };
 
@@ -170,9 +204,7 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
     setBuildingTree(true);
     setBanner(null);
     try {
-      const res = await (
-        await import('../lib/googleDriveService')
-      ).ensureAgreedDriveStructure(token, (label, current, total) => {
+      const res = await ensureAgreedDriveStructure(token, (label, current, total) => {
         setTreeProgress({ label, current, total });
       });
       setStructure(res.snapshot);
@@ -182,11 +214,8 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
         ok: true,
         text: `تم تجهيز هيكل Google Drive بنجاح (تم إنشاء ${res.createdCount} مجلدات جديدة وتأكيد ${res.reusedCount} مجلدات قائمة).`,
       });
-    } catch (err: any) {
-      setBanner({
-        ok: false,
-        text: err?.message || 'حدث خطأ أثناء إنشاء هيكل المجلدات.',
-      });
+    } catch (err) {
+      handleDriveError(err, 'حدث خطأ أثناء إنشاء هيكل المجلدات.');
     } finally {
       setBuildingTree(false);
       setTreeProgress(null);
@@ -229,11 +258,8 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
         ok: true,
         text: `تم إنشاء المجلد "${created.name}" داخل المسار الحالي.`,
       });
-    } catch (err: any) {
-      setBanner({
-        ok: false,
-        text: err?.message || 'تعذر إنشاء المجلد.',
-      });
+    } catch (err) {
+      handleDriveError(err, 'تعذر إنشاء المجلد.');
     } finally {
       setCreatingFolder(false);
     }
@@ -259,11 +285,8 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
         ok: true,
         text: `تم رفع ${files.length} ملف(ات) مباشرة إلى مجلد Google Drive المحدد.`,
       });
-    } catch (err: any) {
-      setBanner({
-        ok: false,
-        text: err?.message || 'تعذر رفع الملفات إلى Google Drive.',
-      });
+    } catch (err) {
+      handleDriveError(err, 'تعذر رفع الملفات إلى Google Drive.');
     } finally {
       setUploadingFiles(false);
     }
@@ -284,8 +307,8 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
     try {
       const results = await searchDriveFiles(token, searchQuery, activeFolderId || undefined);
       setEntries(results);
-    } catch (err: any) {
-      setBanner({ ok: false, text: err?.message || 'تعذر البحث في Google Drive.' });
+    } catch (err) {
+      handleDriveError(err, 'تعذر البحث في Google Drive.');
     } finally {
       setLoadingEntries(false);
     }
@@ -333,11 +356,9 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
         });
       }
       setConfirmModal(null);
-    } catch (err: any) {
-      setBanner({
-        ok: false,
-        text: err?.message || 'تعذر تنفيذ العملية على Google Drive.',
-      });
+    } catch (err) {
+      setConfirmModal(null);
+      handleDriveError(err, 'تعذر تنفيذ العملية على Google Drive.');
     } finally {
       setMutatingAction(false);
     }
@@ -427,7 +448,7 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
             {needsAuth ? (
               <button
                 type="button"
-                onClick={handleGoogleSignIn}
+                onClick={() => handleGoogleSignIn(true)}
                 disabled={isSigningIn}
                 className="inline-flex items-center gap-2.5 px-4 py-2 rounded-lg bg-white text-[#1f1f1f] border border-[#747775] hover:shadow-md text-xs font-semibold cursor-pointer transition-shadow"
               >
@@ -476,9 +497,32 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
         </div>
 
         {authError && (
-          <div className="p-3 rounded-lg border border-[var(--app-danger)] bg-red-500/10 text-xs text-[var(--app-danger)] flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{authError}</span>
+          <div className="p-3.5 rounded-xl border border-[var(--app-danger)] bg-red-500/10 text-xs text-[var(--app-danger)] space-y-2.5">
+            <div className="flex items-start gap-2 font-bold">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{authError}</span>
+            </div>
+            {scopeIssueDetected && (
+              <div className="pr-6 space-y-2 text-[var(--app-heading,var(--app-text))] font-normal leading-relaxed">
+                <p className="font-semibold">خطوات تفعيل الصلاحية داخل نافذة Google:</p>
+                <ol className="list-decimal pr-5 space-y-1 text-[11px]">
+                  <li>اضغط على الزر أدناه لإعادة فتح نافذة موافقة Google.</li>
+                  <li>إذا ظهر تنبيه «لم يتم التحقق من هذا التطبيق»، اختر «إعدادات متقدمة (Advanced)» ثم «الانتقال».</li>
+                  <li>في شاشة الصلاحيات، تأكد من وضع علامة ✓ داخل المربع بجانب صلاحية <strong>Google Drive</strong> ثم اضغط «متابعة (Continue)».</li>
+                </ol>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleGoogleSignIn(false)}
+                    disabled={isSigningIn}
+                    className="royal-btn-green inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSigningIn ? 'animate-spin' : ''}`} />
+                    <span>{isSigningIn ? 'جاري فتح نافذة Google...' : 'إعادة الربط ومنح صلاحية Google Drive الآن'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

@@ -457,32 +457,91 @@ BEGIN
   v_app_cap := v_app_4b;
 
   UPDATE public.apps
-  SET name = 'DARO (دارو سوبر آب للزوار والسياح — مؤجل)',
-      description = 'تطبيق شامل للزوار العرب والسياح بمصر (إقامة، سيارات، طيران داخلي بمصر فقط عبر Amadeus/EgyptAir، مطاعم، طب) — مؤجل لحين تشغيل 4B وحل عيوب Figma الـ 8',
-      platforms = 'أندرويد · iOS · 6 قطاعات و5 أدوار',
+  SET name = 'DARO (سوبر آب دارو للزوار والسياح — استُلم الداش بورد فقط)',
+      description = 'تطبيق شامل للزوار العرب والسياح بمصر (إقامة، سيارات، طيران داخلي بمصر فقط عبر Amadeus/EgyptAir، مطاعم، طب) — تم استلام لوحة التحكم (الداش بورد) لمراجعة الصلاحيات والميزات فقط، وملفات الـ APK لم تصل بعد',
+      platforms = 'أندرويد · iOS · لوحة إدارة (الداش بورد فقط)',
       start_date = COALESCE(start_date, '2026-07-01'),
       launch_date = COALESCE(launch_date, '2027-02-01'),
-      status = 'متوقف'
-  WHERE name IN ('DARO (دارو)', 'DARO (دارو سوبر آب للزوار والسياح — مؤجل)');
+      status = 'جاري'
+  WHERE name IN (
+    'DARO (دارو)',
+    'DARO (دارو سوبر آب للزوار والسياح — مؤجل)',
+    'DARO (سوبر آب دارو للزوار والسياح — استُلم الداش بورد فقط)'
+  );
   IF NOT FOUND THEN
     INSERT INTO public.apps (name, description, platforms, start_date, launch_date, status)
-    VALUES ('DARO (دارو سوبر آب للزوار والسياح — مؤجل)', 'تطبيق شامل للزوار العرب والسياح بمصر (إقامة، سيارات، طيران داخلي بمصر فقط عبر Amadeus/EgyptAir، مطاعم، طب) — مؤجل لحين تشغيل 4B وحل عيوب Figma الـ 8', 'أندرويد · iOS · 6 قطاعات و5 أدوار', '2026-07-01', '2027-02-01', 'متوقف');
+    VALUES (
+      'DARO (سوبر آب دارو للزوار والسياح — استُلم الداش بورد فقط)',
+      'تطبيق شامل للزوار العرب والسياح بمصر (إقامة، سيارات، طيران داخلي بمصر فقط عبر Amadeus/EgyptAir، مطاعم، طب) — تم استلام لوحة التحكم (الداش بورد) لمراجعة الصلاحيات والميزات فقط، وملفات الـ APK لم تصل بعد',
+      'أندرويد · iOS · لوحة إدارة (الداش بورد فقط)',
+      '2026-07-01',
+      '2027-02-01',
+      'جاري'
+    );
   END IF;
-  SELECT id INTO v_app_daro FROM public.apps WHERE name = 'DARO (دارو سوبر آب للزوار والسياح — مؤجل)' LIMIT 1;
+  SELECT id INTO v_app_daro FROM public.apps WHERE name = 'DARO (سوبر آب دارو للزوار والسياح — استُلم الداش بورد فقط)' LIMIT 1;
 
-  UPDATE public.apps
-  SET name = 'WIKALA (سوق وكالة Marketplace — مؤجل)',
-      description = 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — مؤجل لحين تشغيل 4B وتحديد العمولات والضمان',
-      platforms = 'أندرويد · iOS · صفحات تجار',
-      start_date = COALESCE(start_date, '2026-06-15'),
-      launch_date = COALESCE(launch_date, '2027-01-15'),
-      status = 'متوقف'
-  WHERE name IN ('WIKALA (وكالة)', 'WIKALA (سوق وكالة Marketplace — مؤجل)');
-  IF NOT FOUND THEN
-    INSERT INTO public.apps (name, description, platforms, start_date, launch_date, status)
-    VALUES ('WIKALA (سوق وكالة Marketplace — مؤجل)', 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — مؤجل لحين تشغيل 4B وتحديد العمولات والضمان', 'أندرويد · iOS · صفحات تجار', '2026-06-15', '2027-01-15', 'متوقف');
+  -- Strictly keep ONLY ONE WIKALA app (with 'i') and purge any duplicate WEKALA ('e') row cleanly
+  SELECT id INTO v_app_wikala
+  FROM public.apps
+  WHERE name IN (
+    'WIKALA (سوق وكالة Marketplace — استُلم الداش بورد فقط)',
+    'WIKALA (سوق وكالة Marketplace — مؤجل)',
+    'WIKALA (وكالة)',
+    'WIKALA (وكالة — السوق الإلكتروني · مؤجل)'
+  )
+  ORDER BY created_at ASC
+  LIMIT 1;
+
+  IF v_app_wikala IS NULL THEN
+    SELECT id INTO v_app_wikala
+    FROM public.apps
+    WHERE name ILIKE '%WIKALA%' OR name ILIKE '%WEKALA%' OR name LIKE '%وكالة%'
+    ORDER BY created_at ASC
+    LIMIT 1;
   END IF;
-  SELECT id INTO v_app_wikala FROM public.apps WHERE name = 'WIKALA (سوق وكالة Marketplace — مؤجل)' LIMIT 1;
+
+  IF v_app_wikala IS NOT NULL THEN
+    UPDATE public.apps
+    SET name = 'WIKALA (سوق وكالة Marketplace — استُلم الداش بورد فقط)',
+        description = 'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — تم استلام لوحة التحكم (الداش بورد) لمراجعة الصلاحيات والميزات فقط، وملفات الـ APK لم تصل بعد',
+        platforms = 'أندرويد · iOS · لوحة إدارة (الداش بورد فقط)',
+        start_date = COALESCE(start_date, '2026-06-15'),
+        launch_date = COALESCE(launch_date, '2027-01-15'),
+        status = 'جاري'
+    WHERE id = v_app_wikala;
+
+    -- Merge deliverables/team from any duplicate WEKALA/WIKALA rows and delete duplicates
+    UPDATE public.team SET app_id = v_app_wikala
+    WHERE app_id IN (
+      SELECT id FROM public.apps
+      WHERE id <> v_app_wikala AND (name ILIKE '%WIKALA%' OR name ILIKE '%WEKALA%' OR name LIKE '%وكالة%')
+    );
+    DELETE FROM public.deliverables d
+    WHERE d.app_id IN (
+      SELECT id FROM public.apps
+      WHERE id <> v_app_wikala AND (name ILIKE '%WIKALA%' OR name ILIKE '%WEKALA%' OR name LIKE '%وكالة%')
+    )
+    AND EXISTS (SELECT 1 FROM public.deliverables d2 WHERE d2.app_id = v_app_wikala AND d2.item = d.item);
+    UPDATE public.deliverables SET app_id = v_app_wikala
+    WHERE app_id IN (
+      SELECT id FROM public.apps
+      WHERE id <> v_app_wikala AND (name ILIKE '%WIKALA%' OR name ILIKE '%WEKALA%' OR name LIKE '%وكالة%')
+    );
+    DELETE FROM public.apps
+    WHERE id <> v_app_wikala AND (name ILIKE '%WIKALA%' OR name ILIKE '%WEKALA%' OR name LIKE '%وكالة%');
+  ELSE
+    INSERT INTO public.apps (name, description, platforms, start_date, launch_date, status)
+    VALUES (
+      'WIKALA (سوق وكالة Marketplace — استُلم الداش بورد فقط)',
+      'سوق إلكتروني شامل (إعلانات مبوبة، بيع مباشر، مزادات، مقايضة، صفحات تجار موثقين) — تم استلام لوحة التحكم (الداش بورد) لمراجعة الصلاحيات والميزات فقط، وملفات الـ APK لم تصل بعد',
+      'أندرويد · iOS · لوحة إدارة (الداش بورد فقط)',
+      '2026-06-15',
+      '2027-01-15',
+      'جاري'
+    )
+    RETURNING id INTO v_app_wikala;
+  END IF;
 
   -- 2) Telecom Lines (update legacy names or insert missing)
   UPDATE public.telecom_lines
@@ -674,6 +733,23 @@ BEGIN
   WHERE app_id IN (v_app_4b, v_app_cap)
     AND stage IN ('التخطيط والمتطلبات', 'التصميم')
     AND status = 'لم يبدأ';
+
+  -- WIKALA & DARO: Dashboard received for permissions/features review only; APKs not received yet
+  UPDATE public.deliverables
+  SET status = 'تم الاستلام',
+      acceptance = COALESCE(NULLIF(acceptance, ''), 'لم يُختبر'),
+      owner = COALESCE(owner, 'سامح ياسين'),
+      received_on = COALESCE(received_on, '2026-12-02'),
+      notes = 'تم استلام لوحة التحكم (الداش بورد) لمعاينة الصلاحيات والميزات فقط — ملفات التطبيق (APK) لم تصل بعد'
+  WHERE app_id IN (v_app_wikala, v_app_daro)
+    AND item = 'لوحة تحكم الإدارة'
+    AND status = 'لم يبدأ';
+
+  UPDATE public.deliverables
+  SET notes = 'لم يتم استلام ملف التطبيق (APK) حتى الآن — تم استلام الداش بورد فقط لمعاينة الصلاحيات'
+  WHERE app_id IN (v_app_wikala, v_app_daro)
+    AND item IN ('تطبيق الأندرويد', 'تطبيق iOS / نسخة الويب')
+    AND COALESCE(notes, '') = '';
 
   -- Clean up fictitious / unconfirmed team records from public.team
   DELETE FROM public.team
