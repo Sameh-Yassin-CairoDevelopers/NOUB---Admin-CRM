@@ -1,3 +1,12 @@
+export interface MasterRegistryAttachment {
+  id: string;
+  docId: string;
+  fileName: string;
+  fileSizeLabel: string;
+  mimeType: string;
+  uploadedAt: string;
+}
+
 export interface MasterRegistryItem {
   id: number;
   category: string;
@@ -8,6 +17,8 @@ export interface MasterRegistryItem {
   verified?: boolean;
   verified_by?: string;
   verified_at?: string;
+  resolutionNote?: string;
+  attachments?: MasterRegistryAttachment[];
 }
 
 export const MASTER_REGISTRY: MasterRegistryItem[] = [
@@ -369,7 +380,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "المرحلة الأولى الأسبوع الأول وتشمل فحص الشفرة المصدرية وتسليم المستودعات وهيكل قاعدة البيانات بالكامل",
     "kind": "مهمة مشتركة",
     "owners": "سامح ياسين وشركة قيمة تك",
-    "status": "مرحلة ١"
+    "status": "مرحلة 1"
   },
   {
     "id": 65,
@@ -377,7 +388,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "المرحلة الثانية الأسبوع الثاني وتشمل إغلاق الثغرات القاتلة وربط بوابة الرسائل المحلية والخرائط والتخزين المشفر",
     "kind": "مهمة مشتركة",
     "owners": "سامح ياسين وشركة قيمة تك",
-    "status": "مرحلة ٢"
+    "status": "مرحلة 2"
   },
   {
     "id": 66,
@@ -385,7 +396,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "المرحلة الثالثة الأسبوع الثالث والرابع وتشمل تسليم تطبيق فور بي والاختبارات الميدانية وبوابة الدفع فوري",
     "kind": "مهمة مشتركة",
     "owners": "سامح ياسين وعمرو وموفق وقيمة تك",
-    "status": "مرحلة ٣"
+    "status": "مرحلة 3"
   },
   {
     "id": 67,
@@ -393,7 +404,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "المرحلة الرابعة الأسبوع الخامس والسادس وتشمل تسليم منظومة وكالة ولوحات المكاتب وإصلاح ملاحظات الاختبار",
     "kind": "مهمة مشتركة",
     "owners": "سامح ياسين وقيمة تك",
-    "status": "مرحلة ٤"
+    "status": "مرحلة 4"
   },
   {
     "id": 68,
@@ -401,7 +412,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "المرحلة الخامسة الأسبوع السابع وتشمل الإطلاق التجاري واستكمال تطبيق داره وشهادات المنشأ وتسوية المستحقات",
     "kind": "مهمة مشتركة",
     "owners": "سامح ياسين وهاني وقيمة تك",
-    "status": "مرحلة ٥"
+    "status": "مرحلة 5"
   },
   {
     "id": 69,
@@ -937,7 +948,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "شراء خادم رئيسي ديل باور إيدج أر ستمائة وأربعين بمواصفات عالية للعمل كقلب البنية المحلية والنسخ الاحتياطي",
     "kind": "مهمة منفذة",
     "owners": "عماد وسامح ياسين",
-    "status": "تم الشراء ٢٦ سبتمبر"
+    "status": "تم الشراء 26 سبتمبر"
   },
   {
     "id": 140,
@@ -945,7 +956,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "شراء محطتي عمل إتش بي زد أربعمائة وأربعين للعمل كخوادم تطبيقات واختبار ومعالجة محلية عالية الأداء",
     "kind": "مهمة منفذة",
     "owners": "عماد وسامح ياسين",
-    "status": "تم الشراء ٢٦ سبتمبر"
+    "status": "تم الشراء 26 سبتمبر"
   },
   {
     "id": 141,
@@ -969,7 +980,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "شراء كابينة راك شبكة بيرلا مقاس سبعة وعشرين وحدة بارتفاع مائة وأربعين سنتيمتراً وعمق متر لحماية كافة الأجهزة",
     "kind": "مهمة منفذة",
     "owners": "سامح ياسين",
-    "status": "تم الشراء ٢٩ مارس"
+    "status": "تم الشراء 29 مارس"
   },
   {
     "id": 144,
@@ -985,7 +996,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "شراء سويتش شبكة سيسكو كاتاليست ثلاثة آلاف وثمانمائة وخمسين ثمانية وأربعين منفذاً يدعم الطاقة عبر الشبكة بمزودي طاقة",
     "kind": "مهمة منفذة",
     "owners": "عماد وسامح ياسين",
-    "status": "تم الشراء ٢٨ سبتمبر"
+    "status": "تم الشراء 28 سبتمبر"
   },
   {
     "id": 146,
@@ -1001,7 +1012,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "شراء ثلاثة أجهزة كمبيوتر ديل أوبتيبليكس جيل عاشر مع ثلاث شاشات إتش بي اثنتين وعشرين بوصة بكاميرا وملحقاتها",
     "kind": "مهمة منفذة",
     "owners": "سامح ياسين",
-    "status": "تم الشراء ٩ يونيو"
+    "status": "تم الشراء 9 يونيو"
   },
   {
     "id": 148,
@@ -1129,7 +1140,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "شراء وتفعيل جهاز راوتر الجيل الرابع والخامس من فودافون وخط باقة خمسمائة وعشرين جنيهاً للإنترنت المؤقت بالمقر",
     "kind": "مهمة منفذة",
     "owners": "سامح ياسين",
-    "status": "تم الشراء ٢٨ سبتمبر"
+    "status": "تم الشراء 28 سبتمبر"
   },
   {
     "id": 166,
@@ -1161,7 +1172,7 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
     "title": "استلام عرض السعر الأولي من شركة الأصدقاء وعلي لتوريد وتركيب كاميرات مراقبة المعادي بقيمة خمسة وخمسين ألفاً وخمسين جنيهاً",
     "kind": "معلومة عرض",
     "owners": "علي وشركة الأصدقاء وسامح ياسين",
-    "status": "مستلم ٢٤ سبتمبر"
+    "status": "مستلم 24 سبتمبر"
   },
   {
     "id": 170,

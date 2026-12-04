@@ -99,9 +99,12 @@ export type ViewId =
   | 'handover'
   | 'eco-overview'
   | 'eco-4b'
+  | 'eco-4b-b2b'
+  | 'eco-4b-stages'
   | 'eco-wikala-daro'
   | 'eco-infra'
   | 'eco-finance'
+  | 'eco-ledger'
   | 'eco-verification'
   | 'legal-workspace'
   | 'ops-workspace'
@@ -110,14 +113,28 @@ export type ViewId =
   | 'app-workspace'
   | 'approvals'
   | 'org-hub'
+  | 'org-sop'
+  | 'org-external'
   | 'marketing'
   | 'marketing-budget'
   | 'master-registry'
   | 'permissions'
   | 'settings'
+  | 'settings-sync'
+  | 'settings-alerts'
+  | 'settings-audit'
   | 'broadnet-sms'
   | 'partners'
+  | 'partner-inspections'
+  | 'partner-accounts'
+  | 'partner-portal'
   | 'tourism'
+  | 'tourism-car-rental'
+  | 'tourism-agencies'
+  | 'tourism-airlines'
+  | 'tourism-hotels'
+  | 'tourism-transport'
+  | 'tourism-concierge'
   | TableId;
 
 export type RolePreset =
@@ -140,6 +157,7 @@ export type RolePreset =
   | 'hr'
   | 'legal'
   | 'external_partner'
+  | 'field_partner'
   | 'custom';
 
 export type PermissionAction =
@@ -185,6 +203,8 @@ export interface AppUserAccount {
   jobTitle?: string;
   department?: string;
   accountType?: 'internal' | 'external_partner';
+  linkedPartnerId?: string;
+  linkedPartnerCode?: string;
   reportsTo?: string;
   joinedAt?: string;
   deactivatedAt?: string;
@@ -630,6 +650,181 @@ export interface LedgerEntryItem {
   status: 'مرحّل' | 'مراجعة';
   recordedBy: string;
 }
+
+export interface PartnerBranchRecord {
+  id: string;
+  branchCode: string;
+  branchName: string;
+  governorate: string;
+  district?: string;
+  address: string;
+  workingHours: string;
+  branchManagerName: string;
+  branchManagerPhone: string;
+  dailyCapacityVehicles?: number;
+  isMainBranch: boolean;
+  active: boolean;
+}
+
+export interface PartnerStaffMember {
+  id: string;
+  name: string;
+  roleTitle: string;
+  department: 'إدارة عليا' | 'تشغيل وفحص' | 'استقبال' | 'مالية وحسابات' | 'فني ميداني';
+  phone: string;
+  branchName?: string;
+  internalLiaisonName?: string;
+  notes?: string;
+}
+
+export interface PartnerRecord {
+  id: string;
+  partnerCode: string;
+  nameAr: string;
+  nameEn: string;
+  categoryId: 'community' | 'automotive' | 'brand' | 'enterprise';
+  tierId: 'standard' | 'silver' | 'gold' | 'platinum';
+  status: 'active' | 'pending_review' | 'suspended';
+  // Internal Mashawir / 4B ownership & contract lifecycle
+  acquiredByName?: string;
+  contractedByName?: string;
+  accountManagerName?: string;
+  contractStartDate?: string;
+  contractEndDate?: string;
+  contractSummary?: string;
+  // Partner-side leadership & multi-role contacts
+  ownerName?: string;
+  ownerPhone?: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  operationsContactName?: string;
+  operationsContactPhone?: string;
+  financeContactName?: string;
+  financeContactPhone?: string;
+  // Geography & Branches (Single vs Multi-branch)
+  governorate: string;
+  address: string;
+  hasMultipleBranches?: boolean;
+  branches?: PartnerBranchRecord[];
+  partnerStaff?: PartnerStaffMember[];
+  // Legal & Operational Metadata
+  commercialRegister: string;
+  taxCard: string;
+  workingHours?: string;
+  servicesOffered?: string;
+  linkedUserId?: string;
+  linkedUsername?: string;
+  inspectionsCount: number;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type VehicleInspectionVerdict = 'fit' | 'conditional' | 'unfit';
+export type VehicleInspectionAdminStatus = 'pending_review' | 'approved_for_4b' | 'rejected';
+
+export interface PartnerInspectionPhoto {
+  id: string;
+  label: string;
+  dataUrl: string;
+  capturedAt: string;
+}
+
+export interface PartnerInspectionChecklist {
+  engineAndCooling: boolean;
+  brakesAndTires: boolean;
+  acAndLights: boolean;
+  bodyAndInterior: boolean;
+  safetyKit: boolean;
+}
+
+export interface PartnerInspectionItem {
+  id: string;
+  inspectionCode: string;
+  partnerId: string;
+  partnerCode: string;
+  partnerName: string;
+  branchId?: string;
+  branchName?: string;
+  submittedByUserId: string;
+  submittedByName: string;
+  captainName: string;
+  captainPhone: string;
+  captainNationalId?: string;
+  plateNumber: string;
+  vehicleMake: string;
+  vehicleModel: string;
+  vehicleYear: string;
+  vehicleColor: string;
+  vehicleClass: 'سيدان اقتصادي' | 'سيدان مميز (VIP)' | 'فان 7 مقاعد' | 'SUV عائلي' | 'نقل سياحي / ميكروباص';
+  odometerKm: string;
+  checks: PartnerInspectionChecklist;
+  verdict: VehicleInspectionVerdict;
+  photos: PartnerInspectionPhoto[];
+  technicianNotes: string;
+  adminReviewStatus: VehicleInspectionAdminStatus;
+  adminReviewNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type TourismSectorType =
+  | 'tourism_agency'
+  | 'car_rental'
+  | 'airline'
+  | 'hotel'
+  | 'tourist_transport'
+  | 'concierge_other';
+
+export type TourismRelationshipType =
+  | 'hotel_direct'
+  | 'agency_b2b'
+  | 'airline_iata'
+  | 'car_rental_fleet'
+  | 'broker_affiliate'
+  | 'exclusive_allotment';
+
+export interface TourismCommunicationChannels {
+  bookingContactName: string;
+  bookingPhone: string;
+  bookingEmail: string;
+  whatsappBusiness: string;
+  contractsContactName: string;
+  contractsPhone: string;
+  contractsEmail: string;
+  financePhone: string;
+  financeEmail: string;
+  portalUrl: string;
+  gdsOrSystemCode: string;
+}
+
+export interface TourismSupplierRecord {
+  id: string;
+  supplierCode: string;
+  supplierType: TourismSectorType;
+  relationshipType: TourismRelationshipType;
+  subServices: string[];
+  nameAr: string;
+  nameEn: string;
+  managerName: string;
+  managerTitle?: string;
+  phone: string;
+  email: string;
+  governorate: string;
+  address: string;
+  licenseNumber: string;
+  licenseExpiryDate: string;
+  status: 'active' | 'suspended' | 'expired_license';
+  bankAccountInfo: string;
+  commissionOrTerms?: string;
+  channels: TourismCommunicationChannels;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 
 
 

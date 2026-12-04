@@ -303,6 +303,108 @@ CREATE TABLE IF NOT EXISTS public.ledger_entries (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.partners_4b (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    partner_code TEXT NOT NULL UNIQUE,
+    name_ar TEXT NOT NULL,
+    name_en TEXT DEFAULT '',
+    category_id TEXT NOT NULL DEFAULT 'automotive',
+    tier_id TEXT NOT NULL DEFAULT 'standard',
+    status TEXT NOT NULL DEFAULT 'active',
+    acquired_by_name TEXT DEFAULT '',
+    contracted_by_name TEXT DEFAULT '',
+    account_manager_name TEXT DEFAULT '',
+    contract_start_date TEXT DEFAULT '',
+    contract_end_date TEXT DEFAULT '',
+    contract_summary TEXT DEFAULT '',
+    contacts_meta JSONB DEFAULT '{}'::jsonb,
+    contact_person TEXT DEFAULT '',
+    phone TEXT DEFAULT '',
+    email TEXT DEFAULT '',
+    governorate TEXT DEFAULT 'القاهرة',
+    address TEXT DEFAULT '',
+    has_multiple_branches BOOLEAN DEFAULT FALSE,
+    branches JSONB DEFAULT '[]'::jsonb,
+    partner_staff JSONB DEFAULT '[]'::jsonb,
+    working_hours TEXT DEFAULT '',
+    services_offered JSONB DEFAULT '[]'::jsonb,
+    commercial_register TEXT DEFAULT '',
+    tax_card TEXT DEFAULT '',
+    inspections_count INT DEFAULT 0,
+    linked_user_id TEXT,
+    linked_username TEXT,
+    created_at TEXT,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS acquired_by_name TEXT DEFAULT '';
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS contracted_by_name TEXT DEFAULT '';
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS account_manager_name TEXT DEFAULT '';
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS contract_start_date TEXT DEFAULT '';
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS contract_end_date TEXT DEFAULT '';
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS contract_summary TEXT DEFAULT '';
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS contacts_meta JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS has_multiple_branches BOOLEAN DEFAULT FALSE;
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS branches JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.partners_4b ADD COLUMN IF NOT EXISTS partner_staff JSONB DEFAULT '[]'::jsonb;
+
+CREATE TABLE IF NOT EXISTS public.partner_vehicle_inspections (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    inspection_code TEXT NOT NULL UNIQUE,
+    partner_id TEXT NOT NULL,
+    partner_code TEXT NOT NULL,
+    partner_name TEXT NOT NULL,
+    branch_id TEXT,
+    branch_name TEXT,
+    submitted_by_user_id TEXT NOT NULL,
+    submitted_by_name TEXT NOT NULL,
+    captain_name TEXT NOT NULL,
+    captain_phone TEXT NOT NULL,
+    captain_national_id TEXT,
+    plate_number TEXT NOT NULL,
+    vehicle_make TEXT NOT NULL,
+    vehicle_model TEXT NOT NULL,
+    vehicle_year TEXT NOT NULL,
+    vehicle_color TEXT DEFAULT '',
+    vehicle_class TEXT DEFAULT '',
+    odometer_km TEXT DEFAULT '',
+    checklist JSONB DEFAULT '{}'::jsonb,
+    verdict TEXT NOT NULL DEFAULT 'fit',
+    verdict_notes TEXT DEFAULT '',
+    photos JSONB DEFAULT '[]'::jsonb,
+    admin_status TEXT NOT NULL DEFAULT 'pending_review',
+    admin_review_note TEXT,
+    reviewed_by TEXT,
+    reviewed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.partner_vehicle_inspections ADD COLUMN IF NOT EXISTS branch_id TEXT;
+ALTER TABLE public.partner_vehicle_inspections ADD COLUMN IF NOT EXISTS branch_name TEXT;
+
+CREATE TABLE IF NOT EXISTS public.tourism_suppliers (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    supplier_code TEXT NOT NULL UNIQUE,
+    supplier_type TEXT NOT NULL DEFAULT 'hotel',
+    relationship_type TEXT NOT NULL DEFAULT 'direct_hotel',
+    name_ar TEXT NOT NULL,
+    name_en TEXT DEFAULT '',
+    manager_name TEXT DEFAULT '',
+    phone TEXT DEFAULT '',
+    email TEXT DEFAULT '',
+    governorate TEXT DEFAULT 'القاهرة',
+    address TEXT DEFAULT '',
+    license_number TEXT DEFAULT '',
+    license_expiry_date TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active',
+    bank_account_info TEXT DEFAULT '',
+    commission_terms TEXT DEFAULT '',
+    service_tags JSONB DEFAULT '[]'::jsonb,
+    channels JSONB DEFAULT '{}'::jsonb,
+    notes TEXT DEFAULT '',
+    created_at TEXT,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ============================================================================
 -- 7. Collaboration, Notifications, Activity & Immutable Audit Trail
 -- ============================================================================
@@ -453,7 +555,8 @@ BEGIN
     'task_participants','document_categories','documents','document_versions',
     'document_permissions','legal_records','operations_cases','ledger_entries',
     'comments','notifications','activity_logs','integrations',
-    'ai_suggestions','ai_training_datasets','ai_feedback'
+    'ai_suggestions','ai_training_datasets','ai_feedback',
+    'partners_4b','partner_vehicle_inspections','tourism_suppliers'
   ] LOOP
     IF EXISTS (
       SELECT 1 FROM information_schema.tables

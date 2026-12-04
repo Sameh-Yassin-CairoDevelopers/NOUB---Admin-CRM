@@ -39,6 +39,7 @@ const DEPARTMENT_OPTIONS = [
   'خدمة العملاء',
   'الشؤون القانونية',
   'التسويق والدعاية',
+  'شركاء 4B الميدانيون',
   'جهات خارجية متعاقدة',
 ];
 
@@ -47,6 +48,7 @@ const GROUP_ORDER: ViewPermissionDef['group'][] = [
   'إدارات العمل والتوثيق',
   'مقر المعادي والبنية التحتية',
   'منظومة مشاوير والتطبيقات الثلاثة',
+  'شبكة الشركاء والسياحة',
   'الدعاية والتسويق',
   'الاشتراكات والمالية',
   'الإدارة والنظام',
@@ -62,6 +64,8 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [userSearch, setUserSearch] = useState('');
+  const [accountFilter, setAccountFilter] = useState<'all' | 'internal' | 'field_partner' | 'external_partner'>('all');
 
   useEffect(() => {
     let mounted = true;
@@ -74,6 +78,26 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       mounted = false;
     };
   }, []);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return users.filter((u) => {
+      if (accountFilter === 'field_partner' && u.rolePreset !== 'field_partner') return false;
+      if (accountFilter === 'external_partner' && (u.accountType !== 'external_partner' || u.rolePreset === 'field_partner')) {
+        return false;
+      }
+      if (accountFilter === 'internal' && (u.accountType === 'external_partner' || u.rolePreset === 'field_partner')) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        u.displayLabel.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        (u.department || '').toLowerCase().includes(q) ||
+        (u.linkedPartnerCode || '').toLowerCase().includes(q)
+      );
+    });
+  }, [users, userSearch, accountFilter]);
 
   const selectedUser = useMemo(
     () => users.find((u) => u.id === selectedId) || users[0] || null,
@@ -128,8 +152,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     setSavedMsg('أدخل اسم الموظف والإدارة ثم اضغط حفظ لتثبيت الحساب.');
   };
 
+  const isFieldPartner = draft?.rolePreset === 'field_partner';
+
   const handleToggleView = (viewId: ViewId) => {
-    if (!draft) return;
+    if (!draft || isFieldPartner) return;
     if (isPrimaryAdmin && (viewId === 'permissions' || viewId === 'settings')) return;
     const exists = draft.allowedViews.includes(viewId);
     const nextViews = exists
@@ -177,7 +203,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   };
 
   const handleToggleGroup = (group: ViewPermissionDef['group'], selectAll: boolean) => {
-    if (!draft) return;
+    if (!draft || isFieldPartner) return;
     const groupIds = ALL_VIEW_DEFS.filter((v) => v.group === group).map((v) => v.id);
     const currentSet = new Set(draft.allowedViews);
     groupIds.forEach((id) => {
@@ -203,12 +229,16 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       return;
     }
     setSaving(true);
+    const isPartnerPreset = draft.rolePreset === 'field_partner';
     const sanitized: AppUserAccount = {
       ...draft,
       username: draft.username.trim(),
       password: draft.password.trim(),
       displayLabel: draft.displayLabel.trim() || draft.username.trim(),
-      department: (draft.department || '').trim() || 'إدارة العمليات',
+      department: isPartnerPreset
+        ? 'شركاء 4B الميدانيون'
+        : (draft.department || '').trim() || 'إدارة العمليات',
+      accountType: isPartnerPreset ? 'external_partner' : draft.accountType || 'internal',
       jobTitle: '',
       adminNote: '',
       zohoEmail: '',
@@ -218,15 +248,21 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       allowedViews:
         draft.id === 'acc-admin'
           ? ALL_VIEW_IDS
-          : draft.allowedViews.length > 0
-            ? draft.allowedViews
-            : ['dash'],
+          : isPartnerPreset
+            ? ['partner-portal']
+            : draft.allowedViews.length > 0
+              ? draft.allowedViews
+              : ['dash'],
+      exportableViews: isPartnerPreset ? [] : draft.exportableViews || [],
       active: draft.id === 'acc-admin' ? true : draft.active,
       canAdd: draft.id === 'acc-admin' ? true : draft.canAdd,
       canEdit: draft.id === 'acc-admin' ? true : draft.canEdit,
-      canViewCosts: draft.id === 'acc-admin' ? true : draft.canViewCosts,
-      canViewAdminDetails: draft.id === 'acc-admin' ? true : draft.canViewAdminDetails,
-      canApproveFinancials: draft.id === 'acc-admin' ? false : Boolean(draft.canApproveFinancials),
+      canExport: isPartnerPreset ? false : draft.canExport,
+      canViewCosts: draft.id === 'acc-admin' ? true : isPartnerPreset ? false : draft.canViewCosts,
+      canViewAdminDetails:
+        draft.id === 'acc-admin' ? true : isPartnerPreset ? false : draft.canViewAdminDetails,
+      canApproveFinancials:
+        draft.id === 'acc-admin' || isPartnerPreset ? false : Boolean(draft.canApproveFinancials),
     };
     const updated = await saveAppUser(sanitized);
     setUsers(updated);
@@ -311,43 +347,90 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Employees List */}
-        <div className="lg:col-span-4 card-2027 p-3 space-y-1.5">
-          <p className="px-2 py-1 text-xs font-bold text-[var(--app-muted)]">قائمة الموظفين والحسابات</p>
-          {users.map((u) => {
-            const isSelected = u.id === selectedUser?.id && draft?.id === u.id;
-            const isSelf = u.id === currentUserId;
-            return (
+        <div className="lg:col-span-4 card-2027 p-3 space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <p className="text-xs font-bold text-[var(--app-muted)]">قائمة الموظفين والحسابات</p>
+            <span className="text-[11px] font-mono tabular-nums text-[var(--app-muted)]">
+              {filteredUsers.length} / {users.length}
+            </span>
+          </div>
+          <input
+            type="text"
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder="بحث بالاسم، اسم الدخول، أو كود الشريك..."
+            className="w-full px-3 py-1.5 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+          />
+          <div className="flex flex-wrap gap-1">
+            {(
+              [
+                { id: 'all', label: 'الكل' },
+                { id: 'internal', label: 'موظفو الشركة' },
+                { id: 'field_partner', label: 'شركاء 4B' },
+                { id: 'external_partner', label: 'جهات متعاقدة' },
+              ] as const
+            ).map((f) => (
               <button
-                key={u.id}
+                key={f.id}
                 type="button"
-                onClick={() => setSelectedId(u.id)}
-                className={`w-full text-right p-3 rounded-lg border transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'border-[var(--app-accent)] bg-[var(--app-surface-2)]'
-                    : 'border-transparent hover:bg-[var(--app-surface-2)]'
+                onClick={() => setAccountFilter(f.id)}
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer border transition-colors ${
+                  accountFilter === f.id
+                    ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                    : 'bg-[var(--app-surface-2)] text-[var(--app-muted)] border-[var(--app-border)] hover:text-[var(--app-text)]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[var(--app-text)] truncate">
-                    {u.displayLabel}
-                  </span>
-                  <span
-                    className={`text-[10px] font-bold shrink-0 ${
-                      u.active
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-red-600 dark:text-red-400'
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="space-y-1 max-h-[540px] overflow-y-auto">
+            {filteredUsers.length === 0 ? (
+              <p className="text-center py-6 text-xs text-[var(--app-muted)]">لا توجد حسابات مطابقة.</p>
+            ) : (
+              filteredUsers.map((u) => {
+                const isSelected = u.id === selectedUser?.id && draft?.id === u.id;
+                const isSelf = u.id === currentUserId;
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => setSelectedId(u.id)}
+                    className={`w-full text-right p-3 rounded-lg border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'border-[var(--app-accent)] bg-[var(--app-surface-2)]'
+                        : 'border-transparent hover:bg-[var(--app-surface-2)]'
                     }`}
                   >
-                    {u.active ? 'نشط' : 'متوقف'}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--app-muted)]">
-                  <span className="truncate">{u.department || 'الإدارة العامة'}</span>
-                  {isSelf && <span className="shrink-0 text-[var(--app-accent)] font-semibold">الحالي</span>}
-                </div>
-              </button>
-            );
-          })}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[var(--app-text)] truncate">
+                        {u.displayLabel}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold shrink-0 ${
+                          u.active
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-red-600 dark:text-red-400'
+                        }`}
+                      >
+                        {u.active ? 'نشط' : 'متوقف'}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--app-muted)]">
+                      <span className="truncate">
+                        {u.rolePreset === 'field_partner'
+                          ? `شريك خارجي (شاشة واحدة) · ${u.linkedPartnerCode || '4B'}`
+                          : u.accountType === 'external_partner'
+                            ? `جهة متعاقدة · ${u.department || 'خارجي'}`
+                            : u.department || 'الإدارة العامة'}
+                      </span>
+                      {isSelf && <span className="shrink-0 text-[var(--app-accent)] font-semibold">الحالي</span>}
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
 
         {/* Employee Account Editor */}
@@ -498,26 +581,71 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 </div>
               </div>
 
-              <div className="sm:col-span-2">
-                <label htmlFor="perm-account-type" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                  نوع الحساب
-                </label>
-                <select
-                  id="perm-account-type"
-                  disabled={isPrimaryAdmin}
-                  value={draft.accountType || 'internal'}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      accountType: e.target.value as 'internal' | 'external_partner',
-                    })
-                  }
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
-                >
-                  <option value="internal">حساب داخلي</option>
-                  <option value="external_partner">جهة خارجية متعاقدة</option>
-                </select>
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="perm-account-type" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                    نوع الحساب
+                  </label>
+                  <select
+                    id="perm-account-type"
+                    disabled={isPrimaryAdmin}
+                    value={draft.rolePreset === 'field_partner' ? 'field_partner' : draft.accountType || 'internal'}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === 'field_partner') {
+                        setDraft({
+                          ...draft,
+                          accountType: 'external_partner',
+                          rolePreset: 'field_partner',
+                          department: 'شركاء 4B الميدانيون',
+                          allowedViews: ['partner-portal'],
+                          exportableViews: [],
+                          canAdd: true,
+                          canEdit: true,
+                          canExport: false,
+                          canViewCosts: false,
+                          canViewAdminDetails: false,
+                          canApproveFinancials: false,
+                        });
+                      } else {
+                        setDraft({
+                          ...draft,
+                          accountType: val as 'internal' | 'external_partner',
+                          rolePreset: draft.rolePreset === 'field_partner' ? 'custom' : draft.rolePreset,
+                        });
+                      }
+                    }}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+                  >
+                    <option value="internal">حساب داخلي</option>
+                    <option value="external_partner">جهة خارجية متعاقدة</option>
+                    <option value="field_partner">شريك ميداني 4B (بوابة فحص المركبات فقط)</option>
+                  </select>
+                </div>
+
+                {draft.rolePreset === 'field_partner' && (
+                  <div>
+                    <label htmlFor="perm-partner-code" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                      كود الشريك المربوط (Partner Code)
+                    </label>
+                    <input
+                      id="perm-partner-code"
+                      type="text"
+                      dir="ltr"
+                      value={draft.linkedPartnerCode || ''}
+                      onChange={(e) => setDraft({ ...draft, linkedPartnerCode: e.target.value })}
+                      placeholder="4BP-AUT-001"
+                      className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
+                    />
+                  </div>
+                )}
               </div>
+
+              {draft.rolePreset === 'field_partner' && (
+                <div className="sm:col-span-2 p-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-xs text-sky-900 dark:text-sky-200 font-semibold">
+                  ملاحظة: هذا حساب شريك ميداني خارجي (ليس موظفاً داخلياً) — يقتصر دخوله تلقائياً على شاشة بوابة فحص المركبات 4B فقط دون أي وصول لبيانات النظام الداخلية.
+                </div>
+              )}
             </div>
 
             {/* Basic Capability Flags */}
@@ -614,7 +742,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--app-border)]">
                         <span className="text-xs font-bold text-[var(--app-text)]">{group}</span>
-                        {!isPrimaryAdmin && (
+                        {!isPrimaryAdmin && !isFieldPartner && (
                           <div className="flex items-center gap-2 text-[11px]">
                             <button
                               type="button"
@@ -635,8 +763,14 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       </div>
                       <div className="space-y-2">
                         {items.map((viewDef) => {
-                          const checked = isPrimaryAdmin || draft.allowedViews.includes(viewDef.id);
-                          const locked = isPrimaryAdmin && (viewDef.id === 'permissions' || viewDef.id === 'settings');
+                          const checked = isPrimaryAdmin
+                            ? true
+                            : isFieldPartner
+                              ? viewDef.id === 'partner-portal'
+                              : draft.allowedViews.includes(viewDef.id);
+                          const locked =
+                            (isPrimaryAdmin && (viewDef.id === 'permissions' || viewDef.id === 'settings')) ||
+                            isFieldPartner;
                           const override = draft.viewPermissions?.[viewDef.id];
                           const effectiveMode: 'read' | 'add' | 'full' = override
                             ? override.edit
@@ -655,7 +789,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                               key={viewDef.id}
                               className="flex items-center justify-between gap-2 text-xs text-[var(--app-text)]"
                             >
-                              <label className="flex items-center gap-2 cursor-pointer min-w-0">
+                              <label className={`flex items-center gap-2 min-w-0 ${locked ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'}`}>
                                 <input
                                   type="checkbox"
                                   disabled={isPrimaryAdmin || locked}
@@ -665,7 +799,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                                 />
                                 <span className="truncate">{viewDef.label}</span>
                               </label>
-                              {checked && !isPrimaryAdmin && (
+                              {checked && !isPrimaryAdmin && !isFieldPartner && (
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   <label
                                     title="السماح بتصدير تقارير هذه الشاشة فقط"

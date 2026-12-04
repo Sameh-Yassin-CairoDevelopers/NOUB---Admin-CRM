@@ -1,12 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ZoomIn,
-  ZoomOut,
   RotateCcw,
   Box,
-  Sun,
-  Cable,
-  Activity,
+  Square,
   Search,
   Server,
   HardDrive,
@@ -19,18 +15,17 @@ import {
   X,
   Fan,
   Zap,
-  Lock,
   ExternalLink,
   Copy,
   Maximize2,
   Minimize2,
   ArrowUpDown,
-  Eye,
   PanelLeftClose,
   PanelLeftOpen,
   AlertTriangle,
   Network,
   MoveHorizontal,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { PerlaRack3DView } from './PerlaRack3DView';
 import {
@@ -104,7 +99,12 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
   const [rearView, setRearView] = useState(false);
   const [activeCableId, setActiveCableId] = useState<string | null>(null);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [sideTab, setSideTab] = useState<'inspector' | 'devices' | 'network'>('inspector');
+  const [selectedPortalId, setSelectedPortalId] = useState<string>(
+    RACK_EXTRA_SPECS.directAdminLinks[0]?.deviceId || ''
+  );
   const [copiedUser, setCopiedUser] = useState<string | null>(null);
+  const [hoveredControlLabel, setHoveredControlLabel] = useState<string | null>(null);
 
   // Filters & selection
   const [searchQuery, setSearchQuery] = useState('');
@@ -261,6 +261,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
   const inspectExtra = (info: ExtraInspectorInfo) => {
     setSelectedExtraInfo(info);
     setInspectorCollapsed(false);
+    setSideTab('inspector');
   };
 
   const selectPortItem = (port: RackPort) => {
@@ -270,6 +271,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
     if (parent) setSelectedDevice(parent);
     setEditingPort(null);
     setInspectorCollapsed(false);
+    setSideTab('inspector');
   };
 
   const selectDeviceOnly = (deviceId: string) => {
@@ -280,6 +282,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
     if (devFirstPort) setSelectedPort(devFirstPort);
     setEditingPort(null);
     setInspectorCollapsed(false);
+    setSideTab('inspector');
   };
 
   const handleSavePortEdit = async (e: React.FormEvent) => {
@@ -396,456 +399,279 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
     );
   }
 
-  return (
-    <div className="space-y-4">
-      {/* Dark Control & Telemetry Header */}
-      <div className="bg-slate-950 text-slate-100 border border-slate-800 rounded-xl p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Server className="w-5 h-5 text-cyan-400" />
-              <h2 className="text-base sm:text-lg font-bold text-white">
-                {MESHAWIR_RACK_META.name}
-              </h2>
-              <span className="text-[11px] font-mono text-cyan-300 border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 rounded">
-                1000mm × 19&quot; · 27U
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 mt-1">
-              {MESHAWIR_RACK_META.location} — {MESHAWIR_RACK_META.lock_status}
-            </p>
-          </div>
+  const activePortal =
+    RACK_EXTRA_SPECS.directAdminLinks.find((l) => l.deviceId === selectedPortalId) ||
+    RACK_EXTRA_SPECS.directAdminLinks[0];
 
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center gap-2">
-              <Activity className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-slate-400">منافذ نشطة:</span>
-              <span className="font-mono font-bold text-emerald-400">
-                {stats.activePorts}/{stats.totalPorts}
-              </span>
-            </div>
-            <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center gap-2">
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-slate-400">القدرة:</span>
-              <span className="font-mono font-bold text-amber-300">{stats.totalPower}W</span>
-            </div>
-            <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center gap-2">
-              <Server className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="text-slate-400">الإشغال:</span>
-              <span className="font-mono font-bold text-cyan-300" dir="ltr">
-                {stats.usedU}/{MESHAWIR_RACK_META.total_units}U
-              </span>
-            </div>
-            {onOpenFloorPlan && (
-              <button
-                type="button"
-                onClick={onOpenFloorPlan}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
-              >
-                <span>مخطط المعادي</span>
-              </button>
-            )}
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => setAddingDevice(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>إضافة جهاز للراك</span>
-              </button>
-            )}
-          </div>
+  const activeVlanMeta =
+    activeVlanFilter === 'all'
+      ? null
+      : VLAN_DEFINITIONS.find((v) => v.groupKey === activeVlanFilter) || null;
+
+  return (
+    <div className="space-y-2.5">
+      {/* Compact Single-Line Rack Header so 3D Canvas opens immediately on ONE screen */}
+      <div className="bg-slate-950 text-slate-100 border border-slate-800 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Server className="w-4 h-4 text-cyan-400 shrink-0" />
+          <h2 className="text-sm font-bold text-white truncate">
+            {MESHAWIR_RACK_META.name}
+          </h2>
+          <span className="text-[10px] font-mono text-cyan-300 border border-cyan-500/40 bg-cyan-500/10 px-1.5 py-0.5 rounded hidden sm:inline" dir="ltr">
+            1000mm × 19&quot; · 27U
+          </span>
+          <span className="text-[11px] font-mono text-slate-400 hidden lg:inline" dir="ltr">
+            · {stats.activePorts}/{stats.totalPorts} Ports · {stats.totalPower}W · {stats.usedU}/{MESHAWIR_RACK_META.total_units}U
+          </span>
         </div>
 
-        {/* Control Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
-              className="p-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-md text-slate-200 cursor-pointer"
-              title="تصغير"
-            >
-              <ZoomOut className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-mono text-slate-300 px-1.5 min-w-[46px] text-center">
-              {Math.round(zoom * 100)}%
+        <div className="flex items-center gap-1.5 text-xs">
+          {hoveredControlLabel && (
+            <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[11px] font-semibold">
+              {hoveredControlLabel}
             </span>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
-              className="p-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-md text-slate-200 cursor-pointer"
-              title="تكبير"
-            >
-              <ZoomIn className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={resetView}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-md text-xs text-slate-200 cursor-pointer whitespace-nowrap"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>إعادة الضبط</span>
-            </button>
+          )}
 
-            <div className="h-5 w-px bg-slate-800 mx-1 hidden sm:block" />
-
-            <button
-              type="button"
-              onClick={() => setIs3D((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                is3D
-                  ? 'bg-cyan-600/25 border-cyan-400 text-cyan-200'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Box className="w-3.5 h-3.5" />
-              <span>{is3D ? 'عرض ثلاثي الأبعاد (3D)' : 'المخطط التفصيلي (2D)'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setGlassDoor((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                glassDoor
-                  ? 'bg-blue-600/20 border-blue-500 text-blue-300'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>الباب الزجاجي</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setRackLight((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                rackLight
-                  ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5" />
-              <span>إضاءة الراك</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowPatchCables((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                showPatchCables
-                  ? 'bg-purple-600/20 border-purple-500 text-purple-300'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Cable className="w-3.5 h-3.5" />
-              <span>كابلات الباتش</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setLedBlink((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                ledBlink
-                  ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Activity className="w-3.5 h-3.5" />
-              <span>نبض LED</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setRearView((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                rearView
-                  ? 'bg-orange-500/25 border-orange-400 text-orange-200'
-                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>{rearView ? 'المنظور الأمامي' : 'المنظور الخلفي'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setInspectorCollapsed((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-700 bg-slate-900 hover:bg-slate-800 rounded-md text-xs font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
-            >
-              {inspectorCollapsed ? (
-                <>
-                  <PanelLeftOpen className="w-3.5 h-3.5" />
-                  <span>إظهار الفاحص</span>
-                </>
-              ) : (
-                <>
-                  <PanelLeftClose className="w-3.5 h-3.5" />
-                  <span>توسيع الراك</span>
-                </>
-              )}
-            </button>
-
-            {canEdit && (
+          {/* Lit / Dim 2D & 3D Micro Toggle */}
+          <div className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 gap-0.5">
+            <div className="relative group">
               <button
                 type="button"
-                onClick={() =>
-                  setDoubleClickMode((m) => (m === 'toggle' ? 'quickedit' : 'toggle'))
-                }
-                title="تحديد سلوك الضغط المزدوج (Double Click) على أي منفذ بالراك"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                  doubleClickMode === 'toggle'
-                    ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                    : 'bg-cyan-600/20 border-cyan-500 text-cyan-300'
+                onClick={() => setIs3D(false)}
+                onMouseEnter={() => setHoveredControlLabel('المخطط التفصيلي 2D للمنافذ')}
+                onMouseLeave={() => setHoveredControlLabel(null)}
+                title="المخطط التفصيلي 2D"
+                aria-label="المخطط التفصيلي 2D"
+                aria-pressed={!is3D}
+                className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
+                  !is3D
+                    ? 'bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
+                    : 'text-slate-500 opacity-45 hover:opacity-85'
                 }`}
               >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>
-                  {doubleClickMode === 'toggle'
-                    ? 'دبل كليك: تبديل ON/OFF فوري'
-                    : 'دبل كليك: فتح تعبئة سريعة'}
-                </span>
+                <Square className="w-3 h-3" />
+                <span>2D</span>
               </button>
-            )}
-            {quickFlashMsg && (
-              <span className="text-[11px] font-semibold text-emerald-300 px-2">
-                {quickFlashMsg}
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                مخطط 2D
               </span>
-            )}
-          </div>
+            </div>
 
-          {/* Search */}
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              aria-label="بحث في منافذ وأجهزة الراك"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث بمنفذ، IP، أو جهاز (مثال M404n)..."
-              className="w-full pr-8 pl-3 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
-            />
-          </div>
-        </div>
-
-        {/* VLAN Legend Filter Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <button
-            type="button"
-            onClick={() => setActiveVlanFilter('all')}
-            className={`px-2.5 py-1 rounded text-[11px] font-semibold border cursor-pointer whitespace-nowrap ${
-              activeVlanFilter === 'all'
-                ? 'bg-white text-slate-950 border-white'
-                : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-            }`}
-          >
-            كل الشبكات (48 منفذ + الراوتر والسنترال)
-          </button>
-          {VLAN_DEFINITIONS.map((v) => (
-            <button
-              key={v.groupKey}
-              type="button"
-              onClick={() =>
-                setActiveVlanFilter((prev) => (prev === v.groupKey ? 'all' : v.groupKey))
-              }
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold border cursor-pointer whitespace-nowrap transition-opacity ${
-                activeVlanFilter === v.groupKey ? 'ring-1 ring-white' : 'opacity-85 hover:opacity-100'
-              } ${v.badgeClass}`}
-            >
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: v.colorHex }}
-              />
-              <span>{v.name}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Direct Admin Portals Quick-Jump Bar */}
-        <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold text-slate-400">دخول مباشر للإدارة:</span>
-          {RACK_EXTRA_SPECS.directAdminLinks.map((lnk) => (
-            <div
-              key={lnk.deviceId}
-              className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900 overflow-hidden text-[11px]"
-            >
-              <a
-                href={lnk.url}
-                target="_blank"
-                rel="noreferrer"
-                title={`${lnk.protocolNote} (${lnk.url})`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-cyan-300 hover:bg-slate-800 font-semibold whitespace-nowrap"
-              >
-                <span>{lnk.label}</span>
-                <ExternalLink className="w-3 h-3 shrink-0" />
-              </a>
+            <div className="relative group">
               <button
                 type="button"
-                onClick={() => handleCopyUsername(lnk.deviceId, lnk.username)}
-                title={`نسخ اسم المستخدم: ${lnk.username}`}
-                className="px-2 py-1.5 border-r border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer inline-flex items-center gap-1 font-mono"
+                onClick={() => setIs3D(true)}
+                onMouseEnter={() => setHoveredControlLabel('عرض ثلاثي الأبعاد 3D للراك')}
+                onMouseLeave={() => setHoveredControlLabel(null)}
+                title="عرض ثلاثي الأبعاد 3D"
+                aria-label="عرض ثلاثي الأبعاد 3D"
+                aria-pressed={is3D}
+                className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
+                  is3D
+                    ? 'bg-orange-500 text-slate-950 shadow-[0_0_10px_rgba(249,115,22,0.6)]'
+                    : 'text-slate-500 opacity-45 hover:opacity-85'
+                }`}
               >
-                <Copy className="w-3 h-3 shrink-0" />
-                <span>{copiedUser === lnk.deviceId ? 'تم النسخ' : lnk.username}</span>
+                <Box className="w-3 h-3" />
+                <span>3D</span>
               </button>
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                مجسم 3D
+              </span>
             </div>
-          ))}
+          </div>
+
+          {onOpenFloorPlan && (
+            <button
+              type="button"
+              onClick={onOpenFloorPlan}
+              onMouseEnter={() => setHoveredControlLabel('الانتقال لمخطط مقر المعادي')}
+              onMouseLeave={() => setHoveredControlLabel(null)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+            >
+              <span>مخطط المعادي</span>
+            </button>
+          )}
+
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => setAddingDevice(true)}
+              onMouseEnter={() => setHoveredControlLabel('إضافة جهاز جديد للراك')}
+              onMouseLeave={() => setHoveredControlLabel(null)}
+              title="إضافة جهاز"
+              aria-label="إضافة جهاز"
+              className="w-8 h-8 inline-flex items-center justify-center bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setInspectorCollapsed((v) => !v)}
+            onMouseEnter={() =>
+              setHoveredControlLabel(inspectorCollapsed ? 'إظهار لوحة التحكم الجانبية' : 'توسيع الراك وإخفاء اللوحة')
+            }
+            onMouseLeave={() => setHoveredControlLabel(null)}
+            title={inspectorCollapsed ? 'إظهار لوحة التحكم' : 'توسيع الراك'}
+            aria-label={inspectorCollapsed ? 'إظهار لوحة التحكم' : 'توسيع الراك'}
+            className="w-8 h-8 inline-flex items-center justify-center border border-slate-700 bg-slate-900 hover:bg-slate-800 rounded-lg text-slate-200 cursor-pointer"
+          >
+            {inspectorCollapsed ? (
+              <PanelLeftOpen className="w-3.5 h-3.5" />
+            ) : (
+              <PanelLeftClose className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
       </div>
 
-      {/* ER8411 Network Policy, Static Public IP, WireGuard VPN + Grandstream Wave Banner */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div className="border-r-2 border-emerald-600 pr-3 space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-slate-900">Static Public IP (WAN1)</span>
-            <span className="font-semibold text-emerald-700">{NETWORK_VPN_WAVE_SPEC.staticIpStatus}</span>
-          </div>
-          <p className="text-slate-600 leading-relaxed">
-            {NETWORK_VPN_WAVE_SPEC.staticPublicIpDecision}
-          </p>
-        </div>
-
-        <div className="border-r-2 border-amber-500 pr-3 space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-slate-900">WireGuard VPN + Grandstream Wave</span>
-            <span className="font-semibold text-amber-700">{NETWORK_VPN_WAVE_SPEC.remoteWorkStatus}</span>
-          </div>
-          <p className="text-slate-600 leading-relaxed">
-            دعم <strong className="font-mono tabular-nums text-slate-900">25–30</strong> مستخدماً عن بُعد على <span className="font-mono text-slate-800">ER8411</span> بعزل صارم لنفق <span className="font-mono text-slate-800">VLAN 30 (192.168.30.1)</span> دون فتح SIP/RTP للإنترنت العام.
-          </p>
-        </div>
-
-        <div className="border-r-2 border-slate-400 pr-3 space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-slate-900">تنبيه الجرد والأمان (R730 / ISO)</span>
-            <span className="font-semibold text-slate-600">يحتاج تحققاً</span>
-          </div>
-          <p className="text-slate-600 leading-relaxed">
-            الشركة غير حاصلة على <span className="font-mono text-slate-800">ISO 27001</span> حتى الآن (هدف مستقبلي). وسجل <span className="font-mono text-slate-800">Dell R730 + 20 CALs</span> مرجع تاريخي منفصل عن R640 وZ440 الفعليين بالراك.
-          </p>
-        </div>
-      </div>
-
-      {/* Main Split View: Unified 8/4 Layout (3D WebGL Rack or Precision 2D Rack + Collapsible Port & Device Inspector Drawer) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      {/* Main Split View: 3D/2D Rack Canvas + Docked Side Controls, Inspector & Network Info Panel */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
         {is3D ? (
           <div
             className={`${
               inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
-            } bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-3 text-slate-100`}
+            } bg-slate-950 border border-slate-800 rounded-xl p-2 flex flex-col gap-2 text-slate-100`}
+            style={{ height: '636px' }}
           >
-            <PerlaRack3DView
-              devices={devices}
-              ports={ports}
-              selectedDeviceId={selectedDevice?.id ?? null}
-              selectedPortId={selectedPort?.id ?? null}
-              r640SlidOut={r640SlidOut}
-              glassDoorClosed={glassDoor}
-              rackLightOn={rackLight}
-              showPatchCables={showPatchCables}
-              rearView={rearView}
-              activeVlanFilter={activeVlanFilter}
-              searchQuery={searchQuery}
-              onSelectDevice={(devId) => selectDeviceOnly(devId)}
-              onSelectPort={(port) => selectPortItem(port)}
-              onPortDoubleClick={(port) => handlePortDoubleClick(port)}
-              onInspectExtra={(info) => inspectExtra(info)}
-              onSelectCable={(cableId, info) => {
-                setActiveCableId(cableId);
-                inspectExtra(info);
-              }}
-              onToggleSlideOut={() => setR640SlidOut((v) => !v)}
-              onToggleGlassDoor={() => setGlassDoor((v) => !v)}
-              onToggleRackLight={() => setRackLight((v) => !v)}
-              onTogglePatchCables={() => setShowPatchCables((v) => !v)}
-              onRearViewChange={(isRear) => setRearView(isRear)}
-            />
+            <div className="flex-1 min-h-0">
+              <PerlaRack3DView
+                devices={devices}
+                ports={ports}
+                selectedDeviceId={selectedDevice?.id ?? null}
+                selectedPortId={selectedPort?.id ?? null}
+                r640SlidOut={r640SlidOut}
+                glassDoorClosed={glassDoor}
+                rackLightOn={rackLight}
+                showPatchCables={showPatchCables}
+                rearView={rearView}
+                ledBlink={ledBlink}
+                activeVlanFilter={activeVlanFilter}
+                searchQuery={searchQuery}
+                onSelectDevice={(devId) => selectDeviceOnly(devId)}
+                onSelectPort={(port) => selectPortItem(port)}
+                onPortDoubleClick={(port) => handlePortDoubleClick(port)}
+                onInspectExtra={(info) => inspectExtra(info)}
+                onSelectCable={(cableId, info) => {
+                  setActiveCableId(cableId);
+                  inspectExtra(info);
+                }}
+                onToggleSlideOut={() => setR640SlidOut((v) => !v)}
+                onToggleGlassDoor={() => setGlassDoor((v) => !v)}
+                onToggleRackLight={() => setRackLight((v) => !v)}
+                onTogglePatchCables={() => setShowPatchCables((v) => !v)}
+                onRearViewChange={(isRear) => setRearView(isRear)}
+              />
+            </div>
 
-            {/* Compact Device Navigation & Selected Unit Summary */}
-            <div className="rounded-xl bg-slate-900 border border-slate-800 p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center gap-1.5 pb-2.5 border-b border-slate-800">
-                {devices.map((dev) => (
-                  <button
-                    key={dev.id}
-                    type="button"
-                    onClick={() => selectDeviceOnly(dev.id)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-colors ${
-                      selectedDevice?.id === dev.id
-                        ? 'bg-cyan-600 border-cyan-400 text-white'
-                        : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-cyan-500/60'
-                    }`}
-                  >
-                    <span className="font-mono text-[10px] opacity-80 ml-1">U{dev.u_position_start}</span>
-                    {dev.name}
-                  </button>
-                ))}
-              </div>
-
-              {selectedDevice && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-slate-950 border border-slate-700 flex items-center justify-center shrink-0">
-                      <HardDrive className="w-4 h-4 text-cyan-400" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">
-                        {selectedDevice.arabic_name}
-                      </div>
-                      <div className="text-[11px] font-mono text-slate-400 truncate" dir="ltr">
-                        U{selectedDevice.u_position_start}
-                        {selectedDevice.u_height > 1
-                          ? `-U${selectedDevice.u_position_start + selectedDevice.u_height - 1}`
-                          : ''}{' '}
-                        · {selectedDevice.model} · {selectedDevice.ip_management} · {selectedDevice.power_watts}W
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {selectedDevice.id === 'dell-r640' && (
-                      <button
-                        type="button"
-                        onClick={() => setR640SlidOut((v) => !v)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border cursor-pointer ${
-                          r640SlidOut
-                            ? 'bg-emerald-600 border-emerald-400 text-white'
-                            : 'bg-slate-950 border-slate-700 text-cyan-200 hover:border-cyan-400'
-                        }`}
-                      >
-                        <MoveHorizontal className="w-3.5 h-3.5" />
-                        <span>{r640SlidOut ? 'إدخال R640' : 'سحب R640 للخارج'}</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setIs3D(false)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Network className="w-3.5 h-3.5" />
-                      <span>المخطط التفصيلي (2D)</span>
-                    </button>
+            {/* Selected Unit Quick Strip at bottom of 3D Viewport */}
+            {selectedDevice && (
+              <div className="shrink-0 rounded-lg bg-slate-900 border border-slate-800 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <HardDrive className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <div className="min-w-0 truncate">
+                    <span className="text-xs font-bold text-white ml-2">{selectedDevice.arabic_name}</span>
+                    <span className="text-[11px] font-mono text-slate-400" dir="ltr">
+                      U{selectedDevice.u_position_start}
+                      {selectedDevice.u_height > 1
+                        ? `-U${selectedDevice.u_position_start + selectedDevice.u_height - 1}`
+                        : ''}{' '}
+                      · {selectedDevice.model} · {selectedDevice.ip_management} · {selectedDevice.power_watts}W
+                    </span>
                   </div>
                 </div>
-              )}
-            </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {quickFlashMsg && (
+                    <span className="text-[11px] font-semibold text-emerald-300">{quickFlashMsg}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIs3D(false)}
+                    className="px-2 py-1 rounded-md text-[11px] font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Network className="w-3 h-3" />
+                    <span>تفاصيل 2D</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
         <div
           className={`${
             inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
-          } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden relative select-none`}
-          style={{ minHeight: '780px', cursor: dragging ? 'grabbing' : 'grab' }}
+          } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden relative select-none flex flex-col`}
+          style={{ height: '636px', cursor: dragging ? 'grabbing' : 'grab' }}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
         >
+          {/* In-Rack 2D Compact Toolbar: 3 Tiny Zoom/Reset Icons (No +/- signs) */}
+          <div className="px-3 py-1.5 border-b border-slate-800 bg-slate-900/95 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+            <span className="text-[11px] font-semibold text-slate-300 truncate">
+              المخطط التفصيلي 2D للمنافذ الـ 48 — اسحب للتحريك أو دبل كليك على أي منفذ
+            </span>
+            <div className="flex items-center gap-1">
+              <div className="relative group">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+                  onMouseEnter={() => setHoveredControlLabel('تصغير الراك')}
+                  onMouseLeave={() => setHoveredControlLabel(null)}
+                  className="w-7 h-7 inline-flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-md text-slate-300 cursor-pointer"
+                  title="تصغير"
+                  aria-label="تصغير"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" />
+                </button>
+                <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                  تصغير
+                </span>
+              </div>
+
+              <div className="relative group">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
+                  onMouseEnter={() => setHoveredControlLabel('تكبير الراك')}
+                  onMouseLeave={() => setHoveredControlLabel(null)}
+                  className="w-7 h-7 inline-flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-md text-slate-300 cursor-pointer"
+                  title="تكبير"
+                  aria-label="تكبير"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+                <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                  تكبير
+                </span>
+              </div>
+
+              <div className="relative group">
+                <button
+                  type="button"
+                  onClick={resetView}
+                  onMouseEnter={() => setHoveredControlLabel('إعادة ضبط العرض')}
+                  onMouseLeave={() => setHoveredControlLabel(null)}
+                  className="w-7 h-7 inline-flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-md text-slate-300 cursor-pointer"
+                  title="إعادة ضبط"
+                  aria-label="إعادة ضبط"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                  إعادة ضبط
+                </span>
+              </div>
+            </div>
+          </div>
+
           {/* Ambient Rack Light */}
           {rackLight && (
             <div
-              className="pointer-events-none absolute inset-x-0 top-0 h-56 opacity-35"
+              className="pointer-events-none absolute inset-x-0 top-10 h-56 opacity-35"
               style={{
                 background:
                   'radial-gradient(ellipse at top, rgba(56, 189, 248, 0.35), transparent 70%)',
@@ -853,8 +679,9 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
             />
           )}
 
+          <div className="flex-1 overflow-auto">
           <div
-            className="p-4 sm:p-6 transition-transform duration-150 origin-top"
+            className="p-3 sm:p-4 transition-transform duration-150 origin-top"
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             }}
@@ -1651,12 +1478,322 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
               )}
             </div>
           </div>
+          </div>
         </div>
         )}
 
-        {/* RIGHT: Collapsible Live Port & Device Inspector Drawer */}
+        {/* RIGHT: Unified Side-Docked Rack Controls, Live Inspector & Network Console */}
         {!inspectorCollapsed && (
-          <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4 sticky top-4">
+          <div
+            className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
+            style={{ height: '636px' }}
+          >
+            {/* Docked Rack Controls Header (Combo-boxes + Checkboxes right beside 3D Rack!) */}
+            <div className="bg-slate-950 text-slate-100 p-2.5 space-y-2 border-b border-slate-800 shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-300">
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>التحكم السريع بالراك</span>
+                </span>
+                <span className="text-[10px] font-mono text-slate-400" dir="ltr">
+                  {stats.allActivePorts}/{stats.allTotalPorts} Ports Up
+                </span>
+              </div>
+
+              {/* Search Input */}
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  aria-label="بحث في منافذ وأجهزة الراك"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="ابحث بمنفذ، IP، أو جهاز (مثال M404n)..."
+                  className="w-full pr-8 pl-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Combo-boxes: VLAN Filter & Device Focus */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
+                <div>
+                  <label htmlFor="rack-vlan-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                    فلتر الشبكة (VLAN)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                      style={{ backgroundColor: activeVlanMeta ? activeVlanMeta.colorHex : '#22d3ee' }}
+                    />
+                    <select
+                      id="rack-vlan-select"
+                      value={activeVlanFilter}
+                      onChange={(e) => setActiveVlanFilter(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-cyan-500"
+                    >
+                      <option value="all">كل الشبكات (48 منفذ + الراوتر والسنترال)</option>
+                      {VLAN_DEFINITIONS.map((v) => (
+                        <option key={v.groupKey} value={v.groupKey}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="rack-device-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                    الانتقال السريع لجهاز بالراك (U1–U27)
+                  </label>
+                  <select
+                    id="rack-device-select"
+                    value={selectedDevice?.id || ''}
+                    onChange={(e) => {
+                      if (e.target.value) selectDeviceOnly(e.target.value);
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-cyan-500"
+                  >
+                    {devices.map((dev) => (
+                      <option key={dev.id} value={dev.id}>
+                        U{dev.u_position_start} · {dev.arabic_name} ({dev.ip_management})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Direct Admin Portals Combo-box */}
+              <div>
+                <label htmlFor="rack-portal-select" className="block text-[10px] font-semibold text-slate-400 mb-1">
+                  دخول مباشر للإدارة (Portals)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    id="rack-portal-select"
+                    value={selectedPortalId}
+                    onChange={(e) => setSelectedPortalId(e.target.value)}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-cyan-500"
+                  >
+                    {RACK_EXTRA_SPECS.directAdminLinks.map((lnk) => (
+                      <option key={lnk.deviceId} value={lnk.deviceId}>
+                        {lnk.label} ({lnk.username})
+                      </option>
+                    ))}
+                  </select>
+                  {activePortal && (
+                    <>
+                      <a
+                        href={activePortal.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={`${activePortal.protocolNote} (${activePortal.url})`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-semibold shrink-0"
+                      >
+                        <span>فتح</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyUsername(activePortal.deviceId, activePortal.username)}
+                        title={`نسخ اسم المستخدم: ${activePortal.username}`}
+                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-mono cursor-pointer shrink-0"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>{copiedUser === activePortal.deviceId ? 'تم' : activePortal.username}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Interactive Hardware Checkboxes Grid inside the Rack Console */}
+              <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+                <label className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={glassDoor}
+                    onChange={(e) => setGlassDoor(e.target.checked)}
+                    className="accent-cyan-500 rounded cursor-pointer"
+                  />
+                  <span className="text-slate-200">الباب الزجاجي</span>
+                </label>
+
+                <label className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rackLight}
+                    onChange={(e) => setRackLight(e.target.checked)}
+                    className="accent-amber-400 rounded cursor-pointer"
+                  />
+                  <span className="text-slate-200">إضاءة الراك</span>
+                </label>
+
+                <label className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={showPatchCables}
+                    onChange={(e) => setShowPatchCables(e.target.checked)}
+                    className="accent-purple-400 rounded cursor-pointer"
+                  />
+                  <span className="text-slate-200">كابلات الباتش</span>
+                </label>
+
+                <label className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={ledBlink}
+                    onChange={(e) => setLedBlink(e.target.checked)}
+                    className="accent-emerald-400 rounded cursor-pointer"
+                  />
+                  <span className="text-slate-200">نبض LED</span>
+                </label>
+
+                <label className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rearView}
+                    onChange={(e) => setRearView(e.target.checked)}
+                    className="accent-orange-400 rounded cursor-pointer"
+                  />
+                  <span className="text-slate-200">المنظور الخلفي</span>
+                </label>
+
+                <label className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={r640SlidOut}
+                    onChange={(e) => setR640SlidOut(e.target.checked)}
+                    className="accent-cyan-400 rounded cursor-pointer"
+                  />
+                  <span className="text-slate-200">سحب R640</span>
+                </label>
+
+                {canEdit && (
+                  <label className="col-span-2 flex items-center justify-between gap-2 px-2 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-600 cursor-pointer select-none">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={doubleClickMode === 'toggle'}
+                        onChange={(e) =>
+                          setDoubleClickMode(e.target.checked ? 'toggle' : 'quickedit')
+                        }
+                        className="accent-emerald-400 rounded cursor-pointer"
+                      />
+                      <span className="text-slate-200">دبل كليك: تبديل ON/OFF فوري</span>
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {doubleClickMode === 'toggle' ? 'نشط/متاح' : 'نافذة تعديل'}
+                    </span>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            {/* Side Panel Navigation Tabs */}
+            <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-xs font-semibold shrink-0">
+              <button
+                type="button"
+                onClick={() => setSideTab('inspector')}
+                className={`py-2 px-2 border-b-2 transition-colors cursor-pointer ${
+                  sideTab === 'inspector'
+                    ? 'border-[#1E3A5F] text-[#1E3A5F] bg-white'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                الفاحص
+              </button>
+              <button
+                type="button"
+                onClick={() => setSideTab('devices')}
+                className={`py-2 px-2 border-b-2 transition-colors cursor-pointer ${
+                  sideTab === 'devices'
+                    ? 'border-[#1E3A5F] text-[#1E3A5F] bg-white'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                الأجهزة ({devices.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSideTab('network')}
+                className={`py-2 px-2 border-b-2 transition-colors cursor-pointer ${
+                  sideTab === 'network'
+                    ? 'border-[#1E3A5F] text-[#1E3A5F] bg-white'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                الشبكة والأمان
+              </button>
+            </div>
+
+            <div className="p-4 space-y-4 overflow-y-auto flex-1">
+              {sideTab === 'network' && (
+                <div className="space-y-3 text-xs">
+                  <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">Static Public IP (WAN1)</span>
+                      <span className="font-semibold text-emerald-700">{NETWORK_VPN_WAVE_SPEC.staticIpStatus}</span>
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      {NETWORK_VPN_WAVE_SPEC.staticPublicIpDecision}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">WireGuard VPN + Grandstream Wave</span>
+                      <span className="font-semibold text-amber-700">{NETWORK_VPN_WAVE_SPEC.remoteWorkStatus}</span>
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      دعم <strong className="font-mono tabular-nums text-slate-900">25–30</strong> مستخدماً عن بُعد على <span className="font-mono text-slate-800">ER8411</span> بعزل صارم لنفق <span className="font-mono text-slate-800">VLAN 30 (192.168.30.1)</span> دون فتح SIP/RTP للإنترنت العام.
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">تنبيه الجرد والأمان (R730 / ISO)</span>
+                      <span className="font-semibold text-slate-600">يحتاج تحققاً</span>
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      الشركة غير حاصلة على <span className="font-mono text-slate-800">ISO 27001</span> حتى الآن (هدف مستقبلي). وسجل <span className="font-mono text-slate-800">Dell R730 + 20 CALs</span> مرجع تاريخي منفصل عن R640 وZ440 الفعليين بالراك.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {sideTab === 'devices' && (
+                <div className="space-y-2 text-xs">
+                  {devices.map((dev) => {
+                    const isSel = selectedDevice?.id === dev.id;
+                    return (
+                      <button
+                        key={dev.id}
+                        type="button"
+                        onClick={() => selectDeviceOnly(dev.id)}
+                        className={`w-full text-right p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                          isSel
+                            ? 'bg-cyan-50 border-[#1E3A5F] text-slate-900'
+                            : 'bg-slate-50 border-slate-200 hover:border-slate-400 text-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold truncate">{dev.arabic_name}</span>
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-cyan-300 shrink-0" dir="ltr">
+                            U{dev.u_position_start}
+                            {dev.u_height > 1 ? `-${dev.u_position_start + dev.u_height - 1}` : ''}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 mt-1 text-[11px] font-mono text-slate-500" dir="ltr">
+                          <span className="truncate">{dev.model}</span>
+                          <span>{dev.ip_management} · {dev.power_watts}W</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {sideTab === 'inspector' && (
+                <>
             {selectedExtraInfo && (
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-300 space-y-2 text-xs">
                 <div className="flex items-start justify-between gap-2">
@@ -2163,7 +2300,10 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
               })}
             </div>
           </div>
-        </div>
+                </>
+              )}
+            </div>
+          </div>
         )}
       </div>
 

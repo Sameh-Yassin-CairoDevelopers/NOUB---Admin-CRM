@@ -336,7 +336,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
       </div>
 
       {/* Segregation of Duties Banner */}
-      <div className="card-2027 p-3.5 text-xs flex flex-wrap items-center justify-between gap-2 border-r-4 border-r-[var(--app-accent)]">
+      <div className="card-2027 p-3.5 text-xs flex flex-wrap items-center justify-between gap-2 border-[var(--app-accent)]/35">
         <div className="flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
           <span>

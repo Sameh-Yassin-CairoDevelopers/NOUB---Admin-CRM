@@ -96,17 +96,23 @@ import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 export type EcosystemSectionMode =
   | 'overview'
   | '4b'
+  | '4b-b2b'
+  | '4b-stages'
   | 'wikala-daro'
   | 'infra'
   | 'finance'
+  | 'ledger'
   | 'verification';
 
 const DEFAULT_SUBTAB: Record<EcosystemSectionMode, string> = {
   overview: 'programs',
   '4b': 'summary',
+  '4b-b2b': 'b2b',
+  '4b-stages': 'delivery',
   'wikala-daro': 'all',
   infra: 'facility',
   finance: 'invoices',
+  ledger: 'ledger',
   verification: 'all',
 };
 
@@ -116,14 +122,6 @@ const STATUS_TEXT_CLASS: Record<KnowledgeStatus, string> = {
   'مؤجل': 'text-[var(--app-muted)]',
   'مقترح': 'text-amber-600 dark:text-amber-400',
   'يحتاج تحققاً': 'text-red-600 dark:text-red-400',
-};
-
-const STATUS_BORDER_CLASS: Record<KnowledgeStatus, string> = {
-  'مؤكد': 'border-r-emerald-600',
-  'جاري': 'border-r-blue-600',
-  'مؤجل': 'border-r-slate-400',
-  'مقترح': 'border-r-amber-500',
-  'يحتاج تحققاً': 'border-r-red-600',
 };
 
 export interface MeshawirEcosystemViewProps {
@@ -463,10 +461,13 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
 
   const sectionTitleMap: Record<EcosystemSectionMode, string> = {
     overview: 'الهيكل المؤسسي لمنظومة مشاوير والتطبيقات الثلاثة',
-    '4b': 'برنامج 4B الموحد (العملاء + الكابتن) و4B Prepaid Trips B2B',
+    '4b': 'برنامج 4B الموحد (العملاء + الكابتن)',
+    '4b-b2b': 'باقات الشركات والرحلات المدفوعة مسبقاً (4B Prepaid B2B)',
+    '4b-stages': 'مراحل التسليم M1–M5 والتسليم التقني (GoRide / 4B)',
     'wikala-daro': 'منصتا WIKALA وDARO (مؤجل لما بعد إطلاق 4B)',
     infra: 'الشبكات وStatic IP وGPS وFirebase والعتاد والأبواب الـ 20',
-    finance: 'المالية والفواتير الضريبية ETA وعقود WE',
+    finance: 'المالية والفواتير الضريبية ETA وعقود WE والموردون',
+    ledger: 'الدفتر العام والقيود المحاسبية والتسويات المالية',
     verification: 'مصفوفة التحقق الـ 30 والقرارات الاستراتيجية والـ 13 مهمة',
   };
 
@@ -588,7 +589,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                     ],
                   })
                 }
-                className={`card-2027-interactive p-5 text-right border-r-4 ${STATUS_BORDER_CLASS[prog.knowledgeStatus]} flex flex-col justify-between gap-3 cursor-pointer`}
+                className="card-2027-interactive p-5 text-right flex flex-col justify-between gap-3 cursor-pointer"
               >
                 <div className="space-y-2 w-full">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -646,7 +647,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                         ],
                       })
                     }
-                    className={`card-2027-interactive p-3.5 text-right border-r-4 ${STATUS_BORDER_CLASS[proj.knowledge_status]} flex flex-col justify-between gap-2 cursor-pointer`}
+                    className="card-2027-interactive p-3.5 text-right flex flex-col justify-between gap-2 cursor-pointer"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -811,31 +812,31 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
         </div>
       )}
 
-      {/* SECTION: 4B UNIFIED PLATFORM (PASSENGER + CAPTAIN + B2B PREPAID) */}
-      {sectionMode === '4b' && (
+      {/* SECTION: 4B UNIFIED PLATFORM (PASSENGER + CAPTAIN + B2B PREPAID + STAGES) */}
+      {(sectionMode === '4b' || sectionMode === '4b-b2b' || sectionMode === '4b-stages') && (
         <div className="space-y-6">
-          <div className="ui-tab-bar w-fit max-w-full overflow-x-auto">
-            {[
-              { id: 'summary', label: 'نظرة عامة والمركبات' },
-              { id: 'features', label: 'المزايا (18) والكابتن (10)' },
-              { id: 'delivery', label: 'المراحل M1–M5 والتسليم التقني' },
-              { id: 'b2b', label: 'باقات الشركات B2B' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSubTab(tab.id)}
-                className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          {sectionMode === '4b' && (
+            <div className="ui-tab-bar w-fit max-w-full overflow-x-auto">
+              {[
+                { id: 'summary', label: 'نظرة عامة والمركبات' },
+                { id: 'features', label: 'المزايا (18) والكابتن (10)' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSubTab(tab.id)}
+                  className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {subTab === 'summary' && (
             <>
           {/* Governance Banner */}
-          <div className="card-2027 p-4 text-xs text-[var(--app-text)] flex flex-wrap items-center justify-between gap-2 border-r-4 border-r-[var(--app-accent)]">
+          <div className="card-2027 p-4 text-xs text-[var(--app-text)] flex flex-wrap items-center justify-between gap-2">
             <div>
               <strong>أولوية التنفيذ الحاسمة: </strong>
               التركيز الكامل الآن على استلام وتشغيل <strong>برنامج 4B الموحد بشقّيه (العملاء + الكابتن)</strong> وتجهيز مقر المعادي؛ بينما يظل <strong>Daro</strong> و<strong>WIKALA</strong> مؤجلين لما بعد 4B دون فريق تشغيل مستقل حالياً.
@@ -850,7 +851,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             {fourBProjects.map((proj) => (
               <div
                 key={proj.id}
-                className={`card-2027 border-r-4 ${STATUS_BORDER_CLASS[proj.knowledge_status]} p-5 space-y-3`}
+                className="card-2027 p-5 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -937,7 +938,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
                       ],
                     })
                   }
-                  className={`card-2027-interactive p-3.5 text-right border-r-4 ${STATUS_BORDER_CLASS[v.knowledgeStatus]} space-y-1.5 text-xs cursor-pointer`}
+                  className="card-2027-interactive p-3.5 text-right space-y-1.5 text-xs cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2 w-full">
                     <h4 className="font-bold text-[var(--app-text)]">{v.name}</h4>
@@ -1022,7 +1023,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               {CAPTAIN_APP_SPECS.map((c) => (
                 <div
                   key={c.id}
-                  className={`p-3 rounded-lg border border-[var(--app-border)] border-r-4 ${STATUS_BORDER_CLASS[c.governanceStatus]} bg-[var(--app-surface-2)]/50`}
+                  className="p-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]/50"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-[var(--app-text)]">
@@ -1374,7 +1375,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
       {/* SECTION: WIKALA & DARO (DEFERRED) */}
       {sectionMode === 'wikala-daro' && (
         <div className="space-y-6">
-          <div className="card-2027 p-4 text-xs text-[var(--app-text)] border-r-4 border-r-amber-500 space-y-1.5">
+          <div className="card-2027 p-4 text-xs text-[var(--app-text)] bg-amber-500/5 border-amber-500/30 space-y-1.5">
             <p>
               <strong>حالة الاستلام الحالية للتطبيقين (DARO و WIKALA): </strong>
               تم استلام <strong>لوحة التحكم (الداش بورد)</strong> لكل من <strong>WIKALA</strong> و<strong>DARO</strong> لمعاينة الصلاحيات والميزات والهيكل الداخلي فقط،{' '}
@@ -1577,14 +1578,14 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               <span className="font-bold text-emerald-600 dark:text-emerald-400">قرار 25 نوفمبر 2026</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-lg border border-[var(--app-border)] border-r-4 border-r-emerald-600 space-y-1">
+              <div className="p-3.5 rounded-lg border border-[var(--app-border)] space-y-1">
                 <div className="flex items-center justify-between">
                   <strong className="text-[var(--app-text)]">شراء Static Public IP للمقر</strong>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">{NETWORK_VPN_WAVE_SPEC.staticIpStatus}</span>
                 </div>
                 <p className="text-[var(--app-muted)]">{NETWORK_VPN_WAVE_SPEC.staticPublicIpDecision}</p>
               </div>
-              <div className="p-3.5 rounded-lg border border-[var(--app-border)] border-r-4 border-r-blue-600 space-y-1">
+              <div className="p-3.5 rounded-lg border border-[var(--app-border)] space-y-1">
                 <div className="flex items-center justify-between">
                   <strong className="text-[var(--app-text)]">{NETWORK_VPN_WAVE_SPEC.remoteWorkPlanTitle}</strong>
                   <span className="font-bold text-blue-600 dark:text-blue-400">{NETWORK_VPN_WAVE_SPEC.remoteWorkStatus}</span>
@@ -2099,8 +2100,8 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
         </div>
       )}
 
-      {/* SECTION: FINANCE (STRICTLY GATED BY canViewCosts) */}
-      {sectionMode === 'finance' && (
+      {/* SECTION: FINANCE & LEDGER (STRICTLY GATED BY canViewCosts) */}
+      {(sectionMode === 'finance' || sectionMode === 'ledger') && (
         canViewCosts ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -2124,7 +2125,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </div>
             </div>
 
-            <div className="card-2027 p-3.5 text-xs text-[var(--app-text)] border-r-4 border-r-blue-500 bg-blue-500/5 flex flex-wrap items-center justify-between gap-2">
+            <div className="card-2027 p-3.5 text-xs text-[var(--app-text)] bg-blue-500/5 border-blue-500/25 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <strong>حالة أرشفة الفواتير: </strong>
                 كافة فواتير التوريدات والعتاد والخدمات في وضع <strong>&quot;قيد التسليم&quot;</strong> لأرشفتها من قبل إدارة التكنولوجيا (سامح ياسين)، بانتظار تسليمها رسمياً للإدارة المالية (هاني وأشرف) للمراجعة والاعتماد النهائي.
@@ -2139,22 +2140,23 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
               </button>
             </div>
 
-            <div className="ui-tab-bar w-fit max-w-full overflow-x-auto">
-              {[
-                { id: 'invoices', label: `الفواتير وعقود WE (${MESHAWIR_QUOTATIONS.length})` },
-                { id: 'ledger', label: `الدفتر العام والتسويات (${ledgerEntries.length})` },
-                { id: 'payments', label: `الدفعات والموردون (${suppliers.length})` },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSubTab(tab.id)}
-                  className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            {sectionMode === 'finance' && (
+              <div className="ui-tab-bar w-fit max-w-full overflow-x-auto">
+                {[
+                  { id: 'invoices', label: `الفواتير وعقود WE (${MESHAWIR_QUOTATIONS.length})` },
+                  { id: 'payments', label: `الدفعات والموردون (${suppliers.length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSubTab(tab.id)}
+                    className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {subTab === 'invoices' && (
               <>
@@ -2452,7 +2454,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             </div>
 
             {/* Financial Director Operational Card: Subscriptions & Commissions */}
-            <div className="card-2027 p-5 space-y-3 border-r-4 border-r-emerald-500 bg-emerald-500/5">
+            <div className="card-2027 p-5 space-y-3 bg-emerald-500/5 border-emerald-500/25">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2.5">
                 <div className="flex items-center gap-2">
                   <Scale className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -2664,7 +2666,7 @@ export const MeshawirEcosystemView: React.FC<MeshawirEcosystemViewProps> = ({
             {filteredVerification.map((item) => (
               <div
                 key={item.id}
-                className={`p-4 border-r-4 ${STATUS_BORDER_CLASS[item.status]} flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs`}
+                className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
               >
                 <button
                   type="button"

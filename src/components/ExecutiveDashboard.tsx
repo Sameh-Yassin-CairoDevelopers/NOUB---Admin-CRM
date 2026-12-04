@@ -579,7 +579,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       {sectionMode === 'overview' && (
         <>
           {hasCriticalBanners && (!canAccessView || canAccessView('dash-alerts')) && (
-            <div className="card-2027 px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-r-4 border-r-amber-500 bg-amber-500/8 text-xs">
+            <div className="card-2027 px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-amber-500/35 bg-amber-500/8 text-xs">
               <div className="flex flex-wrap items-center gap-3">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span className="font-bold text-[var(--app-text)]">تنبيهات تشغيلية:</span>
@@ -629,7 +629,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           )}
 
           {isSamehUser && samehPersonalPriorities.length > 0 && overviewSubTab === 'sameh' && (
-            <section className="card-2027 p-5 border-r-4 border-r-amber-500 bg-amber-500/5 space-y-3">
+            <section className="card-2027 p-5 border-amber-500/35 bg-amber-500/5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -925,7 +925,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               {(unrunBackupJobs.length > 0 || pendingQuarterlyPayments.length > 0) && (
                 <div className="space-y-3">
                   {unrunBackupJobs.length > 0 && (
-                    <div className="card-2027 p-4 border-r-4 border-r-red-600 bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="card-2027 p-4 border-red-500/40 bg-red-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <div className="p-2 rounded-lg bg-red-600 text-white shrink-0 mt-0.5">
                           <AlertTriangle className="w-5 h-5" />
@@ -952,7 +952,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   )}
 
                   {pendingQuarterlyPayments.length > 0 && (
-                    <div className="card-2027 p-4 border-r-4 border-r-amber-500 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="card-2027 p-4 border-amber-500/40 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <div className="p-2 rounded-lg bg-amber-500 text-white shrink-0 mt-0.5">
                           <Clock className="w-5 h-5" />

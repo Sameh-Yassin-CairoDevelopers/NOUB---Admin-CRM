@@ -43,6 +43,20 @@ import {
   Truck,
   Headphones,
   Smartphone,
+  ChevronDown,
+  Car,
+  Compass,
+  Plane,
+  Hotel,
+  Bus,
+  Sparkles,
+  ClipboardCheck,
+  Handshake,
+  BookOpen,
+  Database,
+  BellRing,
+  History,
+  Workflow,
 } from 'lucide-react';
 import { TABLES } from './data/tables';
 import {
@@ -99,7 +113,9 @@ import { LegalWorkspaceView } from './components/LegalWorkspaceView';
 import { OperationsWorkspaceView } from './components/OperationsWorkspaceView';
 import { BroadNetSmsView } from './components/BroadNetSmsView';
 import { PartnersManagementView } from './components/PartnersManagementView';
+import { PartnerPortalView } from './components/PartnerPortalView';
 import { TourismManagementView } from './components/TourismManagementView';
+import { PermissionsView } from './components/PermissionsView';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -140,6 +156,8 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   dash: <LayoutDashboard className="w-4 h-4 shrink-0" />,
   approvals: <BadgeCheck className="w-4 h-4 shrink-0" />,
   'org-hub': <Building2 className="w-4 h-4 shrink-0" />,
+  'org-sop': <Workflow className="w-4 h-4 shrink-0" />,
+  'org-external': <Handshake className="w-4 h-4 shrink-0" />,
   'dash-alerts': <Bell className="w-4 h-4 shrink-0" />,
   'dash-charts': <BarChart3 className="w-4 h-4 shrink-0" />,
   'task-routing': <Send className="w-4 h-4 shrink-0" />,
@@ -154,9 +172,12 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   handover: <ShieldCheck className="w-4 h-4 shrink-0" />,
   'eco-overview': <Network className="w-4 h-4 shrink-0" />,
   'eco-4b': <AppWindow className="w-4 h-4 shrink-0" />,
+  'eco-4b-b2b': <Building2 className="w-4 h-4 shrink-0" />,
+  'eco-4b-stages': <ClipboardCheck className="w-4 h-4 shrink-0" />,
   'eco-wikala-daro': <Ticket className="w-4 h-4 shrink-0" />,
   'eco-infra': <Server className="w-4 h-4 shrink-0" />,
   'eco-finance': <Receipt className="w-4 h-4 shrink-0" />,
+  'eco-ledger': <BookOpen className="w-4 h-4 shrink-0" />,
   'app-workspace': <Layers className="w-4 h-4 shrink-0" />,
   marketing: <Megaphone className="w-4 h-4 shrink-0" />,
   'marketing-budget': <Receipt className="w-4 h-4 shrink-0" />,
@@ -173,8 +194,19 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   'master-registry': <Archive className="w-4 h-4 shrink-0" />,
   permissions: <UserCog className="w-4 h-4 shrink-0" />,
   settings: <Settings className="w-4 h-4 shrink-0" />,
-  partners: <Users className="w-4 h-4 shrink-0" />,
-  tourism: <Ticket className="w-4 h-4 shrink-0" />,
+  'settings-alerts': <BellRing className="w-4 h-4 shrink-0" />,
+  'settings-sync': <Database className="w-4 h-4 shrink-0" />,
+  'settings-audit': <History className="w-4 h-4 shrink-0" />,
+  partners: <Handshake className="w-4 h-4 shrink-0" />,
+  'partner-inspections': <ClipboardCheck className="w-4 h-4 shrink-0" />,
+  'partner-accounts': <KeyRound className="w-4 h-4 shrink-0" />,
+  tourism: <Compass className="w-4 h-4 shrink-0" />,
+  'tourism-car-rental': <Car className="w-4 h-4 shrink-0" />,
+  'tourism-agencies': <Compass className="w-4 h-4 shrink-0" />,
+  'tourism-airlines': <Plane className="w-4 h-4 shrink-0" />,
+  'tourism-hotels': <Hotel className="w-4 h-4 shrink-0" />,
+  'tourism-transport': <Bus className="w-4 h-4 shrink-0" />,
+  'tourism-concierge': <Sparkles className="w-4 h-4 shrink-0" />,
 };
 
 interface NavHubDef {
@@ -210,6 +242,8 @@ const NAV_HUBS: NavHubDef[] = [
     icon: <Building2 className="w-4 h-4 shrink-0" />,
     tabs: [
       { id: 'org-hub', label: 'الأقسام العشرة' },
+      { id: 'org-sop', label: 'دورة التشغيل (5 مراحل)' },
+      { id: 'org-external', label: 'الجهات الخارجية المتعاقدة' },
       { id: 'documents', label: 'الوثائق و Google Drive' },
       { id: 'ops-workspace', label: 'العمليات والأسطول' },
       { id: 'cs-workspace', label: 'خدمة العملاء SLA' },
@@ -224,9 +258,35 @@ const NAV_HUBS: NavHubDef[] = [
     icon: <AppWindow className="w-4 h-4 shrink-0" />,
     tabs: [
       { id: 'eco-4b', label: 'برنامج 4B الموحد' },
+      { id: 'eco-4b-b2b', label: 'باقات الشركات (4B B2B)' },
+      { id: 'eco-4b-stages', label: 'مراحل التسليم M1–M5' },
       { id: 'app-workspace', label: 'التسليمات والفرق' },
       { id: 'eco-overview', label: 'ملخص المنظومة والأصول' },
       { id: 'eco-wikala-daro', label: 'WIKALA و DARO' },
+    ],
+  },
+  {
+    id: 'hub-4b-partners',
+    label: 'شركاء 4B الميدانيون',
+    icon: <Handshake className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'partners', label: 'دليل الشركاء والعقود والفروع' },
+      { id: 'partner-inspections', label: 'كشوفات وفحص المركبات' },
+      { id: 'partner-accounts', label: 'حسابات بوابة الشركاء' },
+    ],
+  },
+  {
+    id: 'hub-tourism',
+    label: 'السياحة والفنادق (دارو)',
+    icon: <Compass className="w-4 h-4 shrink-0" />,
+    tabs: [
+      { id: 'tourism', label: 'كل شركاء دارو' },
+      { id: 'tourism-car-rental', label: 'شركات تأجير السيارات' },
+      { id: 'tourism-agencies', label: 'شركات السياحة والبرامج' },
+      { id: 'tourism-airlines', label: 'الطيران و IATA / GDS' },
+      { id: 'tourism-hotels', label: 'الفنادق والمنتجعات' },
+      { id: 'tourism-transport', label: 'النقل السياحي والأفواج' },
+      { id: 'tourism-concierge', label: 'الكونسيرج والخدمات' },
     ],
   },
   {
@@ -234,15 +294,6 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'رسائل BroadNet SMS',
     icon: <Smartphone className="w-4 h-4 shrink-0" />,
     tabs: [{ id: 'broadnet-sms', label: 'إرسال الرسائل (SMS)' }],
-  },
-  {
-    id: 'hub-partners',
-    label: 'شبكة الشركاء والسياحة',
-    icon: <Users className="w-4 h-4 shrink-0" />,
-    tabs: [
-      { id: 'partners', label: 'شبكة الشركاء (4B)' },
-      { id: 'tourism', label: 'السياحة والفنادق (دارو)' },
-    ],
   },
   {
     id: 'hub-infra',
@@ -261,7 +312,8 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'المالية والاشتراكات',
     icon: <Receipt className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'eco-finance', label: 'الفواتير والدفتر العام' },
+      { id: 'eco-finance', label: 'الفواتير وعقود WE' },
+      { id: 'eco-ledger', label: 'الدفتر العام والتسويات' },
       { id: 'payments', label: 'سجل السداد والعقود' },
       { id: 'domains', label: 'الدومينات والاستضافة' },
       { id: 'wanted_domains', label: 'دومينات مطلوبة' },
@@ -282,7 +334,11 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'النظام والإعدادات',
     icon: <Settings className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'settings', label: 'الإعدادات والموظفون' },
+      { id: 'permissions', label: 'الصلاحيات والموظفون' },
+      { id: 'settings', label: 'المظهر وكلمة المرور' },
+      { id: 'settings-alerts', label: 'تنبيهات المهام والبريد' },
+      { id: 'settings-sync', label: 'المزامنة وتصدير SQL/Excel' },
+      { id: 'settings-audit', label: 'سجل المراجعة والتدقيق' },
     ],
   },
 ];
@@ -297,8 +353,16 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'رفع واعتماد طلبات الميزانية والتشغيل والمشتريات بين الإدارات',
   },
   'org-hub': {
-    title: 'الهيكل التنظيمي والإدارات',
-    subtitle: 'الإدارات المعتمدة والجهات المتعاقدة ودورة التشغيل',
+    title: 'الأقسام العشرة وهيكل الإدارات',
+    subtitle: 'توزيع القيادات والموظفين على إدارات الشركة وروابط مساحات العمل',
+  },
+  'org-sop': {
+    title: 'دورة التشغيل والتنسيق المشترك (5 مراحل)',
+    subtitle: 'تسلسل العمليات القياسية بين التطبيق والأسطول والشركاء وخدمة العملاء',
+  },
+  'org-external': {
+    title: 'الجهات الخارجية المتعاقدة',
+    subtitle: 'مكاتب المحاماة والدعاية والاتصالات والجهات الاستشارية المعتمدة',
   },
   'dash-alerts': {
     title: 'التنبيهات والمواعيد',
@@ -341,12 +405,44 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'إرسال رسائل التحقق OTP والحملات عبر حساب Mashaw1n الممول',
   },
   partners: {
-    title: 'شبكة الشركاء الميدانيين والمحطات (4B Partner Platform)',
-    subtitle: 'توثيق وفحص مركبات الكباتن، وإدارة الشركاء والمغاسل والورش',
+    title: 'دليل شركاء 4B والعقود والفروع',
+    subtitle: 'سجل الشركاء الميدانيين، مسؤولي التعاقد والتواصل، والفروع المفعلة',
+  },
+  'partner-inspections': {
+    title: 'كشوفات وفحص المركبات الواردة (4B)',
+    subtitle: 'مراجعة تقارير الفحص الميداني واعتماد جاهزية مركبات الكباتن',
+  },
+  'partner-accounts': {
+    title: 'حسابات الشركاء الميدانيين (بوابة الفحص المعزولة)',
+    subtitle: 'إدارة صلاحية الشاشة الواحدة المعزولة لشركاء 4B وإعادة تعيين كلمات المرور',
   },
   tourism: {
-    title: 'إدارة السياحة والفنادق والطيران (Tourism & Hospitality Division)',
-    subtitle: 'إدارة مزودي الطيران، الفنادق والإقامات، والرحلات السياحية لتطبيق دارو',
+    title: 'كل شركاء السياحة والفنادق (دارو)',
+    subtitle: 'الدليل الشامل لجميع مزودي السياحة وتأجير السيارات والطيران والفنادق',
+  },
+  'tourism-car-rental': {
+    title: 'شركات تأجير السيارات (دارو)',
+    subtitle: 'تعاقدات تأجير السيارات والأساطيل السياحية ومعدلات العمولات',
+  },
+  'tourism-agencies': {
+    title: 'شركات السياحة والبرامج (دارو)',
+    subtitle: 'الوكالات السياحية ومنظمو الرحلات والبرامج المتكاملة',
+  },
+  'tourism-airlines': {
+    title: 'الطيران و GDS / IATA (دارو)',
+    subtitle: 'شركات الطيران ومزودو التذاكر والربط البرمجي لدارو',
+  },
+  'tourism-hotels': {
+    title: 'الفنادق والمنتجعات (دارو)',
+    subtitle: 'التعاقدات الفندقية المباشرة وإدارات الحجز والإقامات',
+  },
+  'tourism-transport': {
+    title: 'النقل السياحي والأفواج (دارو)',
+    subtitle: 'شركات الليموزين والحافلات السياحية وتنقلات الأفواج',
+  },
+  'tourism-concierge': {
+    title: 'الكونسيرج والخدمات المساندة (دارو)',
+    subtitle: 'خدمات الضيافة والاستقبال والأنشطة السياحية المساندة',
   },
   handover: {
     title: 'حزمة تسليم مفاتيح البنية التحتية',
@@ -360,6 +456,14 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     title: 'برنامج 4B الموحد (العملاء + الكابتن)',
     subtitle: 'منصة النقل الذكي واللوجستيات وباقة 4B Prepaid B2B',
   },
+  'eco-4b-b2b': {
+    title: 'باقات الشركات والنقل المسبق الدفع (4B Prepaid B2B)',
+    subtitle: 'باقات الرحلات المؤسسية وعقود الشركات وأنظمة الشحن المسبق',
+  },
+  'eco-4b-stages': {
+    title: 'مراحل تسليم 4B التقنية (M1–M5)',
+    subtitle: 'اعتماد المراحل والتطبيقات والبنية البرمجية والتكاملات',
+  },
   'eco-wikala-daro': {
     title: 'تطبيقا WIKALA و DARO',
     subtitle: 'المواصفات المرجعية وتدقيق الواجهات لحين تشغيل 4B',
@@ -369,8 +473,12 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'الشبكات وStatic IP والتحويلات واتفاقيات SLA والنسخ الاحتياطي',
   },
   'eco-finance': {
-    title: 'الفواتير والدفتر العام وعقود WE',
-    subtitle: 'الفواتير الضريبية والدفتر العام والموردون والتقارير المالية',
+    title: 'الفواتير الضريبية وعقود WE',
+    subtitle: 'سجل الفواتير والموردين وعقود الاتصالات والخدمات المؤسسية',
+  },
+  'eco-ledger': {
+    title: 'الدفتر العام والتسويات المالية',
+    subtitle: 'قيود الإيرادات والمصروفات وتسويات المزودين والالتزامات',
   },
   'app-workspace': {
     title: 'مسار استلام التطبيقات والإدارات',
@@ -388,9 +496,25 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     title: 'السجل المرجعي الشامل للمشروع',
     subtitle: 'الأرشيف الكامل للبنود الموثقة والمهام والأصول والقرارات',
   },
+  permissions: {
+    title: 'إدارة الصلاحيات وحسابات المستخدمين',
+    subtitle: 'تحديد الشاشات المسموحة للموظفين وعزل الشركاء الميدانيين',
+  },
   settings: {
-    title: 'إعدادات النظام والموظفين والمظهر',
-    subtitle: 'إدارة الموظفين والمظهر والتنبيهات وتصدير SQL وExcel',
+    title: 'إعدادات المظهر وكلمة المرور',
+    subtitle: 'سمة العرض وتخصيص الواجهة وأمان الحساب الشخصي',
+  },
+  'settings-alerts': {
+    title: 'تنبيهات المهام والبريد الإلكتروني',
+    subtitle: 'إعداد نافذة التنبيهات والتقارير الدورية التلقائية',
+  },
+  'settings-sync': {
+    title: 'المزامنة والنسخ الاحتياطي SQL / Excel',
+    subtitle: 'مزامنة السحابة واستيراد وتصدير قواعد البيانات والملفات',
+  },
+  'settings-audit': {
+    title: 'سجل المراجعة والتدقيق (Audit Log)',
+    subtitle: 'سجل الحركات الإدارية والتعديلات عبر كافة أقسام المنظومة',
   },
 };
 
@@ -401,9 +525,6 @@ function MainApp() {
     return u ? getDefaultViewForUser(u) : 'dash';
   });
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<
-    'appearance' | 'employees' | 'sync' | 'alerts' | 'audit'
-  >('appearance');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeId>(() => getSavedTheme());
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => getSavedSidebarCollapsed());
@@ -441,12 +562,14 @@ function MainApp() {
         setActiveView(getDefaultViewForUser(synced));
       }
     });
-    loadTaskAssignments().then((rows) => {
-      if (mounted) setTaskAssignments(rows);
-    });
-    loadApprovalRequests().then((rows) => {
-      if (mounted) setApprovalRequests(rows);
-    });
+    if (currentUser.rolePreset !== 'field_partner') {
+      loadTaskAssignments().then((rows) => {
+        if (mounted) setTaskAssignments(rows);
+      });
+      loadApprovalRequests().then((rows) => {
+        if (mounted) setApprovalRequests(rows);
+      });
+    }
     return () => {
       mounted = false;
     };
@@ -550,17 +673,22 @@ function MainApp() {
     };
   }, [activeView, activeTable]);
 
+  const activeHub = useMemo(() => {
+    return (
+      NAV_HUBS.find((hub) => hub.tabs.some((t) => t.id === activeView)) ||
+      NAV_HUBS[0]
+    );
+  }, [activeView]);
+
+  const [expandedHubs, setExpandedHubs] = useState<Record<string, boolean>>(() => ({
+    [activeHub.id]: true,
+  }));
+
+  useEffect(() => {
+    setExpandedHubs((prev) => (prev[activeHub.id] ? prev : { ...prev, [activeHub.id]: true }));
+  }, [activeHub.id]);
+
   const navigate = (view: ViewId) => {
-    if (view === 'permissions') {
-      if (!canUserAccessView(currentUser, 'settings') && !canUserAccessView(currentUser, 'permissions')) {
-        return;
-      }
-      setSettingsInitialTab('employees');
-      setActiveView('settings');
-      setMobileNavOpen(false);
-      setNotifOpen(false);
-      return;
-    }
     const normalizedView: ViewId =
       view === 'questions-100'
         ? 'dash-alerts'
@@ -570,9 +698,6 @@ function MainApp() {
             ? 'task-routing'
             : view;
     if (!canUserAccessView(currentUser, normalizedView)) return;
-    if (normalizedView === 'settings') {
-      setSettingsInitialTab('appearance');
-    }
     setActiveView(normalizedView);
     setMobileNavOpen(false);
     setNotifOpen(false);
@@ -687,21 +812,34 @@ function MainApp() {
     );
   }
 
+  if (currentUser.rolePreset === 'field_partner') {
+    return (
+      <PartnerPortalView
+        currentUser={currentUser}
+        onSignOut={handleLockOut}
+        onUserUpdated={setCurrentUser}
+      />
+    );
+  }
+
   const canViewAdminDetails = Boolean(currentUser.canViewAdminDetails);
   const canViewCosts = Boolean(currentUser.canViewCosts);
   const canExport = canUserExportView(currentUser, activeView);
   const access = getUserViewAccess(currentUser, activeView);
 
-  const activeHub = useMemo(() => {
-    return (
-      NAV_HUBS.find((hub) => hub.tabs.some((t) => t.id === activeView)) ||
-      NAV_HUBS[0]
-    );
-  }, [activeView]);
-
-  const activeHubTabs = useMemo(() => {
-    return activeHub.tabs.filter((t) => canUserAccessView(currentUser, t.id));
-  }, [activeHub, currentUser]);
+  const handleHubClick = (hub: NavHubDef, permittedTabs: Array<{ id: ViewId; label: string }>) => {
+    const isHubActive = permittedTabs.some((t) => t.id === activeView);
+    if (permittedTabs.length === 1) {
+      navigate(permittedTabs[0].id);
+      return;
+    }
+    if (!isHubActive) {
+      setExpandedHubs((prev) => ({ ...prev, [hub.id]: true }));
+      navigate(permittedTabs[0].id);
+      return;
+    }
+    setExpandedHubs((prev) => ({ ...prev, [hub.id]: !prev[hub.id] }));
+  };
 
   const renderNavContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full">
@@ -733,46 +871,94 @@ function MainApp() {
           if (permittedTabs.length === 0) return null;
 
           const isHubActive = permittedTabs.some((t) => t.id === activeView);
-          const targetView = isHubActive ? activeView : permittedTabs[0].id;
+          const isOpen = Boolean(expandedHubs[hub.id]);
           const showPendingBadge =
             hub.id === 'hub-tasks' &&
             canUserAccessView(currentUser, 'approvals') &&
             pendingApprovalsCount > 0;
 
           return (
-            <button
-              key={hub.id}
-              type="button"
-              onClick={() => navigate(targetView)}
-              title={collapsed ? hub.label : undefined}
-              aria-label={hub.label}
-              className={`w-full flex items-center ${
-                collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2.5'
-              } text-xs sm:text-[13px] rounded-xl border transition-colors whitespace-nowrap cursor-pointer ${
-                isHubActive
-                  ? 'bg-[var(--app-sidebar-active)] border-[var(--app-gold)] text-[var(--app-sidebar-text)] font-bold shadow-xs'
-                  : 'border-transparent text-[var(--app-sidebar-text)]/90 hover:bg-white/10 hover:text-[var(--app-sidebar-text)]'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className="text-[var(--app-gold)] shrink-0">{hub.icon}</span>
-                {!collapsed && <span className="truncate">{hub.label}</span>}
-              </span>
-              {!collapsed && (
-                <span className="flex items-center gap-1.5 shrink-0">
-                  {showPendingBadge && (
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--app-danger)] text-[var(--app-sidebar-text)] font-mono text-[10px] font-bold tabular-nums">
-                      {pendingApprovalsCount}
-                    </span>
-                  )}
-                  {permittedTabs.length > 1 && (
-                    <span className="text-[10px] font-mono tabular-nums text-[var(--app-gold)]/90">
-                      {permittedTabs.length}
-                    </span>
-                  )}
+            <div key={hub.id} className="space-y-1">
+              <button
+                type="button"
+                onClick={() => handleHubClick(hub, permittedTabs)}
+                title={collapsed ? hub.label : undefined}
+                aria-label={hub.label}
+                aria-expanded={permittedTabs.length > 1 ? isOpen : undefined}
+                className={`w-full flex items-center ${
+                  collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2.5'
+                } text-xs sm:text-[13px] rounded-xl border transition-colors whitespace-nowrap cursor-pointer ${
+                  isHubActive
+                    ? 'bg-[var(--app-sidebar-active)] border-[var(--app-gold)] text-[var(--app-sidebar-text)] font-bold shadow-xs'
+                    : 'border-transparent text-[var(--app-sidebar-text)]/90 hover:bg-white/10 hover:text-[var(--app-sidebar-text)]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="text-[var(--app-gold)] shrink-0">{hub.icon}</span>
+                  {!collapsed && <span className="truncate">{hub.label}</span>}
                 </span>
+                {!collapsed && (
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {showPendingBadge && (
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--app-danger)] text-[var(--app-sidebar-text)] font-mono text-[10px] font-bold tabular-nums">
+                        {pendingApprovalsCount}
+                      </span>
+                    )}
+                    {permittedTabs.length > 1 && (
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-[var(--app-gold)]/90 transition-transform duration-150 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    )}
+                  </span>
+                )}
+              </button>
+
+              {!collapsed && permittedTabs.length > 1 && isOpen && (
+                <div className="mr-3.5 pr-2.5 border-r border-[var(--app-gold)]/30 space-y-0.5 py-0.5">
+                  {permittedTabs.map((tab) => {
+                    const isTabActive = activeView === tab.id;
+                    const showSubBadge = tab.id === 'approvals' && pendingApprovalsCount > 0;
+                    const tabLabel =
+                      tab.id === 'dash-alerts' && currentUser.id !== 'acc-admin'
+                        ? 'التنبيهات والمواعيد'
+                        : tab.label;
+
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => navigate(tab.id)}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[12px] transition-colors cursor-pointer text-right ${
+                          isTabActive
+                            ? 'bg-[var(--app-gold)] text-[#03263B] font-bold shadow-xs'
+                            : 'text-[var(--app-sidebar-text)]/80 hover:bg-white/10 hover:text-[var(--app-sidebar-text)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className={isTabActive ? 'text-[#03263B]' : 'text-[var(--app-gold)]/85'}>
+                            {VIEW_ICONS[tab.id]}
+                          </span>
+                          <span className="truncate">{tabLabel}</span>
+                        </span>
+                        {showSubBadge && (
+                          <span
+                            className={`px-1.5 py-0.2 rounded font-mono text-[10px] font-bold tabular-nums shrink-0 ${
+                              isTabActive
+                                ? 'bg-[#03263B] text-[var(--app-gold)]'
+                                : 'bg-[var(--app-danger)] text-white'
+                            }`}
+                          >
+                            {pendingApprovalsCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            </button>
+            </div>
           );
         })}
       </nav>
@@ -865,8 +1051,8 @@ function MainApp() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1540px]">
-        <header className="pb-5 mb-6 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-4">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:px-6 lg:py-4 max-w-[1540px]">
+        <header className="pb-3.5 mb-4 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
             <button
               type="button"
@@ -1003,7 +1189,7 @@ function MainApp() {
               type="button"
               onClick={() => navigate('settings')}
               className={`inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-xl border whitespace-nowrap cursor-pointer ${
-                activeView === 'settings'
+                activeView.startsWith('settings')
                   ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
                   : 'bg-[var(--app-surface)] border-[var(--app-border)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)]'
               }`}
@@ -1013,44 +1199,6 @@ function MainApp() {
             </button>
           </div>
         </header>
-
-        {activeHubTabs.length > 1 && (
-          <nav
-            aria-label={`أقسام ${activeHub.label}`}
-            className="mb-5 ui-tab-bar"
-          >
-            {activeHubTabs.map((tab) => {
-              const isTabActive = activeView === tab.id;
-              const showBadge = tab.id === 'approvals' && pendingApprovalsCount > 0;
-              const tabLabel =
-                tab.id === 'dash-alerts' && currentUser.id !== 'acc-admin'
-                  ? 'التنبيهات والمواعيد'
-                  : tab.label;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => navigate(tab.id)}
-                  className={`ui-tab-btn ${isTabActive ? 'ui-tab-btn-active' : ''}`}
-                >
-                  {VIEW_ICONS[tab.id]}
-                  <span>{tabLabel}</span>
-                  {showBadge && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold tabular-nums ${
-                        isTabActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                      }`}
-                    >
-                      {pendingApprovalsCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        )}
 
         <div key={currentUser.id}>
           {activeView === 'dash' && canUserAccessView(currentUser, 'dash') && (
@@ -1079,13 +1227,21 @@ function MainApp() {
             />
           )}
 
-          {activeView === 'org-hub' && canUserAccessView(currentUser, 'org-hub') && (
-            <OrgGovernanceView
-              currentUser={currentUser}
-              onUsersChanged={handleUsersChanged}
-              onNavigateView={navigate}
-            />
-          )}
+          {(activeView === 'org-hub' || activeView === 'org-sop' || activeView === 'org-external') &&
+            canUserAccessView(currentUser, activeView) && (
+              <OrgGovernanceView
+                currentUser={currentUser}
+                onUsersChanged={handleUsersChanged}
+                onNavigateView={navigate}
+                sectionMode={
+                  activeView === 'org-sop'
+                    ? 'sop'
+                    : activeView === 'org-external'
+                      ? 'partners'
+                      : 'depts'
+                }
+              />
+            )}
 
           {activeView === 'dash-alerts' && canUserAccessView(currentUser, 'dash-alerts') && (
             <ExecutiveDashboard
@@ -1195,19 +1351,51 @@ function MainApp() {
             />
           )}
 
-          {activeView === 'partners' && canUserAccessView(currentUser, 'partners') && (
-            <PartnersManagementView
-              currentUser={currentUser}
-              canEdit={access.edit}
-            />
-          )}
+          {(activeView === 'partners' ||
+            activeView === 'partner-inspections' ||
+            activeView === 'partner-accounts') &&
+            canUserAccessView(currentUser, activeView) && (
+              <PartnersManagementView
+                currentUser={currentUser}
+                canEdit={access.edit}
+                sectionMode={
+                  activeView === 'partner-inspections'
+                    ? 'inspections'
+                    : activeView === 'partner-accounts'
+                      ? 'accounts'
+                      : 'partners'
+                }
+              />
+            )}
 
-          {activeView === 'tourism' && canUserAccessView(currentUser, 'tourism') && (
-            <TourismManagementView
-              currentUser={currentUser}
-              canEdit={access.edit}
-            />
-          )}
+          {(activeView === 'tourism' ||
+            activeView === 'tourism-car-rental' ||
+            activeView === 'tourism-agencies' ||
+            activeView === 'tourism-airlines' ||
+            activeView === 'tourism-hotels' ||
+            activeView === 'tourism-transport' ||
+            activeView === 'tourism-concierge') &&
+            canUserAccessView(currentUser, activeView) && (
+              <TourismManagementView
+                currentUser={currentUser}
+                canEdit={access.edit}
+                sectorMode={
+                  activeView === 'tourism-car-rental'
+                    ? 'car_rental'
+                    : activeView === 'tourism-agencies'
+                      ? 'tourism_agency'
+                      : activeView === 'tourism-airlines'
+                        ? 'airline'
+                        : activeView === 'tourism-hotels'
+                          ? 'hotel'
+                          : activeView === 'tourism-transport'
+                            ? 'tourist_transport'
+                            : activeView === 'tourism-concierge'
+                              ? 'concierge_other'
+                              : 'all'
+                }
+              />
+            )}
 
           {activeView === 'eco-overview' && canUserAccessView(currentUser, 'eco-overview') && (
             <MeshawirEcosystemView
@@ -1219,15 +1407,24 @@ function MainApp() {
             />
           )}
 
-          {activeView === 'eco-4b' && canUserAccessView(currentUser, 'eco-4b') && (
-            <MeshawirEcosystemView
-              sectionMode="4b"
-              canViewAdminDetails={canViewAdminDetails}
-              canViewCosts={canViewCosts}
-              canEdit={access.edit}
-              isSuperAdmin={currentUser.id === 'acc-admin'}
-            />
-          )}
+          {(activeView === 'eco-4b' ||
+            activeView === 'eco-4b-b2b' ||
+            activeView === 'eco-4b-stages') &&
+            canUserAccessView(currentUser, activeView) && (
+              <MeshawirEcosystemView
+                sectionMode={
+                  activeView === 'eco-4b-b2b'
+                    ? '4b-b2b'
+                    : activeView === 'eco-4b-stages'
+                      ? '4b-stages'
+                      : '4b'
+                }
+                canViewAdminDetails={canViewAdminDetails}
+                canViewCosts={canViewCosts}
+                canEdit={access.edit}
+                isSuperAdmin={currentUser.id === 'acc-admin'}
+              />
+            )}
 
           {activeView === 'eco-wikala-daro' && canUserAccessView(currentUser, 'eco-wikala-daro') && (
             <MeshawirEcosystemView
@@ -1249,15 +1446,16 @@ function MainApp() {
             />
           )}
 
-          {activeView === 'eco-finance' && canUserAccessView(currentUser, 'eco-finance') && (
-            <MeshawirEcosystemView
-              sectionMode="finance"
-              canViewAdminDetails={canViewAdminDetails}
-              canViewCosts={canViewCosts}
-              canEdit={access.edit}
-              isSuperAdmin={currentUser.id === 'acc-admin'}
-            />
-          )}
+          {(activeView === 'eco-finance' || activeView === 'eco-ledger') &&
+            canUserAccessView(currentUser, activeView) && (
+              <MeshawirEcosystemView
+                sectionMode={activeView === 'eco-ledger' ? 'ledger' : 'finance'}
+                canViewAdminDetails={canViewAdminDetails}
+                canViewCosts={canViewCosts}
+                canEdit={access.edit}
+                isSuperAdmin={currentUser.id === 'acc-admin'}
+              />
+            )}
 
           {activeView === 'app-workspace' && canUserAccessView(currentUser, 'app-workspace') && (
             <AppWorkspaceView
@@ -1294,23 +1492,46 @@ function MainApp() {
               canExport={canExport}
               canEdit={access.edit}
               actorName={currentUser.displayLabel}
+              currentUser={currentUser}
+              onAssignmentsChanged={setTaskAssignments}
+              refreshTick={refreshTick}
             />
           )}
 
-          {activeView === 'settings' && canUserAccessView(currentUser, 'settings') && (
-            <SettingsView
-              currentTheme={theme}
-              onSelectTheme={handleThemeChange}
-              canExport={canExport}
-              canEdit={access.edit}
-              currentUser={currentUser}
-              initialTab={settingsInitialTab}
-              onUserUpdated={(updated) => setCurrentUser(updated)}
+          {activeView === 'permissions' && canUserAccessView(currentUser, 'permissions') && (
+            <PermissionsView
+              currentUserId={currentUser.id}
               onUsersChanged={handleUsersChanged}
-              onCacheSynced={() => setRefreshTick((n) => n + 1)}
-              onAlertDaysChanged={() => setRefreshTick((n) => n + 1)}
             />
           )}
+
+          {(activeView === 'settings' ||
+            activeView === 'settings-alerts' ||
+            activeView === 'settings-sync' ||
+            activeView === 'settings-audit') &&
+            canUserAccessView(currentUser, activeView) && (
+              <SettingsView
+                currentTheme={theme}
+                onSelectTheme={handleThemeChange}
+                canExport={canExport}
+                canEdit={access.edit}
+                currentUser={currentUser}
+                initialTab={
+                  activeView === 'settings-alerts'
+                    ? 'alerts'
+                    : activeView === 'settings-sync'
+                      ? 'sync'
+                      : activeView === 'settings-audit'
+                        ? 'audit'
+                        : 'appearance'
+                }
+                hideTabs
+                onUserUpdated={(updated) => setCurrentUser(updated)}
+                onUsersChanged={handleUsersChanged}
+                onCacheSynced={() => setRefreshTick((n) => n + 1)}
+                onAlertDaysChanged={() => setRefreshTick((n) => n + 1)}
+              />
+            )}
 
           {activeTable && canUserAccessView(currentUser, activeTable.id) && (
             <DataGridView

@@ -12,7 +12,6 @@ import {
   Plus,
   UserCheck,
   Building2,
-  HardDrive,
   Layers,
 } from 'lucide-react';
 import type { MasterRegistryItem } from '../data/masterRegistry';
@@ -88,7 +87,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const driveFolders = useMemo(() => getSavedDriveStructure()?.folders || [], []);
 
   const users = useMemo(
-    () => getAppUsers().filter((u) => u.active && u.id !== 'acc-admin'),
+    () => getAppUsers().filter((u) => u.active),
     []
   );
 

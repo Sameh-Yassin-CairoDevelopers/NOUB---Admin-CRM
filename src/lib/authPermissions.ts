@@ -38,6 +38,7 @@ export interface ViewPermissionDef {
     | 'إدارات العمل والتوثيق'
     | 'مقر المعادي والبنية التحتية'
     | 'منظومة مشاوير والتطبيقات الثلاثة'
+    | 'شبكة الشركاء والسياحة'
     | 'الدعاية والتسويق'
     | 'الاشتراكات والمالية'
     | 'الإدارة والنظام';
@@ -47,7 +48,9 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   // 1. الملخص والمتابعة
   { id: 'dash', label: 'مؤشرات الأداء (KPIs)', group: 'الملخص والمتابعة' },
   { id: 'approvals', label: 'دورة الطلبات والاعتماد المالي', group: 'الملخص والمتابعة' },
-  { id: 'org-hub', label: 'الهيكل التنظيمي والإدارات', group: 'الملخص والمتابعة' },
+  { id: 'org-hub', label: 'الهيكل التنظيمي والأقسام العشرة', group: 'الملخص والمتابعة' },
+  { id: 'org-sop', label: 'دورة التشغيل الموحدة (5 مراحل)', group: 'الملخص والمتابعة' },
+  { id: 'org-external', label: 'الجهات الخارجية المتعاقدة', group: 'الملخص والمتابعة' },
   { id: 'task-routing', label: 'مهامي المشتركة وتوزيع المهام', group: 'الملخص والمتابعة' },
   { id: 'dash-alerts', label: 'الإشعارات والتنبيهات وسجل القرارات', group: 'الملخص والمتابعة' },
   { id: 'dash-charts', label: 'الرسوم البيانية والتحليلات', group: 'الملخص والمتابعة' },
@@ -68,17 +71,30 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   // 4. منظومة مشاوير والتطبيقات الثلاثة
   { id: 'eco-overview', label: 'نبذة عن التطبيقات الثلاثة والأرشيف', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-4b', label: 'تطبيق 4B الموحد (العملاء + الكباتن)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
+  { id: 'eco-4b-b2b', label: 'باقات الشركات (4B Prepaid B2B)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
+  { id: 'eco-4b-stages', label: 'مراحل التسليم والتشغيل (M1–M5)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-wikala-daro', label: 'تطبيقا WIKALA و DARO (مؤجل)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'eco-infra', label: 'السحابة والشبكات (20 بوابة)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
   { id: 'app-workspace', label: 'مسار استلام التطبيقات الثلاثة والهيكل', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
-  { id: 'partners', label: 'شبكة الشركاء الميدانيين (4B Partners)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
-  { id: 'tourism', label: 'إدارة السياحة والفنادق والطيران (دارو)', group: 'منظومة مشاوير والتطبيقات الثلاثة' },
 
-  // 5. الدعاية والتسويق
+  // 5. شبكة الشركاء والسياحة
+  { id: 'partners', label: 'دليل شركاء 4B والعقود والفروع', group: 'شبكة الشركاء والسياحة' },
+  { id: 'partner-inspections', label: 'كشوفات وفحص المركبات (4B)', group: 'شبكة الشركاء والسياحة' },
+  { id: 'partner-accounts', label: 'حسابات الشركاء الميدانيين (شاشة واحدة)', group: 'شبكة الشركاء والسياحة' },
+  { id: 'partner-portal', label: 'بوابة الشريك الميداني (شاشة الفحص المعزولة)', group: 'شبكة الشركاء والسياحة' },
+  { id: 'tourism', label: 'كل شركاء السياحة والفنادق (دارو)', group: 'شبكة الشركاء والسياحة' },
+  { id: 'tourism-car-rental', label: 'شركات تأجير السيارات (دارو)', group: 'شبكة الشركاء والسياحة' },
+  { id: 'tourism-agencies', label: 'شركات السياحة والبرامج (دارو)', group: 'شبكة الشركاء والسياحة' },
+  { id: 'tourism-airlines', label: 'شركات الطيران و IATA / GDS', group: 'شبكة الشركاء والسياحة' },
+  { id: 'tourism-hotels', label: 'الفنادق والمنتجعات (دارو)', group: 'شبكة الشركاء والسياحة' },
+  { id: 'tourism-transport', label: 'النقل السياحي والأفواج (دارو)', group: 'شبكة الشركاء والسياحة' },
+  { id: 'tourism-concierge', label: 'الكونسيرج والخدمات المساندة (دارو)', group: 'شبكة الشركاء والسياحة' },
+
+  // 6. الدعاية والتسويق
   { id: 'marketing', label: 'إدارة الحملات وفريق الدعاية', group: 'الدعاية والتسويق' },
   { id: 'marketing-budget', label: 'ميزانية وتكاليف الدعاية', group: 'الدعاية والتسويق' },
 
-  // 6. الاشتراكات والمالية
+  // 7. الاشتراكات والمالية
   { id: 'telecom_lines', label: 'خطوط الاتصالات', group: 'الاشتراكات والمالية' },
   { id: 'domains', label: 'الدومينات والاستضافة', group: 'الاشتراكات والمالية' },
   { id: 'wanted_domains', label: 'دومينات مطلوبة', group: 'الاشتراكات والمالية' },
@@ -86,15 +102,97 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   { id: 'api_keys', label: 'مفاتيح API', group: 'الاشتراكات والمالية' },
   { id: 'sites', label: 'المواقع والروابط التقنية', group: 'الاشتراكات والمالية' },
   { id: 'payments', label: 'سجل السداد والعقود', group: 'الاشتراكات والمالية' },
-  { id: 'eco-finance', label: 'الفواتير (قيد التسليم) والدفتر العام', group: 'الاشتراكات والمالية' },
+  { id: 'eco-finance', label: 'الفواتير وعقود WE والموردون', group: 'الاشتراكات والمالية' },
+  { id: 'eco-ledger', label: 'الدفتر العام والتسويات المالية', group: 'الاشتراكات والمالية' },
 
-  // 7. الإدارة والنظام
+  // 8. الإدارة والنظام
   { id: 'master-registry', label: 'السجل المرجعي الشامل', group: 'الإدارة والنظام' },
-  { id: 'permissions', label: 'الموظفون والحسابات (بالإعدادات)', group: 'الإدارة والنظام' },
-  { id: 'settings', label: 'إعدادات النظام والمظهر والتصدير', group: 'الإدارة والنظام' },
+  { id: 'permissions', label: 'إدارة الصلاحيات والموظفين', group: 'الإدارة والنظام' },
+  { id: 'settings', label: 'إعدادات المظهر والحساب', group: 'الإدارة والنظام' },
+  { id: 'settings-sync', label: 'المزامنة والنسخ الاحتياطي (SQL / Excel)', group: 'الإدارة والنظام' },
+  { id: 'settings-alerts', label: 'إعدادات التنبيهات المسبقة', group: 'الإدارة والنظام' },
+  { id: 'settings-audit', label: 'سجل المراجعة والتدقيق', group: 'الإدارة والنظام' },
 ];
 
 export const ALL_VIEW_IDS: ViewId[] = ALL_VIEW_DEFS.map((v) => v.id);
+
+const PROMOTED_SIDEBAR_VIEWS = new Set<ViewId>([
+  'partner-inspections',
+  'partner-accounts',
+  'tourism-car-rental',
+  'tourism-agencies',
+  'tourism-airlines',
+  'tourism-hotels',
+  'tourism-transport',
+  'tourism-concierge',
+  'eco-4b-b2b',
+  'eco-4b-stages',
+  'eco-ledger',
+  'org-sop',
+  'org-external',
+  'settings-sync',
+  'settings-alerts',
+  'settings-audit',
+]);
+
+export function expandDerivedAllowedViews(
+  views: ViewId[],
+  context: {
+    id?: string;
+    rolePreset?: RolePreset;
+    department?: string;
+    canViewCosts?: boolean;
+    canViewAdminDetails?: boolean;
+    canExport?: boolean;
+  }
+): ViewId[] {
+  if (context.rolePreset === 'field_partner') {
+    return ['partner-portal'];
+  }
+  if (context.id === 'acc-admin') {
+    return ALL_VIEW_IDS;
+  }
+  const set = new Set<ViewId>(views);
+
+  if (set.has('partners')) {
+    set.add('partner-inspections');
+    set.add('partner-accounts');
+  }
+  if (set.has('tourism')) {
+    set.add('tourism-car-rental');
+    set.add('tourism-agencies');
+    set.add('tourism-airlines');
+    set.add('tourism-hotels');
+    set.add('tourism-transport');
+    set.add('tourism-concierge');
+  }
+  if (set.has('eco-4b')) {
+    set.add('eco-4b-b2b');
+    set.add('eco-4b-stages');
+  }
+  if (set.has('org-hub')) {
+    set.add('org-sop');
+    set.add('org-external');
+  }
+  if (set.has('eco-finance') && context.canViewCosts !== false) {
+    set.add('eco-ledger');
+  }
+  if (set.has('settings')) {
+    set.add('settings-alerts');
+    if (context.canViewAdminDetails) {
+      set.add('permissions');
+    }
+    if (
+      context.rolePreset === 'it' ||
+      context.department === 'إدارة التكنولوجيا' ||
+      context.canExport
+    ) {
+      set.add('settings-sync');
+    }
+  }
+
+  return Array.from(set);
+}
 
 const ALL_OPERATIONAL_ACTIONS: PermissionAction[] = ALL_PERMISSION_ACTIONS.map((a) => a.id);
 
@@ -172,6 +270,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'providers',
       'domains',
       'telecom_lines',
+      'partners',
+      'tourism',
       'settings',
     ],
     exportableViews: ['dash', 'approvals', 'documents', 'marketing', 'marketing-budget', 'payments', 'eco-finance', 'deliverables'],
@@ -204,6 +304,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'payments',
       'eco-finance',
       'hardware_assets',
+      'partners',
+      'tourism',
       'settings',
     ],
     exportableViews: ['dash', 'approvals', 'dash-alerts', 'documents', 'payments', 'eco-finance', 'marketing-budget'],
@@ -257,7 +359,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   app_4b_lead: {
     label: 'قيادة تطبيق 4B الموحد',
-    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'eco-4b', 'app-workspace', 'deliverables', 'team', 'settings'],
+    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'eco-4b', 'partners', 'app-workspace', 'deliverables', 'team', 'settings'],
     exportableViews: ['approvals', 'deliverables', 'documents'],
     canAdd: true,
     canEdit: true,
@@ -269,7 +371,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   app_4b_ops: {
     label: 'عمليات تطبيق 4B',
-    allowedViews: ['approvals', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'eco-4b', 'app-workspace', 'deliverables', 'settings'],
+    allowedViews: ['approvals', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'eco-4b', 'partners', 'app-workspace', 'deliverables', 'settings'],
     exportableViews: ['deliverables', 'ops-workspace'],
     canAdd: true,
     canEdit: true,
@@ -293,7 +395,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   app_daro_lead: {
     label: 'متابعة DARO (مؤجل)',
-    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'eco-wikala-daro', 'eco-overview', 'app-workspace', 'deliverables', 'team', 'settings'],
+    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'eco-wikala-daro', 'eco-overview', 'tourism', 'app-workspace', 'deliverables', 'team', 'settings'],
     exportableViews: ['approvals', 'deliverables'],
     canAdd: true,
     canEdit: true,
@@ -305,7 +407,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   marketing_head: {
     label: 'التسويق والدعاية',
-    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'marketing', 'marketing-budget', 'eco-overview', 'settings'],
+    allowedViews: ['approvals', 'org-hub', 'task-routing', 'documents', 'marketing', 'marketing-budget', 'eco-overview', 'tourism', 'settings'],
     exportableViews: ['approvals', 'documents', 'marketing', 'marketing-budget'],
     canAdd: true,
     canEdit: true,
@@ -340,6 +442,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'handover',
       'broadnet-sms',
       'eco-infra',
+      'partners',
       'telecom_lines',
       'domains',
       'sites',
@@ -369,7 +472,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   ops: {
     label: 'إدارة العمليات',
-    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'cs-workspace', 'app-workspace', 'eco-overview', 'eco-4b', 'settings'],
+    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'dash-alerts', 'documents', 'ops-workspace', 'cs-workspace', 'app-workspace', 'eco-overview', 'eco-4b', 'partners', 'tourism', 'settings'],
     exportableViews: ['ops-workspace', 'documents'],
     canAdd: true,
     canEdit: true,
@@ -439,6 +542,18 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canApproveFinancials: false,
     granularActions: ['view', 'export', 'download', 'print'],
   },
+  field_partner: {
+    label: 'شريك ميداني 4B (ورشة / صيانة / مغسلة)',
+    allowedViews: ['partner-portal'],
+    exportableViews: [],
+    canAdd: true,
+    canEdit: true,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ['view', 'create', 'edit', 'upload'],
+  },
 };
 
 export const PURGED_USER_IDS = new Set([
@@ -453,7 +568,7 @@ export const PURGED_USER_IDS = new Set([
   'acc-user16',
 ]);
 
-export const DEFAULT_APP_USERS: AppUserAccount[] = [
+const RAW_DEFAULT_APP_USERS: AppUserAccount[] = [
   {
     id: 'acc-admin',
     username: 'superadmin',
@@ -512,6 +627,8 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
       'eco-wikala-daro',
       'eco-infra',
       'app-workspace',
+      'partners',
+      'tourism',
       'telecom_lines',
       'domains',
       'wanted_domains',
@@ -521,6 +638,7 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
       'payments',
       'eco-finance',
       'master-registry',
+      'permissions',
       'settings',
     ],
     exportableViews: [
@@ -892,7 +1010,65 @@ export const DEFAULT_APP_USERS: AppUserAccount[] = [
     canApproveFinancials: false,
     granularActions: ROLE_PRESET_TEMPLATES.external_partner.granularActions,
   },
+  {
+    id: 'acc-partner-sokoor',
+    username: 'alsokoor',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: false,
+    displayLabel: 'مركز الصقور لصيانة الإطارات والسيارات',
+    adminNote: '',
+    jobTitle: '',
+    department: 'شركاء 4B الميدانيون',
+    accountType: 'external_partner',
+    linkedPartnerId: 'partner-4bp-aut-001',
+    linkedPartnerCode: '4BP-AUT-001',
+    phone: '01012345678',
+    voipExt: '',
+    rolePreset: 'field_partner',
+    active: true,
+    allowedViews: ['partner-portal'],
+    exportableViews: [],
+    canAdd: true,
+    canEdit: true,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.field_partner.granularActions,
+  },
+  {
+    id: 'acc-partner-nilewash',
+    username: 'nilewash',
+    password: DEFAULT_INITIAL_PASSWORD,
+    mustChangePassword: false,
+    displayLabel: 'مغسلة النيل الحديثة لخدمات الكباتن',
+    adminNote: '',
+    jobTitle: '',
+    department: 'شركاء 4B الميدانيون',
+    accountType: 'external_partner',
+    linkedPartnerId: 'partner-4bp-com-002',
+    linkedPartnerCode: '4BP-COM-002',
+    phone: '01198765432',
+    voipExt: '',
+    rolePreset: 'field_partner',
+    active: true,
+    allowedViews: ['partner-portal'],
+    exportableViews: [],
+    canAdd: true,
+    canEdit: true,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+    granularActions: ROLE_PRESET_TEMPLATES.field_partner.granularActions,
+  },
 ];
+
+export const DEFAULT_APP_USERS: AppUserAccount[] = RAW_DEFAULT_APP_USERS.map((u) =>
+  u.rolePreset === 'field_partner'
+    ? { ...u, accountType: 'external_partner', allowedViews: ['partner-portal'], exportableViews: [] }
+    : { ...u, allowedViews: expandDerivedAllowedViews(u.allowedViews, u) }
+);
 
 const USERS_CACHE_KEY = 'noub_crm_app_users_v9';
 const LEGACY_CACHE_KEYS = [
@@ -982,6 +1158,8 @@ function encodeViewPermissionsWithFlags(user: AppUserAccount): Record<string, un
       jobTitle: user.jobTitle || '',
       department: user.department || '',
       accountType: user.accountType || 'internal',
+      linkedPartnerId: user.linkedPartnerId || '',
+      linkedPartnerCode: user.linkedPartnerCode || '',
       reportsTo: user.reportsTo || '',
       joinedAt: user.joinedAt || '',
       deactivatedAt: user.deactivatedAt || '',
@@ -1185,6 +1363,20 @@ function normalizeUserRecord(
       ? rawMeta.permissionOverrides
       : [];
 
+  const needsPromotedUpgrade =
+    normalizedPreset !== 'field_partner' &&
+    raw.id !== 'acc-admin' &&
+    (Boolean(options?.upgradeFromLegacyCache) || !views.some((v) => PROMOTED_SIDEBAR_VIEWS.has(v)));
+
+  const candidateViews =
+    needsPromotedUpgrade && fallback
+      ? Array.from(new Set([...views, ...fallback.allowedViews])).filter((v) =>
+          ALL_VIEW_IDS.includes(v)
+        )
+      : views.length > 0
+        ? views
+        : base.allowedViews;
+
   return {
     id: raw.id || base.id,
     username: upgradedUsername,
@@ -1193,8 +1385,12 @@ function normalizeUserRecord(
     displayLabel: resolvedDisplayLabel,
     adminNote: '',
     jobTitle: '',
-    department: resolvedDepartment,
-    accountType: resolvedAccountType,
+    department:
+      normalizedPreset === 'field_partner' ? 'شركاء 4B الميدانيون' : resolvedDepartment,
+    accountType:
+      normalizedPreset === 'field_partner' ? 'external_partner' : resolvedAccountType,
+    linkedPartnerId: raw.linkedPartnerId || rawMeta.linkedPartnerId || base.linkedPartnerId || undefined,
+    linkedPartnerCode: raw.linkedPartnerCode || rawMeta.linkedPartnerCode || base.linkedPartnerCode || undefined,
     reportsTo: undefined,
     joinedAt: raw.joinedAt ?? rawMeta.joinedAt ?? base.joinedAt,
     deactivatedAt: raw.deactivatedAt ?? rawMeta.deactivatedAt ?? base.deactivatedAt,
@@ -1207,9 +1403,23 @@ function normalizeUserRecord(
     allowedViews:
       raw.id === 'acc-admin'
         ? ALL_VIEW_IDS
-        : views.length > 0
-          ? views
-          : base.allowedViews,
+        : normalizedPreset === 'field_partner'
+          ? ['partner-portal']
+          : needsPromotedUpgrade
+            ? expandDerivedAllowedViews(candidateViews, {
+                id: raw.id || base.id,
+                rolePreset: normalizedPreset,
+                department: resolvedDepartment,
+                canViewCosts:
+                  raw.canViewCosts !== undefined ? Boolean(raw.canViewCosts) : base.canViewCosts,
+                canViewAdminDetails:
+                  raw.canViewAdminDetails !== undefined
+                    ? Boolean(raw.canViewAdminDetails)
+                    : base.canViewAdminDetails,
+                canExport:
+                  raw.canExport !== undefined ? Boolean(raw.canExport) : base.canExport,
+              })
+            : candidateViews,
     exportableViews: Array.isArray(raw.exportableViews)
       ? migrateLegacyViewIds(raw.exportableViews as string[])
       : Array.isArray(rawMeta.exportableViews)
@@ -1599,6 +1809,7 @@ export function clearActiveSession(): void {
 }
 
 export function getDefaultViewForUser(user: AppUserAccount): ViewId {
+  if (user.rolePreset === 'field_partner') return 'partner-portal';
   if (user.rolePreset === 'owner_exec' && user.allowedViews.includes('dash')) return 'dash';
   if (user.rolePreset === 'cfo' || user.rolePreset === 'accounting' || user.rolePreset === 'finance') {
     if (user.allowedViews.includes('approvals')) return 'approvals';
@@ -1633,15 +1844,37 @@ export function getDefaultViewForUser(user: AppUserAccount): ViewId {
 
 export function canUserAccessView(user: AppUserAccount | null, viewId: ViewId): boolean {
   if (!user || !user.active) return false;
+  if (user.rolePreset === 'field_partner') {
+    return viewId === 'partner-portal';
+  }
   if (viewId === 'joint-tasks' || viewId === 'eco-verification' || viewId === 'questions-100') {
     return false;
   }
   if (user.id === 'acc-admin') return true;
-  if (viewId === 'marketing-budget' && !user.canViewCosts) return false;
-  if (viewId === 'eco-finance' && !user.canViewCosts) return false;
-  if (viewId === 'settings' || viewId === 'task-routing') return true;
+  if (
+    (viewId === 'marketing-budget' || viewId === 'eco-finance' || viewId === 'eco-ledger') &&
+    !user.canViewCosts
+  ) {
+    return false;
+  }
+  if (
+    viewId === 'permissions' &&
+    !(user.canViewAdminDetails || user.allowedViews.includes('permissions'))
+  ) {
+    return false;
+  }
+  if (viewId === 'settings-audit') return false;
+  if (
+    viewId === 'settings-sync' &&
+    !(user.rolePreset === 'it' || user.department === 'إدارة التكنولوجيا' || user.canExport)
+  ) {
+    return false;
+  }
   const override = user.viewPermissions?.[viewId];
   if (override && override.view === false) return false;
+  if (viewId === 'settings' || viewId === 'settings-alerts' || viewId === 'task-routing') {
+    return true;
+  }
   return user.allowedViews.includes(viewId);
 }
 

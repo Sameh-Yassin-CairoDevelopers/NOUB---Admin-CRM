@@ -49,12 +49,18 @@ import type {
   MarketingTopicItem,
   MarketingAppProgressRecord,
   OperationsCaseItem,
+  PartnerBranchRecord,
+  PartnerInspectionItem,
+  PartnerRecord,
+  PartnerStaffMember,
   PaymentScheduleRecord,
   Question100Item,
   SlaAgreementRecord,
   SupplierRecord,
   TableId,
   TaskAssignmentRecord,
+  TourismSupplierRecord,
+  VehicleInspectionAdminStatus,
 } from '../types/crm';
 
 export const APP_PASSCODE = '12345678';
@@ -78,6 +84,9 @@ const DOCUMENTS_CACHE_KEY = 'noub_documents_dms_v1';
 const LEGAL_RECORDS_CACHE_KEY = 'noub_legal_records_v1';
 const OPERATIONS_CASES_CACHE_KEY = 'noub_operations_cases_v1';
 const LEDGER_ENTRIES_CACHE_KEY = 'noub_general_ledger_v1';
+const PARTNERS_4B_CACHE_KEY = 'noub_4b_partners_registry_v2';
+const PARTNER_INSPECTIONS_CACHE_KEY = 'noub_partner_inspections_v1';
+const TOURISM_SUPPLIERS_CACHE_KEY = 'daro_tourism_suppliers_v2';
 const PASSCODE_UNLOCK_KEY = 'noub_crm_passcode_unlocked_v1';
 const LOCAL_DB_KEY = 'noub_crm_local_db_v3';
 const SEED_VERSION_KEY = 'noub_crm_seed_sync_version_v1';
@@ -86,6 +95,7 @@ const CRM_SB_RECONCILE_KEY = 'noub_crm_sb_reconcile_v18';
 const MESHAWIR_CACHE_PREFIX = 'noub_meshawir_cache_v1_';
 const PURGED_QUESTIONS_CACHE_KEY = 'noub_purged_questions_v1';
 const PURGED_REGISTRY_CACHE_KEY = 'noub_purged_registry_v1';
+const MASTER_REGISTRY_META_KEY = 'noub_master_registry_triage_meta_v1';
 const PURGED_ASSIGNMENT_IDS_KEY = 'noub_purged_task_assignments_v1';
 const COMPANY_INFO_REGISTRY_KEY = 'noub_company_info_registry_v1';
 const DOCUMENT_EXTRACTION_MIGRATION_KEY = 'noub_doc_extraction_migrated_v1';
@@ -129,6 +139,8 @@ export interface CompanyInfoEntry {
   sourceId: string;
   category: string;
   title: string;
+  owners?: string;
+  kind?: string;
   markedBy: string;
   markedAt: string;
 }
@@ -149,6 +161,17 @@ function addStringIdToStorageSet(key: string, id: string): void {
   if (typeof window === 'undefined') return;
   const set = readStringSetFromStorage(key);
   set.add(String(id));
+  try {
+    window.localStorage.setItem(key, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function removeStringIdFromStorageSet(key: string, id: string): void {
+  if (typeof window === 'undefined') return;
+  const set = readStringSetFromStorage(key);
+  if (!set.delete(String(id))) return;
   try {
     window.localStorage.setItem(key, JSON.stringify(Array.from(set)));
   } catch {
@@ -198,6 +221,20 @@ function recordCompanyInfoEntry(entry: CompanyInfoEntry): CompanyInfoEntry[] {
       // ignore
     }
   }
+  notifyLocalDataChanged('company_info_registry');
+  return next;
+}
+
+export function deleteCompanyInfoEntry(entryId: string): CompanyInfoEntry[] {
+  const next = getCompanyInfoRegistryLocal().filter((e) => e.id !== entryId);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(COMPANY_INFO_REGISTRY_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+  notifyLocalDataChanged('company_info_registry');
   return next;
 }
 
@@ -3588,6 +3625,7 @@ export async function saveTaskAssignmentsBatch(
   } catch {
     // Saved locally
   }
+  notifyLocalDataChanged('task_assignments');
   return next;
 }
 
@@ -4394,40 +4432,111 @@ export async function saveBackupJob(job: BackupJobRecord): Promise<BackupJobReco
   return next;
 }
 
+type MasterRegistryTriageMetaMap = Record<
+  string,
+  Pick<MasterRegistryItem, 'resolutionNote' | 'attachments'>
+>;
+
+function readMasterRegistryMetaMap(): MasterRegistryTriageMetaMap {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(MASTER_REGISTRY_META_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as MasterRegistryTriageMetaMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeMasterRegistryMeta(
+  id: number,
+  meta: Pick<MasterRegistryItem, 'resolutionNote' | 'attachments'>
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const map = readMasterRegistryMetaMap();
+    map[String(id)] = meta;
+    window.localStorage.setItem(MASTER_REGISTRY_META_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getDismissedCompanyRegistryIds(): Set<number> {
+  const out = new Set<number>();
+  getCompanyInfoRegistryLocal().forEach((e) => {
+    if (e.sourceType === 'registry') {
+      const n = Number(e.sourceId);
+      if (Number.isFinite(n)) out.add(n);
+    }
+  });
+  return out;
+}
+
 export function getMasterRegistryLocal(): MasterRegistryItem[] {
   const purged = getPurgedRegistryIds();
-  return readMeshawirCache<MasterRegistryItem>('master_registry', MASTER_REGISTRY).filter(
-    (item) => !purged.has(item.id)
-  );
+  const companyInfoIds = getDismissedCompanyRegistryIds();
+  const metaMap = readMasterRegistryMetaMap();
+  return readMeshawirCache<MasterRegistryItem>('master_registry', MASTER_REGISTRY)
+    .filter(
+      (item) =>
+        !purged.has(item.id) &&
+        !companyInfoIds.has(item.id) &&
+        item.kind !== 'معلومة تخص الشركة فقط'
+    )
+    .map((item) => {
+      const meta = metaMap[String(item.id)];
+      if (!meta) return item;
+      return {
+        ...item,
+        resolutionNote: meta.resolutionNote ?? item.resolutionNote,
+        attachments: meta.attachments ?? item.attachments,
+      };
+    });
 }
 
 export async function loadMasterRegistryItems(): Promise<MasterRegistryItem[]> {
   const cached = getMasterRegistryLocal();
   const purged = getPurgedRegistryIds();
+  const companyInfoIds = getDismissedCompanyRegistryIds();
+  const metaMap = readMasterRegistryMetaMap();
   try {
     if (!(await isSupabaseTableReady('master_registry'))) return cached;
     const sb = getSupabaseClient();
-    const purgedList = Array.from(purged);
-    if (purgedList.length > 0) {
-      await sb.from('master_registry').delete().in('id', purgedList);
+    const excludeIds = Array.from(new Set([...purged, ...companyInfoIds]));
+    if (excludeIds.length > 0) {
+      await sb.from('master_registry').delete().in('id', excludeIds);
     }
     const { data, error } = await sb.from('master_registry').select('*').order('id');
     if (!error && Array.isArray(data) && data.length > 0) {
       const remoteById = new Map((data as MasterRegistryItem[]).map((r) => [Number(r.id), r]));
       const cachedById = new Map(cached.map((c) => [c.id, c]));
-      const merged = MASTER_REGISTRY.filter((seed) => !purged.has(seed.id)).map((seed) => {
+      const merged = MASTER_REGISTRY.filter(
+        (seed) => !purged.has(seed.id) && !companyInfoIds.has(seed.id)
+      ).map((seed) => {
         const r = remoteById.get(seed.id);
         const c = cachedById.get(seed.id);
+        const meta = metaMap[String(seed.id)];
         return r
           ? {
               ...seed,
+              category: r.category || c?.category || seed.category,
+              title: r.title || c?.title || seed.title,
               kind: r.kind || c?.kind || seed.kind,
+              owners: r.owners ?? c?.owners ?? seed.owners,
               status: r.status || c?.status || seed.status,
               verified: Boolean(r.verified ?? c?.verified),
               verified_by: r.verified_by || c?.verified_by || '',
               verified_at: r.verified_at || c?.verified_at || undefined,
+              resolutionNote: meta?.resolutionNote ?? c?.resolutionNote,
+              attachments: meta?.attachments ?? c?.attachments,
             }
-          : c || seed;
+          : c || {
+              ...seed,
+              resolutionNote: meta?.resolutionNote,
+              attachments: meta?.attachments,
+            };
       });
       writeMeshawirCache('master_registry', merged);
       if (typeof window !== 'undefined') {
@@ -4439,6 +4548,128 @@ export async function loadMasterRegistryItems(): Promise<MasterRegistryItem[]> {
     // fallback
   }
   return cached;
+}
+
+export async function updateMasterRegistryItem(
+  id: number,
+  patch: Partial<
+    Pick<
+      MasterRegistryItem,
+      'title' | 'category' | 'kind' | 'owners' | 'status' | 'resolutionNote' | 'attachments'
+    >
+  >,
+  actorName?: string
+): Promise<MasterRegistryItem[]> {
+  const current = getMasterRegistryLocal();
+  const oldRow = current.find((m) => m.id === id) || null;
+  const now = new Date().toISOString();
+  const actor = actorName || getCurrentActorLabel();
+
+  const next = current.map((m) =>
+    m.id === id
+      ? {
+          ...m,
+          ...patch,
+          verified_by: actor,
+          verified_at: now,
+        }
+      : m
+  );
+
+  const target = next.find((m) => m.id === id);
+  if (target) {
+    writeMasterRegistryMeta(id, {
+      resolutionNote: target.resolutionNote,
+      attachments: target.attachments,
+    });
+  }
+
+  writeMeshawirCache('master_registry', next);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(MASTER_REGISTRY_CACHE_KEY, JSON.stringify(next));
+  }
+
+  if (target) {
+    try {
+      if (await isSupabaseTableReady('master_registry')) {
+        const sb = getSupabaseClient();
+        await sb.from('master_registry').upsert(
+          {
+            id: target.id,
+            category: target.category,
+            kind: target.kind,
+            title: target.title,
+            owners: target.owners,
+            status: target.status,
+            verified: Boolean(target.verified),
+            verified_by: target.verified_by || actor,
+            verified_at: target.verified_at || now,
+            updated_at: now,
+          },
+          { onConflict: 'id' }
+        );
+      }
+    } catch {
+      // saved locally
+    }
+    await recordAuditLog({
+      tableName: 'master_registry',
+      recordId: String(id),
+      action: 'UPDATE',
+      oldValues: oldRow
+        ? { title: oldRow.title, status: oldRow.status, owners: oldRow.owners }
+        : null,
+      newValues: { title: target.title, status: target.status, owners: target.owners },
+      changedBy: actor,
+    });
+  }
+  notifyLocalDataChanged('master_registry');
+  return next;
+}
+
+export async function dismissRegistryItemFromQueue(
+  registryId: number,
+  options: {
+    keepLinkedTasks: boolean;
+    reason: 'converted_to_task' | 'modified_closed' | 'cancelled' | 'company_info';
+    actorName?: string;
+    note?: string;
+  }
+): Promise<MasterRegistryItem[]> {
+  if (!options.keepLinkedTasks && options.reason === 'cancelled') {
+    return purgeRegistryItemPermanently(registryId);
+  }
+
+  const current = getMasterRegistryLocal();
+  const oldRow = current.find((m) => m.id === registryId) || null;
+  const actor = options.actorName || getCurrentActorLabel();
+  addStringIdToStorageSet(PURGED_REGISTRY_CACHE_KEY, String(registryId));
+  const next = current.filter((m) => m.id !== registryId);
+  writeMeshawirCache('master_registry', next);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(MASTER_REGISTRY_CACHE_KEY, JSON.stringify(next));
+  }
+
+  try {
+    if (await isSupabaseTableReady('master_registry')) {
+      const sb = getSupabaseClient();
+      await sb.from('master_registry').delete().eq('id', registryId);
+    }
+  } catch {
+    // local removal persisted cleanly
+  }
+
+  await recordAuditLog({
+    tableName: 'master_registry',
+    recordId: String(registryId),
+    action: 'DELETE',
+    oldValues: oldRow ? { title: oldRow.title, category: oldRow.category } : null,
+    newValues: { reason: options.reason, note: options.note || '' },
+    changedBy: actor,
+  });
+
+  notifyLocalDataChanged('master_registry');
+  return next;
 }
 
 export async function markRegistryItemAsCompanyInfo(
@@ -4453,61 +4684,92 @@ export async function markRegistryItemAsCompanyInfo(
     sourceId: String(item.id),
     category: item.category,
     title: item.title,
+    owners: item.owners,
+    kind: item.kind,
     markedBy: actor,
     markedAt: now,
   });
 
+  return dismissRegistryItemFromQueue(item.id, {
+    keepLinkedTasks: true,
+    reason: 'company_info',
+    actorName: actor,
+    note: 'تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)',
+  });
+}
+
+export async function bulkMarkRegistryAsCompanyInfo(
+  items: MasterRegistryItem[],
+  actorName?: string
+): Promise<MasterRegistryItem[]> {
+  const now = new Date().toISOString();
+  const actor = actorName || getCurrentActorLabel();
+  const idSet = new Set<number>();
+
+  items.forEach((item) => {
+    idSet.add(item.id);
+    addStringIdToStorageSet(PURGED_REGISTRY_CACHE_KEY, String(item.id));
+    recordCompanyInfoEntry({
+      id: `cinfo-reg-${item.id}`,
+      sourceType: 'registry',
+      sourceId: String(item.id),
+      category: item.category,
+      title: item.title,
+      owners: item.owners,
+      kind: item.kind,
+      markedBy: actor,
+      markedAt: now,
+    });
+  });
+
   const current = getMasterRegistryLocal();
-  const next = current.map((m) =>
-    m.id === item.id
-      ? {
-          ...m,
-          kind: 'معلومة تخص الشركة فقط',
-          status: 'معلومة موثقة',
-          verified: true,
-          verified_by: actor,
-          verified_at: now,
-        }
-      : m
-  );
+  const next = current.filter((m) => !idSet.has(m.id));
   writeMeshawirCache('master_registry', next);
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(MASTER_REGISTRY_CACHE_KEY, JSON.stringify(next));
   }
-  const target = next.find((m) => m.id === item.id);
-  if (target) {
-    try {
-      if (await isSupabaseTableReady('master_registry')) {
-        const sb = getSupabaseClient();
-        await sb.from('master_registry').upsert(
-          {
-            id: target.id,
-            category: target.category,
-            kind: target.kind,
-            title: target.title,
-            owners: target.owners,
-            status: target.status,
-            verified: true,
-            verified_by: target.verified_by || actor,
-            verified_at: now,
-            updated_at: now,
-          },
-          { onConflict: 'id' }
-        );
-      }
-    } catch {
-      // saved locally
+
+  try {
+    const ids = Array.from(idSet);
+    if (ids.length > 0 && (await isSupabaseTableReady('master_registry'))) {
+      const sb = getSupabaseClient();
+      await sb.from('master_registry').delete().in('id', ids);
     }
-    await recordAuditLog({
-      tableName: 'master_registry',
-      recordId: String(item.id),
-      action: 'UPDATE',
-      oldValues: { kind: item.kind, status: item.status },
-      newValues: { kind: 'معلومة تخص الشركة فقط', status: 'معلومة موثقة' },
-      changedBy: actor,
-    });
+  } catch {
+    // local update persisted cleanly
   }
+
+  notifyLocalDataChanged('master_registry');
+  notifyLocalDataChanged('company_info_registry');
   return next;
+}
+
+export async function restoreCompanyInfoToRegistry(
+  entry: CompanyInfoEntry
+): Promise<{ registry: MasterRegistryItem[]; companyInfo: CompanyInfoEntry[] }> {
+  const companyInfo = deleteCompanyInfoEntry(entry.id);
+  const regId = Number(entry.sourceId);
+  if (entry.sourceType === 'registry' && Number.isFinite(regId)) {
+    removeStringIdFromStorageSet(PURGED_REGISTRY_CACHE_KEY, String(regId));
+    const seed = MASTER_REGISTRY.find((m) => m.id === regId);
+    const restoredItem: MasterRegistryItem = seed || {
+      id: regId,
+      category: entry.category,
+      title: entry.title,
+      kind: entry.kind || 'معلومة',
+      owners: entry.owners || '',
+      status: 'جاري المراجعة',
+    };
+    const current = getMasterRegistryLocal().filter((m) => m.id !== regId);
+    const next = [restoredItem, ...current].sort((a, b) => a.id - b.id);
+    writeMeshawirCache('master_registry', next);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(MASTER_REGISTRY_CACHE_KEY, JSON.stringify(next));
+    }
+    notifyLocalDataChanged('master_registry');
+    return { registry: next, companyInfo };
+  }
+  return { registry: getMasterRegistryLocal(), companyInfo };
 }
 
 export async function purgeRegistryItemPermanently(
@@ -5414,6 +5676,52 @@ export async function pushAllBrowserDataToSupabase(): Promise<GlobalSupabaseSync
     }
   }
 
+  // 14) 4B Field Partners, Vehicle Inspections, and Daro Tourism/Car Rental Suppliers
+  if (!isReady('partners_4b')) {
+    missingTables.push('partners_4b');
+  } else {
+    const partners = getPartnersRegistryLocal();
+    const { error } = await sb.from('partners_4b').upsert(
+      partners.map(mapPartnerToRow),
+      { onConflict: 'id' }
+    );
+    if (error) recordTableFailure('partners_4b', error);
+    else {
+      syncedTables.push('partners_4b');
+      syncedRowsCount += partners.length;
+    }
+  }
+
+  if (!isReady('partner_vehicle_inspections')) {
+    missingTables.push('partner_vehicle_inspections');
+  } else {
+    const inspections = getPartnerInspectionsLocal();
+    const { error } = await sb.from('partner_vehicle_inspections').upsert(
+      inspections.map(mapPartnerInspectionToRow),
+      { onConflict: 'id' }
+    );
+    if (error) recordTableFailure('partner_vehicle_inspections', error);
+    else {
+      syncedTables.push('partner_vehicle_inspections');
+      syncedRowsCount += inspections.length;
+    }
+  }
+
+  if (!isReady('tourism_suppliers')) {
+    missingTables.push('tourism_suppliers');
+  } else {
+    const tourism = getTourismSuppliersLocal();
+    const { error } = await sb.from('tourism_suppliers').upsert(
+      tourism.map(mapTourismSupplierToRow),
+      { onConflict: 'id' }
+    );
+    if (error) recordTableFailure('tourism_suppliers', error);
+    else {
+      syncedTables.push('tourism_suppliers');
+      syncedRowsCount += tourism.length;
+    }
+  }
+
   const ok = failedTables.length === 0 && syncedTables.length > 0;
   let message = `تم ترحيل ومزامنة ${syncedTables.length} جدولاً (${syncedRowsCount.toLocaleString('en-US')} سجلاً) مع Supabase بنجاح.`;
   if (missingTables.length > 0) {
@@ -5555,6 +5863,27 @@ export function subscribeToSupabaseRealtime(
         { event: '*', schema: 'public', table: 'ledger_entries' },
         () => {
           loadLedgerEntries().then(() => onTablesChanged('ledger_entries'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'partners_4b' },
+        () => {
+          loadPartnersRegistry().then(() => onTablesChanged('partners_4b'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'partner_vehicle_inspections' },
+        () => {
+          loadPartnerInspections().then(() => onTablesChanged('partner_vehicle_inspections'));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tourism_suppliers' },
+        () => {
+          loadTourismSuppliers().then(() => onTablesChanged('tourism_suppliers'));
         }
       )
       .on(
@@ -6550,6 +6879,1266 @@ export async function migrateExtractedDocumentData(): Promise<{
       : `تم ترحيل ${migratedCount} سجلاً إلى قاعدة البيانات المحلية بنجاح (${syncRes.message}).`,
   };
 }
+
+// ---------- 4B Field Partners, Mobile Portal Vehicle Inspections & Daro Tourism Sectors ----------
+
+export const PARTNERS_4B_SEED: PartnerRecord[] = [
+  {
+    id: 'partner-4bp-aut-001',
+    partnerCode: '4BP-AUT-001',
+    nameAr: 'مركز الصقور لصيانة الإطارات والسيارات',
+    nameEn: 'Al-Sokoor Tire & Auto Service',
+    categoryId: 'automotive',
+    tierId: 'gold',
+    status: 'active',
+    acquiredByName: 'عمرو',
+    contractedByName: 'هاني',
+    accountManagerName: 'عمر',
+    contractStartDate: '2026-01-15',
+    contractEndDate: '2027-01-14',
+    contractSummary:
+      'اتفاقية فحص ميكانيكي واتزان وإطارات معتمدة لكباتن 4B مع خصم 15% على الصيانة الدورية وتسوية شهرية.',
+    ownerName: 'م. محمود الصقر',
+    ownerPhone: '01012345678',
+    contactPerson: 'محمود الصقر',
+    phone: '01012345678',
+    email: 'alsokoor@4b-partners.com',
+    operationsContactName: 'أيمن نبيل',
+    operationsContactPhone: '01099881122',
+    financeContactName: 'رشا فاروق',
+    financeContactPhone: '01055442233',
+    governorate: 'الجيزة',
+    address: 'شارع الهرم الرئيسي، محطة التعاون، الجيزة',
+    hasMultipleBranches: true,
+    branches: [
+      {
+        id: 'br-sokoor-haram',
+        branchCode: 'BR-4BP001-01',
+        branchName: 'الفرع الرئيسي — الهرم التعاون',
+        governorate: 'الجيزة',
+        district: 'الهرم',
+        address: 'شارع الهرم الرئيسي، محطة التعاون، الجيزة',
+        workingHours: 'يومياً 09:00 صباحاً — 11:00 مساءً',
+        branchManagerName: 'أيمن نبيل',
+        branchManagerPhone: '01099881122',
+        dailyCapacityVehicles: 22,
+        isMainBranch: true,
+        active: true,
+      },
+      {
+        id: 'br-sokoor-nasr',
+        branchCode: 'BR-4BP001-02',
+        branchName: 'فرع مدينة نصر — محور شينزو آبي',
+        governorate: 'القاهرة',
+        district: 'مدينة نصر',
+        address: 'المنطقة الثامنة، امتداد مصطفى النحاس، مدينة نصر',
+        workingHours: 'يومياً 09:00 صباحاً — 10:00 مساءً',
+        branchManagerName: 'خالد سليم',
+        branchManagerPhone: '01077665544',
+        dailyCapacityVehicles: 16,
+        isMainBranch: false,
+        active: true,
+      },
+    ],
+    partnerStaff: [
+      {
+        id: 'st-sokoor-1',
+        name: 'أيمن نبيل',
+        roleTitle: 'مدير التشغيل والفحص',
+        department: 'تشغيل وفحص',
+        phone: '01099881122',
+        branchName: 'الفرع الرئيسي — الهرم التعاون',
+        internalLiaisonName: 'عمر',
+        notes: 'مسؤول اعتماد الفحوصات اليومية ومراجعة صور الكباتن',
+      },
+      {
+        id: 'st-sokoor-2',
+        name: 'رشا فاروق',
+        roleTitle: 'مسؤول التسويات والفواتير',
+        department: 'مالية وحسابات',
+        phone: '01055442233',
+        branchName: 'الفرع الرئيسي — الهرم التعاون',
+        internalLiaisonName: 'هاني',
+        notes: 'تنسيق فواتير الخصومات الشهرية',
+      },
+      {
+        id: 'st-sokoor-3',
+        name: 'خالد سليم',
+        roleTitle: 'مدير فرع مدينة نصر',
+        department: 'تشغيل وفحص',
+        phone: '01077665544',
+        branchName: 'فرع مدينة نصر — محور شينزو آبي',
+        internalLiaisonName: 'هشام السعدني',
+      },
+    ],
+    workingHours: 'يومياً 09:00 صباحاً — 11:00 مساءً',
+    servicesOffered: 'فحص العفشة والاتزان · فحص الإطارات والترصيص · فحص ميكانيكي شامل لكباتن 4B',
+    commercialRegister: 'CR-984210',
+    taxCard: 'TX-552140',
+    inspectionsCount: 142,
+    linkedUserId: 'acc-partner-sokoor',
+    linkedUsername: 'alsokoor',
+    createdAt: '2026-01-15',
+    updatedAt: '2026-11-29T10:00:00.000Z',
+  },
+  {
+    id: 'partner-4bp-com-002',
+    partnerCode: '4BP-COM-002',
+    nameAr: 'مغسلة النيل الحديثة لخدمات الكباتن',
+    nameEn: 'Modern Nile Car Wash',
+    categoryId: 'community',
+    tierId: 'silver',
+    status: 'active',
+    acquiredByName: 'هشام السعدني',
+    contractedByName: 'عمر',
+    accountManagerName: 'مصطفى جمال',
+    contractStartDate: '2026-02-01',
+    contractEndDate: '2027-01-31',
+    contractSummary:
+      'نقطة فحص المظهر والنظافة واستلام أدوات السلامة لكباتن 4B في نطاق وسط الجيزة والمعادي.',
+    ownerName: 'إبراهيم السيد',
+    ownerPhone: '01198765432',
+    contactPerson: 'إبراهيم السيد',
+    phone: '01198765432',
+    email: 'nilewash@4b-partners.com',
+    operationsContactName: 'وليد صبري',
+    operationsContactPhone: '01122334455',
+    financeContactName: 'إبراهيم السيد',
+    financeContactPhone: '01198765432',
+    governorate: 'الجيزة',
+    address: 'شارع البحر الأعظم، الجيزة',
+    hasMultipleBranches: false,
+    branches: [
+      {
+        id: 'br-nilewash-main',
+        branchCode: 'BR-4BP002-01',
+        branchName: 'محطة البحر الأعظم',
+        governorate: 'الجيزة',
+        district: 'البحر الأعظم',
+        address: 'شارع البحر الأعظم، الجيزة',
+        workingHours: 'يومياً 08:00 صباحاً — 12:00 منتصف الليل',
+        branchManagerName: 'وليد صبري',
+        branchManagerPhone: '01122334455',
+        dailyCapacityVehicles: 30,
+        isMainBranch: true,
+        active: true,
+      },
+    ],
+    partnerStaff: [
+      {
+        id: 'st-nile-1',
+        name: 'وليد صبري',
+        roleTitle: 'مشرف المعاينة والتجهيز',
+        department: 'استقبال',
+        phone: '01122334455',
+        branchName: 'محطة البحر الأعظم',
+        internalLiaisonName: 'مصطفى جمال',
+      },
+    ],
+    workingHours: 'يومياً 08:00 صباحاً — 12:00 منتصف الليل',
+    servicesOffered: 'غسيل وتلميع داخلي وخارجي · معاينة المظهر والهيكل · فحص أدوات السلامة',
+    commercialRegister: 'CR-741258',
+    taxCard: 'TX-369852',
+    inspectionsCount: 88,
+    linkedUserId: 'acc-partner-nilewash',
+    linkedUsername: 'nilewash',
+    createdAt: '2026-02-01',
+    updatedAt: '2026-11-29T10:00:00.000Z',
+  },
+  {
+    id: 'partner-4bp-ent-003',
+    partnerCode: '4BP-ENT-003',
+    nameAr: 'شركة الأسطول الذكي لنقل اللوجستيات',
+    nameEn: 'Smart Fleet Logistics Co.',
+    categoryId: 'enterprise',
+    tierId: 'platinum',
+    status: 'active',
+    acquiredByName: 'سامح ياسين',
+    contractedByName: 'عمرو',
+    accountManagerName: 'عمرو',
+    contractStartDate: '2025-11-20',
+    contractEndDate: '2026-12-31',
+    contractSummary:
+      'اتفاقية توريد وفحص أسطول الفان 7 مقاعد والسيارات السياحية بالقاهرة والإسكندرية.',
+    ownerName: 'د. أحمد عبد الله',
+    ownerPhone: '01234567890',
+    contactPerson: 'أحمد عبد الله',
+    phone: '01234567890',
+    email: 'fleet@4b-partners.com',
+    operationsContactName: 'حسام الدين علي',
+    operationsContactPhone: '01288990011',
+    financeContactName: 'منى كامل',
+    financeContactPhone: '01277660022',
+    governorate: 'الإسكندرية',
+    address: 'منطقة سموحة، الإسكندرية',
+    hasMultipleBranches: true,
+    branches: [
+      {
+        id: 'br-fleet-alex',
+        branchCode: 'BR-4BP003-01',
+        branchName: 'مركز الأسطول — سموحة الإسكندرية',
+        governorate: 'الإسكندرية',
+        district: 'سموحة',
+        address: 'منطقة سموحة، بجوار محور المحمودية، الإسكندرية',
+        workingHours: '09:00 صباحاً — 08:00 مساءً',
+        branchManagerName: 'حسام الدين علي',
+        branchManagerPhone: '01288990011',
+        dailyCapacityVehicles: 35,
+        isMainBranch: true,
+        active: true,
+      },
+      {
+        id: 'br-fleet-cairo',
+        branchCode: 'BR-4BP003-02',
+        branchName: 'جراج التجمع والقطامية',
+        governorate: 'القاهرة',
+        district: 'التجمع الخامس',
+        address: 'منطقة الورش، القطامية، القاهرة الجديدة',
+        workingHours: '08:00 صباحاً — 09:00 مساءً',
+        branchManagerName: 'سيف الدين أشرف',
+        branchManagerPhone: '01266554499',
+        dailyCapacityVehicles: 25,
+        isMainBranch: false,
+        active: true,
+      },
+    ],
+    partnerStaff: [
+      {
+        id: 'st-fleet-1',
+        name: 'حسام الدين علي',
+        roleTitle: 'مدير تشغيل الأسطول — الإسكندرية',
+        department: 'تشغيل وفحص',
+        phone: '01288990011',
+        branchName: 'مركز الأسطول — سموحة الإسكندرية',
+        internalLiaisonName: 'عمرو',
+      },
+      {
+        id: 'st-fleet-2',
+        name: 'منى كامل',
+        roleTitle: 'المدير المالي للشريك',
+        department: 'مالية وحسابات',
+        phone: '01277660022',
+        branchName: 'مركز الأسطول — سموحة الإسكندرية',
+        internalLiaisonName: 'محمود',
+      },
+    ],
+    workingHours: '09:00 صباحاً — 08:00 مساءً',
+    servicesOffered: 'تجهيز أساطيل الفان 7 مقاعد · الفحص الدوري للأسطول',
+    commercialRegister: 'CR-112233',
+    taxCard: 'TX-445566',
+    inspectionsCount: 310,
+    createdAt: '2025-11-20',
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  },
+];
+
+function mapPartnerRow(row: any): PartnerRecord {
+  const rawServices = row.services_offered ?? row.servicesOffered;
+  const servicesText = Array.isArray(rawServices)
+    ? rawServices.join(' · ')
+    : typeof rawServices === 'string'
+      ? rawServices
+      : '';
+  const meta =
+    row.contacts_meta && typeof row.contacts_meta === 'object' ? row.contacts_meta : {};
+  const branches = Array.isArray(row.branches) ? (row.branches as PartnerBranchRecord[]) : [];
+  const staff = Array.isArray(row.partner_staff)
+    ? (row.partner_staff as PartnerStaffMember[])
+    : Array.isArray(row.partnerStaff)
+      ? (row.partnerStaff as PartnerStaffMember[])
+      : [];
+
+  return {
+    id: String(row.id),
+    partnerCode: row.partner_code || row.partnerCode || '4BP-AUT-000',
+    nameAr: row.name_ar || row.nameAr || '',
+    nameEn: row.name_en || row.nameEn || '',
+    categoryId: (row.category_id || row.categoryId || 'automotive') as PartnerRecord['categoryId'],
+    tierId: (row.tier_id || row.tierId || 'standard') as PartnerRecord['tierId'],
+    status: (row.status || 'active') as PartnerRecord['status'],
+    acquiredByName: row.acquired_by_name ?? row.acquiredByName ?? '',
+    contractedByName: row.contracted_by_name ?? row.contractedByName ?? '',
+    accountManagerName: row.account_manager_name ?? row.accountManagerName ?? '',
+    contractStartDate: row.contract_start_date ?? row.contractStartDate ?? '',
+    contractEndDate: row.contract_end_date ?? row.contractEndDate ?? '',
+    contractSummary: row.contract_summary ?? row.contractSummary ?? '',
+    ownerName: meta.ownerName ?? row.ownerName ?? '',
+    ownerPhone: meta.ownerPhone ?? row.ownerPhone ?? '',
+    contactPerson: row.contact_person || row.contactPerson || '',
+    phone: row.phone || '',
+    email: row.email || '',
+    operationsContactName: meta.operationsContactName ?? row.operationsContactName ?? '',
+    operationsContactPhone: meta.operationsContactPhone ?? row.operationsContactPhone ?? '',
+    financeContactName: meta.financeContactName ?? row.financeContactName ?? '',
+    financeContactPhone: meta.financeContactPhone ?? row.financeContactPhone ?? '',
+    governorate: row.governorate || 'القاهرة',
+    address: row.address || '',
+    hasMultipleBranches: Boolean(
+      row.has_multiple_branches ?? row.hasMultipleBranches ?? branches.length > 1
+    ),
+    branches,
+    partnerStaff: staff,
+    workingHours: row.working_hours || row.workingHours || '',
+    servicesOffered: servicesText,
+    commercialRegister: row.commercial_register || row.commercialRegister || '',
+    taxCard: row.tax_card || row.taxCard || '',
+    inspectionsCount: Number(row.inspections_count ?? row.inspectionsCount ?? 0),
+    linkedUserId: row.linked_user_id || row.linkedUserId || undefined,
+    linkedUsername: row.linked_username || row.linkedUsername || undefined,
+    createdAt: row.created_at || row.createdAt || new Date().toISOString().slice(0, 10),
+    updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
+  };
+}
+
+function mapPartnerToRow(p: PartnerRecord): Record<string, any> {
+  return {
+    id: p.id,
+    partner_code: p.partnerCode,
+    name_ar: p.nameAr,
+    name_en: p.nameEn,
+    category_id: p.categoryId,
+    tier_id: p.tierId,
+    status: p.status,
+    acquired_by_name: p.acquiredByName || '',
+    contracted_by_name: p.contractedByName || '',
+    account_manager_name: p.accountManagerName || '',
+    contract_start_date: p.contractStartDate || '',
+    contract_end_date: p.contractEndDate || '',
+    contract_summary: p.contractSummary || '',
+    contacts_meta: {
+      ownerName: p.ownerName || '',
+      ownerPhone: p.ownerPhone || '',
+      operationsContactName: p.operationsContactName || '',
+      operationsContactPhone: p.operationsContactPhone || '',
+      financeContactName: p.financeContactName || '',
+      financeContactPhone: p.financeContactPhone || '',
+    },
+    contact_person: p.contactPerson,
+    phone: p.phone,
+    email: p.email,
+    governorate: p.governorate,
+    address: p.address,
+    has_multiple_branches: Boolean(p.hasMultipleBranches || (p.branches && p.branches.length > 1)),
+    branches: p.branches || [],
+    partner_staff: p.partnerStaff || [],
+    working_hours: p.workingHours || '',
+    services_offered: p.servicesOffered ? [p.servicesOffered] : [],
+    commercial_register: p.commercialRegister,
+    tax_card: p.taxCard,
+    inspections_count: p.inspectionsCount || 0,
+    linked_user_id: p.linkedUserId || null,
+    linked_username: p.linkedUsername || null,
+    created_at: p.createdAt,
+    updated_at: p.updatedAt || new Date().toISOString(),
+  };
+}
+
+function normalizeLegacyPartner(raw: any): PartnerRecord {
+  const code = String(raw.partnerCode || raw.partner_code || '');
+  const matchedSeed = PARTNERS_4B_SEED.find((s) => s.partnerCode === code);
+  const rawServices = raw.servicesOffered ?? raw.services_offered;
+  const servicesText = Array.isArray(rawServices)
+    ? rawServices.join(' · ')
+    : typeof rawServices === 'string'
+      ? rawServices
+      : matchedSeed?.servicesOffered || '';
+  const meta = raw.contacts_meta && typeof raw.contacts_meta === 'object' ? raw.contacts_meta : {};
+  const branches: PartnerBranchRecord[] =
+    Array.isArray(raw.branches) && raw.branches.length > 0
+      ? raw.branches
+      : matchedSeed?.branches || [];
+  const staff: PartnerStaffMember[] =
+    Array.isArray(raw.partnerStaff) && raw.partnerStaff.length > 0
+      ? raw.partnerStaff
+      : Array.isArray(raw.partner_staff) && raw.partner_staff.length > 0
+        ? raw.partner_staff
+        : matchedSeed?.partnerStaff || [];
+
+  return {
+    id:
+      matchedSeed?.id ||
+      (typeof raw.id === 'number' ? `partner-${raw.id}` : String(raw.id || `partner-${Date.now()}`)),
+    partnerCode: code || matchedSeed?.partnerCode || '4BP-AUT-000',
+    nameAr: String(raw.nameAr || raw.name_ar || ''),
+    nameEn: String(raw.nameEn || raw.name_en || ''),
+    categoryId: raw.categoryId || raw.category_id || 'automotive',
+    tierId: raw.tierId || raw.tier_id || 'standard',
+    status: raw.status || 'active',
+    acquiredByName: raw.acquiredByName ?? raw.acquired_by_name ?? matchedSeed?.acquiredByName ?? '',
+    contractedByName:
+      raw.contractedByName ?? raw.contracted_by_name ?? matchedSeed?.contractedByName ?? '',
+    accountManagerName:
+      raw.accountManagerName ?? raw.account_manager_name ?? matchedSeed?.accountManagerName ?? '',
+    contractStartDate:
+      raw.contractStartDate ?? raw.contract_start_date ?? matchedSeed?.contractStartDate ?? '',
+    contractEndDate:
+      raw.contractEndDate ?? raw.contract_end_date ?? matchedSeed?.contractEndDate ?? '',
+    contractSummary:
+      raw.contractSummary ?? raw.contract_summary ?? matchedSeed?.contractSummary ?? '',
+    ownerName: raw.ownerName ?? meta.ownerName ?? matchedSeed?.ownerName ?? '',
+    ownerPhone: raw.ownerPhone ?? meta.ownerPhone ?? matchedSeed?.ownerPhone ?? '',
+    contactPerson: String(raw.contactPerson || raw.contact_person || ''),
+    phone: String(raw.phone || ''),
+    email: String(raw.email || ''),
+    operationsContactName:
+      raw.operationsContactName ??
+      meta.operationsContactName ??
+      matchedSeed?.operationsContactName ??
+      '',
+    operationsContactPhone:
+      raw.operationsContactPhone ??
+      meta.operationsContactPhone ??
+      matchedSeed?.operationsContactPhone ??
+      '',
+    financeContactName:
+      raw.financeContactName ?? meta.financeContactName ?? matchedSeed?.financeContactName ?? '',
+    financeContactPhone:
+      raw.financeContactPhone ??
+      meta.financeContactPhone ??
+      matchedSeed?.financeContactPhone ??
+      '',
+    governorate: String(raw.governorate || 'القاهرة'),
+    address: String(raw.address || ''),
+    hasMultipleBranches: Boolean(
+      raw.hasMultipleBranches ??
+        raw.has_multiple_branches ??
+        matchedSeed?.hasMultipleBranches ??
+        branches.length > 1
+    ),
+    branches,
+    partnerStaff: staff,
+    workingHours: raw.workingHours || matchedSeed?.workingHours || '',
+    servicesOffered: servicesText,
+    commercialRegister: String(raw.commercialRegister || raw.commercial_register || ''),
+    taxCard: String(raw.taxCard || raw.tax_card || ''),
+    inspectionsCount: Number(raw.inspectionsCount ?? raw.inspections_count ?? 0),
+    linkedUserId: raw.linkedUserId || matchedSeed?.linkedUserId,
+    linkedUsername: raw.linkedUsername || matchedSeed?.linkedUsername,
+    createdAt: String(raw.createdAt || raw.created_at || new Date().toISOString().slice(0, 10)),
+    updatedAt: String(raw.updatedAt || raw.updated_at || new Date().toISOString()),
+  };
+}
+
+export function getPartnersRegistryLocal(): PartnerRecord[] {
+  if (typeof window === 'undefined') return PARTNERS_4B_SEED;
+  ensureLatestSeedSync();
+  try {
+    const raw = window.localStorage.getItem(PARTNERS_4B_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map(normalizeLegacyPartner);
+      }
+    }
+    const legacy = window.localStorage.getItem('4b_partners_registry_v1');
+    if (legacy) {
+      const parsedLegacy = JSON.parse(legacy);
+      if (Array.isArray(parsedLegacy) && parsedLegacy.length > 0) {
+        const normalized = parsedLegacy.map(normalizeLegacyPartner);
+        window.localStorage.setItem(PARTNERS_4B_CACHE_KEY, JSON.stringify(normalized));
+        return normalized;
+      }
+    }
+    window.localStorage.setItem(PARTNERS_4B_CACHE_KEY, JSON.stringify(PARTNERS_4B_SEED));
+    return PARTNERS_4B_SEED;
+  } catch {
+    return PARTNERS_4B_SEED;
+  }
+}
+
+export async function loadPartnersRegistry(): Promise<PartnerRecord[]> {
+  const local = getPartnersRegistryLocal();
+  try {
+    if (!(await isSupabaseTableReady('partners_4b'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('partners_4b')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map(mapPartnerRow);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(PARTNERS_4B_CACHE_KEY, JSON.stringify(mapped));
+      }
+      return mapped;
+    }
+  } catch {
+    // Fallback locally
+  }
+  return local;
+}
+
+export async function savePartnerRecord(partner: PartnerRecord): Promise<PartnerRecord[]> {
+  const current = getPartnersRegistryLocal();
+  const now = new Date().toISOString();
+  const nextPartner: PartnerRecord = { ...partner, updatedAt: now };
+  const exists = current.some((p) => p.id === nextPartner.id);
+  const next = exists
+    ? current.map((p) => (p.id === nextPartner.id ? nextPartner : p))
+    : [nextPartner, ...current];
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(PARTNERS_4B_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('partners_4b')) {
+      const sb = getSupabaseClient();
+      await sb.from('partners_4b').upsert(mapPartnerToRow(nextPartner), { onConflict: 'id' });
+    }
+  } catch {
+    // Saved locally
+  }
+  notifyLocalDataChanged('partners_4b');
+  await recordAuditLog({
+    tableName: 'partners_4b',
+    recordId: nextPartner.id,
+    action: exists ? 'UPDATE' : 'INSERT',
+    newValues: {
+      partnerCode: nextPartner.partnerCode,
+      nameAr: nextPartner.nameAr,
+      status: nextPartner.status,
+      branchesCount: nextPartner.branches?.length ?? 0,
+    },
+  });
+  return next;
+}
+
+export const PARTNER_INSPECTIONS_SEED: PartnerInspectionItem[] = [
+  {
+    id: 'insp-4b-001',
+    inspectionCode: 'INSP-2026-0001',
+    partnerId: 'partner-4bp-aut-001',
+    partnerCode: '4BP-AUT-001',
+    partnerName: 'مركز الصقور لصيانة الإطارات والسيارات',
+    branchId: 'br-sokoor-haram',
+    branchName: 'الفرع الرئيسي — الهرم التعاون',
+    submittedByUserId: 'acc-partner-sokoor',
+    submittedByName: 'محمود الصقر (مركز الصقور)',
+    captainName: 'كريم عبد العزيز منصور',
+    captainPhone: '01094827163',
+    captainNationalId: '29504120103418',
+    plateNumber: 'س ن د 4829',
+    vehicleMake: 'نيسان',
+    vehicleModel: 'صني',
+    vehicleYear: '2024',
+    vehicleColor: 'فضي ميتاليك',
+    vehicleClass: 'سيدان اقتصادي',
+    odometerKm: '64200',
+    checks: {
+      engineAndCooling: true,
+      brakesAndTires: true,
+      acAndLights: true,
+      bodyAndInterior: true,
+      safetyKit: true,
+    },
+    verdict: 'fit',
+    technicianNotes: 'تم فحص العفشة والإطارات والتكييف والحالة ممتازة ومطابقة لشروط تشغيل 4B.',
+    photos: [],
+    adminReviewStatus: 'pending_review',
+    createdAt: '2026-11-29T09:15:00.000Z',
+    updatedAt: '2026-11-29T09:15:00.000Z',
+  },
+  {
+    id: 'insp-4b-002',
+    inspectionCode: 'INSP-2026-0002',
+    partnerId: 'partner-4bp-com-002',
+    partnerCode: '4BP-COM-002',
+    partnerName: 'مغسلة النيل الحديثة لخدمات الكباتن',
+    branchId: 'br-nilewash-main',
+    branchName: 'محطة البحر الأعظم',
+    submittedByUserId: 'acc-partner-nilewash',
+    submittedByName: 'إبراهيم السيد (مغسلة النيل)',
+    captainName: 'طارق محمود فؤاد',
+    captainPhone: '01122839405',
+    plateNumber: 'ق و م 7193',
+    vehicleMake: 'شيري',
+    vehicleModel: 'تيجو 7',
+    vehicleYear: '2025',
+    vehicleColor: 'أبيض لؤلؤي',
+    vehicleClass: 'SUV عائلي',
+    odometerKm: '29500',
+    checks: {
+      engineAndCooling: true,
+      brakesAndTires: true,
+      acAndLights: true,
+      bodyAndInterior: true,
+      safetyKit: false,
+    },
+    verdict: 'conditional',
+    technicianNotes: 'المظهر والنظافة والتكييف ممتازة؛ ينقص الكابتن طفاية حريق صالحة ومثلث عاكس قبل التفعيل.',
+    photos: [],
+    adminReviewStatus: 'pending_review',
+    createdAt: '2026-11-28T16:40:00.000Z',
+    updatedAt: '2026-11-28T16:40:00.000Z',
+  },
+];
+
+function mapPartnerInspectionRow(row: any): PartnerInspectionItem {
+  const rawChecks = row.checks || row.checklist;
+  return {
+    id: String(row.id),
+    inspectionCode: row.inspection_code || row.inspectionCode || 'INSP-2026-0000',
+    partnerId: String(row.partner_id || row.partnerId || ''),
+    partnerCode: row.partner_code || row.partnerCode || '',
+    partnerName: row.partner_name || row.partnerName || '',
+    branchId: row.branch_id || row.branchId || undefined,
+    branchName: row.branch_name || row.branchName || undefined,
+    submittedByUserId: row.submitted_by_user_id || row.submittedByUserId || '',
+    submittedByName: row.submitted_by_name || row.submittedByName || '',
+    captainName: row.captain_name || row.captainName || '',
+    captainPhone: row.captain_phone || row.captainPhone || '',
+    captainNationalId: row.captain_national_id || row.captainNationalId || undefined,
+    plateNumber: row.plate_number || row.plateNumber || '',
+    vehicleMake: row.vehicle_make || row.vehicleMake || '',
+    vehicleModel: row.vehicle_model || row.vehicleModel || '',
+    vehicleYear: row.vehicle_year || row.vehicleYear || '',
+    vehicleColor: row.vehicle_color || row.vehicleColor || '',
+    vehicleClass: (row.vehicle_class || row.vehicleClass || 'سيدان اقتصادي') as PartnerInspectionItem['vehicleClass'],
+    odometerKm: row.odometer_km || row.odometerKm || '',
+    checks:
+      rawChecks && typeof rawChecks === 'object'
+        ? {
+            engineAndCooling: Boolean(rawChecks.engineAndCooling ?? rawChecks.engineCoolingOk ?? true),
+            brakesAndTires: Boolean(rawChecks.brakesAndTires ?? rawChecks.brakesTiresOk ?? true),
+            acAndLights: Boolean(rawChecks.acAndLights ?? rawChecks.acLightingOk ?? true),
+            bodyAndInterior: Boolean(rawChecks.bodyAndInterior ?? rawChecks.bodyInteriorClean ?? true),
+            safetyKit: Boolean(rawChecks.safetyKit ?? rawChecks.safetyKitComplete ?? true),
+          }
+        : {
+            engineAndCooling: true,
+            brakesAndTires: true,
+            acAndLights: true,
+            bodyAndInterior: true,
+            safetyKit: true,
+          },
+    verdict: (row.verdict || 'fit') as PartnerInspectionItem['verdict'],
+    technicianNotes: row.technicianNotes || row.verdict_notes || row.verdictNotes || '',
+    photos: Array.isArray(row.photos) ? row.photos : [],
+    adminReviewStatus: (row.adminReviewStatus || row.admin_status || row.adminStatus || 'pending_review') as VehicleInspectionAdminStatus,
+    adminReviewNote: row.admin_review_note || row.adminReviewNote || undefined,
+    reviewedBy: row.reviewed_by || row.reviewedBy || undefined,
+    reviewedAt: row.reviewed_at || row.reviewedAt || undefined,
+    createdAt: row.created_at || row.createdAt || new Date().toISOString(),
+    updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
+  };
+}
+
+function mapPartnerInspectionToRow(item: PartnerInspectionItem): Record<string, any> {
+  return {
+    id: item.id,
+    inspection_code: item.inspectionCode,
+    partner_id: item.partnerId,
+    partner_code: item.partnerCode,
+    partner_name: item.partnerName,
+    branch_id: item.branchId || null,
+    branch_name: item.branchName || null,
+    submitted_by_user_id: item.submittedByUserId,
+    submitted_by_name: item.submittedByName,
+    captain_name: item.captainName,
+    captain_phone: item.captainPhone,
+    captain_national_id: item.captainNationalId || null,
+    plate_number: item.plateNumber,
+    vehicle_make: item.vehicleMake,
+    vehicle_model: item.vehicleModel,
+    vehicle_year: item.vehicleYear,
+    vehicle_color: item.vehicleColor,
+    vehicle_class: item.vehicleClass,
+    odometer_km: item.odometerKm,
+    checklist: item.checks,
+    verdict: item.verdict,
+    verdict_notes: item.technicianNotes,
+    photos: item.photos || [],
+    admin_status: item.adminReviewStatus,
+    admin_review_note: item.adminReviewNote || null,
+    reviewed_by: item.reviewedBy || null,
+    reviewed_at: item.reviewedAt || null,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt || new Date().toISOString(),
+  };
+}
+
+export function getPartnerInspectionsLocal(): PartnerInspectionItem[] {
+  if (typeof window === 'undefined') return PARTNER_INSPECTIONS_SEED;
+  ensureLatestSeedSync();
+  try {
+    const raw = window.localStorage.getItem(PARTNER_INSPECTIONS_CACHE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(
+        PARTNER_INSPECTIONS_CACHE_KEY,
+        JSON.stringify(PARTNER_INSPECTIONS_SEED)
+      );
+      return PARTNER_INSPECTIONS_SEED;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0
+      ? parsed.map(mapPartnerInspectionRow)
+      : PARTNER_INSPECTIONS_SEED;
+  } catch {
+    return PARTNER_INSPECTIONS_SEED;
+  }
+}
+
+export async function loadPartnerInspections(): Promise<PartnerInspectionItem[]> {
+  const local = getPartnerInspectionsLocal();
+  try {
+    if (!(await isSupabaseTableReady('partner_vehicle_inspections'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('partner_vehicle_inspections')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map(mapPartnerInspectionRow);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(PARTNER_INSPECTIONS_CACHE_KEY, JSON.stringify(mapped));
+      }
+      return mapped;
+    }
+  } catch {
+    // Fallback locally
+  }
+  return local;
+}
+
+export async function savePartnerInspection(
+  draft: Omit<PartnerInspectionItem, 'id' | 'inspectionCode' | 'createdAt' | 'updatedAt'> & {
+    id?: string;
+    inspectionCode?: string;
+  }
+): Promise<{ items: PartnerInspectionItem[]; saved: PartnerInspectionItem }> {
+  const current = getPartnerInspectionsLocal();
+  const now = new Date().toISOString();
+  const year = new Date().getFullYear();
+  const nextNum = String(current.length + 1).padStart(4, '0');
+  const item: PartnerInspectionItem = {
+    ...draft,
+    id: draft.id || `insp-${Date.now()}`,
+    inspectionCode: draft.inspectionCode || `INSP-${year}-${nextNum}`,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const exists = current.some((x) => x.id === item.id);
+  const next = exists ? current.map((x) => (x.id === item.id ? item : x)) : [item, ...current];
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(PARTNER_INSPECTIONS_CACHE_KEY, JSON.stringify(next));
+  }
+
+  // Update partner inspectionsCount automatically when inserting a new inspection
+  if (!exists && item.partnerId) {
+    const partners = getPartnersRegistryLocal();
+    const targetPartner = partners.find((p) => p.id === item.partnerId || p.partnerCode === item.partnerCode);
+    if (targetPartner) {
+      await savePartnerRecord({
+        ...targetPartner,
+        inspectionsCount: (targetPartner.inspectionsCount || 0) + 1,
+      });
+    }
+  }
+
+  try {
+    if (await isSupabaseTableReady('partner_vehicle_inspections')) {
+      const sb = getSupabaseClient();
+      await sb
+        .from('partner_vehicle_inspections')
+        .upsert(mapPartnerInspectionToRow(item), { onConflict: 'id' });
+    }
+  } catch {
+    // Saved locally
+  }
+
+  notifyLocalDataChanged('partner_vehicle_inspections');
+  await recordAuditLog({
+    tableName: 'partner_vehicle_inspections',
+    recordId: item.id,
+    action: exists ? 'UPDATE' : 'INSERT',
+    newValues: {
+      inspectionCode: item.inspectionCode,
+      partnerCode: item.partnerCode,
+      plateNumber: item.plateNumber,
+      verdict: item.verdict,
+    },
+    changedBy: item.submittedByName,
+  });
+
+  return { items: next, saved: item };
+}
+
+export async function reviewPartnerInspection(
+  inspectionId: string,
+  adminReviewStatus: VehicleInspectionAdminStatus,
+  adminReviewNote: string,
+  reviewerName: string
+): Promise<PartnerInspectionItem[]> {
+  const current = getPartnerInspectionsLocal();
+  const now = new Date().toISOString();
+  let updatedItem: PartnerInspectionItem | null = null;
+  const next = current.map((item) => {
+    if (item.id !== inspectionId) return item;
+    updatedItem = {
+      ...item,
+      adminReviewStatus,
+      adminReviewNote: adminReviewNote.trim(),
+      reviewedBy: reviewerName,
+      reviewedAt: now,
+      updatedAt: now,
+    };
+    return updatedItem;
+  });
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(PARTNER_INSPECTIONS_CACHE_KEY, JSON.stringify(next));
+  }
+  if (updatedItem) {
+    try {
+      if (await isSupabaseTableReady('partner_vehicle_inspections')) {
+        const sb = getSupabaseClient();
+        await sb
+          .from('partner_vehicle_inspections')
+          .upsert(mapPartnerInspectionToRow(updatedItem), { onConflict: 'id' });
+      }
+    } catch {
+      // Saved locally
+    }
+    notifyLocalDataChanged('partner_vehicle_inspections');
+    await recordAuditLog({
+      tableName: 'partner_vehicle_inspections',
+      recordId: inspectionId,
+      action: 'UPDATE',
+      newValues: { adminReviewStatus, adminReviewNote },
+      changedBy: reviewerName,
+    });
+  }
+  return next;
+}
+
+export const TOURISM_SUPPLIERS_SEED: TourismSupplierRecord[] = [
+  {
+    id: 'tsm-hotel-102',
+    supplierCode: 'TSM-HOTEL-102',
+    supplierType: 'hotel',
+    relationshipType: 'hotel_direct',
+    subServices: ['غرف وأجنحة', 'إفطار وعشاء', 'استقبال مطار'],
+    nameAr: 'مجموعة فنادق النيل الكبرى (شرم الشيخ والغردقة)',
+    nameEn: 'Nile Grand Hotels & Resorts',
+    managerName: 'سامح الباز',
+    managerTitle: 'مدير التعاقدات السياحية',
+    phone: '0223456789',
+    email: 'resort@nilegrand.com',
+    governorate: 'جنوب سيناء',
+    address: 'خليج نعمة، شرم الشيخ',
+    licenseNumber: 'TUR-HOTEL-8842',
+    licenseExpiryDate: '2028-12-31',
+    status: 'active',
+    bankAccountInfo: 'EG 43 0001 0002 0003 4455 6677 88 (البنك الأهلي)',
+    commissionOrTerms: 'خصم تعاقدي 15% + Allotments مضمونة في المواسم',
+    channels: {
+      bookingContactName: 'هند عبد الرحمن (مسؤول الحجوزات)',
+      bookingPhone: '01066554433',
+      bookingEmail: 'reservations@nilegrand.com',
+      whatsappBusiness: '+201066554433',
+      contractsContactName: 'أ. سامح الباز',
+      contractsPhone: '0223456789',
+      contractsEmail: 'contracts@nilegrand.com',
+      financePhone: '0223456795',
+      financeEmail: 'ar@nilegrand.com',
+      portalUrl: 'https://b2b.nilegrand.com',
+      gdsOrSystemCode: 'NGH-DARO-2026',
+    },
+    createdAt: '2026-01-10',
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  },
+  {
+    id: 'tsm-car-401',
+    supplierCode: 'TSM-CAR-401',
+    supplierType: 'car_rental',
+    relationshipType: 'car_rental_fleet',
+    subServices: ['سيدان VIP', 'فان عائلي 7-11 راكب', 'توصيل مطار القاهرة', 'إيجار يومي وشهري'],
+    nameAr: 'شركة الأمل لتأجير السيارات والليموزين السياحي',
+    nameEn: 'Al-Amal Rent A Car & Limousine',
+    managerName: 'شريف أبو العز',
+    managerTitle: 'المدير التنفيذي للأسطول',
+    phone: '01023456781',
+    email: 'info@alamal-rent.eg',
+    governorate: 'القاهرة',
+    address: 'المهندسين — شارع جامعة الدول العربية، الجيزة',
+    licenseNumber: 'TUR-CAR-4190',
+    licenseExpiryDate: '2027-11-30',
+    status: 'active',
+    bankAccountInfo: 'EG 22 0010 0021 0032 8899 0011 22 (CIB)',
+    commissionOrTerms: 'عمولة 12% لدارو — متاح بسائق وبدون سائق',
+    channels: {
+      bookingContactName: 'حازم مجدي (تشغيل الأسطول)',
+      bookingPhone: '01023456782',
+      bookingEmail: 'dispatch@alamal-rent.eg',
+      whatsappBusiness: '+201023456782',
+      contractsContactName: 'أ. شريف أبو العز',
+      contractsPhone: '01023456781',
+      contractsEmail: 'b2b@alamal-rent.eg',
+      financePhone: '0233041122',
+      financeEmail: 'billing@alamal-rent.eg',
+      portalUrl: 'https://fleet.alamal-rent.eg',
+      gdsOrSystemCode: 'AMAL-FLEET-CAI',
+    },
+    createdAt: '2026-02-12',
+    updatedAt: '2026-11-29T08:00:00.000Z',
+  },
+  {
+    id: 'tsm-car-402',
+    supplierCode: 'TSM-CAR-402',
+    supplierType: 'car_rental',
+    relationshipType: 'car_rental_fleet',
+    subServices: ['دفع رباعي Safari', 'سيدان حديث 2025', 'تسليم بالمطار والفندق'],
+    nameAr: 'إيجي كار لتأجير السيارات والأساطيل (شرم والغردقة)',
+    nameEn: 'EgyCar Tourism Rental Hubs',
+    managerName: 'تامر السعيد',
+    managerTitle: 'مدير تشغيل البحر الأحمر',
+    phone: '01277889900',
+    email: 'ops@egycar-rental.com',
+    governorate: 'البحر الأحمر',
+    address: 'الممشى السياحي، الغردقة',
+    licenseNumber: 'TUR-CAR-5503',
+    licenseExpiryDate: '2028-05-15',
+    status: 'active',
+    bankAccountInfo: 'EG 71 0004 0008 0012 3344 5566 77 (بنك الإسكندرية)',
+    commissionOrTerms: 'توريد حصري لرحلات البحر الأحمر بدون تأمين نقدي لعملاء دارو الموثقين',
+    channels: {
+      bookingContactName: 'ياسمين طارق (الحجوزات الفورية)',
+      bookingPhone: '01277889911',
+      bookingEmail: 'booking@egycar-rental.com',
+      whatsappBusiness: '+201277889911',
+      contractsContactName: 'تامر السعيد',
+      contractsPhone: '01277889900',
+      contractsEmail: 'partners@egycar-rental.com',
+      financePhone: '0653442211',
+      financeEmail: 'accounts@egycar-rental.com',
+      portalUrl: '',
+      gdsOrSystemCode: 'EGYCAR-HRG-02',
+    },
+    createdAt: '2026-03-01',
+    updatedAt: '2026-11-29T08:00:00.000Z',
+  },
+  {
+    id: 'tsm-air-205',
+    supplierCode: 'TSM-AIR-205',
+    supplierType: 'airline',
+    relationshipType: 'airline_iata',
+    subServices: ['حجز فوري GDS', 'تعديل واسترداد التذاكر', 'طيران داخلي مصر'],
+    nameAr: 'مكتب وخطوط السفر المعتمدة (طيران داخلي وإصدار IATA)',
+    nameEn: 'Aero Travel & GDS Aviation Desk',
+    managerName: 'شريف المنياوي',
+    managerTitle: 'مدير مكتب الطيران والـ GDS',
+    phone: '0229876543',
+    email: 'gds@aerotravel.eg',
+    governorate: 'القاهرة',
+    address: 'مصر الجديدة، القاهرة',
+    licenseNumber: 'ECAA-AIR-5510',
+    licenseExpiryDate: '2027-06-30',
+    status: 'active',
+    bankAccountInfo: 'EG 15 0002 0004 0005 1122 3344 55 (بنك مصر)',
+    commissionOrTerms: 'ربط Amadeus طيران داخلي بمصر (القاهرة/شرم/الغردقة/الأقصر/أسوان)',
+    channels: {
+      bookingContactName: 'سالي نبيل (مكتب الإصدار 24/7)',
+      bookingPhone: '01001122334',
+      bookingEmail: 'ticketing@aerotravel.eg',
+      whatsappBusiness: '+201001122334',
+      contractsContactName: 'شريف المنياوي',
+      contractsPhone: '0229876543',
+      contractsEmail: 'iata-contracts@aerotravel.eg',
+      financePhone: '0229876550',
+      financeEmail: 'bsp-settlement@aerotravel.eg',
+      portalUrl: 'https://portal.aerotravel.eg',
+      gdsOrSystemCode: '1A-AMADEUS-CAI90',
+    },
+    createdAt: '2026-01-20',
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  },
+  {
+    id: 'tsm-tour-310',
+    supplierCode: 'TSM-TOUR-310',
+    supplierType: 'tourism_agency',
+    relationshipType: 'agency_b2b',
+    subServices: ['رحلات نيلية', 'برامج أثرية بمرشد عربي/إنجليزي', 'مزارات اليوم الواحد'],
+    nameAr: 'شركة الأقصر وأسوان للرحلات والبرامج السياحية',
+    nameEn: 'Luxor & Aswan Excursions Co.',
+    managerName: 'مصطفى كمال',
+    managerTitle: 'رئيس قطاع البرامج السياحية',
+    phone: '0952345678',
+    email: 'tours@luxoraswan.com',
+    governorate: 'الأقصر',
+    address: 'كورنيش النيل، الأقصر',
+    licenseNumber: 'TUR-OP-3310',
+    licenseExpiryDate: '2027-10-15',
+    status: 'active',
+    bankAccountInfo: 'EG 88 0003 0005 0006 7788 9900 11 (CIB)',
+    commissionOrTerms: 'برامج نيلية وبواخر 5 نجوم بعمولة 14% لتطبيق دارو',
+    channels: {
+      bookingContactName: 'نادر صبحي (تنسيق البرامج)',
+      bookingPhone: '01055443322',
+      bookingEmail: 'programs@luxoraswan.com',
+      whatsappBusiness: '+201055443322',
+      contractsContactName: 'مصطفى كمال',
+      contractsPhone: '0952345678',
+      contractsEmail: 'relations@luxoraswan.com',
+      financePhone: '0952345690',
+      financeEmail: 'finance@luxoraswan.com',
+      portalUrl: '',
+      gdsOrSystemCode: 'LXR-DARO-310',
+    },
+    createdAt: '2026-02-05',
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  },
+  {
+    id: 'tsm-trn-501',
+    supplierCode: 'TSM-TRN-501',
+    supplierType: 'tourist_transport',
+    relationshipType: 'exclusive_allotment',
+    subServices: ['ميني باص سياحي', 'انتقالات مؤتمرات وأفواج', 'رحلات بين المحافظات'],
+    nameAr: 'رويال لاين للنقل السياحي والأتوبيسات المكيفة',
+    nameEn: 'Royal Line Tourist Transport',
+    managerName: 'عمرو الشاذلي',
+    managerTitle: 'مدير الحركة والتشغيل',
+    phone: '01144556677',
+    email: 'fleet@royalline-eg.com',
+    governorate: 'القاهرة',
+    address: 'مدينة نصر — الحي العاشر، القاهرة',
+    licenseNumber: 'TUR-TRN-7701',
+    licenseExpiryDate: '2028-03-01',
+    status: 'active',
+    bankAccountInfo: 'EG 55 0005 0001 0002 9988 7766 55 (QNB)',
+    commissionOrTerms: 'حافلات هاي إس وكوستر 33 راكب بتصاريح شرطة السياحة',
+    channels: {
+      bookingContactName: 'أحمد زكي (الحركة والتصاريح)',
+      bookingPhone: '01144556688',
+      bookingEmail: 'movement@royalline-eg.com',
+      whatsappBusiness: '+201144556688',
+      contractsContactName: 'عمرو الشاذلي',
+      contractsPhone: '01144556677',
+      contractsEmail: 'contracts@royalline-eg.com',
+      financePhone: '0224710099',
+      financeEmail: 'invoices@royalline-eg.com',
+      portalUrl: '',
+      gdsOrSystemCode: 'ROYAL-TRN-501',
+    },
+    createdAt: '2026-02-18',
+    updatedAt: '2026-11-28T10:00:00.000Z',
+  },
+];
+
+function mapLegacySector(t?: string): TourismSupplierRecord['supplierType'] {
+  if (t === 'tour_operator') return 'tourism_agency';
+  if (t === 'transport') return 'tourist_transport';
+  if (
+    t === 'tourism_agency' ||
+    t === 'car_rental' ||
+    t === 'airline' ||
+    t === 'hotel' ||
+    t === 'tourist_transport' ||
+    t === 'concierge_other'
+  ) {
+    return t;
+  }
+  return 'hotel';
+}
+
+function defaultRelationshipForSector(
+  sector: TourismSupplierRecord['supplierType']
+): TourismSupplierRecord['relationshipType'] {
+  switch (sector) {
+    case 'hotel':
+      return 'hotel_direct';
+    case 'car_rental':
+      return 'car_rental_fleet';
+    case 'airline':
+      return 'airline_iata';
+    case 'tourism_agency':
+      return 'agency_b2b';
+    case 'tourist_transport':
+      return 'exclusive_allotment';
+    default:
+      return 'broker_affiliate';
+  }
+}
+
+function normalizeRelationshipType(
+  raw: string | undefined,
+  sector: TourismSupplierRecord['supplierType']
+): TourismSupplierRecord['relationshipType'] {
+  if (
+    raw === 'hotel_direct' ||
+    raw === 'agency_b2b' ||
+    raw === 'airline_iata' ||
+    raw === 'car_rental_fleet' ||
+    raw === 'broker_affiliate' ||
+    raw === 'exclusive_allotment'
+  ) {
+    return raw;
+  }
+  return defaultRelationshipForSector(sector);
+}
+
+function mapTourismSupplierRow(row: any): TourismSupplierRecord {
+  const sector = mapLegacySector(row.supplier_type || row.supplierType);
+  const rawChannels = row.channels && typeof row.channels === 'object' ? row.channels : {};
+  return {
+    id: String(row.id),
+    supplierCode: row.supplier_code || row.supplierCode || 'TSM-000',
+    supplierType: sector,
+    relationshipType: normalizeRelationshipType(
+      row.relationship_type || row.relationshipType,
+      sector
+    ),
+    subServices: Array.isArray(row.subServices)
+      ? row.subServices
+      : Array.isArray(row.service_tags)
+        ? row.service_tags
+        : Array.isArray(row.serviceTags)
+          ? row.serviceTags
+          : [],
+    nameAr: row.name_ar || row.nameAr || '',
+    nameEn: row.name_en || row.nameEn || '',
+    managerName: row.manager_name || row.managerName || '',
+    managerTitle: row.manager_title || row.managerTitle || undefined,
+    phone: row.phone || '',
+    email: row.email || '',
+    governorate: row.governorate || 'القاهرة',
+    address: row.address || '',
+    licenseNumber: row.license_number || row.licenseNumber || '',
+    licenseExpiryDate: row.license_expiry_date || row.licenseExpiryDate || '',
+    status: (row.status || 'active') as TourismSupplierRecord['status'],
+    bankAccountInfo: row.bank_account_info || row.bankAccountInfo || '',
+    commissionOrTerms:
+      row.commissionOrTerms || row.commission_terms || row.commissionTerms || undefined,
+    channels: {
+      bookingContactName: rawChannels.bookingContactName || row.manager_name || row.managerName || '',
+      bookingPhone: rawChannels.bookingPhone || row.phone || '',
+      bookingEmail: rawChannels.bookingEmail || row.email || '',
+      whatsappBusiness: rawChannels.whatsappBusiness || row.phone || '',
+      contractsContactName: rawChannels.contractsContactName || row.manager_name || row.managerName || '',
+      contractsPhone: rawChannels.contractsPhone || row.phone || '',
+      contractsEmail: rawChannels.contractsEmail || row.email || '',
+      financePhone: rawChannels.financePhone || '',
+      financeEmail: rawChannels.financeEmail || '',
+      portalUrl: rawChannels.portalUrl || '',
+      gdsOrSystemCode: rawChannels.gdsOrSystemCode || '',
+    },
+    notes: row.notes || undefined,
+    createdAt: row.created_at || row.createdAt || new Date().toISOString().slice(0, 10),
+    updatedAt: row.updated_at || row.updatedAt || new Date().toISOString(),
+  };
+}
+
+function mapTourismSupplierToRow(item: TourismSupplierRecord): Record<string, any> {
+  return {
+    id: item.id,
+    supplier_code: item.supplierCode,
+    supplier_type: item.supplierType,
+    relationship_type: item.relationshipType,
+    name_ar: item.nameAr,
+    name_en: item.nameEn,
+    manager_name: item.managerName,
+    phone: item.phone,
+    email: item.email,
+    governorate: item.governorate,
+    address: item.address,
+    license_number: item.licenseNumber,
+    license_expiry_date: item.licenseExpiryDate,
+    status: item.status,
+    bank_account_info: item.bankAccountInfo,
+    commission_terms: item.commissionOrTerms || '',
+    service_tags: item.subServices || [],
+    channels: item.channels,
+    notes: item.notes || '',
+    created_at: item.createdAt,
+    updated_at: item.updatedAt || new Date().toISOString(),
+  };
+}
+
+export function getTourismSuppliersLocal(): TourismSupplierRecord[] {
+  if (typeof window === 'undefined') return TOURISM_SUPPLIERS_SEED;
+  ensureLatestSeedSync();
+  try {
+    const raw = window.localStorage.getItem(TOURISM_SUPPLIERS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map(mapTourismSupplierRow);
+      }
+    }
+    const legacy = window.localStorage.getItem('daro_tourism_suppliers_v1');
+    if (legacy) {
+      const parsedLegacy = JSON.parse(legacy);
+      if (Array.isArray(parsedLegacy) && parsedLegacy.length > 0) {
+        const mappedLegacy = parsedLegacy.map(mapTourismSupplierRow);
+        const existingCodes = new Set(mappedLegacy.map((x) => x.supplierCode));
+        const merged = [
+          ...mappedLegacy,
+          ...TOURISM_SUPPLIERS_SEED.filter((s) => !existingCodes.has(s.supplierCode)),
+        ];
+        window.localStorage.setItem(TOURISM_SUPPLIERS_CACHE_KEY, JSON.stringify(merged));
+        return merged;
+      }
+    }
+    window.localStorage.setItem(TOURISM_SUPPLIERS_CACHE_KEY, JSON.stringify(TOURISM_SUPPLIERS_SEED));
+    return TOURISM_SUPPLIERS_SEED;
+  } catch {
+    return TOURISM_SUPPLIERS_SEED;
+  }
+}
+
+export async function loadTourismSuppliers(): Promise<TourismSupplierRecord[]> {
+  const local = getTourismSuppliersLocal();
+  try {
+    if (!(await isSupabaseTableReady('tourism_suppliers'))) return local;
+    const sb = getSupabaseClient();
+    const { data, error } = await sb
+      .from('tourism_suppliers')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map(mapTourismSupplierRow);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(TOURISM_SUPPLIERS_CACHE_KEY, JSON.stringify(mapped));
+      }
+      return mapped;
+    }
+  } catch {
+    // Fallback locally
+  }
+  return local;
+}
+
+export async function saveTourismSupplier(
+  supplier: TourismSupplierRecord
+): Promise<TourismSupplierRecord[]> {
+  const current = getTourismSuppliersLocal();
+  const now = new Date().toISOString();
+  const item: TourismSupplierRecord = { ...supplier, updatedAt: now };
+  const exists = current.some((s) => s.id === item.id);
+  const next = exists ? current.map((s) => (s.id === item.id ? item : s)) : [item, ...current];
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(TOURISM_SUPPLIERS_CACHE_KEY, JSON.stringify(next));
+  }
+  try {
+    if (await isSupabaseTableReady('tourism_suppliers')) {
+      const sb = getSupabaseClient();
+      await sb.from('tourism_suppliers').upsert(mapTourismSupplierToRow(item), { onConflict: 'id' });
+    }
+  } catch {
+    // Saved locally
+  }
+  notifyLocalDataChanged('tourism_suppliers');
+  await recordAuditLog({
+    tableName: 'tourism_suppliers',
+    recordId: item.id,
+    action: exists ? 'UPDATE' : 'INSERT',
+    newValues: {
+      supplierCode: item.supplierCode,
+      supplierType: item.supplierType,
+      nameAr: item.nameAr,
+    },
+  });
+  return next;
+}
+
+
 
 
 

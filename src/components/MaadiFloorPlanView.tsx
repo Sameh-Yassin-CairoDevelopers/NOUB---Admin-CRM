@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ZoomIn,
-  ZoomOut,
   RotateCcw,
   Camera,
   Network,
@@ -13,7 +11,15 @@ import {
   Check,
   X,
   Plus,
-  Layers,
+  LayoutGrid,
+  Radio,
+  Eye,
+  EyeOff,
+  Crosshair,
+  Minimize2,
+  Maximize2,
+  Box,
+  Square,
   AlertTriangle,
   PanelLeftClose,
   PanelLeftOpen,
@@ -62,11 +68,11 @@ const LAYER_OPTIONS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'rooms', label: 'الغرف والمكاتب', icon: Layers },
+  { id: 'rooms', label: 'الغرف والمكاتب', icon: LayoutGrid },
   { id: 'cameras', label: 'الكاميرات (16)', icon: Camera },
-  { id: 'fovWaves', label: 'موجات الرؤية FOV', icon: Layers },
+  { id: 'fovWaves', label: 'موجات الرؤية FOV', icon: Radio },
   { id: 'cabling', label: 'كابلات Cat6', icon: Network },
-  { id: 'workstations', label: 'محطات العمل', icon: Monitor },
+  { id: 'workstations', label: 'محطات العمل (17)', icon: Monitor },
   { id: 'voip', label: 'السنترال والهواتف', icon: PhoneCall },
   { id: 'security', label: 'الأمن والبصمة', icon: ShieldAlert },
 ];
@@ -222,6 +228,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
   const [autoZoomRoom, setAutoZoomRoom] = useState(true);
   const [selection, setSelection] = useState<SelectionTarget>({ kind: 'room', id: 'room-server' });
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [hoveredControlLabel, setHoveredControlLabel] = useState<string | null>(null);
 
   // Zoom & Pan
   const [zoom, setZoom] = useState(1);
@@ -568,233 +575,366 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Blueprint Control Header */}
-      <div className="bg-slate-950 text-slate-100 border border-slate-800 rounded-xl p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Server className="w-5 h-5 text-orange-400" />
-              <h2 className="text-base sm:text-lg font-bold text-white">
-                التوأم الرقمي لمقر المعادي — المعراج (25.91م × 20.94م)
-              </h2>
-              <span className="text-xs font-mono tabular-nums text-sky-300">
-                {counts.rooms} منطقة · {counts.totalDrops} مخرج Cat6 · ~{counts.totalArea} م²
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 mt-1">
-              رؤية حية لإدارة التكنولوجيا (سامح ياسين وعماد) — تغطية 16 كاميرا، ترانك الكابلات، تحويلات القطاعات (1xx–7xx)، والربط المباشر مع 27U Rack
-            </p>
-          </div>
+    <div className="space-y-2.5">
+      {/* Slim Single-Line Top Bar so the entire Blueprint + Controls fit on ONE screen */}
+      <div className="bg-slate-950 text-slate-100 border border-slate-800 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Server className="w-4 h-4 text-orange-400 shrink-0" />
+          <h2 className="text-sm font-bold text-white truncate">
+            مخطط مقر المعادي — المعراج (25.91م × 20.94م)
+          </h2>
+          <span className="text-[11px] font-mono tabular-nums text-sky-300 hidden sm:inline" dir="ltr">
+            {counts.rooms} Zones · {counts.totalDrops} Cat6 · ~{counts.totalArea}m²
+          </span>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            {onOpenRackView && (
-              <button
-                type="button"
-                onClick={onOpenRackView}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-lg cursor-pointer whitespace-nowrap"
-              >
-                <Server className="w-4 h-4 shrink-0" />
-                <span>فتح كابينة 27U RACK</span>
-                <ArrowUpLeft className="w-3.5 h-3.5 shrink-0" />
-              </button>
-            )}
+        <div className="flex items-center gap-1.5 text-xs">
+          {hoveredControlLabel && (
+            <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-200 text-[11px] font-semibold">
+              {hoveredControlLabel}
+            </span>
+          )}
 
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => setEditMode((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 border rounded-lg font-semibold cursor-pointer whitespace-nowrap ${
-                  editMode
-                    ? 'bg-amber-500 text-slate-950 border-amber-400'
-                    : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-                }`}
-              >
-                <Edit3 className="w-3.5 h-3.5 shrink-0" />
-                <span>{editMode ? 'إنهاء وضع التحرير' : 'وضع تحرير المخطط'}</span>
-              </button>
-            )}
+          {onOpenRackView && (
+            <button
+              type="button"
+              onClick={onOpenRackView}
+              onMouseEnter={() => setHoveredControlLabel('فتح كابينة السيرفرات 27U RACK')}
+              onMouseLeave={() => setHoveredControlLabel(null)}
+              title="فتح كابينة 27U RACK"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+            >
+              <Server className="w-3.5 h-3.5 shrink-0" />
+              <span>27U RACK</span>
+              <ArrowUpLeft className="w-3 h-3 shrink-0" />
+            </button>
+          )}
 
-            {canEdit && editMode && (
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => setEditMode((v) => !v)}
+              onMouseEnter={() =>
+                setHoveredControlLabel(editMode ? 'إنهاء وضع التحرير' : 'وضع تحرير المخطط')
+              }
+              onMouseLeave={() => setHoveredControlLabel(null)}
+              title={editMode ? 'إنهاء وضع التحرير' : 'وضع تحرير المخطط'}
+              aria-label={editMode ? 'إنهاء وضع التحرير' : 'وضع تحرير المخطط'}
+              className={`w-8 h-8 inline-flex items-center justify-center border rounded-lg cursor-pointer transition-colors ${
+                editMode
+                  ? 'bg-amber-500 text-slate-950 border-amber-300'
+                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {canEdit && editMode && (
+            <>
               <button
                 type="button"
                 onClick={() => setAddingNode(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+                onMouseEnter={() => setHoveredControlLabel('إضافة جهاز أو نقطة جديدة')}
+                onMouseLeave={() => setHoveredControlLabel(null)}
+                title="إضافة جهاز/نقطة"
+                aria-label="إضافة جهاز أو نقطة"
+                className="w-8 h-8 inline-flex items-center justify-center bg-sky-600 hover:bg-sky-500 text-white rounded-lg cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span>إضافة جهاز/نقطة</span>
+                <Plus className="w-4 h-4" />
               </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setInspectorCollapsed((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold rounded-lg cursor-pointer whitespace-nowrap"
-            >
-              {inspectorCollapsed ? (
-                <>
-                  <PanelLeftOpen className="w-4 h-4 shrink-0" />
-                  <span>إظهار لوحة الفحص</span>
-                </>
-              ) : (
-                <>
-                  <PanelLeftClose className="w-4 h-4 shrink-0" />
-                  <span>توسيع المخطط</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Independent Visibility Switches + 2D/3D + Zoom Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {LAYER_OPTIONS.map((layer) => {
-              const Icon = layer.icon;
-              const active = visibleLayers[layer.id];
-              return (
-                <button
-                  key={layer.id}
-                  type="button"
-                  onClick={() => toggleLayer(layer.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-[#1E3A5F] border-sky-400 text-white'
-                      : 'bg-slate-900 border-slate-700 text-slate-400 hover:bg-slate-800'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{layer.label}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setAllLayers(false)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 hover:bg-slate-800 text-amber-300 cursor-pointer whitespace-nowrap"
-            >
-              إخفاء الكل (رؤية فاضية)
-            </button>
-            <button
-              type="button"
-              onClick={() => setAllLayers(true)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 hover:bg-slate-800 text-emerald-300 cursor-pointer whitespace-nowrap"
-            >
-              إظهار الكل
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setIs3DView((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-md border text-xs font-bold cursor-pointer whitespace-nowrap ${
-                is3DView
-                  ? 'bg-orange-600 border-orange-400 text-white'
-                  : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-              }`}
-            >
-              {is3DView ? 'عرض 3D مجسم' : 'عرض 2D مسطح'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAutoZoomRoom((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-md border text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                autoZoomRoom
-                  ? 'bg-sky-600/20 border-sky-400 text-sky-200'
-                  : 'bg-slate-900 border-slate-700 text-slate-400'
-              }`}
-            >
-              {autoZoomRoom ? 'تكبير تلقائي للغرفة' : 'تثبيت التكبير'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
-              className="p-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-md text-slate-200 cursor-pointer"
-              title="تصغير"
-            >
-              <ZoomOut className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-mono tabular-nums text-slate-300 px-1.5 min-w-[46px] text-center">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(1.85, Number((z + 0.15).toFixed(2))))}
-              className="p-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-md text-slate-200 cursor-pointer"
-              title="تكبير"
-            >
-              <ZoomIn className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={resetViewport}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-md text-xs text-slate-200 cursor-pointer whitespace-nowrap"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>إعادة الضبط</span>
-            </button>
-            {canEdit && editMode && (
               <button
                 type="button"
                 onClick={handleResetSeed}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-950/60 hover:bg-red-900/70 border border-red-700 rounded-md text-xs text-red-200 cursor-pointer whitespace-nowrap"
+                onMouseEnter={() => setHoveredControlLabel('استعادة بيانات المخطط الأصلية')}
+                onMouseLeave={() => setHoveredControlLabel(null)}
+                title="استعادة الأصل"
+                aria-label="استعادة الأصل"
+                className="w-8 h-8 inline-flex items-center justify-center bg-red-950/70 hover:bg-red-900 border border-red-700 text-red-200 rounded-lg cursor-pointer"
               >
-                <span>استعادة الأصل</span>
+                <RotateCcw className="w-3.5 h-3.5" />
               </button>
-            )}
-          </div>
-        </div>
+            </>
+          )}
 
-        {/* Visual Legend */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-300 pt-1">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm bg-orange-500/80 border border-orange-300 inline-block" />
-            <span>كاميرات صوت وصورة ({counts.audioCams} مواضع برتقالية · يرجى تأكيد 4 أم 5 مع إدارة التكنولوجيا — سامح ياسين)</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm bg-sky-400/80 border border-sky-200 inline-block" />
-            <span>كاميرات مراقبة قياسية/خارجية ({counts.standardCams})</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-4 h-0.5 bg-sky-400 inline-block" />
-            <span>ترانك كابلات Cat6 المركزي</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full bg-emerald-500/80 border border-emerald-200 inline-block" />
-            <span>نقاط هواتف VoIP (100, 300, 400-401, 700-701)</span>
-          </span>
+          <button
+            type="button"
+            onClick={() => setInspectorCollapsed((v) => !v)}
+            onMouseEnter={() =>
+              setHoveredControlLabel(inspectorCollapsed ? 'إظهار لوحة الفحص الجانبية' : 'توسيع المخطط وإخفاء اللوحة')
+            }
+            onMouseLeave={() => setHoveredControlLabel(null)}
+            title={inspectorCollapsed ? 'إظهار لوحة الفحص' : 'توسيع المخطط'}
+            aria-label={inspectorCollapsed ? 'إظهار لوحة الفحص' : 'توسيع المخطط'}
+            className="w-8 h-8 inline-flex items-center justify-center bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 rounded-lg cursor-pointer"
+          >
+            {inspectorCollapsed ? (
+              <PanelLeftOpen className="w-3.5 h-3.5" />
+            ) : (
+              <PanelLeftClose className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Main Blueprint Canvas + Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      {/* Main Single-Screen Blueprint Canvas + Side Inspector */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
         <div
           className={`${
             inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
-          } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden relative select-none ${
+          } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col select-none ${
             is3DView ? 'floorplan-3d-stage' : ''
           }`}
-          style={{ minHeight: '690px', cursor: dragging ? 'grabbing' : 'grab' }}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
+          style={{ height: '636px' }}
         >
+          {/* Inside-Canvas Icon-Only Toolbar with Instant Hover Tooltip Labels */}
+          <div className="px-2.5 py-1.5 border-b border-slate-800 bg-slate-900/95 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            {/* Layer Icon Toggles */}
+            <div className="flex flex-wrap items-center gap-1">
+              {LAYER_OPTIONS.map((layer) => {
+                const Icon = layer.icon;
+                const active = visibleLayers[layer.id];
+                return (
+                  <div key={layer.id} className="relative group">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleLayer(layer.id);
+                        setHoveredControlLabel(`${layer.label} (${active ? 'مخفي' : 'ظاهر'})`);
+                      }}
+                      onMouseEnter={() => setHoveredControlLabel(layer.label)}
+                      onMouseLeave={() => setHoveredControlLabel(null)}
+                      title={layer.label}
+                      aria-label={layer.label}
+                      aria-pressed={active}
+                      className={`w-7 h-7 inline-flex items-center justify-center rounded-md border cursor-pointer transition-all ${
+                        active
+                          ? 'bg-sky-500/25 border-sky-400 text-sky-200 shadow-[0_0_8px_rgba(56,189,248,0.28)]'
+                          : 'bg-slate-950/70 border-slate-800 text-slate-500 opacity-55 hover:opacity-90'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity absolute top-full mt-1.5 right-1/2 translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                      {layer.label}
+                    </span>
+                  </div>
+                );
+              })}
+
+              <span className="h-4 w-px bg-slate-800 mx-0.5" />
+
+              {/* Show All / Hide All / Auto-Zoom Icons */}
+              <div className="relative group">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAllLayers(true);
+                    setHoveredControlLabel('إظهار جميع الطبقات');
+                  }}
+                  onMouseEnter={() => setHoveredControlLabel('إظهار جميع الطبقات')}
+                  onMouseLeave={() => setHoveredControlLabel(null)}
+                  title="إظهار جميع الطبقات"
+                  aria-label="إظهار جميع الطبقات"
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-slate-800 bg-slate-950 text-emerald-400 hover:border-emerald-500/60 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                </button>
+                <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 right-1/2 translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                  إظهار الكل
+                </span>
+              </div>
+
+              <div className="relative group">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAllLayers(false);
+                    setHoveredControlLabel('إخفاء جميع الطبقات');
+                  }}
+                  onMouseEnter={() => setHoveredControlLabel('إخفاء جميع الطبقات')}
+                  onMouseLeave={() => setHoveredControlLabel(null)}
+                  title="إخفاء جميع الطبقات"
+                  aria-label="إخفاء جميع الطبقات"
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-slate-800 bg-slate-950 text-amber-400 hover:border-amber-500/60 cursor-pointer"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                </button>
+                <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 right-1/2 translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                  إخفاء الكل
+                </span>
+              </div>
+
+              <div className="relative group">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoZoomRoom((v) => !v);
+                    setHoveredControlLabel(
+                      !autoZoomRoom ? 'تكبير تلقائي للغرفة: مفعّل' : 'تكبير تلقائي للغرفة: متوقف'
+                    );
+                  }}
+                  onMouseEnter={() =>
+                    setHoveredControlLabel(
+                      autoZoomRoom ? 'تكبير تلقائي للغرفة (مفعّل)' : 'تثبيت التكبير اليدوي'
+                    )
+                  }
+                  onMouseLeave={() => setHoveredControlLabel(null)}
+                  title="تكبير تلقائي للغرفة عند النقر"
+                  aria-label="تكبير تلقائي للغرفة عند النقر"
+                  aria-pressed={autoZoomRoom}
+                  className={`w-7 h-7 inline-flex items-center justify-center rounded-md border cursor-pointer transition-all ${
+                    autoZoomRoom
+                      ? 'bg-sky-500/25 border-sky-400 text-sky-200'
+                      : 'bg-slate-950/70 border-slate-800 text-slate-500 opacity-55 hover:opacity-90'
+                  }`}
+                >
+                  <Crosshair className="w-3.5 h-3.5" />
+                </button>
+                <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 right-1/2 translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                  {autoZoomRoom ? 'تكبير تلقائي للغرفة' : 'تثبيت التكبير'}
+                </span>
+              </div>
+            </div>
+
+            {/* Right Controls: Lit/Dim 2D & 3D Micro Icons + 3 Tiny Zoom/Reset Icons (No +/- signs) */}
+            <div className="flex items-center gap-1.5">
+              {/* Mobile/Inline active hover readout inside toolbar */}
+              {hoveredControlLabel && (
+                <span className="md:hidden text-[10px] font-semibold text-sky-300 truncate max-w-[120px]">
+                  {hoveredControlLabel}
+                </span>
+              )}
+
+              {/* Lit / Dim 2D & 3D Micro Toggle */}
+              <div className="inline-flex items-center rounded-md border border-slate-800 bg-slate-950 p-0.5 gap-0.5">
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => setIs3DView(false)}
+                    onMouseEnter={() => setHoveredControlLabel('عرض 2D مسطح')}
+                    onMouseLeave={() => setHoveredControlLabel(null)}
+                    title="عرض 2D مسطح"
+                    aria-label="عرض 2D مسطح"
+                    aria-pressed={!is3DView}
+                    className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
+                      !is3DView
+                        ? 'bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
+                        : 'text-slate-500 opacity-45 hover:opacity-85'
+                    }`}
+                  >
+                    <Square className="w-3 h-3" />
+                    <span>2D</span>
+                  </button>
+                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                    عرض 2D مسطح
+                  </span>
+                </div>
+
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => setIs3DView(true)}
+                    onMouseEnter={() => setHoveredControlLabel('عرض 3D مجسم')}
+                    onMouseLeave={() => setHoveredControlLabel(null)}
+                    title="عرض 3D مجسم"
+                    aria-label="عرض 3D مجسم"
+                    aria-pressed={is3DView}
+                    className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
+                      is3DView
+                        ? 'bg-orange-500 text-slate-950 shadow-[0_0_10px_rgba(249,115,22,0.6)]'
+                        : 'text-slate-500 opacity-45 hover:opacity-85'
+                    }`}
+                  >
+                    <Box className="w-3 h-3" />
+                    <span>3D</span>
+                  </button>
+                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                    عرض 3D مجسم
+                  </span>
+                </div>
+              </div>
+
+              {/* 3 Tiny Zoom / Refresh Icons (No +/- signs) */}
+              <div className="inline-flex items-center gap-0.5">
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+                    onMouseEnter={() => setHoveredControlLabel('تصغير المخطط')}
+                    onMouseLeave={() => setHoveredControlLabel(null)}
+                    title="تصغير"
+                    aria-label="تصغير"
+                    className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                  >
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                    تصغير
+                  </span>
+                </div>
+
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.min(1.85, Number((z + 0.15).toFixed(2))))}
+                    onMouseEnter={() => setHoveredControlLabel('تكبير المخطط')}
+                    onMouseLeave={() => setHoveredControlLabel(null)}
+                    title="تكبير"
+                    aria-label="تكبير"
+                    className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                    تكبير
+                  </span>
+                </div>
+
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={resetViewport}
+                    onMouseEnter={() => setHoveredControlLabel('إعادة ضبط العرض')}
+                    onMouseLeave={() => setHoveredControlLabel(null)}
+                    title="إعادة ضبط العرض"
+                    aria-label="إعادة ضبط العرض"
+                    className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
+                    إعادة ضبط
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive SVG Blueprint Stage (Fits fully inside one screen!) */}
           <div
-            className={`p-3 sm:p-4 transition-transform duration-200 origin-center ${
-              is3DView ? 'floorplan-3d-surface' : ''
-            }`}
-            style={{
-              transform: is3DView
-                ? `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotateX(46deg) rotateZ(-20deg)`
-                : `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            }}
+            className="flex-1 overflow-hidden relative flex items-center justify-center p-2"
+            style={{ cursor: dragging ? 'grabbing' : 'grab' }}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
           >
-            <svg
-              viewBox={`0 0 ${MAADI_CANVAS_WIDTH} ${MAADI_CANVAS_HEIGHT}`}
-              className="w-full h-auto rounded-lg bg-[#0b1322] border border-slate-800"
+            <div
+              className={`w-full h-full flex items-center justify-center transition-transform duration-200 origin-center ${
+                is3DView ? 'floorplan-3d-surface' : ''
+              }`}
+              style={{
+                transform: is3DView
+                  ? `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotateX(46deg) rotateZ(-20deg)`
+                  : `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              }}
             >
+              <svg
+                viewBox={`0 0 ${MAADI_CANVAS_WIDTH} ${MAADI_CANVAS_HEIGHT}`}
+                preserveAspectRatio="xMidYMid meet"
+                className="w-full h-full max-h-[550px] rounded-lg bg-[#0b1322] border border-slate-800"
+              >
               <defs>
                 <pattern id="maadiGrid" width="25" height="25" patternUnits="userSpaceOnUse">
                   <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#1e293b" strokeWidth="0.6" />
@@ -1149,38 +1289,73 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                 );
               })}
             </svg>
+            </div>
+          </div>
+
+          {/* Compact 1-Line Color Key Inside Canvas Footer */}
+          <div className="px-3 py-1.5 bg-slate-900/90 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-300 shrink-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-orange-500 border border-orange-300 inline-block" />
+                <span>كاميرات صوت وصورة ({counts.audioCams})</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-sky-400 border border-sky-200 inline-block" />
+                <span>كاميرات قياسية ({counts.standardCams})</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-3 h-0.5 bg-sky-400 inline-block" />
+                <span>ترانك Cat6</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-emerald-200 inline-block" />
+                <span>هواتف VoIP</span>
+              </span>
+            </div>
+            <span className="font-mono text-slate-400" dir="ltr">
+              {Math.round(zoom * 100)}%
+            </span>
           </div>
         </div>
 
-        {/* Side Inspector Panel */}
+        {/* Side Inspector Panel (Matched height to keep all controls & details in ONE screen) */}
         {!inspectorCollapsed && (
-          <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4 sticky top-4">
-            {/* Quick Room/System Jump Bar */}
+          <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-4 space-y-3.5 sticky top-3 h-[636px] overflow-y-auto">
+            {/* Compact Quick-Jump Combo-Box instead of 6 extra buttons */}
             <div className="pb-3 border-b border-slate-200">
-              <p className="text-[11px] font-semibold text-slate-500 mb-2">وصول سريع للمناطق والأنظمة:</p>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { kind: 'room' as const, id: 'room-server', label: 'غرفة السيرفرات' },
-                  { kind: 'room' as const, id: 'room-5-cto', label: 'مكتب 5 (تكنولوجيا المعلومات)' },
-                  { kind: 'room' as const, id: 'room-open-hall', label: 'القاعة (17 جهاز)' },
-                  { kind: 'room' as const, id: 'room-entrance', label: 'الاستقبال والبصمة' },
-                  { kind: 'room' as const, id: 'room-1-exec', label: 'مكتب 1 (الإدارة التنفيذية)' },
-                  { kind: 'device' as const, id: 'fp-printer-m404n', label: 'طابعة M404n' },
-                ].map((qItem) => (
-                  <button
-                    key={qItem.id}
-                    type="button"
-                    onClick={() => setSelection({ kind: qItem.kind, id: qItem.id })}
-                    className={`px-2 py-1 rounded text-[11px] font-medium border cursor-pointer ${
-                      selection.kind === qItem.kind && selection.id === qItem.id
-                        ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {qItem.label}
-                  </button>
-                ))}
-              </div>
+              <label htmlFor="fp-quick-jump" className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                الانتقال السريع لغرفة أو جهاز بالمقر:
+              </label>
+              <select
+                id="fp-quick-jump"
+                value={`${selection.kind}:${selection.id}`}
+                onChange={(e) => {
+                  const [kind, id] = e.target.value.split(':');
+                  if (kind === 'room') {
+                    const rm = state.rooms.find((r) => r.id === id);
+                    if (rm) focusRoom(rm);
+                    else setSelection({ kind: 'room', id });
+                  } else if (kind === 'device' || kind === 'camera' || kind === 'voip') {
+                    setSelection({ kind, id });
+                  }
+                }}
+                className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 text-slate-900 font-semibold focus:outline-none focus:border-[#1E3A5F]"
+              >
+                <optgroup label="الغرف والمناطق">
+                  {state.rooms.map((rm) => (
+                    <option key={rm.id} value={`room:${rm.id}`}>
+                      {rm.shortLabel} ({rm.dimensionsText})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="الأجهزة الرئيسية">
+                  {state.devices.map((dv) => (
+                    <option key={dv.id} value={`device:${dv.id}`}>
+                      {dv.label}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
             </div>
 
             {/* Selected ROOM Details */}

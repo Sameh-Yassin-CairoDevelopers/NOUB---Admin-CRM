@@ -102,9 +102,16 @@ export function getDueStatus(
   return { label: 'سليم', tone: 'ok' };
 }
 
+export function toEnglishDigits(input: string | number | null | undefined): string {
+  const str = String(input ?? '');
+  return str
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
 export function formatMoney(value: number | string | null | undefined): string {
   const num = Number(value || 0);
-  return num.toLocaleString('ar-EG', { maximumFractionDigits: 2 });
+  return num.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
 export function exportRowsToCsv(

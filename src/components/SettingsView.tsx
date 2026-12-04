@@ -74,6 +74,7 @@ interface SettingsViewProps {
   canEdit: boolean;
   currentUser?: AppUserAccount;
   initialTab?: 'appearance' | 'employees' | 'sync' | 'alerts' | 'audit';
+  hideTabs?: boolean;
   onUserUpdated?: (user: AppUserAccount) => void;
   onUsersChanged?: (users: AppUserAccount[]) => void;
   onCacheSynced?: () => void;
@@ -101,6 +102,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   canEdit,
   currentUser,
   initialTab = 'appearance',
+  hideTabs = false,
   onUserUpdated,
   onUsersChanged,
   onCacheSynced,
@@ -375,63 +377,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Header + 3 clean internal sub-tabs */}
-      <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h3 className="text-base font-bold">إعدادات النظام والموظفين والمظهر والمزامنة</h3>
-          <p className="text-xs text-[var(--app-muted)] mt-1">
-            تجميع إدارة الموظفين والحسابات، ألوان الواجهة، مركز تصدير SQL وExcel، وإعدادات التنبيهات في شاشة موحدة.
-          </p>
+      {/* Header (with optional internal sub-tabs when opened without sidebar routing) */}
+      {!hideTabs && (
+        <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold">إعدادات النظام والمظهر والمزامنة</h3>
+            <p className="text-xs text-[var(--app-muted)] mt-1">
+              ألوان الواجهة، كلمة المرور، مركز المزامنة وتصدير SQL/Excel، وإعدادات التنبيهات.
+            </p>
+          </div>
+          <div className="ui-tab-bar">
+            <button
+              type="button"
+              onClick={() => setActiveTab('appearance')}
+              className={`ui-tab-btn ${activeTab === 'appearance' ? 'ui-tab-btn-active' : ''}`}
+            >
+              <Palette className="w-3.5 h-3.5" />
+              <span>ألوان الواجهة</span>
+            </button>
+            {canManageEmployees && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('employees')}
+                className={`ui-tab-btn ${activeTab === 'employees' ? 'ui-tab-btn-active' : ''}`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>الموظفون والحسابات</span>
+              </button>
+            )}
+            {canViewSyncTab && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('sync')}
+                className={`ui-tab-btn ${activeTab === 'sync' ? 'ui-tab-btn-active' : ''}`}
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>{canManageSupabaseSync ? 'مزامنة Supabase وتصدير SQL/Excel' : 'تصدير SQL وExcel'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActiveTab('alerts')}
+              className={`ui-tab-btn ${activeTab === 'alerts' ? 'ui-tab-btn-active' : ''}`}
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span>تنبيهات المهام والبريد</span>
+            </button>
+            {currentUser?.id === 'acc-admin' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('audit')}
+                className={`ui-tab-btn ${activeTab === 'audit' ? 'ui-tab-btn-active' : ''}`}
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>سجل التغييرات والتراجع</span>
+              </button>
+            )}
+          </div>
         </div>
-        <div className="ui-tab-bar">
-          <button
-            type="button"
-            onClick={() => setActiveTab('appearance')}
-            className={`ui-tab-btn ${activeTab === 'appearance' ? 'ui-tab-btn-active' : ''}`}
-          >
-            <Palette className="w-3.5 h-3.5" />
-            <span>ألوان الواجهة</span>
-          </button>
-          {canManageEmployees && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('employees')}
-              className={`ui-tab-btn ${activeTab === 'employees' ? 'ui-tab-btn-active' : ''}`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>الموظفون والحسابات</span>
-            </button>
-          )}
-          {canViewSyncTab && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('sync')}
-              className={`ui-tab-btn ${activeTab === 'sync' ? 'ui-tab-btn-active' : ''}`}
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>{canManageSupabaseSync ? 'مزامنة Supabase وتصدير SQL/Excel' : 'تصدير SQL وExcel'}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setActiveTab('alerts')}
-            className={`ui-tab-btn ${activeTab === 'alerts' ? 'ui-tab-btn-active' : ''}`}
-          >
-            <BellRing className="w-3.5 h-3.5" />
-            <span>تنبيهات المهام والبريد</span>
-          </button>
-          {currentUser?.id === 'acc-admin' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('audit')}
-              className={`ui-tab-btn ${activeTab === 'audit' ? 'ui-tab-btn-active' : ''}`}
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>سجل التغييرات والتراجع</span>
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Tab: Employees & Accounts */}
       {activeTab === 'employees' && canManageEmployees && currentUser && (

@@ -22,6 +22,7 @@ interface OrgGovernanceViewProps {
   currentUser: AppUserAccount;
   onUsersChanged?: (users: AppUserAccount[]) => void;
   onNavigateView?: (view: ViewId) => void;
+  sectionMode?: 'depts' | 'sop' | 'partners';
 }
 
 interface DepartmentDefinition {
@@ -184,9 +185,14 @@ const SOP_STAGES = [
 export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
   currentUser,
   onNavigateView,
+  sectionMode = 'depts',
 }) => {
   const [users, setUsers] = useState<AppUserAccount[]>(() => getAppUsers());
-  const [activeSubTab, setActiveSubTab] = useState<'depts' | 'sop' | 'partners'>('depts');
+  const [activeSubTab, setActiveSubTab] = useState<'depts' | 'sop' | 'partners'>(sectionMode);
+
+  useEffect(() => {
+    setActiveSubTab(sectionMode);
+  }, [sectionMode]);
 
   useEffect(() => {
     let mounted = true;
@@ -293,36 +299,18 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
         </div>
       </div>
 
-      {/* Internal Sub-Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="ui-tab-bar overflow-x-auto">
-          {[
-            { id: 'depts' as const, label: `الإدارات (${TARGET_DEPARTMENTS.length})` },
-            { id: 'sop' as const, label: `دورة التشغيل (${SOP_STAGES.length} مراحل)` },
-            { id: 'partners' as const, label: `الجهات الخارجية (${EXTERNAL_PARTNERS.length})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveSubTab(tab.id)}
-              className={`ui-tab-btn ${activeSubTab === tab.id ? 'ui-tab-btn-active' : ''}`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {canManageRoster && onNavigateView && (
+      {canManageRoster && onNavigateView && (
+        <div className="flex flex-wrap items-center justify-end">
           <button
             type="button"
             onClick={() => onNavigateView('permissions')}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
           >
             <Users className="w-3.5 h-3.5" />
-            <span>إدارة الموظفين والحسابات (من الإعدادات)</span>
+            <span>فتح إدارة الصلاحيات والموظفين</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* 5-Stage Governance SOP */}
       {activeSubTab === 'sop' && (

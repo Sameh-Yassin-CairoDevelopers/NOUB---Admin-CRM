@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Send, Smartphone, ShieldCheck, ExternalLink, CheckCircle2, AlertTriangle, RefreshCw, Copy, Check, History, BarChart3, Settings as SettingsIcon } from 'lucide-react';
+import { Send, Smartphone, ExternalLink, CheckCircle2, AlertTriangle, RefreshCw, Copy, Check, History, BarChart3, Settings as SettingsIcon } from 'lucide-react';
 import type { AppUserAccount } from '../types/crm';
 
 interface BroadNetSmsViewProps {
@@ -38,7 +38,11 @@ export const BroadNetSmsView: React.FC<BroadNetSmsViewProps> = ({ currentUser, c
   const [activeTab, setActiveTab] = useState<'send' | 'logs' | 'stats' | 'settings'>('send');
   const [sender, setSender] = useState<string>(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('mashaw1n_sender_4b') || CONFIG.defaultSender;
+      try {
+        return window.localStorage.getItem('mashaw1n_sender_4b') || CONFIG.defaultSender;
+      } catch {
+        return CONFIG.defaultSender;
+      }
     }
     return CONFIG.defaultSender;
   });
@@ -66,7 +70,11 @@ export const BroadNetSmsView: React.FC<BroadNetSmsViewProps> = ({ currentUser, c
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('mashaw1n_sender_4b', sender);
+      try {
+        window.localStorage.setItem('mashaw1n_sender_4b', sender);
+      } catch {
+        // ignore storage quota/privacy errors
+      }
     }
   }, [sender]);
 
@@ -121,7 +129,11 @@ export const BroadNetSmsView: React.FC<BroadNetSmsViewProps> = ({ currentUser, c
     const trimmedRecipient = recipient.trim();
     const trimmedMessage = message.trim();
     if (!trimmedRecipient || !trimmedMessage) {
-      alert('يرجى إدخال رقم المستلم ونصف الرسالة');
+      setResponseResult({
+        success: false,
+        rawText: 'يرجى إدخال رقم المستلم ونص الرسالة قبل الإرسال.',
+        latency: 0,
+      });
       return;
     }
 
@@ -185,14 +197,14 @@ export const BroadNetSmsView: React.FC<BroadNetSmsViewProps> = ({ currentUser, c
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       {/* Header Banner */}
-      <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-4 border-r-4 border-r-sky-500">
+      <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-4 border-sky-500/30">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Smartphone className="w-5 h-5 text-sky-500" />
             <h2 className="text-base font-bold text-[var(--app-text)]">بوابة إرسال الرسائل القصيرة (BroadNet SMS Gateway)</h2>
           </div>
           <p className="text-xs text-[var(--app-muted)]">
-            حساب BroadNet المعتمد لـ 4B (الرصيد المتاح: {stats.remainingCredit.toLocaleString()} رسالة · Client #219197)
+            حساب BroadNet المعتمد لـ 4B (الرصيد المتاح: {stats.remainingCredit.toLocaleString('en-US')} رسالة · Client #219197)
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -334,7 +346,7 @@ export const BroadNetSmsView: React.FC<BroadNetSmsViewProps> = ({ currentUser, c
                 </div>
                 <div className="p-3 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-between">
                   <span className="text-[var(--app-muted)]">الرصيد المتاح:</span>
-                  <span className="font-mono font-bold text-[var(--app-text)]">{stats.remainingCredit.toLocaleString()} رسالة</span>
+                  <span className="font-mono font-bold text-[var(--app-text)]">{stats.remainingCredit.toLocaleString('en-US')} رسالة</span>
                 </div>
                 <div className="p-3 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-between">
                   <span className="text-[var(--app-muted)]">المُرسل المعتمد:</span>
@@ -344,7 +356,7 @@ export const BroadNetSmsView: React.FC<BroadNetSmsViewProps> = ({ currentUser, c
             </div>
 
             {responseResult && (
-              <div className={`card-2027 p-5 space-y-3 border-r-4 ${responseResult.success ? 'border-r-emerald-500 bg-emerald-500/5' : 'border-r-red-500 bg-red-500/5'}`}>
+              <div className={`card-2027 p-5 space-y-3 ${responseResult.success ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-red-500/40 bg-red-500/5'}`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     {responseResult.success ? (
@@ -453,7 +465,7 @@ export const BroadNetSmsView: React.FC<BroadNetSmsViewProps> = ({ currentUser, c
           <div className="card-2027 p-5 space-y-2 border-t-4 border-t-sky-500">
             <span className="text-xs font-semibold text-[var(--app-muted)]">الرصيد المتاح في الحساب</span>
             <div className="text-2xl font-black font-mono text-[var(--app-text)]">
-              {stats.remainingCredit.toLocaleString()} <span className="text-xs font-normal text-[var(--app-muted)]">رسالة</span>
+              {stats.remainingCredit.toLocaleString('en-US')} <span className="text-xs font-normal text-[var(--app-muted)]">رسالة</span>
             </div>
             <p className="text-[11px] text-[var(--app-muted)]">حساب BroadNet Enterprise #219197</p>
           </div>

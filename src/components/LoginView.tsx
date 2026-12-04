@@ -164,10 +164,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <div className="pb-4 border-b border-[var(--app-border)]">
             <NoubBrandLogo
               inverted={theme === 'dark'}
-              subtitle="بوابة دخول الإدارات والوحدات الفرعية"
+              subtitle="بوابة دخول الإدارات والشركاء الميدانيين"
             />
             <p className="mt-2.5 text-xs text-[var(--app-muted)] leading-relaxed">
-              أدخل مفتاح الدخول الرقمي أو اسم المستخدم وكلمة المرور لفتح مساحتك وصلاحياتك المخصصة فقط.
+              أدخل اسم المستخدم وكلمة المرور لفتح لوحة إدارتك أو بوابة الشريك الميداني (4B) المخصصة لك فقط.
             </p>
           </div>
 
@@ -339,7 +339,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         {stripJobTitleSuffix(acc.displayLabel)}
                       </p>
                       <p className="text-[10px] text-[var(--app-muted)] truncate">
-                        {normalizeDepartmentName(acc.department) || 'الإدارة العامة'}
+                        {acc.rolePreset === 'field_partner'
+                          ? `بوابة الشريك 4B${acc.linkedPartnerCode ? ` · ${acc.linkedPartnerCode}` : ''}`
+                          : normalizeDepartmentName(acc.department) || 'الإدارة العامة'}
                       </p>
                     </div>
                     <span

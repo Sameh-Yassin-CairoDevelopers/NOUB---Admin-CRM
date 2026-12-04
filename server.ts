@@ -359,7 +359,7 @@ async function startServer() {
     const textParam = body.text ? String(body.text) : message;
 
     if (!recipient || !message) {
-      res.status(400).json({ error: 'يرجى إدخال رقم المستلم ونض الرسالة' });
+      res.status(400).json({ error: 'يرجى إدخال رقم المستلم ونص الرسالة' });
       return;
     }
 
