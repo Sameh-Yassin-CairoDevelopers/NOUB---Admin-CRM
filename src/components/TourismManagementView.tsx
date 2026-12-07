@@ -285,7 +285,7 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
       managerName: fManagerName.trim() || 'مدير التعاقدات',
       managerTitle: fManagerTitle.trim() || undefined,
       phone: fPhone.trim(),
-      email: fEmail.trim() || 'partner@daro-tourism.com',
+      email: fEmail.trim() || 'partner@tourism.example',
       governorate: fGov.trim() || 'القاهرة',
       address: fAddress.trim() || 'العنوان الرئيسي',
       licenseNumber: fLicense.trim() || 'TUR-LIC-0000',
@@ -319,7 +319,7 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
     showNotice(
       editingSupplier
         ? `تم تحديث بيانات وقنوات التواصل لـ (${record.nameAr}).`
-        : `تمت إضافة (${record.nameAr}) واعتماده في شبكة دارو.`
+        : `تمت إضافة (${record.nameAr}) واعتماده في شبكة شركاء السياحة.`
     );
   };
 
@@ -390,8 +390,8 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
             )}
             <h2 className="text-base font-bold text-[var(--app-text)]">
               {activeMeta
-                ? `${activeMeta.label} — تطبيق دارو (DARO)`
-                : 'منظومة شركاء دارو للسياحة والطيران وتأجير السيارات (DARO Partner Channels)'}
+                ? `${activeMeta.label} — قطاع السياحة والسفر`
+                : 'منظومة شركاء السياحة والطيران وتأجير السيارات'}
             </h2>
           </div>
           <p className="text-xs text-[var(--app-muted)] max-w-3xl">
@@ -470,7 +470,7 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
               onChange={(e) => setSectorTab(e.target.value as 'all' | TourismSectorType)}
               className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-semibold"
             >
-              <option value="all">جميع قطاعات دارو ({suppliers.length})</option>
+              <option value="all">جميع قطاعات السياحة والسفر ({suppliers.length})</option>
               {(Object.keys(SECTOR_META) as TourismSectorType[]).map((sec) => (
                 <option key={sec} value={sec}>
                   {SECTOR_META[sec].label} ({sectorCounts[sec] || 0})
@@ -748,7 +748,7 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
 
               {/* Section 1: Identity, Sector & Relationship */}
               <section className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-3">
-                <h4 className="text-xs font-bold">1. القطاع وتصنيف العلاقة التجارية مع دارو</h4>
+                <h4 className="text-xs font-bold">1. القطاع وتصنيف العلاقة التجارية مع الشركة</h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
                     <label className="block font-semibold text-[var(--app-muted)] mb-1">كود الجهة:</label>
@@ -1281,7 +1281,7 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] space-y-2">
-              <p className="font-bold">نطاق الخدمات وشروط التعاقد لدارو:</p>
+              <p className="font-bold">نطاق الخدمات وشروط التعاقد:</p>
               {activeSupplierDetail.commissionOrTerms && (
                 <p className="text-[var(--app-text)] font-semibold">
                   {activeSupplierDetail.commissionOrTerms}

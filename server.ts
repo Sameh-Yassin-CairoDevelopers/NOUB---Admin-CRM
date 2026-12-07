@@ -1,10 +1,48 @@
 import 'dotenv/config';
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import nodemailer from 'nodemailer';
+import {
+  clearSessionCookie,
+  extractRequestToken,
+  setSessionCookie,
+} from './src/server/cryptoAuth';
+import {
+  answerArchiveQuestion,
+  authenticateUser,
+  buildPopulatedCleanSql,
+  changeOwnAccountPassword,
+  createOrUpdateUserAccount,
+  emitRealtimeEvent,
+  executeArchiveAction,
+  exportFullRuntimeBackup,
+  exportQuestionBankAnswers,
+  getStore,
+  getTasksForUser,
+  importQuestionBankAnswers,
+  isQuickLoginEnabled,
+  isSuperAdminUser,
+  issueQuickSandboxLogin,
+  listQuickLoginAccounts,
+  needsInitialAdminSetup,
+  resolveSessionUser,
+  restoreFromRuntimeBackup,
+  revokeSession,
+  sanitizeUser,
+  saveStore,
+  setupInitialSuperAdmin,
+  splitTaskAssignment,
+  subscribeRealtime,
+  triggerAutomatedDistribution,
+  zeroAllNonAdminWorkspaces,
+  type StoredUser,
+} from './src/server/dbStore';
+import { extractAllHistoricalArchive } from './src/server/archiveExtractor';
+import type { ArchiveActionType, TaskAssignmentRecord, UnifiedTaskStatus } from './src/types/crm';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,6 +71,11 @@ interface DigestScheduleState {
   lastSentDate: string | null;
   lastSentAt: string | null;
   updatedAt: string;
+}
+
+interface AuthenticatedRequest extends Request {
+  authUser?: StoredUser;
+  authToken?: string;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -94,10 +137,7 @@ function getEmailProviderInfo(): { configured: boolean; provider: 'resend' | 'sm
 
 function formatTodayDateIso(): string {
   const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 function formatCurrentHHMM(): string {
@@ -105,14 +145,14 @@ function formatCurrentHHMM(): string {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
-function buildDigestText(items: DigestItemInput[], leadDays: number): { subject: string; text: string } {
+function buildDigestText(items: DigestItemInput[], leadDays: number, brandName: string): { subject: string; text: string } {
   const overdue = items.filter((i) => i.daysLeft < 0);
   const near = items.filter((i) => i.daysLeft >= 0);
   const todayStr = formatTodayDateIso();
-  const subject = `[NOUB CRM] الملخص اليومي للمهام الحرجة (${overdue.length} متأخرة · ${near.length} قريبة) - ${todayStr}`;
+  const subject = `[${brandName}] الملخص اليومي للمهام الحرجة (${overdue.length} متأخرة · ${near.length} قريبة) - ${todayStr}`;
 
   const lines: string[] = [
-    'منظومة NOUB CRM — الملخص اليومي للمهام الحرجة والمتأخرة',
+    `منظومة ${brandName} — الملخص اليومي للمهام الحرجة والمتأخرة`,
     `التاريخ: ${todayStr}`,
     `نطاق التنبيه المسبق: ${leadDays} أيام`,
     `إجمالي البنود المتأخرة: ${overdue.length} | البنود القريبة الحرجة: ${near.length}`,
@@ -140,7 +180,7 @@ function buildDigestText(items: DigestItemInput[], leadDays: number): { subject:
   return { subject, text: lines.join('\n') };
 }
 
-function buildDigestHtml(items: DigestItemInput[], leadDays: number): string {
+function buildDigestHtml(items: DigestItemInput[], leadDays: number, brandName: string): string {
   const overdue = items.filter((i) => i.daysLeft < 0);
   const near = items.filter((i) => i.daysLeft >= 0);
   const todayStr = formatTodayDateIso();
@@ -174,16 +214,8 @@ function buildDigestHtml(items: DigestItemInput[], leadDays: number): string {
 <body style="margin:0;padding:24px;background:#f8fafc;font-family:Tahoma,Arial,sans-serif;color:#0f172a;direction:rtl;">
   <div style="max-width:740px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
     <div style="background:#1e3a5f;color:#ffffff;padding:20px 24px;">
-      <h1 style="margin:0;font-size:18px;">NOUB CRM — الملخص اليومي للمهام الحرجة والمتأخرة</h1>
+      <h1 style="margin:0;font-size:18px;">${escapeHtml(brandName)} — الملخص اليومي للمهام الحرجة والمتأخرة</h1>
       <p style="margin:6px 0 0;font-size:12px;color:#cbd5e1;">التاريخ: ${escapeHtml(todayStr)} · نافذة التنبيه: ${escapeHtml(leadDays)} أيام</p>
-    </div>
-    <div style="padding:18px 24px;display:flex;gap:12px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
-      <div style="padding:10px 14px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;font-weight:700;">
-        مهام متأخرة: ${overdue.length}
-      </div>
-      <div style="padding:10px 14px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13px;font-weight:700;">
-        حرجة / قريبة الاستحقاق: ${near.length}
-      </div>
     </div>
     <div style="padding:18px 24px;">
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
@@ -204,35 +236,24 @@ function buildDigestHtml(items: DigestItemInput[], leadDays: number): string {
 </html>`;
 }
 
-async function dispatchDigestEmail(
-  recipientEmail: string,
-  items: DigestItemInput[],
-  leadDays: number
-): Promise<{
-  delivered: boolean;
-  needsConfig: boolean;
-  provider: 'resend' | 'smtp' | 'none';
-  subject: string;
-  textPreview: string;
-  messageId?: string;
-  message: string;
-}> {
-  const { subject, text } = buildDigestText(items, leadDays);
-  const html = buildDigestHtml(items, leadDays);
+async function dispatchDigestEmail(recipientEmail: string, items: DigestItemInput[], leadDays: number) {
+  const brandName = getStore().companySettings.companyName || 'NOUB-CRM';
+  const { subject, text } = buildDigestText(items, leadDays, brandName);
+  const html = buildDigestHtml(items, leadDays, brandName);
   const providerInfo = getEmailProviderInfo();
 
   if (!providerInfo.configured) {
     return {
       delivered: false,
       needsConfig: true,
-      provider: 'none',
+      provider: 'none' as const,
       subject,
       textPreview: text,
-      message: 'تم تجهيز الملخص اليومي بنجاح. لتفعيل الإرسال التلقائي عبر الخادم أضف بيانات SMTP أو RESEND_API_KEY في إعدادات البيئة، أو استخدم النسخ / تطبيق البريد الآن.',
+      message: 'تم تجهيز الملخص اليومي. لتفعيل الإرسال التلقائي عبر الخادم أضف بيانات SMTP أو RESEND_API_KEY في متغيرات البيئة.',
     };
   }
 
-  const fromAddress = sanitizeLine(process.env.EMAIL_FROM || process.env.SMTP_USER || 'alerts@mashweer.com.eg', 160);
+  const fromAddress = sanitizeLine(process.env.EMAIL_FROM || process.env.SMTP_USER || 'noreply@noub-crm.local', 160);
 
   if (providerInfo.provider === 'resend') {
     const response = await fetch('https://api.resend.com/emails', {
@@ -241,24 +262,14 @@ async function dispatchDigestEmail(
         Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        from: fromAddress,
-        to: [recipientEmail],
-        subject,
-        html,
-        text,
-      }),
+      body: JSON.stringify({ from: fromAddress, to: [recipientEmail], subject, html, text }),
     });
-
     const data = (await response.json().catch(() => ({}))) as { id?: string; message?: string };
-    if (!response.ok) {
-      throw new Error(data.message || `فشل الإرسال عبر Resend (${response.status})`);
-    }
-
+    if (!response.ok) throw new Error(data.message || `فشل الإرسال عبر Resend (${response.status})`);
     return {
       delivered: true,
       needsConfig: false,
-      provider: 'resend',
+      provider: 'resend' as const,
       subject,
       textPreview: text,
       messageId: data.id,
@@ -268,29 +279,17 @@ async function dispatchDigestEmail(
 
   const port = Number(process.env.SMTP_PORT || 465);
   const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465;
-
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port,
     secure,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
-
-  const info = await transporter.sendMail({
-    from: fromAddress,
-    to: recipientEmail,
-    subject,
-    text,
-    html,
-  });
-
+  const info = await transporter.sendMail({ from: fromAddress, to: recipientEmail, subject, text, html });
   return {
     delivered: true,
     needsConfig: false,
-    provider: 'smtp',
+    provider: 'smtp' as const,
     subject,
     textPreview: text,
     messageId: info.messageId,
@@ -298,7 +297,6 @@ async function dispatchDigestEmail(
   };
 }
 
-// Simple per-IP in-memory rate limiter for notification endpoints
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function checkRateLimit(req: Request, maxRequests: number, windowMs: number): boolean {
@@ -316,6 +314,37 @@ function checkRateLimit(req: Request, maxRequests: number, windowMs: number): bo
 
 function hasValidClientHeader(req: Request): boolean {
   return req.get('x-requested-with') === 'NOUB-CRM';
+}
+
+function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  const token = extractRequestToken(req);
+  const user = resolveSessionUser(token);
+  if (!user) {
+    res.status(401).json({ error: 'جلسة الدخول غير صالحة أو منتهية. يرجى تسجيل الدخول.' });
+    return;
+  }
+  req.authUser = user;
+  req.authToken = token || undefined;
+  next();
+}
+
+function requireSuperAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  if (!req.authUser || !isSuperAdminUser(req.authUser)) {
+    res.status(403).json({ error: 'هذا القسم مقصور على المشرف العام للنظام فقط.' });
+    return;
+  }
+  next();
+}
+
+function requireAdminOrSuperAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  if (
+    !req.authUser ||
+    (!isSuperAdminUser(req.authUser) && req.authUser.roleCategory !== 'admin')
+  ) {
+    res.status(403).json({ error: 'يتطلب صلاحيات مدير النظام أو المشرف العام.' });
+    return;
+  }
+  next();
 }
 
 let activeSchedule: DigestScheduleState | null = null;
@@ -336,15 +365,856 @@ const smsLogsStore: SmsLogEntry[] = [];
 let totalSmsSentCount = 0;
 
 async function startServer() {
+  // Initialize authoritative server runtime database on boot
+  getStore();
+
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '256kb' }));
+  app.use(express.json({ limit: '50mb' }));
+  app.use(express.static(path.resolve(__dirname, 'public')));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, service: 'noub-crm-meshawir', port: PORT });
+    res.json({ ok: true, service: 'noub-crm', port: PORT });
   });
 
-  app.post('/api/sms/send', async (req: Request, res: Response) => {
+  app.get('/api/download/offline-tool', (_req: Request, res: Response) => {
+    const filePath = path.resolve(__dirname, 'public', 'offline_question_bank_master.html');
+    res.download(filePath, 'offline_question_bank_master_753.html');
+  });
+
+  // =========================================================================
+  // AUTHENTICATION & BOOTSTRAP (ZERO HARDCODED CREDENTIALS / COMPANY DATA)
+  // =========================================================================
+  app.get('/api/auth/bootstrap-status', (_req: Request, res: Response) => {
+    const db = getStore();
+    res.json({
+      needsInitialSetup: needsInitialAdminSetup(),
+      quickLoginEnabled: isQuickLoginEnabled(),
+      companySettings: {
+        companyId: db.companySettings.companyId,
+        companyName: db.companySettings.companyName,
+        companyTagline: db.companySettings.companyTagline,
+        logoUrl: db.companySettings.logoUrl,
+        initialized: db.companySettings.initialized,
+      },
+    });
+  });
+
+  app.get('/api/auth/quick-accounts', (req: Request, res: Response) => {
+    if (!checkRateLimit(req, 60, 60_000)) {
+      res.status(429).json({ error: 'تم تجاوز حد الطلبات المؤقت.' });
+      return;
+    }
+    const enabled = isQuickLoginEnabled();
+    res.json({
+      enabled,
+      accounts: enabled ? listQuickLoginAccounts() : [],
+    });
+  });
+
+  app.post('/api/auth/quick-login', (req: Request, res: Response) => {
+    if (!checkRateLimit(req, 40, 60_000)) {
+      res.status(429).json({ error: 'تم تجاوز حد محاولات الدخول المؤقت.' });
+      return;
+    }
+    if (!hasValidClientHeader(req)) {
+      res.status(403).json({ error: 'طلب غير مصرح به.' });
+      return;
+    }
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const target = String(body.userId || body.username || '').trim();
+      if (!target) {
+        res.status(400).json({ error: 'يرجى اختيار الحساب المطلوب للدخول السريع.' });
+        return;
+      }
+      const result = issueQuickSandboxLogin(target);
+      setSessionCookie(res, result.token);
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(403).json({ error: err instanceof Error ? err.message : 'تعذر الدخول السريع لهذا الحساب.' });
+    }
+  });
+
+  app.post('/api/auth/setup-admin', (req: Request, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const result = setupInitialSuperAdmin({
+        username: String(body.username || ''),
+        password: String(body.password || ''),
+        displayLabel: body.displayLabel ? String(body.displayLabel) : undefined,
+        companyName: body.companyName ? String(body.companyName) : undefined,
+      });
+      setSessionCookie(res, result.token);
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر تأسيس المشرف العام.' });
+    }
+  });
+
+  app.post('/api/auth/login', (req: Request, res: Response) => {
+    if (!checkRateLimit(req, 30, 60_000)) {
+      res.status(429).json({ error: 'تم تجاوز عدد محاولات الدخول، يرجى الانتظار قليلاً.' });
+      return;
+    }
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const result = authenticateUser(String(body.username || ''), String(body.password || ''));
+      setSessionCookie(res, result.token);
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(401).json({ error: err instanceof Error ? err.message : 'فشل تسجيل الدخول.' });
+    }
+  });
+
+  app.post('/api/auth/change-password', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    if (!hasValidClientHeader(req)) {
+      res.status(403).json({ error: 'طلب غير مصرح به.' });
+      return;
+    }
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const user = changeOwnAccountPassword(req.authUser!, String(body.password || ''));
+      res.json({ ok: true, user });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر تحديث كلمة المرور.' });
+    }
+  });
+
+  app.post('/api/auth/logout', (req: Request, res: Response) => {
+    const token = extractRequestToken(req);
+    revokeSession(token);
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    res.json({
+      user: sanitizeUser(req.authUser!),
+      companySettings: db.companySettings,
+      approvedRecordsCount: db.companyApprovedRecords.length,
+    });
+  });
+
+  // =========================================================================
+  // SERVER-SENT EVENTS (REALTIME AUTO-SYNC ACROSS VIEWS & CLIENTS)
+  // =========================================================================
+  app.get('/api/events', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    const userCompany = req.authUser!.companyId || 'default-company';
+    res.write(`data: ${JSON.stringify({ type: 'connected', companyId: userCompany, at: new Date().toISOString() })}\n\n`);
+
+    const unsubscribe = subscribeRealtime((ev) => {
+      if (ev.companyId === userCompany) {
+        res.write(`data: ${JSON.stringify(ev)}\n\n`);
+      }
+    });
+
+    const keepAlive = setInterval(() => {
+      res.write(`: ping\n\n`);
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      unsubscribe();
+    });
+  });
+
+  // =========================================================================
+  // COMPANY SETTINGS & APPROVED COMPANY RECORDS
+  // =========================================================================
+  app.get('/api/company/settings', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
+    res.json({ companySettings: getStore().companySettings });
+  });
+
+  app.put('/api/company/settings', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const now = new Date().toISOString();
+    db.companySettings = {
+      ...db.companySettings,
+      companyName: sanitizeLine(body.companyName ?? db.companySettings.companyName, 120) || 'NOUB-CRM',
+      companyTagline: sanitizeLine(body.companyTagline ?? db.companySettings.companyTagline, 200),
+      legalName: sanitizeLine(body.legalName ?? db.companySettings.legalName, 180),
+      taxId: sanitizeLine(body.taxId ?? db.companySettings.taxId, 60),
+      commercialRegister: sanitizeLine(body.commercialRegister ?? db.companySettings.commercialRegister, 60),
+      primaryDomain: sanitizeLine(body.primaryDomain ?? db.companySettings.primaryDomain, 120),
+      hqLabel: sanitizeLine(body.hqLabel ?? db.companySettings.hqLabel, 140),
+      currencyCode: sanitizeLine(body.currencyCode ?? db.companySettings.currencyCode, 12) || 'EGP',
+      timezone: sanitizeLine(body.timezone ?? db.companySettings.timezone, 60) || 'Africa/Cairo',
+      logoUrl: String(body.logoUrl ?? db.companySettings.logoUrl ?? '').slice(0, 200000),
+      departments: Array.isArray(body.departments) ? body.departments : db.companySettings.departments,
+      branches: Array.isArray(body.branches) ? body.branches : db.companySettings.branches,
+      projects: Array.isArray(body.projects) ? body.projects : db.companySettings.projects,
+      initialized: true,
+      updatedBy: req.authUser!.displayLabel,
+      updatedAt: now,
+    };
+    saveStore();
+    emitRealtimeEvent('update', 'company_settings', db.companySettings.companyId);
+    res.json({ ok: true, companySettings: db.companySettings });
+  });
+
+  app.get('/api/company/approved-records', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const companyId = req.authUser!.companyId || 'default-company';
+    const items = db.companyApprovedRecords.filter((r) => r.companyId === companyId);
+    res.json({ records: items });
+  });
+
+  app.delete('/api/company/approved-records/:id', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    db.companyApprovedRecords = db.companyApprovedRecords.filter((r) => r.id !== req.params.id);
+    saveStore();
+    emitRealtimeEvent('delete', 'company_approved_records', db.companySettings.companyId);
+    res.json({ ok: true });
+  });
+
+  // =========================================================================
+  // USERS & PERMISSIONS MANAGEMENT
+  // =========================================================================
+  app.get('/api/users', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const actor = req.authUser!;
+    const companyId = actor.companyId || 'default-company';
+    const scoped = db.users.filter((u) => (u.companyId || 'default-company') === companyId);
+    if (isSuperAdminUser(actor) || actor.roleCategory === 'admin') {
+      res.json({ users: scoped.map(sanitizeUser) });
+      return;
+    }
+    res.json({ users: [sanitizeUser(actor)] });
+  });
+
+  app.post('/api/users', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const user = createOrUpdateUserAccount(req.authUser!, body as any);
+      res.json({ ok: true, user });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر حفظ بيانات المستخدم.' });
+    }
+  });
+
+  // =========================================================================
+  // UNIFIED TASKS ENGINE (STRICT USER ISOLATION AFTER RESET)
+  // =========================================================================
+  app.get('/api/tasks', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const tasks = getTasksForUser(req.authUser!);
+    res.json({ tasks });
+  });
+
+  app.post('/api/tasks', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const actor = req.authUser!;
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const now = new Date().toISOString();
+    const companyId = actor.companyId || 'default-company';
+
+    const assigneeUserIds = Array.isArray(body.assigneeUserIds)
+      ? (body.assigneeUserIds as string[])
+      : body.assigneeUserId
+        ? [String(body.assigneeUserId)]
+        : [actor.id];
+
+    const task: TaskAssignmentRecord = {
+      id: `tsk-${crypto.randomUUID().slice(0, 8)}`,
+      companyId,
+      sourceRegistryId: body.sourceRegistryId ? Number(body.sourceRegistryId) : undefined,
+      sourceArchiveId: body.sourceArchiveId || null,
+      sourceQuestionId: body.sourceQuestionId || null,
+      redefinedFromTaskId: body.redefinedFromTaskId || null,
+      assignedToSuperadmin: Boolean(body.assignedToSuperadmin),
+      assigneeUserIds,
+      assigneeUserId: assigneeUserIds[0] || actor.id,
+      assigneeName: sanitizeLine(body.assigneeName || actor.displayLabel, 200),
+      assignedBy: actor.displayLabel,
+      taskTitle: sanitizeLine(body.taskTitle, 320) || 'مهمة جديدة',
+      category: sanitizeLine(body.category || 'عام', 120),
+      priority: body.priority === 'حرجة' || body.priority === 'متوسطة' ? body.priority : 'عالية',
+      status: (body.status as UnifiedTaskStatus) || 'لم يبدأ',
+      notificationNote: sanitizeLine(body.notificationNote || '', 500),
+      checklistItems: Array.isArray(body.checklistItems)
+        ? body.checklistItems
+            .filter((c: any) => c && typeof c.text === 'string')
+            .map((c: any, idx: number) => ({
+              id: typeof c.id === 'string' && c.id ? c.id : `chk-${Date.now()}-${idx}`,
+              text: sanitizeLine(c.text, 300),
+              done: Boolean(c.done),
+              ...(typeof c.refId === 'string' ? { refId: sanitizeLine(c.refId, 60) } : {}),
+              ...(typeof c.completedBy === 'string' && c.completedBy ? { completedBy: sanitizeLine(c.completedBy, 120) } : {}),
+              ...(typeof c.completedAt === 'string' && c.completedAt ? { completedAt: sanitizeLine(c.completedAt, 48) } : {}),
+              ...(typeof c.resultNote === 'string' && c.resultNote ? { resultNote: sanitizeLine(c.resultNote, 500) } : {}),
+            }))
+        : undefined,
+      startDate: body.startDate ? sanitizeLine(body.startDate, 32) : null,
+      dueDate: body.dueDate ? sanitizeLine(body.dueDate, 32) : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.taskAssignments.unshift(task);
+    saveStore();
+    emitRealtimeEvent('insert', 'task_assignments', companyId);
+    res.json({ ok: true, task });
+  });
+
+  app.patch('/api/tasks/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const actor = req.authUser!;
+    const task = db.taskAssignments.find((t) => t.id === req.params.id);
+    if (!task) {
+      res.status(404).json({ error: 'المهمة غير موجودة.' });
+      return;
+    }
+    const isOwnerOrAssignee =
+      isSuperAdminUser(actor) ||
+      actor.roleCategory === 'admin' ||
+      task.assigneeUserId === actor.id ||
+      (Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.includes(actor.id));
+    if (!isOwnerOrAssignee) {
+      res.status(403).json({ error: 'غير مصرح بتعديل هذه المهمة.' });
+      return;
+    }
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const now = new Date().toISOString();
+    if (body.status) {
+      if (task.status === 'ملغي' && body.status !== 'ملغي') {
+        task.reactivatedCount = (task.reactivatedCount || 0) + 1;
+        task.reactivatedAt = now;
+      }
+      task.status = body.status as UnifiedTaskStatus;
+    }
+    if (body.taskTitle !== undefined) task.taskTitle = sanitizeLine(body.taskTitle, 320);
+    if (body.category !== undefined) task.category = sanitizeLine(body.category, 120);
+    if (body.notificationNote !== undefined) task.notificationNote = sanitizeLine(body.notificationNote, 500);
+    if (body.priority) task.priority = body.priority;
+    if (body.startDate !== undefined) task.startDate = body.startDate ? sanitizeLine(body.startDate, 32) : null;
+    if (body.dueDate !== undefined) task.dueDate = body.dueDate ? sanitizeLine(body.dueDate, 32) : null;
+    if (body.cancellationReason !== undefined) task.cancellationReason = sanitizeLine(body.cancellationReason, 240);
+    if (Array.isArray(body.assigneeUserIds) && (isSuperAdminUser(actor) || actor.roleCategory === 'admin')) {
+      task.assigneeUserIds = body.assigneeUserIds;
+      task.assigneeUserId = body.assigneeUserIds[0] || task.assigneeUserId;
+    }
+    if (body.assigneeName && (isSuperAdminUser(actor) || actor.roleCategory === 'admin')) {
+      task.assigneeName = sanitizeLine(body.assigneeName, 200);
+    }
+    if (Array.isArray(body.checklistItems)) {
+      const prevMap = new Map((task.checklistItems || []).map((c) => [c.id, c]));
+      task.checklistItems = body.checklistItems
+        .filter((c: any) => c && typeof c.text === 'string')
+        .map((c: any, idx: number) => {
+          const itemId = typeof c.id === 'string' && c.id ? c.id : `chk-${Date.now()}-${idx}`;
+          const prev = prevMap.get(itemId);
+          const isDone = Boolean(c.done);
+          const completedBy = isDone
+            ? sanitizeLine(c.completedBy || prev?.completedBy || actor.displayLabel, 120)
+            : '';
+          const completedAt = isDone
+            ? sanitizeLine(c.completedAt || prev?.completedAt || now, 48)
+            : null;
+          const resultNote = typeof c.resultNote === 'string'
+            ? sanitizeLine(c.resultNote, 500)
+            : prev?.resultNote || '';
+          return {
+            id: itemId,
+            text: sanitizeLine(c.text, 300),
+            done: isDone,
+            ...(typeof c.refId === 'string' ? { refId: sanitizeLine(c.refId, 60) } : {}),
+            ...(completedBy ? { completedBy } : {}),
+            ...(completedAt ? { completedAt } : {}),
+            ...(resultNote ? { resultNote } : {}),
+          };
+        });
+    }
+    task.updatedAt = now;
+    saveStore();
+    emitRealtimeEvent('update', 'task_assignments', task.companyId || 'default-company');
+    res.json({ ok: true, task });
+  });
+
+  app.post('/api/tasks/:id/split', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const result = splitTaskAssignment(req.authUser!, req.params.id, {
+        itemIds: Array.isArray(body.itemIds) ? body.itemIds : [],
+        mode: body.mode === 'existing_task' ? 'existing_task' : 'new_task',
+        targetTaskId: typeof body.targetTaskId === 'string' ? body.targetTaskId : undefined,
+        newTaskTitle: typeof body.newTaskTitle === 'string' ? sanitizeLine(body.newTaskTitle, 320) : undefined,
+        newCategory: typeof body.newCategory === 'string' ? sanitizeLine(body.newCategory, 120) : undefined,
+        newPriority: body.newPriority === 'حرجة' || body.newPriority === 'متوسطة' ? body.newPriority : 'عالية',
+        assigneeUserIds: Array.isArray(body.assigneeUserIds) ? body.assigneeUserIds : undefined,
+        startDate: body.startDate ? sanitizeLine(body.startDate, 32) : null,
+        dueDate: body.dueDate ? sanitizeLine(body.dueDate, 32) : null,
+        notificationNote: typeof body.notificationNote === 'string' ? sanitizeLine(body.notificationNote, 500) : undefined,
+        keepInSource: Boolean(body.keepInSource),
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر تقسيم المهمة.' });
+    }
+  });
+
+  app.delete('/api/tasks/:id', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const task = db.taskAssignments.find((t) => t.id === req.params.id);
+    if (!task) {
+      res.status(404).json({ error: 'المهمة غير موجودة.' });
+      return;
+    }
+    // Never silently destroy — move to cancelled state preserving history
+    task.status = 'ملغي';
+    task.cancellationReason = 'تم الإلغاء والتجميد بواسطة المشرف العام';
+    task.updatedAt = new Date().toISOString();
+    saveStore();
+    emitRealtimeEvent('update', 'task_assignments', task.companyId || 'default-company');
+    res.json({ ok: true, task });
+  });
+
+  // =========================================================================
+  // GENERIC OPERATIONAL TABLES CRUD (CLEAN EMPTY WORKSPACE BY DEFAULT)
+  // =========================================================================
+  app.get('/api/records/:table', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const actor = req.authUser!;
+    const table = String(req.params.table || '').trim();
+    if (!/^[a-z0-9_]+$/.test(table)) {
+      res.status(400).json({ error: 'اسم جدول غير صالح.' });
+      return;
+    }
+    if (['historical_archive_items', 'archive_question_bank', 'archive_decision_logs', 'app_users'].includes(table)) {
+      res.status(403).json({ error: 'الوصول المباشر لهذا الجدول غير مسموح.' });
+      return;
+    }
+    const companyId = actor.companyId || 'default-company';
+    let rows = (db.tables[table] || []).filter((r) => (r.company_id || r.companyId || 'default-company') === companyId);
+
+    // Strict isolation for field_partner external portal accounts
+    if (actor.rolePreset === 'field_partner') {
+      if (table === 'partners_4b') {
+        rows = rows.filter(
+          (r) =>
+            (actor.linkedPartnerId && String(r.id) === actor.linkedPartnerId) ||
+            (actor.linkedPartnerCode && String(r.partnerCode) === actor.linkedPartnerCode) ||
+            String(r.linkedUserId || '') === actor.id ||
+            String(r.linkedUsername || '').toLowerCase() === actor.username.toLowerCase()
+        );
+      } else if (table === 'partner_vehicle_inspections') {
+        rows = rows.filter(
+          (r) =>
+            (actor.linkedPartnerId && String(r.partnerId) === actor.linkedPartnerId) ||
+            (actor.linkedPartnerCode && String(r.partnerCode) === actor.linkedPartnerCode) ||
+            String(r.submittedByUserId || '') === actor.id
+        );
+      } else {
+        res.status(403).json({ error: 'بوابة الشريك الميداني محصورة في سجل الشريك وكشوفات المركبات فقط.' });
+        return;
+      }
+    }
+
+    res.json({ rows });
+  });
+
+  app.post('/api/records/:table', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const actor = req.authUser!;
+    if (!actor.canAdd && !isSuperAdminUser(actor)) {
+      res.status(403).json({ error: 'ليست لديك صلاحية الإضافة.' });
+      return;
+    }
+    const table = String(req.params.table || '').trim();
+    if (!/^[a-z0-9_]+$/.test(table)) {
+      res.status(400).json({ error: 'اسم جدول غير صالح.' });
+      return;
+    }
+    if (['historical_archive_items', 'archive_question_bank', 'archive_decision_logs', 'app_users'].includes(table)) {
+      res.status(403).json({ error: 'التعديل المباشر لهذا الجدول غير مسموح.' });
+      return;
+    }
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const companyId = actor.companyId || 'default-company';
+    const now = new Date().toISOString();
+    let payload: Record<string, any> = { ...body };
+
+    // Strict scoping and anti-escalation for field_partner accounts
+    if (actor.rolePreset === 'field_partner') {
+      if (table === 'partners_4b') {
+        const partnerRow = (db.tables.partners_4b || []).find(
+          (p) =>
+            (actor.linkedPartnerId && String(p.id) === actor.linkedPartnerId) ||
+            (actor.linkedPartnerCode && String(p.partnerCode) === actor.linkedPartnerCode) ||
+            String(p.linkedUserId || '') === actor.id
+        );
+        if (!partnerRow) {
+          res.status(403).json({ error: 'لا يوجد ملف شريك مرتبط بهذا الحساب.' });
+          return;
+        }
+        payload = {
+          ...partnerRow,
+          nameAr: payload.nameAr ?? partnerRow.nameAr,
+          nameEn: payload.nameEn ?? partnerRow.nameEn,
+          categoryId: payload.categoryId ?? partnerRow.categoryId,
+          contactPerson: payload.contactPerson ?? partnerRow.contactPerson,
+          phone: payload.phone ?? partnerRow.phone,
+          email: payload.email ?? partnerRow.email,
+          ownerName: payload.ownerName ?? partnerRow.ownerName,
+          ownerPhone: payload.ownerPhone ?? partnerRow.ownerPhone,
+          operationsContactName: payload.operationsContactName ?? partnerRow.operationsContactName,
+          operationsContactPhone: payload.operationsContactPhone ?? partnerRow.operationsContactPhone,
+          financeContactName: payload.financeContactName ?? partnerRow.financeContactName,
+          financeContactPhone: payload.financeContactPhone ?? partnerRow.financeContactPhone,
+          governorate: payload.governorate ?? partnerRow.governorate,
+          address: payload.address ?? partnerRow.address,
+          hasMultipleBranches: payload.hasMultipleBranches ?? partnerRow.hasMultipleBranches,
+          branches: Array.isArray(payload.branches) ? payload.branches : partnerRow.branches,
+          workingHours: payload.workingHours ?? partnerRow.workingHours,
+          servicesOffered: payload.servicesOffered ?? partnerRow.servicesOffered,
+          commercialRegister: payload.commercialRegister ?? partnerRow.commercialRegister,
+          taxCard: payload.taxCard ?? partnerRow.taxCard,
+          id: partnerRow.id,
+          partnerCode: partnerRow.partnerCode,
+          tierId: partnerRow.tierId,
+          status: partnerRow.status,
+          linkedUserId: partnerRow.linkedUserId,
+          linkedUsername: partnerRow.linkedUsername,
+        };
+      } else if (table === 'partner_vehicle_inspections') {
+        const partnerRow = (db.tables.partners_4b || []).find(
+          (p) =>
+            (actor.linkedPartnerId && String(p.id) === actor.linkedPartnerId) ||
+            (actor.linkedPartnerCode && String(p.partnerCode) === actor.linkedPartnerCode)
+        );
+        payload = {
+          ...payload,
+          partnerId: partnerRow?.id || actor.linkedPartnerId || payload.partnerId,
+          partnerCode: partnerRow?.partnerCode || actor.linkedPartnerCode || payload.partnerCode,
+          partnerName: partnerRow?.nameAr || actor.displayLabel,
+          submittedByUserId: actor.id,
+          submittedByName: actor.displayLabel,
+          adminReviewStatus: 'pending_review',
+          adminReviewNote: undefined,
+          reviewedBy: undefined,
+          reviewedAt: undefined,
+        };
+      } else {
+        res.status(403).json({ error: 'بوابة الشريك لا تملك صلاحية تعديل هذا الجدول.' });
+        return;
+      }
+    }
+
+    const targetId = payload.id || `${table}-${crypto.randomUUID().slice(0, 8)}`;
+    if (!db.tables[table]) db.tables[table] = [];
+    const existingIdx = db.tables[table].findIndex((r) => String(r.id) === String(targetId));
+    if (existingIdx >= 0) {
+      db.tables[table][existingIdx] = {
+        ...db.tables[table][existingIdx],
+        ...payload,
+        id: targetId,
+        company_id: companyId,
+        updated_at: now,
+      };
+      saveStore();
+      emitRealtimeEvent('update', table, companyId);
+      res.json({ ok: true, row: db.tables[table][existingIdx] });
+      return;
+    }
+    const record: Record<string, any> = {
+      ...payload,
+      id: targetId,
+      company_id: companyId,
+      created_at: payload.created_at || now,
+      updated_at: now,
+    };
+    db.tables[table].unshift(record);
+
+    // Sync partner inspection counter when a new inspection is recorded
+    if (table === 'partner_vehicle_inspections' && Array.isArray(db.tables.partners_4b)) {
+      const pIdx = db.tables.partners_4b.findIndex(
+        (p) =>
+          String(p.id) === String(record.partnerId) ||
+          String(p.partnerCode) === String(record.partnerCode)
+      );
+      if (pIdx >= 0) {
+        const countForPartner = db.tables.partner_vehicle_inspections.filter(
+          (i) => String(i.partnerId) === String(db.tables.partners_4b[pIdx].id)
+        ).length;
+        db.tables.partners_4b[pIdx].inspectionsCount = countForPartner;
+        db.tables.partners_4b[pIdx].updated_at = now;
+      }
+    }
+
+    saveStore();
+    emitRealtimeEvent('insert', table, companyId);
+    res.json({ ok: true, row: record });
+  });
+
+  app.patch('/api/records/:table/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const actor = req.authUser!;
+    if (!actor.canEdit && !isSuperAdminUser(actor)) {
+      res.status(403).json({ error: 'ليست لديك صلاحية التعديل.' });
+      return;
+    }
+    const table = String(req.params.table || '').trim();
+    if (actor.rolePreset === 'field_partner') {
+      res.status(403).json({ error: 'التعديل متاح فقط عبر تحديث ملف الشريك المعتمد.' });
+      return;
+    }
+    const rows = db.tables[table] || [];
+    const idx = rows.findIndex((r) => String(r.id) === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ error: 'السجل غير موجود.' });
+      return;
+    }
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    rows[idx] = { ...rows[idx], ...body, id: rows[idx].id, updated_at: new Date().toISOString() };
+    saveStore();
+    emitRealtimeEvent('update', table, actor.companyId || 'default-company');
+    res.json({ ok: true, row: rows[idx] });
+  });
+
+  app.delete('/api/records/:table/:id', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const table = String(req.params.table || '').trim();
+    const rows = db.tables[table] || [];
+    db.tables[table] = rows.filter((r) => String(r.id) !== req.params.id);
+    saveStore();
+    emitRealtimeEvent('delete', table, req.authUser!.companyId || 'default-company');
+    res.json({ ok: true });
+  });
+
+  // =========================================================================
+  // SUPER ADMIN ONLY: CENTRAL HISTORICAL ARCHIVE (CLASS C) & QUESTION BANK
+  // =========================================================================
+  app.get('/api/archive/summary', requireAuth, requireSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const items = db.historicalArchiveItems;
+    const bySourceType: Record<string, number> = {};
+    const byReviewState: Record<string, number> = {};
+    const byKind: Record<string, number> = {};
+    for (const it of items) {
+      bySourceType[it.sourceType] = (bySourceType[it.sourceType] || 0) + 1;
+      byReviewState[it.reviewState] = (byReviewState[it.reviewState] || 0) + 1;
+      byKind[it.itemKind] = (byKind[it.itemKind] || 0) + 1;
+    }
+    const coreItems = items.filter((i) => i.sourceType !== 'audit_diff');
+    res.json({
+      totalItems: items.length,
+      coreItemsCount: coreItems.length,
+      auditLogsCount: bySourceType.audit_diff || 0,
+      conflictItemsCount: coreItems.filter((i) => Boolean(i.conflictGroupId)).length,
+      duplicateCandidatesCount: coreItems.filter((i) => Boolean(i.duplicateGroupId)).length,
+      cancelledCount: coreItems.filter((i) => i.itemKind === 'cancelled').length,
+      ideasCount: coreItems.filter((i) => i.itemKind === 'idea').length,
+      unavailableSourcesCount: items.filter((i) => i.availabilityStatus === 'source_unavailable').length,
+      pendingReviewCount: coreItems.filter((i) => i.reviewState === 'pending_review').length,
+      questionsTotal: db.archiveQuestions.length,
+      questionsAnswered: db.archiveQuestions.filter((q) => q.answered).length,
+      approvedCompanyRecordsCount: db.companyApprovedRecords.length,
+      decisionsLogCount: db.archiveDecisionLogs.length,
+      bySourceType,
+      byReviewState,
+      byKind,
+      extractedAt: db.archiveExtractedAt,
+    });
+  });
+
+  app.get('/api/archive/items', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    let list = db.historicalArchiveItems;
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const sourceType = String(req.query.sourceType || '').trim();
+    const itemKind = String(req.query.itemKind || '').trim();
+    const reviewState = String(req.query.reviewState || '').trim();
+    const conflictOnly = req.query.conflictOnly === 'true';
+    const duplicatesOnly = req.query.duplicatesOnly === 'true';
+    const excludeAudit = req.query.excludeAudit === 'true';
+    const hideExcelDuplicates = req.query.hideExcelDuplicates === 'true';
+    const conflictGroupId = String(req.query.conflictGroupId || '').trim();
+    const limitRaw = Number(req.query.limit || 200);
+    const offsetRaw = Number(req.query.offset || 0);
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(2000, limitRaw)) : 200;
+    const offset = Number.isFinite(offsetRaw) ? Math.max(0, offsetRaw) : 0;
+
+    if (excludeAudit && sourceType !== 'audit_diff') {
+      list = list.filter((i) => i.sourceType !== 'audit_diff');
+    }
+    if (hideExcelDuplicates && sourceType !== 'excel_sheet' && !duplicatesOnly) {
+      list = list.filter((i) => !(i.sourceType === 'excel_sheet' && Boolean(i.duplicateGroupId)));
+    }
+    if (sourceType) list = list.filter((i) => i.sourceType === sourceType);
+    if (itemKind) list = list.filter((i) => i.itemKind === itemKind);
+    if (reviewState) list = list.filter((i) => i.reviewState === reviewState);
+    if (conflictOnly) list = list.filter((i) => Boolean(i.conflictGroupId));
+    if (duplicatesOnly) list = list.filter((i) => Boolean(i.duplicateGroupId));
+    if (conflictGroupId) list = list.filter((i) => i.conflictGroupId === conflictGroupId);
+    if (search) {
+      list = list.filter((i) =>
+        `${i.title} ${i.description} ${i.category} ${i.sourceName} ${i.sourceReference} ${i.previousOwner}`
+          .toLowerCase()
+          .includes(search)
+      );
+    }
+
+    const total = list.length;
+    const items = list.slice(offset, offset + limit);
+    res.json({ total, offset, limit, items });
+  });
+
+  app.get('/api/admin/clean-sql', requireAuth, requireSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
+    const sqlPath = path.resolve(process.cwd(), 'database/clean_noub_crm_supabase.sql');
+    if (!fs.existsSync(sqlPath)) {
+      res.status(404).json({ error: 'ملف SQL غير موجود.' });
+      return;
+    }
+    const sql = fs.readFileSync(sqlPath, 'utf8');
+    res.json({ filename: 'clean_noub_crm_supabase.sql', sql });
+  });
+
+  app.post('/api/archive/items/:id/action', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const result = executeArchiveAction(req.authUser!, req.params.id, {
+        actionType: body.actionType as ArchiveActionType,
+        decisionNote: body.decisionNote,
+        taskTitle: body.taskTitle,
+        taskCategory: body.taskCategory,
+        priority: body.priority,
+        assigneeUserIds: body.assigneeUserIds,
+        newStatus: body.newStatus,
+        targetTaskId: body.targetTaskId,
+        companySection: body.companySection,
+        duplicateIds: body.duplicateIds,
+        questionId: body.questionId,
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر تنفيذ إجراء الأرشيف.' });
+    }
+  });
+
+  app.post('/api/archive/reextract', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const extracted = extractAllHistoricalArchive(db.companySettings.companyId);
+    const existingByRef = new Map(db.historicalArchiveItems.map((i) => [i.sourceReference, i]));
+    let addedCount = 0;
+    for (const fresh of extracted.items) {
+      if (!existingByRef.has(fresh.sourceReference)) {
+        db.historicalArchiveItems.push(fresh);
+        addedCount += 1;
+      }
+    }
+    db.archiveExtractedAt = new Date().toISOString();
+    saveStore();
+    emitRealtimeEvent('reextract', 'historical_archive_items', db.companySettings.companyId);
+    res.json({ ok: true, addedCount, totalItems: db.historicalArchiveItems.length });
+  });
+
+  app.get('/api/archive/questions', requireAuth, requireSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    res.json({ questions: db.archiveQuestions });
+  });
+
+  app.get('/api/archive/questions/export-answers', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const payload = exportQuestionBankAnswers(req.authUser!);
+      res.json(payload);
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر تصدير إجابات بنك الأسئلة.' });
+    }
+  });
+
+  app.post('/api/archive/questions/import-answers', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const result = importQuestionBankAnswers(req.authUser!, body);
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر استيراد ملف الإجابات.' });
+    }
+  });
+
+  app.get('/api/archive/questions/export-sql', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = buildPopulatedCleanSql(req.authUser!);
+      res.json(result);
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر توليد ملف SQL.' });
+    }
+  });
+
+  app.post('/api/archive/questions/:id/answer', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const result = answerArchiveQuestion(req.authUser!, req.params.id, {
+        selectedOptions: Array.isArray(body.selectedOptions) ? body.selectedOptions : [],
+        answerText: body.answerText,
+        chosenAction: body.chosenAction,
+        assigneeUserIds: Array.isArray(body.assigneeUserIds) ? body.assigneeUserIds : [],
+        taskTitle: body.taskTitle,
+        companySection: body.companySection,
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر حفظ القرار.' });
+    }
+  });
+
+  app.get('/api/archive/decisions', requireAuth, requireSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
+    res.json({ decisions: getStore().archiveDecisionLogs });
+  });
+
+  app.get('/api/admin/resets', requireAuth, requireSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
+    res.json({ resets: getStore().userWorkspaceResets });
+  });
+
+  app.post('/api/admin/zero-workspaces', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const result = zeroAllNonAdminWorkspaces(req.authUser!);
+    res.json({ ok: true, ...result });
+  });
+
+  app.post('/api/admin/auto-distribute', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const summary = triggerAutomatedDistribution(req.authUser!);
+      res.json({ ok: true, ...summary });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر تنفيذ التوزيع الآلي.' });
+    }
+  });
+
+  app.get('/api/admin/backup-export', requireAuth, requireSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
+    res.json({ backup: exportFullRuntimeBackup() });
+  });
+
+  app.post('/api/admin/restore-backup', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const snapshot = (body.backup && typeof body.backup === 'object' ? body.backup : body) as Record<string, any>;
+      const result = restoreFromRuntimeBackup(req.authUser!, snapshot);
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'فشل استعادة النسخة الاحتياطية.' });
+    }
+  });
+
+  app.get('/api/audit-logs', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    if (isSuperAdminUser(req.authUser) || req.authUser?.roleCategory === 'admin') {
+      res.json({ logs: db.auditLogs.slice(0, 300) });
+      return;
+    }
+    res.json({ logs: [] });
+  });
+
+  // =========================================================================
+  // BROADNET SMS GATEWAY PROXY (ENV VARS ONLY — ZERO HARDCODED SECRETS)
+  // =========================================================================
+  app.post('/api/sms/send', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     if (!checkRateLimit(req, 30, 60_000)) {
       res.status(429).json({ error: 'تم تجاوز الحد المسموح للإرسال مؤقتاً.' });
       return;
@@ -352,9 +1222,9 @@ async function startServer() {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const recipient = sanitizeLine(body.recipient, 40);
     const message = sanitizeLine(body.message, 1000);
-    const sender = sanitizeLine(body.sender || '4B', 30);
-    const systemId = sanitizeLine(body.systemId || 'Mashaw1n', 50);
-    const apiKey = sanitizeLine(body.apiKey || 'fHu2J7mMPXMUEWv', 100);
+    const sender = sanitizeLine(body.sender || getStore().companySettings.companyName || 'NOUB', 30);
+    const systemId = sanitizeLine(body.systemId || process.env.BROADNET_SYSTEM_ID || '', 50);
+    const apiKey = sanitizeLine(body.apiKey || process.env.BROADNET_API_KEY || '', 100);
     const type = body.type ? String(body.type) : '1';
     const textParam = body.text ? String(body.text) : message;
 
@@ -362,21 +1232,22 @@ async function startServer() {
       res.status(400).json({ error: 'يرجى إدخال رقم المستلم ونص الرسالة' });
       return;
     }
+    if (!systemId || !apiKey) {
+      res.status(400).json({
+        error: 'بيانات بوابة BroadNet غير مكونة. يرجى ضبط BROADNET_SYSTEM_ID و BROADNET_API_KEY في متغيرات البيئة.',
+      });
+      return;
+    }
 
     const startTime = Date.now();
     try {
       const gatewayUrl = `https://gwe2s.broadnet.me:8443/websmpp/websms?user=${encodeURIComponent(systemId)}&accesskey=${encodeURIComponent(apiKey)}&sid=${encodeURIComponent(sender)}&mno=${encodeURIComponent(recipient)}&type=${type}&text=${encodeURIComponent(textParam)}`;
-      
       const gatewayRes = await fetch(gatewayUrl);
       const rawText = await gatewayRes.text();
       const latencyMs = Date.now() - startTime;
       const isSuccess = gatewayRes.ok && !rawText.toLowerCase().includes('error');
-
-      let msgId: string | undefined = undefined;
       const numMatch = rawText.match(/\b\d{15,22}\b/);
-      if (numMatch && isSuccess) {
-        msgId = numMatch[0];
-      }
+      const msgId = numMatch && isSuccess ? numMatch[0] : undefined;
 
       totalSmsSentCount += 1;
       const logEntry: SmsLogEntry = {
@@ -393,12 +1264,7 @@ async function startServer() {
       smsLogsStore.unshift(logEntry);
       if (smsLogsStore.length > 200) smsLogsStore.pop();
 
-      res.json({
-        success: isSuccess,
-        rawText,
-        latency: latencyMs,
-        msgId,
-      });
+      res.json({ success: isSuccess, rawText, latency: latencyMs, msgId });
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'خطأ في الاتصال بسيرفر BroadNet';
       const latencyMs = Date.now() - startTime;
@@ -414,31 +1280,29 @@ async function startServer() {
       };
       smsLogsStore.unshift(logEntry);
       if (smsLogsStore.length > 200) smsLogsStore.pop();
-
-      res.json({
-        success: false,
-        rawText: errorMsg,
-        latency: latencyMs,
-      });
+      res.json({ success: false, rawText: errorMsg, latency: latencyMs });
     }
   });
 
-  app.get('/api/sms/logs', (_req: Request, res: Response) => {
+  app.get('/api/sms/logs', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
     res.json({ logs: smsLogsStore, totalCount: totalSmsSentCount });
   });
 
-  app.get('/api/sms/stats', (_req: Request, res: Response) => {
-    const successCount = smsLogsStore.filter(l => l.success).length;
-    const failCount = smsLogsStore.filter(l => !l.success).length;
+  app.get('/api/sms/stats', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
+    const successCount = smsLogsStore.filter((l) => l.success).length;
+    const failCount = smsLogsStore.filter((l) => !l.success).length;
     res.json({
       remainingCredit: Math.max(0, 20000 - totalSmsSentCount),
       totalSent: totalSmsSentCount,
       successCount,
       failCount,
-      gatewayStatus: 'connected',
+      gatewayStatus: process.env.BROADNET_API_KEY ? 'configured' : 'needs_env_config',
     });
   });
 
+  // =========================================================================
+  // NOTIFICATIONS / DAILY DIGEST
+  // =========================================================================
   app.get('/api/notifications/status', (_req: Request, res: Response) => {
     const info = getEmailProviderInfo();
     res.json({
@@ -459,7 +1323,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/notifications/schedule', (req: Request, res: Response) => {
+  app.post('/api/notifications/schedule', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     if (!hasValidClientHeader(req)) {
       res.status(403).json({ error: 'طلب غير مصرح به.' });
       return;
@@ -468,31 +1332,24 @@ async function startServer() {
       res.status(429).json({ error: 'تم تجاوز الحد المسموح لتحديث الإعدادات مؤقتاً.' });
       return;
     }
-
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const enabled = Boolean(body.enabled);
     const recipientEmail = sanitizeLine(body.recipientEmail, 160).toLowerCase();
     const sendTime = sanitizeLine(body.sendTime || '09:00', 10);
     const leadDaysRaw = Number(body.leadDays);
     const leadDays = Number.isFinite(leadDaysRaw) ? Math.max(1, Math.min(60, Math.round(leadDaysRaw))) : 7;
-
     if (enabled && !EMAIL_REGEX.test(recipientEmail)) {
-      res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح لتفعيل التنبيهات اليومية.' });
+      res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح.' });
       return;
     }
     if (!TIME_REGEX.test(sendTime)) {
-      res.status(400).json({ error: 'صيغة وقت الإرسال اليومي غير صحيحة.' });
+      res.status(400).json({ error: 'صيغة وقت الإرسال غير صحيحة.' });
       return;
     }
-
     const items = sanitizeItems(body.items);
     const minSevRaw = String(body.minimumSeverity || 'overdue_and_high');
     const minimumSeverity: DigestScheduleState['minimumSeverity'] =
-      minSevRaw === 'overdue_only'
-        ? 'overdue_only'
-        : minSevRaw === 'all_urgent'
-          ? 'all_urgent'
-          : 'overdue_and_high';
+      minSevRaw === 'overdue_only' ? 'overdue_only' : minSevRaw === 'all_urgent' ? 'all_urgent' : 'overdue_and_high';
 
     activeSchedule = {
       enabled,
@@ -507,7 +1364,6 @@ async function startServer() {
       lastSentAt: activeSchedule?.lastSentAt || null,
       updatedAt: new Date().toISOString(),
     };
-
     const info = getEmailProviderInfo();
     res.json({
       ok: true,
@@ -524,7 +1380,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/notifications/send-digest', async (req: Request, res: Response) => {
+  app.post('/api/notifications/send-digest', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     if (!hasValidClientHeader(req)) {
       res.status(403).json({ error: 'طلب غير مصرح به.' });
       return;
@@ -533,14 +1389,12 @@ async function startServer() {
       res.status(429).json({ error: 'يرجى الانتظار بضع دقائق قبل إرسال ملخص جديد.' });
       return;
     }
-
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const recipientEmail = sanitizeLine(body.recipientEmail, 160).toLowerCase();
     if (!EMAIL_REGEX.test(recipientEmail)) {
       res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح.' });
       return;
     }
-
     const leadDaysRaw = Number(body.leadDays);
     const leadDays = Number.isFinite(leadDaysRaw) ? Math.max(1, Math.min(60, Math.round(leadDaysRaw))) : 7;
     const items = sanitizeItems(body.items);
@@ -551,29 +1405,19 @@ async function startServer() {
         activeSchedule.lastSentDate = formatTodayDateIso();
         activeSchedule.lastSentAt = new Date().toISOString();
       }
-      res.json({
-        ok: true,
-        ...result,
-        sentAt: new Date().toISOString(),
-      });
+      res.json({ ok: true, ...result, sentAt: new Date().toISOString() });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'تعذر إرسال الملخص البريدي.';
-      res.status(502).json({ error: message });
+      res.status(502).json({ error: err instanceof Error ? err.message : 'تعذر إرسال الملخص البريدي.' });
     }
   });
 
-  // Server-side daily digest scheduler (checks every 60 seconds)
   const schedulerInterval = setInterval(async () => {
     if (!activeSchedule || !activeSchedule.enabled) return;
     if (!EMAIL_REGEX.test(activeSchedule.recipientEmail)) return;
-    const info = getEmailProviderInfo();
-    if (!info.configured) return;
-
+    if (!getEmailProviderInfo().configured) return;
     const today = formatTodayDateIso();
     if (activeSchedule.lastSentDate === today) return;
-
-    const nowHHMM = formatCurrentHHMM();
-    if (nowHHMM < activeSchedule.sendTime) return;
+    if (formatCurrentHHMM() < activeSchedule.sendTime) return;
     if (activeSchedule.items.length === 0) return;
 
     try {
@@ -587,7 +1431,7 @@ async function startServer() {
         activeSchedule.lastSentAt = new Date().toISOString();
       }
     } catch {
-      // Keep running for next scheduled window
+      // retry next cycle
     }
   }, 60_000);
   schedulerInterval.unref?.();

@@ -85,7 +85,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
     if (!title.trim()) return;
     const now = new Date().toISOString();
     const seq = domainCases.length + 101;
-    const prefix = mode === 'operations' ? 'OPS-4B' : 'CS-4B';
+    const prefix = mode === 'operations' ? 'OPS' : 'CS';
     const newCase: OperationsCaseItem = {
       id: `${mode}-${Date.now()}`,
       caseCode: `${prefix}-${seq}`,
@@ -96,7 +96,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
       priority,
       status: 'جديد',
       assigneeName: stripJobTitleSuffix(currentUser.displayLabel),
-      reporterOrClient: reporter.trim() || (mode === 'operations' ? 'غرفة عمليات 4B' : 'مركز خدمة العملاء'),
+      reporterOrClient: reporter.trim() || (mode === 'operations' ? 'غرفة العمليات' : 'مركز خدمة العملاء'),
       slaTargetHours: Math.max(1, Number(slaHours) || 24),
       createdAt: now,
       updatedAt: now,
@@ -239,7 +239,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
           <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <h3 className="text-sm font-bold flex items-center gap-2">
               {isOps ? <Truck className="w-4 h-4 text-[var(--app-accent)]" /> : <Headphones className="w-4 h-4 text-[var(--app-accent)]" />}
-              <span>{isOps ? 'تسجيل متابعة تشغيلية جديدة لـ 4B' : 'فتح تذكرة شكوى أو دعم عملاء'}</span>
+              <span>{isOps ? 'تسجيل متابعة تشغيلية جديدة' : 'فتح تذكرة شكوى أو دعم عملاء'}</span>
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -283,7 +283,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
                 type="text"
                 value={reporter}
                 onChange={(e) => setReporter(e.target.value)}
-                placeholder="مثال: منطقة المعادي / كابتن..."
+                placeholder="مثال: المنطقة الشرقية / قطاع التشغيل..."
                 className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
               />
             </div>

@@ -57,6 +57,7 @@ import {
   BellRing,
   History,
   Workflow,
+  HelpCircle,
 } from 'lucide-react';
 import { TABLES } from './data/tables';
 import {
@@ -64,16 +65,18 @@ import {
   canUserExportView,
   changeOwnPassword,
   clearActiveSession,
-  getActiveUser,
   getDefaultViewForUser,
   getUserViewAccess,
+  isSuperAdminAccount,
   loadAppUsersFromSupabase,
+  restoreServerSession,
 } from './lib/authPermissions';
 import {
+  fetchApprovedCompanyRecords,
+  fetchCompanySettings,
   getApprovalRequestsLocal,
   getTaskAssignmentsLocal,
   loadApprovalRequests,
-  loadQuestions100,
   loadTaskAssignments,
   subscribeToSupabaseRealtime,
   updateTaskAssignmentStatus,
@@ -90,6 +93,7 @@ import {
 import type {
   AppUserAccount,
   ApprovalRequestRecord,
+  CompanySettings,
   TaskAssignmentRecord,
   ViewId,
 } from './types/crm';
@@ -101,8 +105,8 @@ import { DataGridView } from './components/DataGridView';
 import { HandoverView } from './components/HandoverView';
 import { MasterRegistryView } from './components/MasterRegistryView';
 import { InteractiveRackView } from './components/InteractiveRackView';
-import { MaadiFloorPlanView } from './components/MaadiFloorPlanView';
-import { MeshawirEcosystemView } from './components/MeshawirEcosystemView';
+import { OfficeFloorPlanView } from './components/OfficeFloorPlanView';
+import { EcosystemWorkspaceView } from './components/EcosystemWorkspaceView';
 import { MarketingWorkspaceView } from './components/MarketingWorkspaceView';
 import { SettingsView } from './components/SettingsView';
 import { TaskRoutingView } from './components/TaskRoutingView';
@@ -116,6 +120,9 @@ import { PartnersManagementView } from './components/PartnersManagementView';
 import { PartnerPortalView } from './components/PartnerPortalView';
 import { TourismManagementView } from './components/TourismManagementView';
 import { PermissionsView } from './components/PermissionsView';
+import { ArchiveOriginalDataView } from './components/ArchiveOriginalDataView';
+import { SuperAdminQuestionBankView } from './components/SuperAdminQuestionBankView';
+import { CompanySetupView } from './components/CompanySetupView';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -153,6 +160,9 @@ class AppErrorBoundary extends React.Component<
 }
 
 const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
+  'archive-c': <Archive className="w-4 h-4 shrink-0" />,
+  'archive-questions': <HelpCircle className="w-4 h-4 shrink-0" />,
+  'company-setup': <Building2 className="w-4 h-4 shrink-0" />,
   dash: <LayoutDashboard className="w-4 h-4 shrink-0" />,
   approvals: <BadgeCheck className="w-4 h-4 shrink-0" />,
   'org-hub': <Building2 className="w-4 h-4 shrink-0" />,
@@ -213,6 +223,7 @@ interface NavHubDef {
   id: string;
   label: string;
   icon: React.ReactNode;
+  superAdminOnly?: boolean;
   tabs: Array<{ id: ViewId; label: string }>;
 }
 
@@ -232,7 +243,7 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'المهام والاعتمادات',
     icon: <BadgeCheck className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'task-routing', label: 'توزيع المهام المشتركة' },
+      { id: 'task-routing', label: 'مهامي وتوزيع المهام' },
       { id: 'approvals', label: 'الطلبات والاعتماد المالي' },
     ],
   },
@@ -241,15 +252,15 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'الإدارات والتشغيل',
     icon: <Building2 className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'org-hub', label: 'الأقسام العشرة' },
-      { id: 'org-sop', label: 'دورة التشغيل (5 مراحل)' },
+      { id: 'org-hub', label: 'الهيكل التنظيمي والأقسام' },
+      { id: 'org-sop', label: 'دورة التشغيل الموحدة' },
       { id: 'org-external', label: 'الجهات الخارجية المتعاقدة' },
-      { id: 'documents', label: 'الوثائق و Google Drive' },
-      { id: 'ops-workspace', label: 'العمليات والأسطول' },
+      { id: 'documents', label: 'مركز الوثائق والأرشفة' },
+      { id: 'ops-workspace', label: 'العمليات والتشغيل' },
       { id: 'cs-workspace', label: 'خدمة العملاء SLA' },
       { id: 'legal-workspace', label: 'الشؤون القانونية' },
-      { id: 'marketing', label: 'التسويق والدعاية' },
-      { id: 'marketing-budget', label: 'ميزانية الدعاية' },
+      { id: 'marketing', label: 'التسويق والحملات' },
+      { id: 'marketing-budget', label: 'ميزانية التسويق' },
     ],
   },
   {
@@ -257,17 +268,17 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'التطبيقات والمشاريع',
     icon: <AppWindow className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'eco-4b', label: 'برنامج 4B الموحد' },
-      { id: 'eco-4b-b2b', label: 'باقات الشركات (4B B2B)' },
-      { id: 'eco-4b-stages', label: 'مراحل التسليم M1–M5' },
-      { id: 'app-workspace', label: 'التسليمات والفرق' },
-      { id: 'eco-overview', label: 'ملخص المنظومة والأصول' },
-      { id: 'eco-wikala-daro', label: 'WIKALA و DARO' },
+      { id: 'eco-overview', label: 'ملخص المشاريع والأصول' },
+      { id: 'eco-4b', label: 'المنصة والتطبيق الأساسي' },
+      { id: 'eco-4b-b2b', label: 'باقات الشركات B2B' },
+      { id: 'eco-4b-stages', label: 'مراحل التسليم والتشغيل' },
+      { id: 'app-workspace', label: 'مسارات التسليم والفرق' },
+      { id: 'eco-wikala-daro', label: 'المشاريع والوحدات الإضافية' },
     ],
   },
   {
-    id: 'hub-4b-partners',
-    label: 'شركاء 4B الميدانيون',
+    id: 'hub-partners',
+    label: 'الشركاء الميدانيون',
     icon: <Handshake className="w-4 h-4 shrink-0" />,
     tabs: [
       { id: 'partners', label: 'دليل الشركاء والعقود والفروع' },
@@ -277,21 +288,21 @@ const NAV_HUBS: NavHubDef[] = [
   },
   {
     id: 'hub-tourism',
-    label: 'السياحة والفنادق (دارو)',
+    label: 'شركاء السياحة والخدمات',
     icon: <Compass className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'tourism', label: 'كل شركاء دارو' },
+      { id: 'tourism', label: 'جميع شركاء القطاع' },
       { id: 'tourism-car-rental', label: 'شركات تأجير السيارات' },
       { id: 'tourism-agencies', label: 'شركات السياحة والبرامج' },
       { id: 'tourism-airlines', label: 'الطيران و IATA / GDS' },
       { id: 'tourism-hotels', label: 'الفنادق والمنتجعات' },
       { id: 'tourism-transport', label: 'النقل السياحي والأفواج' },
-      { id: 'tourism-concierge', label: 'الكونسيرج والخدمات' },
+      { id: 'tourism-concierge', label: 'الكونسيرج والخدمات المساندة' },
     ],
   },
   {
     id: 'hub-sms',
-    label: 'رسائل BroadNet SMS',
+    label: 'بوابة الرسائل (SMS)',
     icon: <Smartphone className="w-4 h-4 shrink-0" />,
     tabs: [{ id: 'broadnet-sms', label: 'إرسال الرسائل (SMS)' }],
   },
@@ -300,11 +311,11 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'المقر والبنية التحتية',
     icon: <Server className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'rack', label: 'الراك التفاعلي 27U' },
-      { id: 'floorplan', label: 'مخطط مقر المعادي' },
-      { id: 'eco-infra', label: 'الشبكات والـ 20 بوابة' },
+      { id: 'rack', label: 'الراك التفاعلي والشبكة' },
+      { id: 'floorplan', label: 'مخطط المقر التفاعلي (2D)' },
+      { id: 'eco-infra', label: 'السحابة والشبكات' },
       { id: 'hardware_assets', label: 'حصر الأجهزة والعُهد' },
-      { id: 'handover', label: 'حزمة تسليم المفاتيح' },
+      { id: 'handover', label: 'حزمة تسليم البنية التحتية' },
     ],
   },
   {
@@ -312,7 +323,7 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'المالية والاشتراكات',
     icon: <Receipt className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'eco-finance', label: 'الفواتير وعقود WE' },
+      { id: 'eco-finance', label: 'الفواتير والموردون' },
       { id: 'eco-ledger', label: 'الدفتر العام والتسويات' },
       { id: 'payments', label: 'سجل السداد والعقود' },
       { id: 'domains', label: 'الدومينات والاستضافة' },
@@ -324,45 +335,52 @@ const NAV_HUBS: NavHubDef[] = [
     ],
   },
   {
-    id: 'hub-registry',
-    label: 'السجل المرجعي',
-    icon: <Archive className="w-4 h-4 shrink-0" />,
-    tabs: [{ id: 'master-registry', label: 'السجل المرجعي الشامل' }],
-  },
-  {
     id: 'hub-system',
     label: 'النظام والإعدادات',
     icon: <Settings className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'permissions', label: 'الصلاحيات والموظفون' },
+      { id: 'company-setup', label: 'تأسيس وإعدادات الشركة' },
+      { id: 'permissions', label: 'الصلاحيات والمستخدمون' },
       { id: 'settings', label: 'المظهر وكلمة المرور' },
       { id: 'settings-alerts', label: 'تنبيهات المهام والبريد' },
-      { id: 'settings-sync', label: 'المزامنة وتصدير SQL/Excel' },
+      { id: 'settings-sync', label: 'المزامنة والنسخ الاحتياطي' },
       { id: 'settings-audit', label: 'سجل المراجعة والتدقيق' },
     ],
   },
 ];
 
 const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>> = {
+  'archive-c': {
+    title: 'الأرشيف المركزي الشامل — البيانات الأصلية (تصنيف C)',
+    subtitle: 'مراجعة جميع السجلات والملفات والفواتير والمتعارضات التاريخية واعتمادها أو إعادة توزيعها عبر المشرف العام فقط',
+  },
+  'archive-questions': {
+    title: 'بنك أسئلة المشرف العام التفاعلي',
+    subtitle: 'أسئلة حسم وتصنيف مستخرجة مباشرة من الأرشيف وتتحول إجاباتها فوراً إلى بيانات معتمدة أو مهام',
+  },
+  'company-setup': {
+    title: 'تأسيس وإعدادات الشركة',
+    subtitle: 'تحديد اسم الشركة والأقسام والمشاريع وإدارة السجلات المعتمدة والنسخ الاحتياطي وتصفير مساحات العمل',
+  },
   dash: {
     title: 'مؤشرات الأداء (KPIs)',
-    subtitle: 'حالة الدومينات والمهام وجاهزية 4B وWIKALA وDARO',
+    subtitle: 'ملخص الحالة التشغيلية والمالية والمهام النشطة للشركة',
   },
   approvals: {
     title: 'دورة الطلبات والاعتماد المالي',
     subtitle: 'رفع واعتماد طلبات الميزانية والتشغيل والمشتريات بين الإدارات',
   },
   'org-hub': {
-    title: 'الأقسام العشرة وهيكل الإدارات',
-    subtitle: 'توزيع القيادات والموظفين على إدارات الشركة وروابط مساحات العمل',
+    title: 'الهيكل التنظيمي والأقسام',
+    subtitle: 'توزيع الإدارات والفرق والمسؤوليات وفق تعريف الشركة المعتمد',
   },
   'org-sop': {
-    title: 'دورة التشغيل والتنسيق المشترك (5 مراحل)',
-    subtitle: 'تسلسل العمليات القياسية بين التطبيق والأسطول والشركاء وخدمة العملاء',
+    title: 'دورة التشغيل والتنسيق المشترك',
+    subtitle: 'تسلسل العمليات القياسية بين الإدارات والتشغيل والشركاء وخدمة العملاء',
   },
   'org-external': {
     title: 'الجهات الخارجية المتعاقدة',
-    subtitle: 'مكاتب المحاماة والدعاية والاتصالات والجهات الاستشارية المعتمدة',
+    subtitle: 'مكاتب الاستشارات والمحاماة والخدمات المتعاقدة مع الشركة',
   },
   'dash-alerts': {
     title: 'التنبيهات والمواعيد',
@@ -370,110 +388,110 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   'dash-charts': {
     title: 'الرسوم البيانية والتحليلات',
-    subtitle: 'توزيع الالتزامات وإنجاز مراحل 4B وتقدم الأعمال',
+    subtitle: 'توزيع الالتزامات ومؤشرات الإنجاز وتقدم الأعمال',
   },
   'task-routing': {
-    title: 'مهامي المشتركة وتوزيع المهام',
+    title: 'مهامي وتوزيع المهام',
     subtitle: 'المهام المسندة والمشتركة وإشعارات التنفيذ الفورية',
   },
   documents: {
-    title: 'مركز الوثائق وأرشيف Google Drive (DMS)',
-    subtitle: 'هيكل مجلدات Google Drive الرسمي والعقود والفواتير وسجل الحصر والمشاركة',
+    title: 'مركز الوثائق والأرشفة (DMS)',
+    subtitle: 'تنظيم مجلدات العمل والوثائق الرسمية والعقود والفواتير',
   },
   'legal-workspace': {
     title: 'الشؤون القانونية والتراخيص',
-    subtitle: 'العقود وتراخيص LTRA والمذكرات والخطابات الرسمية',
+    subtitle: 'العقود والتراخيص والمذكرات والخطابات الرسمية للشركة',
   },
   'ops-workspace': {
-    title: 'إدارة العمليات ومتابعة الأسطول',
-    subtitle: 'تشغيل الكباتن والأسطول الميداني ومؤشرات الرحلات',
+    title: 'إدارة العمليات والتشغيل',
+    subtitle: 'متابعة التشغيل الميداني والأداء اليومي للعمليات',
   },
   'cs-workspace': {
     title: 'خدمة العملاء والشكاوى (SLA)',
-    subtitle: 'تذاكر العملاء والكباتن والتصعيدات ومستوى الاستجابة',
+    subtitle: 'تذاكر العملاء والتصعيدات ومستوى جودة الاستجابة',
   },
   floorplan: {
-    title: 'مخطط مقر المعادي (25.91م × 20.94م)',
-    subtitle: 'التوأم الرقمي للغرف والكاميرات ونقاط الشبكة وراك 27U',
+    title: 'مخطط المقر التفاعلي (2D)',
+    subtitle: 'توزيع الغرف والكاميرات ونقاط الشبكة والبنية الداخلية للمقر',
   },
   rack: {
-    title: 'الراك التفاعلي وغرفة السيرفرات (27U)',
-    subtitle: 'تجهيزات الشبكة والسيرفر والسنترال تحت إشراف إدارة التكنولوجيا',
+    title: 'الراك التفاعلي وغرفة الخوادم',
+    subtitle: 'تجهيزات الشبكة والخوادم والاتصالات تحت إشراف الإدارة التقنية',
   },
   'broadnet-sms': {
-    title: 'بوابة إرسال الرسائل القصيرة (BroadNet SMS)',
-    subtitle: 'إرسال رسائل التحقق OTP والحملات عبر حساب Mashaw1n الممول',
+    title: 'بوابة إرسال الرسائل القصيرة (SMS)',
+    subtitle: 'إرسال رسائل التحقق والتنبيهات عبر إعدادات البوابة المعتمدة في الخادم',
   },
   partners: {
-    title: 'دليل شركاء 4B والعقود والفروع',
+    title: 'دليل الشركاء والعقود والفروع',
     subtitle: 'سجل الشركاء الميدانيين، مسؤولي التعاقد والتواصل، والفروع المفعلة',
   },
   'partner-inspections': {
-    title: 'كشوفات وفحص المركبات الواردة (4B)',
-    subtitle: 'مراجعة تقارير الفحص الميداني واعتماد جاهزية مركبات الكباتن',
+    title: 'كشوفات وفحص المركبات الواردة',
+    subtitle: 'مراجعة تقارير الفحص الميداني واعتماد الجاهزية',
   },
   'partner-accounts': {
-    title: 'حسابات الشركاء الميدانيين (بوابة الفحص المعزولة)',
-    subtitle: 'إدارة صلاحية الشاشة الواحدة المعزولة لشركاء 4B وإعادة تعيين كلمات المرور',
+    title: 'حسابات الشركاء الميدانيين (بوابة معزولة)',
+    subtitle: 'إدارة صلاحية الشاشة الواحدة المعزولة للشركاء وتحديث كلمات المرور',
   },
   tourism: {
-    title: 'كل شركاء السياحة والفنادق (دارو)',
+    title: 'شركاء قطاع السياحة والسفر والخدمات',
     subtitle: 'الدليل الشامل لجميع مزودي السياحة وتأجير السيارات والطيران والفنادق',
   },
   'tourism-car-rental': {
-    title: 'شركات تأجير السيارات (دارو)',
-    subtitle: 'تعاقدات تأجير السيارات والأساطيل السياحية ومعدلات العمولات',
+    title: 'شركات تأجير السيارات',
+    subtitle: 'تعاقدات تأجير السيارات والأساطيل ومعدلات العمولات',
   },
   'tourism-agencies': {
-    title: 'شركات السياحة والبرامج (دارو)',
+    title: 'شركات السياحة والبرامج',
     subtitle: 'الوكالات السياحية ومنظمو الرحلات والبرامج المتكاملة',
   },
   'tourism-airlines': {
-    title: 'الطيران و GDS / IATA (دارو)',
-    subtitle: 'شركات الطيران ومزودو التذاكر والربط البرمجي لدارو',
+    title: 'الطيران و GDS / IATA',
+    subtitle: 'شركات الطيران ومزودو التذاكر والربط البرمجي',
   },
   'tourism-hotels': {
-    title: 'الفنادق والمنتجعات (دارو)',
+    title: 'الفنادق والمنتجعات',
     subtitle: 'التعاقدات الفندقية المباشرة وإدارات الحجز والإقامات',
   },
   'tourism-transport': {
-    title: 'النقل السياحي والأفواج (دارو)',
-    subtitle: 'شركات الليموزين والحافلات السياحية وتنقلات الأفواج',
+    title: 'النقل السياحي والأفواج',
+    subtitle: 'شركات النقل السياحي والحافلات وتنقلات الأفواج',
   },
   'tourism-concierge': {
-    title: 'الكونسيرج والخدمات المساندة (دارو)',
-    subtitle: 'خدمات الضيافة والاستقبال والأنشطة السياحية المساندة',
+    title: 'الكونسيرج والخدمات المساندة',
+    subtitle: 'خدمات الضيافة والاستقبال والأنشطة المساندة',
   },
   handover: {
-    title: 'حزمة تسليم مفاتيح البنية التحتية',
-    subtitle: 'البوابات وZoho والسنترال والراوتر والراك وسحابة WE',
+    title: 'حزمة تسليم البنية التحتية',
+    subtitle: 'توثيق تسليم الأجهزة والشبكات والخدمات التقنية للشركة',
   },
   'eco-overview': {
-    title: 'نبذة عن المشاريع والأرشيف المؤسسي',
-    subtitle: 'ملخص 4B الموحد وWIKALA وDARO والفريق والأصول',
+    title: 'نبذة عن المشاريع والأصول',
+    subtitle: 'ملخص المشاريع والمنصات والفرق والأصول المعتمدة للشركة',
   },
   'eco-4b': {
-    title: 'برنامج 4B الموحد (العملاء + الكابتن)',
-    subtitle: 'منصة النقل الذكي واللوجستيات وباقة 4B Prepaid B2B',
+    title: 'إدارة المنصة والتطبيق الأساسي',
+    subtitle: 'مواصفات المنصة التشغيلية وقواعد العمل وباقات الشركات',
   },
   'eco-4b-b2b': {
-    title: 'باقات الشركات والنقل المسبق الدفع (4B Prepaid B2B)',
-    subtitle: 'باقات الرحلات المؤسسية وعقود الشركات وأنظمة الشحن المسبق',
+    title: 'باقات الشركات والعقود (B2B)',
+    subtitle: 'باقات الخدمات المؤسسية وعقود الشركات وأنظمة الشحن المسبق',
   },
   'eco-4b-stages': {
-    title: 'مراحل تسليم 4B التقنية (M1–M5)',
+    title: 'مراحل التسليم التقنية',
     subtitle: 'اعتماد المراحل والتطبيقات والبنية البرمجية والتكاملات',
   },
   'eco-wikala-daro': {
-    title: 'تطبيقا WIKALA و DARO',
-    subtitle: 'المواصفات المرجعية وتدقيق الواجهات لحين تشغيل 4B',
+    title: 'المشاريع والوحدات الإضافية',
+    subtitle: 'متابعة المشاريع الفرعية والتكاملات الإضافية المسجلة للشركة',
   },
   'eco-infra': {
     title: 'السحابة والشبكات والعتاد والمزودون',
-    subtitle: 'الشبكات وStatic IP والتحويلات واتفاقيات SLA والنسخ الاحتياطي',
+    subtitle: 'الشبكات وبروتوكولات الربط واتفاقيات SLA والنسخ الاحتياطي',
   },
   'eco-finance': {
-    title: 'الفواتير الضريبية وعقود WE',
+    title: 'الفواتير الضريبية والموردون',
     subtitle: 'سجل الفواتير والموردين وعقود الاتصالات والخدمات المؤسسية',
   },
   'eco-ledger': {
@@ -481,24 +499,24 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'قيود الإيرادات والمصروفات وتسويات المزودين والالتزامات',
   },
   'app-workspace': {
-    title: 'مسار استلام التطبيقات والإدارات',
-    subtitle: 'متابعة تسليمات وفرق 4B وWIKALA وDARO',
+    title: 'مسار استلام التطبيقات والفرق',
+    subtitle: 'متابعة تسليمات المشاريع والفرق المرتبطة بها',
   },
   marketing: {
-    title: 'فريق الدعاية والمواضيع المعلقة',
-    subtitle: 'خطة النشر والاستدامة التسويقية على مدار 12 شهراً',
+    title: 'إدارة التسويق والحملات',
+    subtitle: 'خطط النشر والمبادرات التسويقية للشركة',
   },
   'marketing-budget': {
     title: 'ميزانية وتكاليف الدعاية',
-    subtitle: 'عقد الدعاية السنوي والتوزيع الربع سنوي والشهري',
+    subtitle: 'توزيع الميزانيات التسويقية ومتابعة المصروفات المعتمدة',
   },
   'master-registry': {
-    title: 'السجل المرجعي الشامل للمشروع',
-    subtitle: 'الأرشيف الكامل للبنود الموثقة والمهام والأصول والقرارات',
+    title: 'السجل المرجعي المعتمد للشركة',
+    subtitle: 'البنود والمعلومات التي اعتمدها المشرف العام كجزء من تعريف الشركة',
   },
   permissions: {
     title: 'إدارة الصلاحيات وحسابات المستخدمين',
-    subtitle: 'تحديد الشاشات المسموحة للموظفين وعزل الشركاء الميدانيين',
+    subtitle: 'تحديد الأدوار (مدير مبيعات، مدير فريق، موظف، مشرف) والشاشات المسموحة لكل حساب',
   },
   settings: {
     title: 'إعدادات المظهر وكلمة المرور',
@@ -510,7 +528,7 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   'settings-sync': {
     title: 'المزامنة والنسخ الاحتياطي SQL / Excel',
-    subtitle: 'مزامنة السحابة واستيراد وتصدير قواعد البيانات والملفات',
+    subtitle: 'مزامنة البيانات وتصدير قواعد البيانات والملفات',
   },
   'settings-audit': {
     title: 'سجل المراجعة والتدقيق (Audit Log)',
@@ -519,11 +537,11 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
 };
 
 function MainApp() {
-  const [currentUser, setCurrentUser] = useState<AppUserAccount | null>(() => getActiveUser());
-  const [activeView, setActiveView] = useState<ViewId>(() => {
-    const u = getActiveUser();
-    return u ? getDefaultViewForUser(u) : 'dash';
-  });
+  const [authChecking, setAuthChecking] = useState(true);
+  const [needsInitialSetup, setNeedsInitialSetup] = useState(false);
+  const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
+  const [currentUser, setCurrentUser] = useState<AppUserAccount | null>(null);
+  const [activeView, setActiveView] = useState<ViewId>('dash');
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeId>(() => getSavedTheme());
@@ -546,23 +564,48 @@ function MainApp() {
     applyTheme(theme);
   }, [theme]);
 
+  // Restore server session on boot
+  useEffect(() => {
+    let mounted = true;
+    restoreServerSession().then((res) => {
+      if (!mounted) return;
+      setNeedsInitialSetup(res.needsInitialSetup);
+      if (res.companySettings) {
+        setCompanySettings(res.companySettings as CompanySettings);
+      }
+      if (res.user) {
+        setCurrentUser(res.user);
+        setActiveView(getDefaultViewForUser(res.user));
+      }
+      setAuthChecking(false);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Load company settings & active operational data from DB once signed in
   useEffect(() => {
     if (!currentUser) return;
     let mounted = true;
-    loadAppUsersFromSupabase().then((users) => {
-      if (!mounted) return;
-      const synced = users.find((u) => u.id === currentUser.id);
-      if (!synced || !synced.active) {
-        clearActiveSession();
-        setCurrentUser(null);
-        return;
-      }
-      setCurrentUser(synced);
-      if (!canUserAccessView(synced, activeView)) {
-        setActiveView(getDefaultViewForUser(synced));
-      }
-    });
+
+    fetchCompanySettings()
+      .then((cfg) => {
+        if (mounted) setCompanySettings(cfg);
+      })
+      .catch(() => {});
+
     if (currentUser.rolePreset !== 'field_partner') {
+      fetchApprovedCompanyRecords().catch(() => {});
+
+      if (
+        isSuperAdminAccount(currentUser) ||
+        currentUser.roleCategory === 'admin' ||
+        currentUser.canViewAdminDetails
+      ) {
+        loadAppUsersFromSupabase().catch(() => {});
+      }
+
       loadTaskAssignments().then((rows) => {
         if (mounted) setTaskAssignments(rows);
       });
@@ -570,28 +613,38 @@ function MainApp() {
         if (mounted) setApprovalRequests(rows);
       });
     }
+
     return () => {
       mounted = false;
     };
-  }, [currentUser?.id, activeView]);
-
-  useEffect(() => {
-    if (!currentUser || currentUser.id !== 'acc-admin') return;
-    loadQuestions100().catch(() => {});
   }, [currentUser?.id]);
 
+  // Subscribe to SSE live database mutations
   useEffect(() => {
     if (!currentUser) return;
-    const unsubscribe = subscribeToSupabaseRealtime((changedTable) => {
-      if (changedTable === 'approval_requests') {
-        setApprovalRequests(getApprovalRequestsLocal());
-      } else if (changedTable === 'task_assignments') {
-        setTaskAssignments(getTaskAssignmentsLocal());
-      } else if (changedTable === 'app_users') {
-        loadAppUsersFromSupabase().then((users) => {
-          const synced = users.find((u) => u.id === currentUser.id);
-          if (synced) setCurrentUser(synced);
-        });
+    const unsubscribe = subscribeToSupabaseRealtime((changedEntity) => {
+      if (!changedEntity || changedEntity === 'company_settings') {
+        fetchCompanySettings()
+          .then((cfg) => setCompanySettings(cfg))
+          .catch(() => {});
+      }
+      if (currentUser.rolePreset !== 'field_partner') {
+        if (!changedEntity || changedEntity === 'approval_requests') {
+          loadApprovalRequests()
+            .then((rows) => setApprovalRequests(rows))
+            .catch(() => {});
+        }
+        if (!changedEntity || changedEntity === 'task_assignments' || changedEntity === 'workspaces') {
+          loadTaskAssignments()
+            .then((rows) => setTaskAssignments(rows))
+            .catch(() => {});
+        }
+        if (!changedEntity || changedEntity === 'app_users') {
+          loadAppUsersFromSupabase().then((users) => {
+            const synced = users.find((u) => u.id === currentUser.id);
+            if (synced) setCurrentUser(synced);
+          });
+        }
       }
       setRefreshTick((n) => n + 1);
     });
@@ -618,8 +671,12 @@ function MainApp() {
   };
 
   const handleUnlockSuccess = (user: AppUserAccount) => {
+    setNeedsInitialSetup(false);
     setCurrentUser(user);
     setActiveView(getDefaultViewForUser(user));
+    fetchCompanySettings()
+      .then((cfg) => setCompanySettings(cfg))
+      .catch(() => {});
   };
 
   const handleLockOut = () => {
@@ -709,25 +766,36 @@ function MainApp() {
     setActiveView('app-workspace');
   };
 
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)] flex items-center justify-center p-6">
+        <div className="card-2027 p-6 text-center space-y-2 max-w-sm w-full">
+          <p className="text-sm font-bold text-[var(--app-text)]">جاري التحقق من الجلسة وإعدادات النظام...</p>
+          <p className="text-xs text-[var(--app-muted)]">يتم الاتصال بقاعدة البيانات المركزية</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
       <LoginView
         onSuccess={handleUnlockSuccess}
         theme={theme}
         onChangeTheme={handleThemeChange}
+        needsInitialSetup={needsInitialSetup}
+        companySettings={companySettings}
       />
     );
   }
 
+  const isSuperAdmin = isSuperAdminAccount(currentUser);
+
   const handleMandatoryPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFirstLoginErr(null);
-    if (firstLoginPwd.trim().length < 4) {
-      setFirstLoginErr('يرجى اختيار كلمة مرور لا تقل عن 4 أحرف أو أرقام.');
-      return;
-    }
-    if (firstLoginPwd.trim() === '12345678') {
-      setFirstLoginErr('يرجى اختيار كلمة مرور جديدة مختلفة عن 12345678.');
+    if (firstLoginPwd.trim().length < 8) {
+      setFirstLoginErr('يرجى اختيار كلمة مرور قوية لا تقل عن 8 أحرف أو أرقام.');
       return;
     }
     if (firstLoginPwd.trim() !== firstLoginConfirm.trim()) {
@@ -735,12 +803,19 @@ function MainApp() {
       return;
     }
     setFirstLoginSaving(true);
-    const updated = await changeOwnPassword(currentUser.id, firstLoginPwd.trim());
-    setFirstLoginSaving(false);
-    if (updated) {
+    try {
+      const users = await changeOwnPassword(currentUser.id, firstLoginPwd.trim());
+      const updated = users.find((u) => u.id === currentUser.id) || {
+        ...currentUser,
+        mustChangePassword: false,
+      };
       setCurrentUser(updated);
       setFirstLoginPwd('');
       setFirstLoginConfirm('');
+    } catch (err: any) {
+      setFirstLoginErr(err?.message || 'تعذر تحديث كلمة المرور.');
+    } finally {
+      setFirstLoginSaving(false);
     }
   };
 
@@ -750,23 +825,26 @@ function MainApp() {
         <div className="w-full max-w-md card-2027 p-6 sm:p-8 space-y-5">
           <NoubBrandLogo
             inverted={theme === 'dark'}
+            companyName={companySettings?.companyName}
             subtitle={`مرحباً ${currentUser.displayLabel}`}
+            logoUrl={companySettings?.logoUrl}
           />
           <div className="space-y-1">
-            <h2 className="text-lg font-bold">تعيين كلمة المرور الخاصة بك (أول دخول)</h2>
+            <h2 className="text-lg font-bold">تعيين كلمة المرور الخاصة بك</h2>
             <p className="text-xs text-[var(--app-muted)] leading-relaxed">
-              تم تسجيل دخولك بكلمة المرور الابتدائية (<span className="font-mono">12345678</span>). يرجى تعيين كلمة مرور جديدة خاصة بك للمتابعة إلى لوحة عملك.
+              يرجى تعيين كلمة مرور خاصة بك لا تقل عن 8 أحرف للمتابعة إلى مساحة عملك.
             </p>
           </div>
           <form onSubmit={handleMandatoryPasswordSubmit} className="space-y-3.5">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                كلمة المرور الجديدة
+                كلمة المرور الجديدة (8 أحرف على الأقل)
               </label>
               <input
                 type="password"
                 dir="ltr"
                 required
+                minLength={8}
                 value={firstLoginPwd}
                 onChange={(e) => setFirstLoginPwd(e.target.value)}
                 placeholder="أدخل كلمة المرور الخاصة بك"
@@ -781,6 +859,7 @@ function MainApp() {
                 type="password"
                 dir="ltr"
                 required
+                minLength={8}
                 value={firstLoginConfirm}
                 onChange={(e) => setFirstLoginConfirm(e.target.value)}
                 placeholder="أعد إدخال كلمة المرور"
@@ -818,12 +897,13 @@ function MainApp() {
         currentUser={currentUser}
         onSignOut={handleLockOut}
         onUserUpdated={setCurrentUser}
+        refreshTick={refreshTick}
       />
     );
   }
 
-  const canViewAdminDetails = Boolean(currentUser.canViewAdminDetails);
-  const canViewCosts = Boolean(currentUser.canViewCosts);
+  const canViewAdminDetails = Boolean(currentUser.canViewAdminDetails || isSuperAdmin);
+  const canViewCosts = Boolean(currentUser.canViewCosts || isSuperAdmin);
   const canExport = canUserExportView(currentUser, activeView);
   const access = getUserViewAccess(currentUser, activeView);
 
@@ -851,7 +931,9 @@ function MainApp() {
         <NoubBrandLogo
           compact={collapsed}
           inverted
-          subtitle={currentUser.displayLabel}
+          companyName={companySettings?.companyName}
+          subtitle={companySettings?.companyTagline || currentUser.displayLabel}
+          logoUrl={companySettings?.logoUrl}
         />
 
         <button
@@ -867,6 +949,7 @@ function MainApp() {
 
       <nav className="flex-1 space-y-1.5 overflow-y-auto sidebar-scroll px-1">
         {NAV_HUBS.map((hub) => {
+          if (hub.superAdminOnly && !isSuperAdmin) return null;
           const permittedTabs = hub.tabs.filter((t) => canUserAccessView(currentUser, t.id));
           if (permittedTabs.length === 0) return null;
 
@@ -921,7 +1004,7 @@ function MainApp() {
                     const isTabActive = activeView === tab.id;
                     const showSubBadge = tab.id === 'approvals' && pendingApprovalsCount > 0;
                     const tabLabel =
-                      tab.id === 'dash-alerts' && currentUser.id !== 'acc-admin'
+                      tab.id === 'dash-alerts' && !isSuperAdmin
                         ? 'التنبيهات والمواعيد'
                         : tab.label;
 
@@ -992,7 +1075,12 @@ function MainApp() {
     <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)] flex flex-col lg:flex-row">
       {/* Mobile Header */}
       <div className="lg:hidden bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-b border-[var(--app-border)] px-4 py-3 flex items-center justify-between sticky top-0 z-30">
-        <NoubBrandLogo compact inverted />
+        <NoubBrandLogo
+          compact
+          inverted
+          companyName={companySettings?.companyName}
+          logoUrl={companySettings?.logoUrl}
+        />
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1104,7 +1192,7 @@ function MainApp() {
                   <div className="absolute left-0 mt-2 w-80 sm:w-96 card-2027 shadow-2xl z-40 overflow-hidden">
                     <div className="px-4 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[var(--app-text)]">
-                        مهامي المشتركة وإشعاراتي ({myAssignments.length})
+                        مهامي وإشعاراتي ({myAssignments.length})
                       </span>
                       {canUserAccessView(currentUser, 'task-routing') && (
                         <button
@@ -1120,7 +1208,7 @@ function MainApp() {
                     <div className="max-h-80 overflow-y-auto divide-y divide-[var(--app-border)]">
                       {myAssignments.length === 0 ? (
                         <div className="p-5 text-center text-xs text-[var(--app-muted)]">
-                          لا توجد مهام مشتركة مسندة لحسابك حالياً.
+                          لا توجد مهام مسندة لحسابك حالياً.
                         </div>
                       ) : (
                         [...myAssignments]
@@ -1201,6 +1289,17 @@ function MainApp() {
         </header>
 
         <div key={currentUser.id}>
+          {activeView === 'archive-c' && isSuperAdmin && <ArchiveOriginalDataView />}
+
+          {activeView === 'archive-questions' && isSuperAdmin && <SuperAdminQuestionBankView />}
+
+          {activeView === 'company-setup' && canUserAccessView(currentUser, 'company-setup') && (
+            <CompanySetupView
+              currentUser={currentUser}
+              onSettingsUpdated={(cfg) => setCompanySettings(cfg)}
+            />
+          )}
+
           {activeView === 'dash' && canUserAccessView(currentUser, 'dash') && (
             <ExecutiveDashboard
               sectionMode="overview"
@@ -1327,7 +1426,7 @@ function MainApp() {
           )}
 
           {activeView === 'floorplan' && canUserAccessView(currentUser, 'floorplan') && (
-            <MaadiFloorPlanView
+            <OfficeFloorPlanView
               canEdit={access.edit}
               onOpenRackView={() => navigate('rack')}
             />
@@ -1358,6 +1457,8 @@ function MainApp() {
               <PartnersManagementView
                 currentUser={currentUser}
                 canEdit={access.edit}
+                refreshTick={refreshTick}
+                onSwitchAccount={handleUnlockSuccess}
                 sectionMode={
                   activeView === 'partner-inspections'
                     ? 'inspections'
@@ -1398,12 +1499,12 @@ function MainApp() {
             )}
 
           {activeView === 'eco-overview' && canUserAccessView(currentUser, 'eco-overview') && (
-            <MeshawirEcosystemView
+            <EcosystemWorkspaceView
               sectionMode="overview"
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
-              isSuperAdmin={currentUser.id === 'acc-admin'}
+              isSuperAdmin={isSuperAdmin}
             />
           )}
 
@@ -1411,7 +1512,7 @@ function MainApp() {
             activeView === 'eco-4b-b2b' ||
             activeView === 'eco-4b-stages') &&
             canUserAccessView(currentUser, activeView) && (
-              <MeshawirEcosystemView
+              <EcosystemWorkspaceView
                 sectionMode={
                   activeView === 'eco-4b-b2b'
                     ? '4b-b2b'
@@ -1422,38 +1523,38 @@ function MainApp() {
                 canViewAdminDetails={canViewAdminDetails}
                 canViewCosts={canViewCosts}
                 canEdit={access.edit}
-                isSuperAdmin={currentUser.id === 'acc-admin'}
+                isSuperAdmin={isSuperAdmin}
               />
             )}
 
           {activeView === 'eco-wikala-daro' && canUserAccessView(currentUser, 'eco-wikala-daro') && (
-            <MeshawirEcosystemView
+            <EcosystemWorkspaceView
               sectionMode="wikala-daro"
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
-              isSuperAdmin={currentUser.id === 'acc-admin'}
+              isSuperAdmin={isSuperAdmin}
             />
           )}
 
           {activeView === 'eco-infra' && canUserAccessView(currentUser, 'eco-infra') && (
-            <MeshawirEcosystemView
+            <EcosystemWorkspaceView
               sectionMode="infra"
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
-              isSuperAdmin={currentUser.id === 'acc-admin'}
+              isSuperAdmin={isSuperAdmin}
             />
           )}
 
           {(activeView === 'eco-finance' || activeView === 'eco-ledger') &&
             canUserAccessView(currentUser, activeView) && (
-              <MeshawirEcosystemView
+              <EcosystemWorkspaceView
                 sectionMode={activeView === 'eco-ledger' ? 'ledger' : 'finance'}
                 canViewAdminDetails={canViewAdminDetails}
                 canViewCosts={canViewCosts}
                 canEdit={access.edit}
-                isSuperAdmin={currentUser.id === 'acc-admin'}
+                isSuperAdmin={isSuperAdmin}
               />
             )}
 

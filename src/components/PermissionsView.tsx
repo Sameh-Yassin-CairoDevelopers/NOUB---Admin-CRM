@@ -5,23 +5,26 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
-  RotateCcw,
   Save,
   UserPlus,
+  AlertCircle,
 } from 'lucide-react';
 import {
   ALL_VIEW_DEFS,
   ALL_VIEW_IDS,
-  DEFAULT_APP_USERS,
+  ROLE_CATEGORY_LABELS,
+  getActiveUser,
   getAppUsers,
+  isSuperAdminAccount,
   loadAppUsersFromSupabase,
-  resetUserPasswordToDefault,
   saveAppUser,
   toggleUserActiveStatus,
   type ViewPermissionDef,
 } from '../lib/authPermissions';
+import { fetchCompanySettings } from '../lib/dataService';
 import type {
   AppUserAccount,
+  UserRoleCategory,
   ViewActionAccess,
   ViewId,
 } from '../types/crm';
@@ -31,24 +34,28 @@ interface PermissionsViewProps {
   onUsersChanged: (users: AppUserAccount[]) => void;
 }
 
-const DEPARTMENT_OPTIONS = [
-  'إدارة التكنولوجيا',
+const GENERIC_DEPARTMENTS = [
+  'الإدارة العليا',
   'الإدارة التنفيذية',
-  'الإدارة المالية',
+  'إدارة المبيعات',
   'إدارة العمليات',
+  'إدارة الفرق',
+  'الإدارة المالية',
+  'إدارة التكنولوجيا',
   'خدمة العملاء',
   'الشؤون القانونية',
-  'التسويق والدعاية',
-  'شركاء 4B الميدانيون',
+  'التسويق والحملات',
+  'الموارد البشرية',
   'جهات خارجية متعاقدة',
 ];
 
 const GROUP_ORDER: ViewPermissionDef['group'][] = [
+  'الأرشيف وتأسيس الشركة (المشرف العام)',
   'الملخص والمتابعة',
   'إدارات العمل والتوثيق',
-  'مقر المعادي والبنية التحتية',
-  'منظومة مشاوير والتطبيقات الثلاثة',
-  'شبكة الشركاء والسياحة',
+  'المقر والبنية التحتية',
+  'التطبيقات والمشاريع',
+  'الشركاء والموردون',
   'الدعاية والتسويق',
   'الاشتراكات والمالية',
   'الإدارة والنظام',
@@ -58,46 +65,61 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   currentUserId,
   onUsersChanged,
 }) => {
+  const actor = getActiveUser();
+  const actorIsSuperAdmin = isSuperAdminAccount(actor);
+
   const [users, setUsers] = useState<AppUserAccount[]>(() => getAppUsers());
-  const [selectedId, setSelectedId] = useState<string>('acc-user1');
-  const [draft, setDraft] = useState<AppUserAccount | null>(null);
+  const [companyDepts, setCompanyDepts] = useState<string[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [draft, setDraft] = useState<(AppUserAccount & { isNew?: boolean }) | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [userSearch, setUserSearch] = useState('');
-  const [accountFilter, setAccountFilter] = useState<'all' | 'internal' | 'field_partner' | 'external_partner'>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | UserRoleCategory | 'field_partner'>('all');
 
   useEffect(() => {
     let mounted = true;
     loadAppUsersFromSupabase().then((loaded) => {
-      if (mounted) {
-        setUsers(loaded);
+      if (!mounted) return;
+      setUsers(loaded);
+      if (loaded.length > 0 && !selectedId) {
+        setSelectedId(loaded[0].id);
       }
     });
+    fetchCompanySettings()
+      .then((cfg) => {
+        if (!mounted) return;
+        const names = (cfg.departments || []).map((d) => d.name).filter(Boolean);
+        setCompanyDepts(names);
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
     };
   }, []);
 
+  const departmentOptions = useMemo(() => {
+    const set = new Set<string>([...companyDepts, ...GENERIC_DEPARTMENTS]);
+    return Array.from(set);
+  }, [companyDepts]);
+
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return users.filter((u) => {
-      if (accountFilter === 'field_partner' && u.rolePreset !== 'field_partner') return false;
-      if (accountFilter === 'external_partner' && (u.accountType !== 'external_partner' || u.rolePreset === 'field_partner')) {
-        return false;
-      }
-      if (accountFilter === 'internal' && (u.accountType === 'external_partner' || u.rolePreset === 'field_partner')) {
-        return false;
+      if (roleFilter === 'field_partner') {
+        if (u.rolePreset !== 'field_partner') return false;
+      } else if (roleFilter !== 'all') {
+        if ((u.roleCategory || 'employee') !== roleFilter) return false;
       }
       if (!q) return true;
       return (
         u.displayLabel.toLowerCase().includes(q) ||
         u.username.toLowerCase().includes(q) ||
-        (u.department || '').toLowerCase().includes(q) ||
-        (u.linkedPartnerCode || '').toLowerCase().includes(q)
+        (u.department || '').toLowerCase().includes(q)
       );
     });
-  }, [users, userSearch, accountFilter]);
+  }, [users, userSearch, roleFilter]);
 
   const selectedUser = useMemo(
     () => users.find((u) => u.id === selectedId) || users[0] || null,
@@ -105,38 +127,40 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   );
 
   useEffect(() => {
-    if (selectedUser) {
+    if (selectedUser && !draft?.isNew) {
       setDraft({
         ...selectedUser,
+        password: '',
         allowedViews: [...selectedUser.allowedViews],
         viewPermissions: { ...(selectedUser.viewPermissions || {}) },
         exportableViews: [...(selectedUser.exportableViews || [])],
       });
-      setSavedMsg(null);
+      setFeedback(null);
     }
   }, [selectedUser]);
 
-  const isPrimaryAdmin = draft?.id === 'acc-admin';
+  const isTargetSuperAdmin = Boolean(
+    draft && (draft.isSuperAdmin || draft.roleCategory === 'super_admin')
+  );
 
   const handleCreateNewUser = () => {
     const nextIdx = users.length + 1;
-    const newAccount: AppUserAccount = {
-      id: `acc-custom-${Date.now()}`,
-      username: `user${nextIdx}`,
-      password: '12345678',
+    const newAccount: AppUserAccount & { isNew?: boolean } = {
+      id: '',
+      isNew: true,
+      username: `user_${nextIdx}`,
+      password: '',
       mustChangePassword: true,
-      displayLabel: `موظف جديد ${nextIdx}`,
+      displayLabel: '',
       adminNote: '',
       jobTitle: '',
-      department: 'إدارة العمليات',
+      department: departmentOptions[0] || 'إدارة العمليات',
       accountType: 'internal',
-      zohoEmail: '',
-      phone: '',
-      voipExt: '',
-      assignedDevice: '',
       rolePreset: 'custom',
+      roleCategory: 'employee',
+      isSuperAdmin: false,
       active: true,
-      allowedViews: ['dash', 'dash-alerts', 'task-routing', 'settings'],
+      allowedViews: ['dash', 'task-routing', 'settings'],
       exportableViews: [],
       canAdd: false,
       canEdit: false,
@@ -149,14 +173,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       viewPermissions: {},
     };
     setDraft(newAccount);
-    setSavedMsg('أدخل اسم الموظف والإدارة ثم اضغط حفظ لتثبيت الحساب.');
+    setFeedback({
+      tone: 'ok',
+      text: 'أدخل الاسم، اسم المستخدم، الدور، وكلمة المرور (8 أحرف على الأقل) ثم اضغط حفظ.',
+    });
   };
 
   const isFieldPartner = draft?.rolePreset === 'field_partner';
 
   const handleToggleView = (viewId: ViewId) => {
-    if (!draft || isFieldPartner) return;
-    if (isPrimaryAdmin && (viewId === 'permissions' || viewId === 'settings')) return;
+    if (!draft || isFieldPartner || isTargetSuperAdmin) return;
+    if (!actorIsSuperAdmin && (viewId === 'archive-c' || viewId === 'archive-questions')) return;
     const exists = draft.allowedViews.includes(viewId);
     const nextViews = exists
       ? draft.allowedViews.filter((v) => v !== viewId)
@@ -169,7 +196,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   };
 
   const handleToggleExportView = (viewId: ViewId) => {
-    if (!draft || isPrimaryAdmin) return;
+    if (!draft || isTargetSuperAdmin) return;
     const current = draft.exportableViews || [];
     const exists = current.includes(viewId);
     const nextExport = exists ? current.filter((v) => v !== viewId) : [...current, viewId];
@@ -181,7 +208,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   };
 
   const handleViewLevelChange = (viewId: ViewId, mode: 'read' | 'add' | 'full') => {
-    if (!draft || isPrimaryAdmin) return;
+    if (!draft || isTargetSuperAdmin) return;
     const nextPerms: Partial<Record<ViewId, ViewActionAccess>> = {
       ...(draft.viewPermissions || {}),
     };
@@ -203,17 +230,13 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   };
 
   const handleToggleGroup = (group: ViewPermissionDef['group'], selectAll: boolean) => {
-    if (!draft || isFieldPartner) return;
+    if (!draft || isFieldPartner || isTargetSuperAdmin) return;
     const groupIds = ALL_VIEW_DEFS.filter((v) => v.group === group).map((v) => v.id);
     const currentSet = new Set(draft.allowedViews);
     groupIds.forEach((id) => {
-      if (isPrimaryAdmin && (id === 'permissions' || id === 'settings')) {
-        currentSet.add(id);
-      } else if (selectAll) {
-        currentSet.add(id);
-      } else {
-        currentSet.delete(id);
-      }
+      if (!actorIsSuperAdmin && (id === 'archive-c' || id === 'archive-questions')) return;
+      if (selectAll) currentSet.add(id);
+      else currentSet.delete(id);
     });
     setDraft({
       ...draft,
@@ -221,99 +244,125 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     });
   };
 
+  const handleRoleCategoryChange = (nextCategory: UserRoleCategory) => {
+    if (!draft) return;
+    if (nextCategory === 'super_admin' && !actorIsSuperAdmin) return;
+    const nextPreset =
+      nextCategory === 'super_admin'
+        ? 'owner_exec'
+        : nextCategory === 'admin'
+          ? 'admin'
+          : nextCategory === 'sales_manager' || nextCategory === 'team_lead'
+            ? 'ops'
+            : 'custom';
+    setDraft({
+      ...draft,
+      roleCategory: nextCategory,
+      isSuperAdmin: nextCategory === 'super_admin',
+      rolePreset: nextPreset,
+      canAdd: nextCategory !== 'employee',
+      canEdit: nextCategory !== 'employee',
+      canViewAdminDetails: nextCategory === 'super_admin' || nextCategory === 'admin',
+      canViewCosts: nextCategory === 'super_admin' || nextCategory === 'admin',
+      allowedViews:
+        nextCategory === 'super_admin'
+          ? [...ALL_VIEW_IDS]
+          : nextCategory === 'admin'
+            ? ALL_VIEW_IDS.filter((v) => v !== 'archive-c' && v !== 'archive-questions')
+            : draft.allowedViews.filter((v) => v !== 'archive-c' && v !== 'archive-questions'),
+    });
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft) return;
-    if (!draft.password.trim() || !draft.username.trim()) {
-      setSavedMsg('لا يمكن حفظ اسم مستخدم أو كلمة مرور فارغة.');
+    if (!draft.username.trim()) {
+      setFeedback({ tone: 'err', text: 'اسم المستخدم مطلوب.' });
       return;
     }
-    setSaving(true);
-    const isPartnerPreset = draft.rolePreset === 'field_partner';
-    const sanitized: AppUserAccount = {
-      ...draft,
-      username: draft.username.trim(),
-      password: draft.password.trim(),
-      displayLabel: draft.displayLabel.trim() || draft.username.trim(),
-      department: isPartnerPreset
-        ? 'شركاء 4B الميدانيون'
-        : (draft.department || '').trim() || 'إدارة العمليات',
-      accountType: isPartnerPreset ? 'external_partner' : draft.accountType || 'internal',
-      jobTitle: '',
-      adminNote: '',
-      zohoEmail: '',
-      phone: '',
-      voipExt: '',
-      assignedDevice: '',
-      allowedViews:
-        draft.id === 'acc-admin'
-          ? ALL_VIEW_IDS
-          : isPartnerPreset
-            ? ['partner-portal']
-            : draft.allowedViews.length > 0
-              ? draft.allowedViews
-              : ['dash'],
-      exportableViews: isPartnerPreset ? [] : draft.exportableViews || [],
-      active: draft.id === 'acc-admin' ? true : draft.active,
-      canAdd: draft.id === 'acc-admin' ? true : draft.canAdd,
-      canEdit: draft.id === 'acc-admin' ? true : draft.canEdit,
-      canExport: isPartnerPreset ? false : draft.canExport,
-      canViewCosts: draft.id === 'acc-admin' ? true : isPartnerPreset ? false : draft.canViewCosts,
-      canViewAdminDetails:
-        draft.id === 'acc-admin' ? true : isPartnerPreset ? false : draft.canViewAdminDetails,
-      canApproveFinancials:
-        draft.id === 'acc-admin' || isPartnerPreset ? false : Boolean(draft.canApproveFinancials),
-    };
-    const updated = await saveAppUser(sanitized);
-    setUsers(updated);
-    setSelectedId(sanitized.id);
-    onUsersChanged(updated);
-    setSaving(false);
-    setSavedMsg(`تم حفظ بيانات (${sanitized.displayLabel}) ومزامنتها.`);
-    setTimeout(() => setSavedMsg(null), 3500);
-  };
+    if (draft.isNew && draft.password.trim().length < 8) {
+      setFeedback({ tone: 'err', text: 'كلمة المرور مطلوبة (8 أحرف على الأقل) للحساب الجديد.' });
+      return;
+    }
+    if (!draft.isNew && draft.password.trim().length > 0 && draft.password.trim().length < 8) {
+      setFeedback({ tone: 'err', text: 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل.' });
+      return;
+    }
 
-  const handleResetUser = async () => {
-    if (!draft) return;
-    const canonical = DEFAULT_APP_USERS.find((d) => d.id === draft.id);
-    if (!canonical) return;
     setSaving(true);
-    const updated = await saveAppUser({
-      ...canonical,
-      allowedViews: [...canonical.allowedViews],
-      viewPermissions: { ...(canonical.viewPermissions || {}) },
-      exportableViews: [...(canonical.exportableViews || [])],
-    });
-    setUsers(updated);
-    onUsersChanged(updated);
-    setSaving(false);
-    setSavedMsg(`تمت استعادة الإعدادات الافتراضية لـ (${canonical.displayLabel}).`);
-    setTimeout(() => setSavedMsg(null), 3500);
-  };
+    setFeedback(null);
+    try {
+      const isPartnerPreset = draft.rolePreset === 'field_partner';
+      const sanitizedViews = isTargetSuperAdmin
+        ? ALL_VIEW_IDS
+        : isPartnerPreset
+          ? (['partner-portal'] as ViewId[])
+          : draft.allowedViews
+              .filter((v) => v !== 'archive-c' && v !== 'archive-questions');
 
-  const handleResetPassword12345678 = async () => {
-    if (!draft) return;
-    setSaving(true);
-    const updated = await resetUserPasswordToDefault(draft.id);
-    setUsers(updated);
-    onUsersChanged(updated);
-    setSaving(false);
-    setSavedMsg(`تمت إعادة ضبط كلمة مرور (${draft.displayLabel}) إلى 12345678.`);
-    setTimeout(() => setSavedMsg(null), 3500);
+      const payload: Partial<AppUserAccount> & { username: string; password?: string } = {
+        ...(draft.id ? { id: draft.id } : {}),
+        username: draft.username.trim(),
+        ...(draft.password.trim().length >= 8 ? { password: draft.password.trim() } : {}),
+        mustChangePassword: Boolean(draft.mustChangePassword),
+        displayLabel: draft.displayLabel.trim() || draft.username.trim(),
+        department: isPartnerPreset
+          ? 'شركاء ميدانيون'
+          : (draft.department || '').trim() || 'إدارة العمليات',
+        accountType: isPartnerPreset ? 'external_partner' : draft.accountType || 'internal',
+        roleCategory: draft.roleCategory || 'employee',
+        isSuperAdmin: draft.roleCategory === 'super_admin',
+        rolePreset: draft.rolePreset || 'custom',
+        linkedPartnerCode: draft.linkedPartnerCode || undefined,
+        allowedViews: sanitizedViews.length > 0 ? sanitizedViews : ['dash', 'task-routing'],
+        exportableViews: isPartnerPreset ? [] : draft.exportableViews || [],
+        viewPermissions: draft.viewPermissions || {},
+        active: isTargetSuperAdmin ? true : draft.active,
+        canAdd: isTargetSuperAdmin ? true : draft.canAdd,
+        canEdit: isTargetSuperAdmin ? true : draft.canEdit,
+        canExport: isTargetSuperAdmin ? true : isPartnerPreset ? false : draft.canExport,
+        canViewCosts: isTargetSuperAdmin ? true : isPartnerPreset ? false : draft.canViewCosts,
+        canViewAdminDetails: isTargetSuperAdmin ? true : isPartnerPreset ? false : draft.canViewAdminDetails,
+        canApproveFinancials: isTargetSuperAdmin ? true : isPartnerPreset ? false : Boolean(draft.canApproveFinancials),
+      };
+
+      const updated = await saveAppUser(payload);
+      setUsers(updated);
+      const savedRow = updated.find(
+        (u) => u.username.toLowerCase() === payload.username.toLowerCase()
+      );
+      if (savedRow) {
+        setSelectedId(savedRow.id);
+        setDraft({ ...savedRow, password: '', isNew: false });
+      }
+      onUsersChanged(updated);
+      setFeedback({ tone: 'ok', text: `تم حفظ بيانات (${payload.displayLabel}) في قاعدة البيانات.` });
+    } catch (err: any) {
+      setFeedback({ tone: 'err', text: err?.message || 'تعذر حفظ الحساب.' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleToggleActive = async () => {
-    if (!draft || isPrimaryAdmin) return;
+    if (!draft || !draft.id || isTargetSuperAdmin) return;
     setSaving(true);
-    const nextActive = !draft.active;
-    const updated = await toggleUserActiveStatus(draft.id, nextActive);
-    setUsers(updated);
-    onUsersChanged(updated);
-    setSaving(false);
-    setSavedMsg(
-      nextActive ? `تم تفعيل حساب (${draft.displayLabel}).` : `تم تعطيل حساب (${draft.displayLabel}).`
-    );
-    setTimeout(() => setSavedMsg(null), 3500);
+    try {
+      const nextActive = !draft.active;
+      const updated = await toggleUserActiveStatus(draft.id, nextActive);
+      setUsers(updated);
+      onUsersChanged(updated);
+      setFeedback({
+        tone: 'ok',
+        text: nextActive
+          ? `تم تفعيل حساب (${draft.displayLabel}).`
+          : `تم تعطيل حساب (${draft.displayLabel}).`,
+      });
+    } catch (err: any) {
+      setFeedback({ tone: 'err', text: err?.message || 'تعذر تغيير حالة الحساب.' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -323,10 +372,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           <UserCog className="w-5 h-5 text-[var(--app-accent)] shrink-0 mt-0.5" />
           <div>
             <h2 className="text-sm font-bold text-[var(--app-text)]">
-              إدارة الموظفين والحسابات
+              إدارة المستخدمين والأدوار والصلاحيات
             </h2>
             <p className="text-xs text-[var(--app-muted)] mt-0.5">
-              تعريف اسم الموظف والإدارة التابع لها، بيانات الدخول، والشاشات المسموح بالوصول إليها.
+              تعريف الموظفين ومديري المبيعات ومديري الفرق وتحديد الشاشات المسموح بالوصول إليها. جميع الحسابات غير المشرف العام تبدأ ببيانات عمل مصفرة حتى يتم توزيع المهام عليها.
             </p>
           </div>
         </div>
@@ -340,16 +389,16 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span>إضافة موظف</span>
+            <span>إضافة مستخدم جديد</span>
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Employees List */}
+        {/* Users List */}
         <div className="lg:col-span-4 card-2027 p-3 space-y-2.5">
           <div className="flex items-center justify-between px-1">
-            <p className="text-xs font-bold text-[var(--app-muted)]">قائمة الموظفين والحسابات</p>
+            <p className="text-xs font-bold text-[var(--app-muted)]">قائمة الحسابات المسجلة</p>
             <span className="text-[11px] font-mono tabular-nums text-[var(--app-muted)]">
               {filteredUsers.length} / {users.length}
             </span>
@@ -358,24 +407,25 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             type="text"
             value={userSearch}
             onChange={(e) => setUserSearch(e.target.value)}
-            placeholder="بحث بالاسم، اسم الدخول، أو كود الشريك..."
+            placeholder="بحث بالاسم أو اسم الدخول أو الإدارة..."
             className="w-full px-3 py-1.5 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
           />
           <div className="flex flex-wrap gap-1">
             {(
               [
                 { id: 'all', label: 'الكل' },
-                { id: 'internal', label: 'موظفو الشركة' },
-                { id: 'field_partner', label: 'شركاء 4B' },
-                { id: 'external_partner', label: 'جهات متعاقدة' },
+                { id: 'super_admin', label: 'المشرف العام' },
+                { id: 'sales_manager', label: 'مديرو المبيعات' },
+                { id: 'team_lead', label: 'مديرو الفرق' },
+                { id: 'employee', label: 'الموظفون' },
               ] as const
             ).map((f) => (
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setAccountFilter(f.id)}
+                onClick={() => setRoleFilter(f.id)}
                 className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer border transition-colors ${
-                  accountFilter === f.id
+                  roleFilter === f.id
                     ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
                     : 'bg-[var(--app-surface-2)] text-[var(--app-muted)] border-[var(--app-border)] hover:text-[var(--app-text)]'
                 }`}
@@ -384,18 +434,23 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               </button>
             ))}
           </div>
+
           <div className="space-y-1 max-h-[540px] overflow-y-auto">
             {filteredUsers.length === 0 ? (
               <p className="text-center py-6 text-xs text-[var(--app-muted)]">لا توجد حسابات مطابقة.</p>
             ) : (
               filteredUsers.map((u) => {
-                const isSelected = u.id === selectedUser?.id && draft?.id === u.id;
+                const isSelected = !draft?.isNew && u.id === selectedUser?.id;
                 const isSelf = u.id === currentUserId;
+                const roleLabel = ROLE_CATEGORY_LABELS[u.roleCategory || (u.isSuperAdmin ? 'super_admin' : 'employee')];
                 return (
                   <button
                     key={u.id}
                     type="button"
-                    onClick={() => setSelectedId(u.id)}
+                    onClick={() => {
+                      setDraft(null);
+                      setSelectedId(u.id);
+                    }}
                     className={`w-full text-right p-3 rounded-lg border transition-colors cursor-pointer ${
                       isSelected
                         ? 'border-[var(--app-accent)] bg-[var(--app-surface-2)]'
@@ -418,11 +473,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     </div>
                     <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--app-muted)]">
                       <span className="truncate">
-                        {u.rolePreset === 'field_partner'
-                          ? `شريك خارجي (شاشة واحدة) · ${u.linkedPartnerCode || '4B'}`
-                          : u.accountType === 'external_partner'
-                            ? `جهة متعاقدة · ${u.department || 'خارجي'}`
-                            : u.department || 'الإدارة العامة'}
+                        {roleLabel} · {u.department || 'الإدارة العامة'}
                       </span>
                       {isSelf && <span className="shrink-0 text-[var(--app-accent)] font-semibold">الحالي</span>}
                     </div>
@@ -433,53 +484,31 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           </div>
         </div>
 
-        {/* Employee Account Editor */}
+        {/* Account Editor */}
         {draft && (
           <form onSubmit={handleSave} className="lg:col-span-8 card-2027 p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--app-border)]">
               <div>
                 <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  {draft.displayLabel}
+                  {draft.isNew ? 'إنشاء حساب مستخدم جديد' : draft.displayLabel}
                 </h3>
                 <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                  {draft.department || 'الإدارة العامة'}
+                  {ROLE_CATEGORY_LABELS[draft.roleCategory || 'employee']} · {draft.department || 'الإدارة العامة'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {!isPrimaryAdmin && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleToggleActive}
-                      disabled={saving}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer ${
-                        draft.active
-                          ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
-                          : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                      }`}
-                    >
-                      <span>{draft.active ? 'تعطيل الحساب' : 'تفعيل الحساب'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleResetPassword12345678}
-                      disabled={saving}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 cursor-pointer"
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                      <span>تصفير لـ 12345678</span>
-                    </button>
-                  </>
-                )}
-                {DEFAULT_APP_USERS.some((d) => d.id === draft.id) && (
+                {!draft.isNew && !isTargetSuperAdmin && (
                   <button
                     type="button"
-                    onClick={handleResetUser}
+                    onClick={handleToggleActive}
                     disabled={saving}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)] hover:opacity-85 cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer ${
+                      draft.active
+                        ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
+                        : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    }`}
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>استعادة الافتراضي</span>
+                    <span>{draft.active ? 'تعطيل الحساب' : 'تفعيل الحساب'}</span>
                   </button>
                 )}
                 <button
@@ -488,25 +517,33 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-lg bg-[var(--app-accent)] text-white hover:opacity-90 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{saving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
+                  <span>{saving ? 'جاري الحفظ...' : draft.isNew ? 'إنشاء وحفظ الحساب' : 'حفظ التعديلات'}</span>
                 </button>
               </div>
             </div>
 
-            {savedMsg && (
+            {feedback && (
               <div
                 role="status"
-                className="flex items-center gap-2 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold"
+                className={`flex items-center gap-2 p-3 rounded-lg border text-xs font-semibold ${
+                  feedback.tone === 'ok'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
+                }`}
               >
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{savedMsg}</span>
+                {feedback.tone === 'ok' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{feedback.text}</span>
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="perm-display-label" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                  الاسم
+                  الاسم الظاهر
                 </label>
                 <input
                   id="perm-display-label"
@@ -514,24 +551,46 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   required
                   value={draft.displayLabel}
                   onChange={(e) => setDraft({ ...draft, displayLabel: e.target.value })}
+                  placeholder="مثال: مدير المبيعات الإقليمي"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
                 />
               </div>
 
               <div>
+                <label htmlFor="perm-role-category" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                  تصنيف الدور الوظيفي
+                </label>
+                <select
+                  id="perm-role-category"
+                  disabled={!draft.isNew && isTargetSuperAdmin && !actorIsSuperAdmin}
+                  value={draft.roleCategory || 'employee'}
+                  onChange={(e) => handleRoleCategoryChange(e.target.value as UserRoleCategory)}
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+                >
+                  {actorIsSuperAdmin && (
+                    <option value="super_admin">{ROLE_CATEGORY_LABELS.super_admin}</option>
+                  )}
+                  <option value="admin">{ROLE_CATEGORY_LABELS.admin}</option>
+                  <option value="sales_manager">{ROLE_CATEGORY_LABELS.sales_manager}</option>
+                  <option value="team_lead">{ROLE_CATEGORY_LABELS.team_lead}</option>
+                  <option value="employee">{ROLE_CATEGORY_LABELS.employee}</option>
+                </select>
+              </div>
+
+              <div>
                 <label htmlFor="perm-department" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                  الإدارة
+                  القسم / الإدارة
                 </label>
                 <select
                   id="perm-department"
-                  value={draft.department || 'إدارة العمليات'}
+                  value={draft.department || departmentOptions[0]}
                   onChange={(e) => setDraft({ ...draft, department: e.target.value })}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
                 >
-                  {!DEPARTMENT_OPTIONS.includes(draft.department || '') && draft.department && (
+                  {!departmentOptions.includes(draft.department || '') && draft.department && (
                     <option value={draft.department}>{draft.department}</option>
                   )}
-                  {DEPARTMENT_OPTIONS.map((dept) => (
+                  {departmentOptions.map((dept) => (
                     <option key={dept} value={dept}>
                       {dept}
                     </option>
@@ -548,26 +607,30 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   type="text"
                   dir="ltr"
                   required
-                  disabled={isPrimaryAdmin}
+                  disabled={!draft.isNew && isTargetSuperAdmin}
                   value={draft.username}
                   onChange={(e) => setDraft({ ...draft, username: e.target.value })}
                   className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label htmlFor="perm-password" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                  كلمة المرور
+                  {draft.isNew
+                    ? 'كلمة المرور (8 أحرف على الأقل)'
+                    : 'تغيير كلمة المرور (اتركها فارغة للإبقاء على الحالية)'}
                 </label>
                 <div className="relative">
                   <KeyRound className="w-3.5 h-3.5 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="perm-password"
                     type={showPassword ? 'text' : 'password'}
-                    required
+                    required={Boolean(draft.isNew)}
+                    minLength={draft.isNew ? 8 : undefined}
                     dir="ltr"
                     value={draft.password}
                     onChange={(e) => setDraft({ ...draft, password: e.target.value })}
+                    placeholder={draft.isNew ? '••••••••' : 'أدخل كلمة مرور جديدة (8+ أحرف) عند الرغبة بالتغيير'}
                     className="w-full pr-8 pl-9 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
                   />
                   <button
@@ -580,81 +643,15 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   </button>
                 </div>
               </div>
-
-              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="perm-account-type" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                    نوع الحساب
-                  </label>
-                  <select
-                    id="perm-account-type"
-                    disabled={isPrimaryAdmin}
-                    value={draft.rolePreset === 'field_partner' ? 'field_partner' : draft.accountType || 'internal'}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === 'field_partner') {
-                        setDraft({
-                          ...draft,
-                          accountType: 'external_partner',
-                          rolePreset: 'field_partner',
-                          department: 'شركاء 4B الميدانيون',
-                          allowedViews: ['partner-portal'],
-                          exportableViews: [],
-                          canAdd: true,
-                          canEdit: true,
-                          canExport: false,
-                          canViewCosts: false,
-                          canViewAdminDetails: false,
-                          canApproveFinancials: false,
-                        });
-                      } else {
-                        setDraft({
-                          ...draft,
-                          accountType: val as 'internal' | 'external_partner',
-                          rolePreset: draft.rolePreset === 'field_partner' ? 'custom' : draft.rolePreset,
-                        });
-                      }
-                    }}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
-                  >
-                    <option value="internal">حساب داخلي</option>
-                    <option value="external_partner">جهة خارجية متعاقدة</option>
-                    <option value="field_partner">شريك ميداني 4B (بوابة فحص المركبات فقط)</option>
-                  </select>
-                </div>
-
-                {draft.rolePreset === 'field_partner' && (
-                  <div>
-                    <label htmlFor="perm-partner-code" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                      كود الشريك المربوط (Partner Code)
-                    </label>
-                    <input
-                      id="perm-partner-code"
-                      type="text"
-                      dir="ltr"
-                      value={draft.linkedPartnerCode || ''}
-                      onChange={(e) => setDraft({ ...draft, linkedPartnerCode: e.target.value })}
-                      placeholder="4BP-AUT-001"
-                      className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {draft.rolePreset === 'field_partner' && (
-                <div className="sm:col-span-2 p-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-xs text-sky-900 dark:text-sky-200 font-semibold">
-                  ملاحظة: هذا حساب شريك ميداني خارجي (ليس موظفاً داخلياً) — يقتصر دخوله تلقائياً على شاشة بوابة فحص المركبات 4B فقط دون أي وصول لبيانات النظام الداخلية.
-                </div>
-              )}
             </div>
 
-            {/* Basic Capability Flags */}
+            {/* Capability Flags */}
             <div className="space-y-3 pt-2 border-t border-[var(--app-border)]">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <label className="flex items-center gap-2 text-xs font-medium text-[var(--app-text)] cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={isPrimaryAdmin}
+                    disabled={isTargetSuperAdmin}
                     checked={draft.active}
                     onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
                     className="rounded border-[var(--app-border)]"
@@ -665,7 +662,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 <label className="flex items-center gap-2 text-xs font-medium text-[var(--app-text)] cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={isPrimaryAdmin}
+                    disabled={isTargetSuperAdmin}
                     checked={draft.canAdd}
                     onChange={(e) => setDraft({ ...draft, canAdd: e.target.checked })}
                     className="rounded border-[var(--app-border)]"
@@ -676,7 +673,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 <label className="flex items-center gap-2 text-xs font-medium text-[var(--app-text)] cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={isPrimaryAdmin}
+                    disabled={isTargetSuperAdmin}
                     checked={draft.canEdit}
                     onChange={(e) => setDraft({ ...draft, canEdit: e.target.checked })}
                     className="rounded border-[var(--app-border)]"
@@ -687,7 +684,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 <label className="flex items-center gap-2 text-xs font-medium text-[var(--app-text)] cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={isPrimaryAdmin}
+                    disabled={isTargetSuperAdmin}
                     checked={draft.canViewCosts}
                     onChange={(e) => setDraft({ ...draft, canViewCosts: e.target.checked })}
                     className="rounded border-[var(--app-border)]"
@@ -698,7 +695,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 <label className="flex items-center gap-2 text-xs font-medium text-[var(--app-text)] cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={isPrimaryAdmin}
+                    disabled={isTargetSuperAdmin}
                     checked={draft.canExport}
                     onChange={(e) => setDraft({ ...draft, canExport: e.target.checked })}
                     className="rounded border-[var(--app-border)]"
@@ -709,7 +706,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 <label className="flex items-center gap-2 text-xs font-medium text-[var(--app-text)] cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={isPrimaryAdmin}
+                    disabled={isTargetSuperAdmin}
                     checked={Boolean(draft.canApproveFinancials)}
                     onChange={(e) =>
                       setDraft({ ...draft, canApproveFinancials: e.target.checked })
@@ -728,13 +725,20 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   الشاشات المسموح بالوصول إليها
                 </p>
                 <span className="text-[11px] font-mono tabular-nums text-[var(--app-muted)]">
-                  {draft.allowedViews.length} / {ALL_VIEW_IDS.length}
+                  {isTargetSuperAdmin ? ALL_VIEW_IDS.length : draft.allowedViews.length} / {ALL_VIEW_IDS.length}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {GROUP_ORDER.map((group) => {
-                  const items = ALL_VIEW_DEFS.filter((v) => v.group === group);
+                  const items = ALL_VIEW_DEFS.filter((v) => {
+                    if (v.group !== group) return false;
+                    if (!actorIsSuperAdmin && (v.id === 'archive-c' || v.id === 'archive-questions')) {
+                      return false;
+                    }
+                    return true;
+                  });
+                  if (items.length === 0) return null;
                   return (
                     <div
                       key={group}
@@ -742,7 +746,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--app-border)]">
                         <span className="text-xs font-bold text-[var(--app-text)]">{group}</span>
-                        {!isPrimaryAdmin && !isFieldPartner && (
+                        {!isTargetSuperAdmin && !isFieldPartner && (
                           <div className="flex items-center gap-2 text-[11px]">
                             <button
                               type="button"
@@ -763,14 +767,15 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       </div>
                       <div className="space-y-2">
                         {items.map((viewDef) => {
-                          const checked = isPrimaryAdmin
+                          const isArchiveProtected =
+                            (viewDef.id === 'archive-c' || viewDef.id === 'archive-questions') &&
+                            !isTargetSuperAdmin;
+                          const checked = isTargetSuperAdmin
                             ? true
                             : isFieldPartner
                               ? viewDef.id === 'partner-portal'
-                              : draft.allowedViews.includes(viewDef.id);
-                          const locked =
-                            (isPrimaryAdmin && (viewDef.id === 'permissions' || viewDef.id === 'settings')) ||
-                            isFieldPartner;
+                              : !isArchiveProtected && draft.allowedViews.includes(viewDef.id);
+                          const locked = isTargetSuperAdmin || isFieldPartner || isArchiveProtected;
                           const override = draft.viewPermissions?.[viewDef.id];
                           const effectiveMode: 'read' | 'add' | 'full' = override
                             ? override.edit
@@ -792,17 +797,17 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                               <label className={`flex items-center gap-2 min-w-0 ${locked ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'}`}>
                                 <input
                                   type="checkbox"
-                                  disabled={isPrimaryAdmin || locked}
+                                  disabled={locked}
                                   checked={checked}
                                   onChange={() => handleToggleView(viewDef.id)}
                                   className="rounded border-[var(--app-border)] shrink-0"
                                 />
                                 <span className="truncate">{viewDef.label}</span>
                               </label>
-                              {checked && !isPrimaryAdmin && !isFieldPartner && (
+                              {checked && !isTargetSuperAdmin && !isFieldPartner && (
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   <label
-                                    title="السماح بتصدير تقارير هذه الشاشة فقط"
+                                    title="السماح بتصدير تقارير هذه الشاشة"
                                     className="inline-flex items-center gap-1 text-[10px] text-[var(--app-muted)] cursor-pointer select-none"
                                   >
                                     <input

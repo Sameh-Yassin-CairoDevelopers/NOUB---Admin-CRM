@@ -12,7 +12,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { hasUserGranularAction, stripJobTitleSuffix } from '../lib/authPermissions';
+import { hasUserGranularAction, isSuperAdminAccount, stripJobTitleSuffix } from '../lib/authPermissions';
 import {
   getApprovalRequestsLocal,
   loadApprovalRequests,
@@ -36,12 +36,12 @@ interface ApprovalsWorkspaceViewProps {
 }
 
 const BUSINESS_UNITS: ApprovalBusinessUnit[] = [
-  '4B الموحد',
-  'WIKALA',
-  'DARO',
-  'الدعاية والتسويق',
-  'البنية التحتية',
   'الإدارة العامة',
+  'إدارة المبيعات',
+  'إدارة العمليات',
+  'التسويق والحملات',
+  'البنية التحتية والتقنية',
+  'الشؤون القانونية',
 ];
 
 const REQUEST_TYPES: ApprovalRequestType[] = [
@@ -53,9 +53,9 @@ const REQUEST_TYPES: ApprovalRequestType[] = [
 ];
 
 const TARGET_ROLES: Array<{ value: ApprovalRequestRecord['targetApproverRole']; label: string }> = [
-  { value: 'cfo', label: 'هاني — الإدارة المالية' },
-  { value: 'accounting', label: 'أشرف — الإدارة المالية' },
-  { value: 'gm', label: 'فهد — الإدارة التنفيذية' },
+  { value: 'cfo', label: 'المدير المالي' },
+  { value: 'accounting', label: 'قسم المحاسبة' },
+  { value: 'gm', label: 'الإدارة التنفيذية' },
   { value: 'admin', label: 'المشرف العام — الإدارة العليا' },
 ];
 
@@ -68,15 +68,12 @@ const STATUS_STYLE: Record<ApprovalStatus, string> = {
 };
 
 function defaultUnitForUser(user: AppUserAccount): ApprovalBusinessUnit {
-  if (user.rolePreset === 'app_4b_lead' || user.rolePreset === 'app_4b_ops' || user.rolePreset === 'ops') {
-    return '4B الموحد';
-  }
-  if (user.rolePreset === 'app_wikala_lead') return 'WIKALA';
-  if (user.rolePreset === 'app_daro_lead') return 'DARO';
   if (user.rolePreset === 'marketing_head' || user.rolePreset === 'marketing_sub') {
-    return 'الدعاية والتسويق';
+    return 'التسويق والحملات';
   }
-  if (user.rolePreset === 'it') return 'البنية التحتية';
+  if (user.rolePreset === 'it') return 'البنية التحتية والتقنية';
+  if (user.rolePreset === 'legal') return 'الشؤون القانونية';
+  if (user.rolePreset === 'ops') return 'إدارة العمليات';
   return 'الإدارة العامة';
 }
 
@@ -130,7 +127,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
 
   const isApprover = useMemo(() => {
     if (canFinancialApprove) return true;
-    if (currentUser.id === 'acc-admin') return true;
+    if (isSuperAdminAccount(currentUser)) return true;
     return (
       ['cfo', 'accounting', 'owner_exec', 'gm', 'finance'].includes(currentUser.rolePreset) ||
       Boolean(canViewCosts && canEdit)
@@ -341,7 +338,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
           <ShieldAlert className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
           <span>
             <strong>ضوابط فصل المهام (Segregation of Duties): </strong>
-            يُمنع اعتماد أي طلب ذاتياً بواسطة مقدّمه، كما يُحصر الاعتماد المالي لطلبات الصرف والميزانيات للإدارة المالية (هاني) أو الإدارة التنفيذية (فهد).
+            يُمنع اعتماد أي طلب ذاتياً بواسطة مقدّمه، كما يُحصر الاعتماد المالي لطلبات الصرف والميزانيات للإدارة المالية أو الإدارة التنفيذية.
           </span>
         </div>
       </div>
@@ -515,7 +512,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="مثال: اعتماد شراء 3 أجهزة أو دفعة حملة 4B..."
+                placeholder="مثال: اعتماد شراء أجهزة أو دفعة حملة تسويقية..."
                 className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
               />
             </div>
@@ -637,7 +634,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
                     )}
                     {!isSelfRequest && isFinancialRequest && !canFinancialApprove && (
                       <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                        الاعتماد المالي محصور للإدارة المالية (هاني) أو الإدارة التنفيذية (فهد).
+                        الاعتماد المالي محصور للإدارة المالية أو الإدارة التنفيذية.
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-2">

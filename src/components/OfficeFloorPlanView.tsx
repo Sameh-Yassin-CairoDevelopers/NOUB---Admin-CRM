@@ -31,16 +31,14 @@ import {
   Globe,
 } from 'lucide-react';
 import {
-  INITIAL_MAADI_FLOORPLAN_STATE,
-  MAADI_CABLE_TRUNK_PATHS,
-  MAADI_CANVAS_HEIGHT,
-  MAADI_CANVAS_WIDTH,
-} from '../data/maadiFloorPlanData';
-import {
   loadFloorPlanState,
   resetFloorPlanStateLocal,
   saveFloorPlanState,
 } from '../lib/dataService';
+import {
+  buildEditableMaadiFloorPlanState,
+  MAADI_CABLE_TRUNK_PATHS,
+} from '../data/maadiFloorPlanData';
 import type {
   FloorPlanCamera,
   FloorPlanDeskPhone,
@@ -52,7 +50,7 @@ import type {
   FloorPlanWallJack,
 } from '../types/crm';
 
-export interface MaadiFloorPlanViewProps {
+export interface OfficeFloorPlanViewProps {
   canEdit?: boolean;
   onOpenRackView?: () => void;
 }
@@ -63,18 +61,34 @@ type SelectionTarget =
   | { kind: 'voip'; id: string }
   | { kind: 'device'; id: string };
 
+const CANVAS_WIDTH = 1000;
+const CANVAS_HEIGHT = 750;
+
+const QUICK_DEPARTMENT_PRESETS = [
+  { label: 'الإدارة العامة', owner: 'الإدارة التنفيذية' },
+  { label: 'الإدارة المالية', owner: 'هاني وأشرف — الإدارة المالية' },
+  { label: 'الشؤون القانونية', owner: 'محمد مصطفى — الشؤون القانونية' },
+  { label: 'إدارة العمليات', owner: 'عمرو وموفق — إدارة العمليات' },
+  { label: 'إدارة التكنولوجيا IT', owner: 'سامح ياسين وعماد — إدارة التكنولوجيا' },
+  { label: 'التطوير Backend', owner: 'فريق التطوير والنظم الخلفية' },
+  { label: 'الجودة والاختبارات QA', owner: 'فريق الجودة QA' },
+  { label: 'خدمة العملاء', owner: 'بسام — خدمة العملاء' },
+  { label: 'الشؤون الإدارية / HR', owner: 'الموارد البشرية والإدارية' },
+  { label: 'قاعة الاجتماعات', owner: 'مشترك — اجتماعات ومقابلات' },
+];
+
 const LAYER_OPTIONS: Array<{
   id: FloorPlanLayerId;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'rooms', label: 'الغرف والمكاتب', icon: LayoutGrid },
-  { id: 'cameras', label: 'الكاميرات (16)', icon: Camera },
+  { id: 'rooms', label: 'الغرف والمناطق', icon: LayoutGrid },
+  { id: 'cameras', label: 'كاميرات المراقبة', icon: Camera },
   { id: 'fovWaves', label: 'موجات الرؤية FOV', icon: Radio },
-  { id: 'cabling', label: 'كابلات Cat6', icon: Network },
-  { id: 'workstations', label: 'محطات العمل (17)', icon: Monitor },
-  { id: 'voip', label: 'السنترال والهواتف', icon: PhoneCall },
-  { id: 'security', label: 'الأمن والبصمة', icon: ShieldAlert },
+  { id: 'cabling', label: 'مسارات كابلات Cat6', icon: Network },
+  { id: 'workstations', label: 'محطات العمل', icon: Monitor },
+  { id: 'voip', label: 'نقاط VoIP والسنترال', icon: PhoneCall },
+  { id: 'security', label: 'الأجهزة والأمن', icon: ShieldAlert },
 ];
 
 const DEFAULT_VISIBLE_LAYERS: Record<FloorPlanLayerId, boolean> = {
@@ -115,7 +129,7 @@ function renderDoorGeometry(room: FloorPlanRoom) {
     return (
       <g className="pointer-events-none">
         <line x1={dx} y1={dy} x2={dx + r} y2={dy} stroke="#0f172a" strokeWidth="4" />
-        <line x1={dx} y1={dy} x2={dx} y2={dy - r} stroke="#f59e0b" strokeWidth="1.8" />
+        <line x1={dx} y1={dy} x2={dx + r} y2={dy - r} stroke="#f59e0b" strokeWidth="1.8" />
         <path
           d={`M ${dx} ${dy - r} A ${r} ${r} 0 0 1 ${dx + r} ${dy}`}
           fill="none"
@@ -132,7 +146,7 @@ function renderDoorGeometry(room: FloorPlanRoom) {
     return (
       <g className="pointer-events-none">
         <line x1={dx} y1={dy} x2={dx + r} y2={dy} stroke="#0f172a" strokeWidth="4" />
-        <line x1={dx} y1={dy} x2={dx} y2={dy + r} stroke="#f59e0b" strokeWidth="1.8" />
+        <line x1={dx} y1={dy} x2={dx + r} y2={dy + r} stroke="#f59e0b" strokeWidth="1.8" />
         <path
           d={`M ${dx} ${dy + r} A ${r} ${r} 0 0 0 ${dx + r} ${dy}`}
           fill="none"
@@ -215,11 +229,11 @@ function renderWindowsGeometry(room: FloorPlanRoom) {
   });
 }
 
-export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
+export const OfficeFloorPlanView: React.FC<OfficeFloorPlanViewProps> = ({
   canEdit = true,
   onOpenRackView,
 }) => {
-  const [state, setState] = useState<FloorPlanState>(INITIAL_MAADI_FLOORPLAN_STATE);
+  const [state, setState] = useState<FloorPlanState>(() => buildEditableMaadiFloorPlanState());
   const [loading, setLoading] = useState(true);
   const [visibleLayers, setVisibleLayers] = useState<Record<FloorPlanLayerId, boolean>>(
     DEFAULT_VISIBLE_LAYERS
@@ -236,7 +250,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
 
-  // Edit mode state + Room People/Phones/Jacks Builders
+  // Edit mode state
   const [editMode, setEditMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [roomDraft, setRoomDraft] = useState<FloorPlanRoom | null>(null);
@@ -244,7 +258,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
   const [deviceDraft, setDeviceDraft] = useState<FloorPlanDeviceNode | null>(null);
   const [addingNode, setAddingNode] = useState(false);
   const [newOccupant, setNewOccupant] = useState({ name: '', role: '', phone: '' });
-  const [newPhone, setNewPhone] = useState({ ext: '', model: 'Grandstream GXP1625', ip: '192.168.30.', switchPort: '' });
+  const [newPhone, setNewPhone] = useState({ ext: '', model: 'Enterprise IP Phone', ip: '192.168.30.', switchPort: '' });
   const [newJack, setNewJack] = useState({ jackCode: '', ipAddress: '192.168.10.', vlan: 'VLAN 10', switchPort: '' });
   const [newNode, setNewNode] = useState({
     label: '',
@@ -258,7 +272,11 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
     let mounted = true;
     loadFloorPlanState().then((loaded) => {
       if (!mounted) return;
-      setState(loaded);
+      if (loaded && loaded.rooms && loaded.rooms.length > 0) {
+        setState(loaded);
+      } else {
+        setState(buildEditableMaadiFloorPlanState());
+      }
       setLoading(false);
     });
     return () => {
@@ -319,8 +337,8 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
     const cx = room.x + room.w / 2;
     const cy = room.y + room.h / 2;
     const targetZoom = room.w < 180 ? 1.65 : 1.3;
-    const dx = (MAADI_CANVAS_WIDTH / 2 - cx) * 0.68;
-    const dy = (MAADI_CANVAS_HEIGHT / 2 - cy) * 0.68;
+    const dx = (CANVAS_WIDTH / 2 - cx) * 0.68;
+    const dy = (CANVAS_HEIGHT / 2 - cy) * 0.68;
     setZoom(targetZoom);
     setPan({ x: Math.round(dx), y: Math.round(dy) });
   };
@@ -404,11 +422,11 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
     const jitter = (state.devices.length % 4) * 18 - 20;
     const node: FloorPlanDeviceNode = {
       id: `fp-custom-${Date.now()}`,
-      roomId: targetRoom.id,
+      roomId: targetRoom ? targetRoom.id : 'room-server',
       label: newNode.label.trim(),
       kind: newNode.kind,
-      x: Math.round(targetRoom.x + targetRoom.w / 2 + jitter),
-      y: Math.round(targetRoom.y + targetRoom.h / 2),
+      x: targetRoom ? Math.round(targetRoom.x + targetRoom.w / 2 + jitter) : 200,
+      y: targetRoom ? Math.round(targetRoom.y + targetRoom.h / 2) : 200,
       colorHex:
         newNode.kind === 'biometric' || newNode.kind === 'fire'
           ? '#e11d48'
@@ -416,7 +434,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
             ? '#f59e0b'
             : '#38bdf8',
       ip: newNode.ip.trim() || undefined,
-      detail: newNode.detail.trim() || `أصل مضاف داخل ${targetRoom.name}`,
+      detail: newNode.detail.trim() || `أصل مضاف داخل ${targetRoom?.name || 'المقر'}`,
     };
     const next: FloorPlanState = {
       ...state,
@@ -465,7 +483,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
     const phoneItem: FloorPlanDeskPhone = {
       id: `ph-${Date.now()}`,
       ext: newPhone.ext.trim(),
-      model: newPhone.model.trim() || 'Grandstream',
+      model: newPhone.model.trim() || 'Enterprise IP Phone',
       ipAddress: newPhone.ip.trim() || '—',
       switchPort: Number.isFinite(parsedSwitchPort) ? parsedSwitchPort : null,
     };
@@ -473,7 +491,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
       r.id === selectedRoom.id ? { ...r, deskPhones: [...(r.deskPhones || []), phoneItem] } : r
     );
     await persistState({ ...state, rooms: nextRooms });
-    setNewPhone({ ext: '', model: 'Grandstream GXP1625', ip: '192.168.30.', switchPort: '' });
+    setNewPhone({ ext: '', model: 'Enterprise IP Phone', ip: '192.168.30.', switchPort: '' });
   };
 
   const handleRemoveRoomPhone = async (phId: string) => {
@@ -522,7 +540,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
   };
 
   const handleResetSeed = async () => {
-    const fresh = resetFloorPlanStateLocal();
+    const fresh = await resetFloorPlanStateLocal();
     await persistState(fresh);
     setSelection({ kind: 'room', id: 'room-server' });
     setEditMode(false);
@@ -533,7 +551,6 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
   const showFovWaves = visibleLayers.cameras && visibleLayers.fovWaves;
   const showNetwork = visibleLayers.cabling;
   const showWorkstations = visibleLayers.workstations;
-  const showSecurity = visibleLayers.security;
   const showVoip = visibleLayers.voip;
 
   const visibleDevices = useMemo(() => {
@@ -549,12 +566,11 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
   }, [visibleLayers, state.devices]);
 
   const openHallWorkstations = useMemo(() => {
-    // 17 physical workstation markers arranged inside القاعة الكبرى المفتوحة (55,65 -> w:390,h:390)
     const cols = 4;
     const startX = 96;
-    const startY = 128;
-    const stepX = 82;
-    const stepY = 58;
+    const startY = 122;
+    const stepX = 76;
+    const stepY = 54;
     return Array.from({ length: 17 }, (_, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
@@ -569,19 +585,19 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
   if (loading) {
     return (
       <div className="bg-slate-950 border border-slate-800 rounded-xl p-10 text-center text-slate-300 text-sm">
-        جاري تحميل التوأم الرقمي لمقر المعادي (25.91م × 20.94م)...
+        جاري تحميل المخطط الهندسي للمقر وشبكة الأجهزة...
       </div>
     );
   }
 
   return (
     <div className="space-y-2.5">
-      {/* Slim Single-Line Top Bar so the entire Blueprint + Controls fit on ONE screen */}
+      {/* Top Header Bar */}
       <div className="bg-slate-950 text-slate-100 border border-slate-800 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Server className="w-4 h-4 text-orange-400 shrink-0" />
           <h2 className="text-sm font-bold text-white truncate">
-            مخطط مقر المعادي — المعراج (25.91م × 20.94م)
+            المخطط المعماري والتوزيع الهندسي للمقر
           </h2>
           <span className="text-[11px] font-mono tabular-nums text-sky-300 hidden sm:inline" dir="ltr">
             {counts.rooms} Zones · {counts.totalDrops} Cat6 · ~{counts.totalArea}m²
@@ -646,10 +662,10 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               <button
                 type="button"
                 onClick={handleResetSeed}
-                onMouseEnter={() => setHoveredControlLabel('استعادة بيانات المخطط الأصلية')}
+                onMouseEnter={() => setHoveredControlLabel('إعادة ضبط مخطط المقر')}
                 onMouseLeave={() => setHoveredControlLabel(null)}
-                title="استعادة الأصل"
-                aria-label="استعادة الأصل"
+                title="إعادة ضبط"
+                aria-label="إعادة ضبط"
                 className="w-8 h-8 inline-flex items-center justify-center bg-red-950/70 hover:bg-red-900 border border-red-700 text-red-200 rounded-lg cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -677,17 +693,15 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
         </div>
       </div>
 
-      {/* Main Single-Screen Blueprint Canvas + Side Inspector */}
+      {/* Blueprint Canvas + Side Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
         <div
           className={`${
             inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
-          } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col select-none ${
-            is3DView ? 'floorplan-3d-stage' : ''
-          }`}
+          } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col select-none`}
           style={{ height: '636px' }}
         >
-          {/* Inside-Canvas Icon-Only Toolbar with Instant Hover Tooltip Labels */}
+          {/* Controls Bar */}
           <div className="px-2.5 py-1.5 border-b border-slate-800 bg-slate-900/95 flex flex-wrap items-center justify-between gap-2 shrink-0">
             {/* Layer Icon Toggles */}
             <div className="flex flex-wrap items-center gap-1">
@@ -724,7 +738,6 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
 
               <span className="h-4 w-px bg-slate-800 mx-0.5" />
 
-              {/* Show All / Hide All / Auto-Zoom Icons */}
               <div className="relative group">
                 <button
                   type="button"
@@ -797,121 +810,68 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               </div>
             </div>
 
-            {/* Right Controls: Lit/Dim 2D & 3D Micro Icons + 3 Tiny Zoom/Reset Icons (No +/- signs) */}
+            {/* 2D / 3D & Zoom */}
             <div className="flex items-center gap-1.5">
-              {/* Mobile/Inline active hover readout inside toolbar */}
-              {hoveredControlLabel && (
-                <span className="md:hidden text-[10px] font-semibold text-sky-300 truncate max-w-[120px]">
-                  {hoveredControlLabel}
-                </span>
-              )}
-
-              {/* Lit / Dim 2D & 3D Micro Toggle */}
               <div className="inline-flex items-center rounded-md border border-slate-800 bg-slate-950 p-0.5 gap-0.5">
-                <div className="relative group">
-                  <button
-                    type="button"
-                    onClick={() => setIs3DView(false)}
-                    onMouseEnter={() => setHoveredControlLabel('عرض 2D مسطح')}
-                    onMouseLeave={() => setHoveredControlLabel(null)}
-                    title="عرض 2D مسطح"
-                    aria-label="عرض 2D مسطح"
-                    aria-pressed={!is3DView}
-                    className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
-                      !is3DView
-                        ? 'bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
-                        : 'text-slate-500 opacity-45 hover:opacity-85'
-                    }`}
-                  >
-                    <Square className="w-3 h-3" />
-                    <span>2D</span>
-                  </button>
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
-                    عرض 2D مسطح
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setIs3DView(false)}
+                  className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
+                    !is3DView
+                      ? 'bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
+                      : 'text-slate-500 opacity-45 hover:opacity-85'
+                  }`}
+                >
+                  <Square className="w-3 h-3" />
+                  <span>2D</span>
+                </button>
 
-                <div className="relative group">
-                  <button
-                    type="button"
-                    onClick={() => setIs3DView(true)}
-                    onMouseEnter={() => setHoveredControlLabel('عرض 3D مجسم')}
-                    onMouseLeave={() => setHoveredControlLabel(null)}
-                    title="عرض 3D مجسم"
-                    aria-label="عرض 3D مجسم"
-                    aria-pressed={is3DView}
-                    className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
-                      is3DView
-                        ? 'bg-orange-500 text-slate-950 shadow-[0_0_10px_rgba(249,115,22,0.6)]'
-                        : 'text-slate-500 opacity-45 hover:opacity-85'
-                    }`}
-                  >
-                    <Box className="w-3 h-3" />
-                    <span>3D</span>
-                  </button>
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
-                    عرض 3D مجسم
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setIs3DView(true)}
+                  className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
+                    is3DView
+                      ? 'bg-orange-500 text-slate-950 shadow-[0_0_10px_rgba(249,115,22,0.6)]'
+                      : 'text-slate-500 opacity-45 hover:opacity-85'
+                  }`}
+                >
+                  <Box className="w-3 h-3" />
+                  <span>3D</span>
+                </button>
               </div>
 
-              {/* 3 Tiny Zoom / Refresh Icons (No +/- signs) */}
               <div className="inline-flex items-center gap-0.5">
-                <div className="relative group">
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
-                    onMouseEnter={() => setHoveredControlLabel('تصغير المخطط')}
-                    onMouseLeave={() => setHoveredControlLabel(null)}
-                    title="تصغير"
-                    aria-label="تصغير"
-                    className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
-                  >
-                    <Minimize2 className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
-                    تصغير
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                  title="تصغير"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" />
+                </button>
 
-                <div className="relative group">
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.min(1.85, Number((z + 0.15).toFixed(2))))}
-                    onMouseEnter={() => setHoveredControlLabel('تكبير المخطط')}
-                    onMouseLeave={() => setHoveredControlLabel(null)}
-                    title="تكبير"
-                    aria-label="تكبير"
-                    className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
-                    تكبير
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(1.85, Number((z + 0.15).toFixed(2))))}
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                  title="تكبير"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
 
-                <div className="relative group">
-                  <button
-                    type="button"
-                    onClick={resetViewport}
-                    onMouseEnter={() => setHoveredControlLabel('إعادة ضبط العرض')}
-                    onMouseLeave={() => setHoveredControlLabel(null)}
-                    title="إعادة ضبط العرض"
-                    aria-label="إعادة ضبط العرض"
-                    className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
-                    إعادة ضبط
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={resetViewport}
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                  title="إعادة ضبط"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Interactive SVG Blueprint Stage (Fits fully inside one screen!) */}
+          {/* SVG Stage */}
           <div
             className="flex-1 overflow-hidden relative flex items-center justify-center p-2"
             style={{ cursor: dragging ? 'grabbing' : 'grab' }}
@@ -921,9 +881,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
             onMouseLeave={handleMouseUp}
           >
             <div
-              className={`w-full h-full flex items-center justify-center transition-transform duration-200 origin-center ${
-                is3DView ? 'floorplan-3d-surface' : ''
-              }`}
+              className="w-full h-full flex items-center justify-center transition-transform duration-200 origin-center"
               style={{
                 transform: is3DView
                   ? `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotateX(46deg) rotateZ(-20deg)`
@@ -931,368 +889,318 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               }}
             >
               <svg
-                viewBox={`0 0 ${MAADI_CANVAS_WIDTH} ${MAADI_CANVAS_HEIGHT}`}
+                viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
                 preserveAspectRatio="xMidYMid meet"
                 className="w-full h-full max-h-[550px] rounded-lg bg-[#0b1322] border border-slate-800"
               >
-              <defs>
-                <pattern id="maadiGrid" width="25" height="25" patternUnits="userSpaceOnUse">
-                  <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#1e293b" strokeWidth="0.6" />
-                </pattern>
-                <pattern id="wcHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <line x1="0" y1="0" x2="0" y2="8" stroke="#334155" strokeWidth="1" />
-                </pattern>
-              </defs>
+                <defs>
+                  <pattern id="officeGrid" width="25" height="25" patternUnits="userSpaceOnUse">
+                    <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#1e293b" strokeWidth="0.6" />
+                  </pattern>
+                </defs>
 
-              {/* Architectural Blueprint Grid Background */}
-              <rect width={MAADI_CANVAS_WIDTH} height={MAADI_CANVAS_HEIGHT} fill="url(#maadiGrid)" />
+                <rect width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill="url(#officeGrid)" />
 
-              {/* Outer Dimension Rulers */}
-              <g className="pointer-events-none">
-                <line x1="55" y1="36" x2="970" y2="36" stroke="#38bdf8" strokeWidth="1.2" />
-                <line x1="55" y1="30" x2="55" y2="42" stroke="#38bdf8" strokeWidth="1.2" />
-                <line x1="970" y1="30" x2="970" y2="42" stroke="#38bdf8" strokeWidth="1.2" />
-                <rect x="435" y="24" width="150" height="22" rx="4" fill="#0b1322" stroke="#1e3a5f" />
-                <text x="510" y="39" textAnchor="middle" fill="#7dd3fc" fontSize="11" fontWeight="700" fontFamily="monospace">
-                  25.91m Total Width
-                </text>
+                {/* Outer Footprint Perimeter */}
+                <rect
+                  x="55"
+                  y="65"
+                  width="915"
+                  height="635"
+                  fill="none"
+                  stroke="#475569"
+                  strokeWidth="3"
+                />
 
-                <line x1="28" y1="65" x2="28" y2="700" stroke="#f97316" strokeWidth="1.2" />
-                <line x1="22" y1="65" x2="34" y2="65" stroke="#f97316" strokeWidth="1.2" />
-                <line x1="22" y1="700" x2="34" y2="700" stroke="#f97316" strokeWidth="1.2" />
-                <text
-                  x="18"
-                  y="382"
-                  textAnchor="middle"
-                  fill="#fdba74"
-                  fontSize="11"
-                  fontWeight="700"
-                  fontFamily="monospace"
-                  transform="rotate(-90 18 382)"
-                >
-                  20.94m Total Depth
-                </text>
-              </g>
+                {/* Rooms */}
+                {showRooms && state.rooms.map((room) => {
+                  const isSelected = selection.kind === 'room' && selection.id === room.id;
+                  const isSrv = Boolean(room.isServerRoom);
 
-              {/* Outer Footprint Perimeter */}
-              <rect
-                x="55"
-                y="65"
-                width="915"
-                height="635"
-                fill="none"
-                stroke="#475569"
-                strokeWidth="3"
-              />
-
-              {/* Rooms */}
-              {showRooms && state.rooms.map((room) => {
-                const isSelected = selection.kind === 'room' && selection.id === room.id;
-                const isWc = Boolean(room.isWc);
-                const isSrv = Boolean(room.isServerRoom);
-                const isCorr = Boolean(room.isCorridor);
-                const hasUncertainty = Boolean(room.uncertainNote);
-
-                const fill = isSrv
-                  ? 'rgba(242, 100, 0, 0.14)'
-                  : isWc
-                    ? 'url(#wcHatch)'
-                    : isCorr
-                      ? 'rgba(30, 58, 95, 0.25)'
-                      : 'rgba(15, 23, 42, 0.88)';
-                const stroke = isSelected
-                  ? '#f97316'
-                  : isSrv
-                    ? '#f59e0b'
-                    : hasUncertainty
-                      ? '#eab308'
+                  const fill = isSrv
+                    ? 'rgba(242, 100, 0, 0.14)'
+                    : 'rgba(15, 23, 42, 0.88)';
+                  const stroke = isSelected
+                    ? '#f97316'
+                    : isSrv
+                      ? '#f59e0b'
                       : '#38bdf8';
 
-                return (
-                  <g
-                    key={room.id}
-                    data-fp-node="true"
-                    className="cursor-pointer"
-                    onClick={() => focusRoom(room)}
-                  >
-                    <rect
-                      x={room.x}
-                      y={room.y}
-                      width={room.w}
-                      height={room.h}
-                      fill={fill}
-                      stroke={stroke}
-                      strokeWidth={isSelected ? 3 : isSrv ? 2.2 : 1.3}
-                      strokeDasharray={isCorr ? '5 4' : undefined}
-                    />
-                    {renderDoorGeometry(room)}
-                    {renderWindowsGeometry(room)}
+                  return (
+                    <g
+                      key={room.id}
+                      data-fp-node="true"
+                      className="cursor-pointer"
+                      onClick={() => focusRoom(room)}
+                    >
+                      <rect
+                        x={room.x}
+                        y={room.y}
+                        width={room.w}
+                        height={room.h}
+                        fill={fill}
+                        stroke={stroke}
+                        strokeWidth={isSelected ? 3 : isSrv ? 2.2 : 1.3}
+                      />
+                      {renderDoorGeometry(room)}
+                      {renderWindowsGeometry(room)}
 
-                    {/* Room Labels */}
-                    <text
-                      x={room.x + room.w / 2}
-                      y={isSrv ? room.y + 18 : room.y + 22}
-                      textAnchor="middle"
-                      fill={isSrv ? '#fed7aa' : '#f8fafc'}
-                      fontSize={room.w < 95 ? 9.5 : 11.5}
-                      fontWeight="700"
-                    >
-                      {room.shortLabel}
-                    </text>
-                    <text
-                      x={room.x + room.w / 2}
-                      y={isSrv ? room.y + 32 : room.y + 36}
-                      textAnchor="middle"
-                      fill="#94a3b8"
-                      fontSize="9.5"
-                      fontFamily="monospace"
-                    >
-                      {room.dimensionsText} ({room.areaSqm}m²)
-                    </text>
-                    {!isWc && !isCorr && room.networkDrops > 0 && (
                       <text
                         x={room.x + room.w / 2}
-                        y={room.y + room.h - 10}
+                        y={isSrv ? room.y + 18 : room.y + 22}
                         textAnchor="middle"
-                        fill="#7dd3fc"
-                        fontSize="9"
-                        fontFamily="monospace"
-                      >
-                        {room.networkDrops} Cat6 · {room.powerOutlets} PWR
-                      </text>
-                    )}
-                    {hasUncertainty && (
-                      <g transform={`translate(${room.x + room.w - 16}, ${room.y + 8})`}>
-                        <circle cx="0" cy="0" r="7" fill="#eab308" />
-                        <text x="0" y="3.5" textAnchor="middle" fill="#0f172a" fontSize="9.5" fontWeight="900">
-                          ؟
-                        </text>
-                      </g>
-                    )}
-                  </g>
-                );
-              })}
-
-              {/* 17 Workstations inside القاعة الكبرى المفتوحة */}
-              {showWorkstations && (
-                <g className="pointer-events-none">
-                  {openHallWorkstations.map((ws) => (
-                    <g key={ws.num} transform={`translate(${ws.x}, ${ws.y})`}>
-                      <rect
-                        x="-16"
-                        y="-10"
-                        width="32"
-                        height="20"
-                        rx="3"
-                        fill="rgba(56, 189, 248, 0.14)"
-                        stroke="#38bdf8"
-                        strokeWidth="1"
-                      />
-                      <text
-                        x="0"
-                        y="3.5"
-                        textAnchor="middle"
-                        fill="#bae6fd"
-                        fontSize="8.5"
-                        fontFamily="monospace"
+                        fill={isSrv ? '#fed7aa' : '#f8fafc'}
+                        fontSize={room.w < 95 ? 9.5 : 11.5}
                         fontWeight="700"
                       >
-                        WS{ws.num}
+                        {room.shortLabel}
                       </text>
-                    </g>
-                  ))}
-                </g>
-              )}
-
-              {/* Cat6 Cable Trunks */}
-              {showNetwork && (
-                <g className="pointer-events-none">
-                  {MAADI_CABLE_TRUNK_PATHS.map((trk) => (
-                    <path
-                      key={trk.id}
-                      d={trk.d}
-                      fill="none"
-                      stroke="#38bdf8"
-                      strokeWidth={trk.dashed ? 2 : 3.2}
-                      strokeDasharray={trk.dashed ? '6 4' : undefined}
-                      opacity={0.78}
-                    />
-                  ))}
-                </g>
-              )}
-
-              {/* 16 CCTV Cameras + Directional FOV Wedges */}
-              {showCameras &&
-                state.cameras.map((cam) => {
-                  const isSelected = selection.kind === 'camera' && selection.id === cam.id;
-                  const baseHex = cam.hasAudio ? '#f97316' : '#38bdf8';
-                  const fovPoints = computeFovPolygon(cam.x, cam.y, cam.angle, cam.fov, cam.range);
-                  return (
-                    <g
-                      key={cam.id}
-                      data-fp-node="true"
-                      className="cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelection({ kind: 'camera', id: cam.id });
-                      }}
-                    >
-                      {showFovWaves && (
-                        <polygon
-                          points={fovPoints}
-                          fill={baseHex}
-                          fillOpacity={isSelected ? 0.34 : 0.16}
-                          stroke={baseHex}
-                          strokeWidth={isSelected ? 1.5 : 0.7}
-                          strokeOpacity={0.7}
-                          className="pointer-events-none"
-                        />
-                      )}
-                      <circle
-                        cx={cam.x}
-                        cy={cam.y}
-                        r={isSelected ? 10 : 7.5}
-                        fill={baseHex}
-                        stroke={isSelected ? '#ffffff' : '#0f172a'}
-                        strokeWidth={isSelected ? 2.2 : 1.5}
-                      />
                       <text
-                        x={cam.x}
-                        y={cam.y - 11}
+                        x={room.x + room.w / 2}
+                        y={isSrv ? room.y + 32 : room.y + 36}
                         textAnchor="middle"
-                        fill={cam.hasAudio ? '#fed7aa' : '#bae6fd'}
-                        fontSize="8.5"
-                        fontWeight="700"
+                        fill="#94a3b8"
+                        fontSize="9.5"
                         fontFamily="monospace"
                       >
-                        {cam.code}
-                        {cam.hasAudio ? ' ♪' : ''}
+                        {room.dimensionsText} ({room.areaSqm}m²)
                       </text>
-                    </g>
-                  );
-                })}
-
-              {/* 8 VoIP Extensions */}
-              {showVoip &&
-                state.voipPoints.map((vp) => {
-                  const isSelected = selection.kind === 'voip' && selection.id === vp.id;
-                  return (
-                    <g
-                      key={vp.id}
-                      data-fp-node="true"
-                      className="cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelection({ kind: 'voip', id: vp.id });
-                      }}
-                    >
-                      <rect
-                        x={vp.x - 24}
-                        y={vp.y - 9}
-                        width="48"
-                        height="18"
-                        rx="4"
-                        fill={isSelected ? '#10b981' : '#065f46'}
-                        stroke={isSelected ? '#ffffff' : '#34d399'}
-                        strokeWidth={isSelected ? 2 : 1.2}
-                      />
-                      <text
-                        x={vp.x}
-                        y={vp.y + 3}
-                        textAnchor="middle"
-                        fill="#ffffff"
-                        fontSize="8"
-                        fontWeight="700"
-                        fontFamily="monospace"
-                      >
-                        {vp.ext.replace(' (5×)', '')}
-                      </text>
-                    </g>
-                  );
-                })}
-
-              {/* 11 Interactive Hardware / Security / Network Nodes */}
-              {visibleDevices.map((dev) => {
-                const isSelected = selection.kind === 'device' && selection.id === dev.id;
-                const isRackBtn = dev.id === 'fp-27u-rack';
-                return (
-                  <g
-                    key={dev.id}
-                    data-fp-node="true"
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelection({ kind: 'device', id: dev.id });
-                    }}
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      if (dev.opensRackView && onOpenRackView) onOpenRackView();
-                    }}
-                  >
-                    {isRackBtn ? (
-                      <>
-                        <rect
-                          x={dev.x - 36}
-                          y={dev.y - 14}
-                          width="72"
-                          height="28"
-                          rx="5"
-                          fill="#f26400"
-                          stroke={isSelected ? '#ffffff' : '#fed7aa'}
-                          strokeWidth={isSelected ? 2.5 : 1.5}
-                        />
+                      {room.networkDrops > 0 && (
                         <text
-                          x={dev.x}
-                          y={dev.y + 4}
+                          x={room.x + room.w / 2}
+                          y={room.y + room.h - 10}
                           textAnchor="middle"
-                          fill="#ffffff"
-                          fontSize="9.5"
-                          fontWeight="800"
+                          fill="#7dd3fc"
+                          fontSize="9"
                           fontFamily="monospace"
                         >
-                          27U RACK
+                          {room.networkDrops} Cat6 · {room.powerOutlets} PWR
                         </text>
-                      </>
-                    ) : (
-                      <>
+                      )}
+                    </g>
+                  );
+                })}
+
+                {/* Workstations */}
+                {showWorkstations && (
+                  <g className="pointer-events-none">
+                    {openHallWorkstations.map((ws) => (
+                      <g key={ws.num} transform={`translate(${ws.x}, ${ws.y})`}>
+                        <rect
+                          x="-16"
+                          y="-10"
+                          width="32"
+                          height="20"
+                          rx="3"
+                          fill="rgba(56, 189, 248, 0.14)"
+                          stroke="#38bdf8"
+                          strokeWidth="1"
+                        />
+                        <text
+                          x="0"
+                          y="3.5"
+                          textAnchor="middle"
+                          fill="#bae6fd"
+                          fontSize="8.5"
+                          fontFamily="monospace"
+                          fontWeight="700"
+                        >
+                          WS{ws.num}
+                        </text>
+                      </g>
+                    ))}
+                  </g>
+                )}
+
+                {/* Cable Trunks */}
+                {showNetwork && (
+                  <g className="pointer-events-none">
+                    {MAADI_CABLE_TRUNK_PATHS.map((trk) => (
+                      <path
+                        key={trk.id}
+                        d={trk.d}
+                        fill="none"
+                        stroke="#38bdf8"
+                        strokeWidth={trk.dashed ? 2 : 3.2}
+                        strokeDasharray={trk.dashed ? '6 4' : undefined}
+                        opacity={0.78}
+                      />
+                    ))}
+                  </g>
+                )}
+
+                {/* CCTV Cameras */}
+                {showCameras &&
+                  state.cameras.map((cam) => {
+                    const isSelected = selection.kind === 'camera' && selection.id === cam.id;
+                    const baseHex = cam.hasAudio ? '#f97316' : '#38bdf8';
+                    const fovPoints = computeFovPolygon(cam.x, cam.y, cam.angle, cam.fov, cam.range);
+                    return (
+                      <g
+                        key={cam.id}
+                        data-fp-node="true"
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelection({ kind: 'camera', id: cam.id });
+                        }}
+                      >
+                        {showFovWaves && (
+                          <polygon
+                            points={fovPoints}
+                            fill={baseHex}
+                            fillOpacity={isSelected ? 0.34 : 0.16}
+                            stroke={baseHex}
+                            strokeWidth={isSelected ? 1.5 : 0.7}
+                            strokeOpacity={0.7}
+                            className="pointer-events-none"
+                          />
+                        )}
                         <circle
-                          cx={dev.x}
-                          cy={dev.y}
-                          r={isSelected ? 11 : 8.5}
-                          fill={dev.colorHex}
+                          cx={cam.x}
+                          cy={cam.y}
+                          r={isSelected ? 10 : 7.5}
+                          fill={baseHex}
                           stroke={isSelected ? '#ffffff' : '#0f172a'}
                           strokeWidth={isSelected ? 2.2 : 1.5}
                         />
+                        <text
+                          x={cam.x}
+                          y={cam.y - 11}
+                          textAnchor="middle"
+                          fill={cam.hasAudio ? '#fed7aa' : '#bae6fd'}
+                          fontSize="8.5"
+                          fontWeight="700"
+                          fontFamily="monospace"
+                        >
+                          {cam.code}
+                          {cam.hasAudio ? ' ♪' : ''}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                {/* VoIP Extensions */}
+                {showVoip &&
+                  state.voipPoints.map((vp) => {
+                    const isSelected = selection.kind === 'voip' && selection.id === vp.id;
+                    return (
+                      <g
+                        key={vp.id}
+                        data-fp-node="true"
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelection({ kind: 'voip', id: vp.id });
+                        }}
+                      >
                         <rect
-                          x={dev.x - 42}
-                          y={dev.y + 11}
-                          width="84"
-                          height="14"
-                          rx="3"
-                          fill="rgba(15,23,42,0.9)"
-                          stroke={dev.colorHex}
-                          strokeWidth="0.6"
+                          x={vp.x - 24}
+                          y={vp.y - 9}
+                          width="48"
+                          height="18"
+                          rx="4"
+                          fill={isSelected ? '#10b981' : '#065f46'}
+                          stroke={isSelected ? '#ffffff' : '#34d399'}
+                          strokeWidth={isSelected ? 2 : 1.2}
                         />
                         <text
-                          x={dev.x}
-                          y={dev.y + 21}
+                          x={vp.x}
+                          y={vp.y + 3}
                           textAnchor="middle"
-                          fill="#f8fafc"
-                          fontSize="7.5"
+                          fill="#ffffff"
+                          fontSize="8"
                           fontWeight="700"
+                          fontFamily="monospace"
                         >
-                          {dev.label.length > 16 ? `${dev.label.slice(0, 15)}…` : dev.label}
+                          {vp.ext}
                         </text>
-                      </>
-                    )}
-                  </g>
-                );
-              })}
-            </svg>
+                      </g>
+                    );
+                  })}
+
+                {/* Hardware Nodes */}
+                {visibleDevices.map((dev) => {
+                  const isSelected = selection.kind === 'device' && selection.id === dev.id;
+                  const isRackBtn = dev.id === 'fp-27u-rack';
+                  return (
+                    <g
+                      key={dev.id}
+                      data-fp-node="true"
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelection({ kind: 'device', id: dev.id });
+                      }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (dev.opensRackView && onOpenRackView) onOpenRackView();
+                      }}
+                    >
+                      {isRackBtn ? (
+                        <>
+                          <rect
+                            x={dev.x - 36}
+                            y={dev.y - 14}
+                            width="72"
+                            height="28"
+                            rx="5"
+                            fill="#f26400"
+                            stroke={isSelected ? '#ffffff' : '#fed7aa'}
+                            strokeWidth={isSelected ? 2.5 : 1.5}
+                          />
+                          <text
+                            x={dev.x}
+                            y={dev.y + 4}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize="9.5"
+                            fontWeight="800"
+                            fontFamily="monospace"
+                          >
+                            27U RACK
+                          </text>
+                        </>
+                      ) : (
+                        <>
+                          <circle
+                            cx={dev.x}
+                            cy={dev.y}
+                            r={isSelected ? 11 : 8.5}
+                            fill={dev.colorHex}
+                            stroke={isSelected ? '#ffffff' : '#0f172a'}
+                            strokeWidth={isSelected ? 2.2 : 1.5}
+                          />
+                          <rect
+                            x={dev.x - 42}
+                            y={dev.y + 11}
+                            width="84"
+                            height="14"
+                            rx="3"
+                            fill="rgba(15,23,42,0.9)"
+                            stroke={dev.colorHex}
+                            strokeWidth="0.6"
+                          />
+                          <text
+                            x={dev.x}
+                            y={dev.y + 21}
+                            textAnchor="middle"
+                            fill="#f8fafc"
+                            fontSize="7.5"
+                            fontWeight="700"
+                          >
+                            {dev.label.length > 16 ? `${dev.label.slice(0, 15)}…` : dev.label}
+                          </text>
+                        </>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
             </div>
           </div>
 
-          {/* Compact 1-Line Color Key Inside Canvas Footer */}
+          {/* Footer */}
           <div className="px-3 py-1.5 bg-slate-900/90 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-300 shrink-0">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="inline-flex items-center gap-1">
@@ -1305,7 +1213,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-3 h-0.5 bg-sky-400 inline-block" />
-                <span>ترانك Cat6</span>
+                <span>مسارات Cat6</span>
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-emerald-200 inline-block" />
@@ -1318,10 +1226,10 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
           </div>
         </div>
 
-        {/* Side Inspector Panel (Matched height to keep all controls & details in ONE screen) */}
+        {/* Side Inspector Panel */}
         {!inspectorCollapsed && (
           <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-4 space-y-3.5 sticky top-3 h-[636px] overflow-y-auto">
-            {/* Compact Quick-Jump Combo-Box instead of 6 extra buttons */}
+            {/* Quick-Jump Selector */}
             <div className="pb-3 border-b border-slate-200">
               <label htmlFor="fp-quick-jump" className="block text-[11px] font-semibold text-slate-500 mb-1.5">
                 الانتقال السريع لغرفة أو جهاز بالمقر:
@@ -1358,13 +1266,13 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               </select>
             </div>
 
-            {/* Selected ROOM Details */}
+            {/* Selected Room Details */}
             {selectedRoom && (
               <div className="space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-200">
                   <div>
                     <span className="text-[11px] font-mono font-bold text-orange-600">
-                      FLOORPLAN ZONE · {selectedRoom.dimensionsText}
+                      ZONE · {selectedRoom.dimensionsText}
                     </span>
                     <h3 className="text-base font-bold text-slate-900 mt-0.5">{selectedRoom.name}</h3>
                     <p className="text-slate-600 mt-0.5">المسؤول: {selectedRoom.owner}</p>
@@ -1379,16 +1287,6 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                     </button>
                   )}
                 </div>
-
-                {selectedRoom.uncertainNote && (
-                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <div>
-                      <strong className="block">غير مؤكد — برجاء مراجعة إدارة التكنولوجيا (سامح ياسين):</strong>
-                      <span>{selectedRoom.uncertainNote}</span>
-                    </div>
-                  </div>
-                )}
 
                 <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
                   <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
@@ -1405,14 +1303,91 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <p className="font-bold text-slate-900 mb-1.5">المكونات والتجهيزات الموثقة:</p>
-                  <ul className="space-y-1.5 text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-3">
-                    {selectedRoom.equipment.map((eq, i) => (
-                      <li key={i}>• {eq}</li>
-                    ))}
-                  </ul>
-                </div>
+                {/* Inline Fast Department & Owner Assignment for Rooms 1-7 & All Zones */}
+                {canEdit && roomDraft && (
+                  <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-bold text-slate-900 text-xs">
+                        تخصيص الإدارة / مسمى الغرفة (اختيار سريع):
+                      </p>
+                      <span className="text-[10px] text-amber-800 font-mono">{selectedRoom.dimensionsText}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {QUICK_DEPARTMENT_PRESETS.map((dept) => {
+                        const roomPrefix = selectedRoom.shortLabel.split('·')[0].trim();
+                        const baseTag = roomPrefix.startsWith('غرفة') || roomPrefix.startsWith('مكتب') ? roomPrefix : selectedRoom.shortLabel;
+                        return (
+                          <button
+                            key={dept.label}
+                            type="button"
+                            onClick={() =>
+                              setRoomDraft({
+                                ...roomDraft,
+                                shortLabel: `${baseTag} · ${dept.label}`,
+                                name: `${baseTag} — ${dept.label}`,
+                                owner: dept.owner,
+                              })
+                            }
+                            className="px-2 py-1 rounded border border-amber-300 bg-white hover:bg-amber-100 text-[10px] font-semibold text-slate-800 cursor-pointer"
+                          >
+                            {dept.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5 pt-1">
+                      <input
+                        type="text"
+                        value={roomDraft.name}
+                        onChange={(e) => setRoomDraft({ ...roomDraft, name: e.target.value })}
+                        placeholder="الاسم الكامل للغرفة أو الإدارة"
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 text-xs"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={roomDraft.shortLabel}
+                          onChange={(e) => setRoomDraft({ ...roomDraft, shortLabel: e.target.value })}
+                          placeholder="الاسم المختصر على الخريطة"
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={roomDraft.owner}
+                          onChange={(e) => setRoomDraft({ ...roomDraft, owner: e.target.value })}
+                          placeholder="المسؤول / الإدارة"
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900 text-xs"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={async () => {
+                          const next: FloorPlanState = {
+                            ...state,
+                            rooms: state.rooms.map((r) => (r.id === roomDraft.id ? roomDraft : r)),
+                          };
+                          await persistState(next);
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 bg-[#1E3A5F] hover:bg-[#162d4a] text-white font-semibold rounded-lg cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>{saving ? 'جاري الحفظ...' : 'حفظ اسم الإدارة والمسؤول للغرفة'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {selectedRoom.equipment && selectedRoom.equipment.length > 0 && (
+                  <div>
+                    <p className="font-bold text-slate-900 mb-1.5">المكونات والتجهيزات:</p>
+                    <ul className="space-y-1.5 text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-3">
+                      {selectedRoom.equipment.map((eq, i) => (
+                        <li key={i}>• {eq}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {selectedRoom.notes && (
                   <p className="text-slate-600 bg-blue-50/50 border border-blue-200 rounded-lg p-2.5">
@@ -1420,9 +1395,8 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                   </p>
                 )}
 
-                {/* Room Occupants / Desk Phones / Wall Jacks & Switch Ports Builder */}
+                {/* People inside room */}
                 <div className="pt-2 border-t border-slate-200 space-y-3">
-                  {/* 1. People inside room */}
                   <div className="space-y-1.5">
                     <p className="font-bold text-slate-900">
                       الأفراد داخل الغرفة ({selectedRoom.occupants?.length || 0})
@@ -1460,7 +1434,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                         />
                         <input
                           type="text"
-                          placeholder="الإدارة"
+                          placeholder="المسمى / الإدارة"
                           value={newOccupant.role}
                           onChange={(e) => setNewOccupant({ ...newOccupant, role: e.target.value })}
                           className="px-2 py-1 border border-slate-300 rounded text-[11px]"
@@ -1476,7 +1450,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                     )}
                   </div>
 
-                  {/* 2. Desk Phones */}
+                  {/* Desk Phones */}
                   <div className="space-y-1.5">
                     <p className="font-bold text-slate-900">
                       هواتف المكتب والسنترال ({selectedRoom.deskPhones?.length || 0})
@@ -1509,7 +1483,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                       <div className="grid grid-cols-3 gap-1.5 pt-1">
                         <input
                           type="text"
-                          placeholder="تحويلة (400)"
+                          placeholder="تحويلة"
                           value={newPhone.ext}
                           onChange={(e) => setNewPhone({ ...newPhone, ext: e.target.value })}
                           className="px-2 py-1 border border-slate-300 rounded text-[11px]"
@@ -1532,10 +1506,10 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                     )}
                   </div>
 
-                  {/* 3. Wall Jacks & Switch Port Mapping */}
+                  {/* Wall Jacks */}
                   <div className="space-y-1.5">
                     <p className="font-bold text-slate-900">
-                      مخارج الحائط والـ IP ومنفذ السويتش ({selectedRoom.wallJacks?.length || 0})
+                      مخارج الحائط والـ IP ({selectedRoom.wallJacks?.length || 0})
                     </p>
                     <div className="space-y-1">
                       {(selectedRoom.wallJacks || []).map((jk) => (
@@ -1565,7 +1539,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                       <div className="grid grid-cols-2 gap-1.5 pt-1">
                         <input
                           type="text"
-                          placeholder="كود المخرج (RJ-09)"
+                          placeholder="كود المخرج (RJ-01)"
                           value={newJack.jackCode}
                           onChange={(e) => setNewJack({ ...newJack, jackCode: e.target.value })}
                           className="px-2 py-1 border border-slate-300 rounded text-[11px]"
@@ -1573,14 +1547,14 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                         <input
                           type="text"
                           dir="ltr"
-                          placeholder="IP (192.168.10.x)"
+                          placeholder="IP"
                           value={newJack.ipAddress}
                           onChange={(e) => setNewJack({ ...newJack, ipAddress: e.target.value })}
                           className="px-2 py-1 border border-slate-300 rounded text-[11px] font-mono"
                         />
                         <input
                           type="text"
-                          placeholder="منفذ السويتش (Gi1/0/x)"
+                          placeholder="منفذ السويتش"
                           value={newJack.switchPort}
                           onChange={(e) => setNewJack({ ...newJack, switchPort: e.target.value })}
                           className="px-2 py-1 border border-slate-300 rounded text-[11px]"
@@ -1599,7 +1573,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
 
                 {canEdit && editMode && roomDraft && (
                   <form onSubmit={handleSaveRoomDraft} className="pt-3 border-t border-slate-200 space-y-2.5">
-                    <p className="font-bold text-[#1E3A5F]">تعديل بيانات الغرفة وحفظها:</p>
+                    <p className="font-bold text-[#1E3A5F]">تعديل بيانات المنطقة وحفظها:</p>
                     <div>
                       <label htmlFor="fp-room-owner" className="block font-semibold text-slate-700 mb-1">
                         شاغل الغرفة / المسؤول
@@ -1648,14 +1622,14 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                       className="w-full inline-flex items-center justify-center gap-1.5 py-2 bg-[#1E3A5F] hover:bg-[#162d4a] text-white font-semibold rounded-lg cursor-pointer"
                     >
                       <Check className="w-4 h-4" />
-                      <span>{saving ? 'جاري الحفظ...' : 'حفظ تعديل الغرفة'}</span>
+                      <span>{saving ? 'جاري الحفظ...' : 'حفظ تعديل المنطقة'}</span>
                     </button>
                   </form>
                 )}
               </div>
             )}
 
-            {/* Selected CAMERA Details */}
+            {/* Selected Camera Details */}
             {selectedCamera && (
               <div className="space-y-3 text-xs">
                 <div className="pb-2 border-b border-slate-200">
@@ -1683,25 +1657,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                       {selectedCamera.ipAddress}
                     </strong>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500 block">زاوية الرؤية FOV</span>
-                    <strong className="font-mono tabular-nums text-slate-900">
-                      {selectedCamera.fov}° (اتجاه {selectedCamera.angle}°)
-                    </strong>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500 block">المدى البصري</span>
-                    <strong className="font-mono tabular-nums text-slate-900">
-                      {selectedCamera.range}px
-                    </strong>
-                  </div>
                 </div>
-
-                {selectedCamera.notes && (
-                  <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 text-slate-800">
-                    {selectedCamera.notes}
-                  </div>
-                )}
 
                 {canEdit && editMode && cameraDraft && (
                   <form onSubmit={handleSaveCameraDraft} className="pt-3 border-t border-slate-200 space-y-2.5">
@@ -1713,7 +1669,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                         onChange={(e) => setCameraDraft({ ...cameraDraft, hasAudio: e.target.checked })}
                         className="accent-orange-600"
                       />
-                      <span>كاميرا صوت وصورة (تظهر باللون البرتقالي)</span>
+                      <span>كاميرا صوت وصورة</span>
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
@@ -1762,7 +1718,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
               </div>
             )}
 
-            {/* Selected VOIP Point Details */}
+            {/* Selected VoIP Details */}
             {selectedVoip && (
               <div className="space-y-3 text-xs">
                 <div className="pb-2 border-b border-slate-200">
@@ -1778,16 +1734,10 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                     {selectedVoip.vlanPort}
                   </strong>
                 </div>
-                {selectedVoip.uncertainNote && (
-                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">
-                    <strong>تنبيه عدم يقين (برجاء مراجعة إدارة التكنولوجيا — سامح ياسين): </strong>
-                    {selectedVoip.uncertainNote}
-                  </div>
-                )}
               </div>
             )}
 
-            {/* Selected DEVICE Node Details */}
+            {/* Selected Device Details */}
             {selectedDevice && (
               <div className="space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-200">
@@ -1821,7 +1771,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                     </strong>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500 block">المرجع / الفاتورة</span>
+                    <span className="text-slate-500 block">المرجع</span>
                     <strong className="text-slate-900">{selectedDevice.invoiceRef || 'أصل بالمقر'}</strong>
                   </div>
                 </div>
@@ -1855,7 +1805,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-700 mb-1">المرجع / الفاتورة</label>
+                        <label className="block font-semibold text-slate-700 mb-1">المرجع</label>
                         <input
                           type="text"
                           value={deviceDraft.invoiceRef || ''}
@@ -1889,7 +1839,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
         )}
       </div>
 
-      {/* Add Floorplan Device Modal */}
+      {/* Add Device Modal */}
       {addingNode && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55"
@@ -1901,7 +1851,7 @@ export const MaadiFloorPlanView: React.FC<MaadiFloorPlanViewProps> = ({
             className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 space-y-3 text-xs"
           >
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-              <h3 className="text-base font-bold text-slate-900">إضافة جهاز أو نقطة على مخطط المعادي</h3>
+              <h3 className="text-base font-bold text-slate-900">إضافة جهاز أو نقطة على مخطط المقر</h3>
               <button
                 type="button"
                 aria-label="إغلاق النافذة"

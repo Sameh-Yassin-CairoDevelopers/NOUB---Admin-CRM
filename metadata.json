@@ -1,6 +1,6 @@
 {
-  "name": "NOUB CRM — متابعة الاشتراكات والتطبيقات",
-  "description": "نظام متابعة الاشتراكات والدومينات ومفاتيح API ومسار استلام التطبيقات والهيكل الوظيفي المرتبط بـ Supabase.",
+  "name": "NOUB CRM — نظام إدارة العملاء والمؤسسات",
+  "description": "منظومة NOUB-CRM مفتوحة المصدر لإدارة علاقات العملاء، الهيكل التنظيمي، المهام، الأرشيف، والمالية.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

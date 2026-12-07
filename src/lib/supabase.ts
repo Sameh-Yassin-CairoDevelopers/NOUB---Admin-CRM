@@ -1,41 +1,31 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const STORAGE_URL_KEY = 'noub_crm_supabase_url';
-const STORAGE_KEY_KEY = 'noub_crm_supabase_key';
-
-const DEFAULT_SUPABASE_URL = 'https://salkyuytjvjxspxbawzg.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Fu_5hF3uEMiq9QRryBgCvQ_-SASOjrX';
-
 export interface SupabaseConfig {
   url: string;
   anonKey: string;
 }
 
+let inMemoryConfigOverride: SupabaseConfig | null = null;
+let inMemoryLeadDays = 7;
+
 export function getSupabaseConfig(): SupabaseConfig {
-  const storedUrl = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_URL_KEY) : null;
-  const storedKey = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY_KEY) : null;
-
+  if (inMemoryConfigOverride) return inMemoryConfigOverride;
   const env = typeof import.meta !== 'undefined' ? (import.meta as any).env : undefined;
-  const envUrl = env?.VITE_SUPABASE_URL as string | undefined;
-  const envKey = env?.VITE_SUPABASE_ANON_KEY as string | undefined;
-
+  const envUrl = (env?.VITE_SUPABASE_URL as string | undefined) || '';
+  const envKey = (env?.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
   return {
-    url: (storedUrl || envUrl || DEFAULT_SUPABASE_URL).trim(),
-    anonKey: (storedKey || envKey || DEFAULT_SUPABASE_ANON_KEY).trim(),
+    url: envUrl.trim(),
+    anonKey: envKey.trim(),
   };
 }
 
 export function saveSupabaseConfig(url: string, anonKey: string) {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_URL_KEY, url.trim());
-  window.localStorage.setItem(STORAGE_KEY_KEY, anonKey.trim());
+  inMemoryConfigOverride = { url: url.trim(), anonKey: anonKey.trim() };
   cachedClient = null;
 }
 
 export function resetSupabaseConfig() {
-  if (typeof window === 'undefined') return;
-  window.localStorage.removeItem(STORAGE_URL_KEY);
-  window.localStorage.removeItem(STORAGE_KEY_KEY);
+  inMemoryConfigOverride = null;
   cachedClient = null;
 }
 
@@ -45,7 +35,7 @@ export function getSupabaseClient(): SupabaseClient {
   if (cachedClient) return cachedClient;
   const { url, anonKey } = getSupabaseConfig();
   if (!url || !anonKey) {
-    throw new Error('بيانات الاتصال بقاعدة بيانات Supabase غير مكتملة.');
+    throw new Error('لم يتم تكوين اتصال Supabase الخارجي (اختياري — النظام يعمل عبر قاعدة بيانات الخادم).');
   }
   cachedClient = createClient(url, anonKey);
   return cachedClient;
@@ -61,30 +51,16 @@ export function daysLeft(dateStr: string | null | undefined): number | null {
 }
 
 export const DEFAULT_ALERT_LEAD_DAYS = 7;
-const ALERT_LEAD_DAYS_KEY = 'noub_crm_alert_lead_days_v1';
 
 export function getAlertLeadDays(): number {
-  if (typeof window === 'undefined') return DEFAULT_ALERT_LEAD_DAYS;
-  try {
-    const raw = window.localStorage.getItem(ALERT_LEAD_DAYS_KEY);
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 60) {
-      return Math.round(parsed);
-    }
-  } catch {
-    // fallback to default
-  }
-  return DEFAULT_ALERT_LEAD_DAYS;
+  return inMemoryLeadDays;
 }
 
 export function saveAlertLeadDays(days: number): number {
-  const safe = Number.isFinite(days)
+  inMemoryLeadDays = Number.isFinite(days)
     ? Math.max(1, Math.min(60, Math.round(days)))
     : DEFAULT_ALERT_LEAD_DAYS;
-  if (typeof window !== 'undefined') {
-    window.localStorage.setItem(ALERT_LEAD_DAYS_KEY, String(safe));
-  }
-  return safe;
+  return inMemoryLeadDays;
 }
 
 export interface DueStatusInfo {

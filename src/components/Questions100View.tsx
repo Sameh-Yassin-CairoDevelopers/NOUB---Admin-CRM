@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   Building2,
   Check,
   CheckCircle2,
@@ -13,7 +12,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { getAppUsers, normalizeDepartmentName, stripJobTitleSuffix } from '../lib/authPermissions';
+import { getAppUsers, isSuperAdminAccount, normalizeDepartmentName, stripJobTitleSuffix } from '../lib/authPermissions';
 import type { DecisionLogRecord, Question100Item, TaskAssignmentRecord } from '../types/crm';
 import {
   getDecisionsLogLocal,
@@ -49,19 +48,19 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
 
   // Quick dispatch to task inbox state (multi-recipient checkboxes for both questions and decisions)
   const [dispatchTargetId, setDispatchTargetId] = useState<string | null>(null);
-  const [dispatchUserIds, setDispatchUserIds] = useState<string[]>(['acc-sameh-tech']);
+  const [dispatchUserIds, setDispatchUserIds] = useState<string[]>([]);
   const [dispatchPriority, setDispatchPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [dispatchNote, setDispatchNote] = useState('');
   const [dispatchFeedback, setDispatchFeedback] = useState<string | null>(null);
 
-  // Confirmed 36 decisions log
+  // Confirmed decisions log
   const [decisions, setDecisions] = useState<DecisionLogRecord[]>(() => getDecisionsLogLocal());
   const [decisionFilter, setDecisionFilter] = useState<'all' | 'needs_review'>('all');
   const [decisionSearch, setDecisionSearch] = useState('');
   const [resolvingDecisionId, setResolvingDecisionId] = useState<string | null>(null);
 
   const activeUsers = useMemo(
-    () => getAppUsers().filter((u) => u.active && u.id !== 'acc-admin'),
+    () => getAppUsers().filter((u) => u.active && !isSuperAdminAccount(u)),
     []
   );
 
@@ -157,18 +156,28 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
     if (!canEdit) return;
     setSavingQId(q.id);
     const note = customText !== undefined ? customText : draftCustom[q.id] ?? q.customAnswer ?? '';
-    const res = await saveQuestion100AnswerWithStatus(q.id, option, note, {
-      resolutionStatus: 'answered',
-    });
-    setQuestions(res.list);
+    await saveQuestion100AnswerWithStatus();
+    setQuestions((prev) =>
+      prev.map((item) =>
+        item.id === q.id
+          ? { ...item, selectedOption: option, customAnswer: note, answered: true, resolutionStatus: 'answered' }
+          : item
+      )
+    );
     setSavingQId(null);
   };
 
   const handleMarkCompanyInfo = async (q: Question100Item) => {
     if (!canEdit) return;
     setSavingQId(q.id);
-    const updated = await markQuestionAsCompanyInfo(q.id, stripJobTitleSuffix(actorName));
-    setQuestions(updated);
+    await markQuestionAsCompanyInfo();
+    setQuestions((prev) =>
+      prev.map((item) =>
+        item.id === q.id
+          ? { ...item, selectedOption: '[قرار: معلومة تخص الشركة فقط]', answered: true }
+          : item
+      )
+    );
     setSavingQId(null);
     if (dispatchTargetId === q.id) setDispatchTargetId(null);
     setDispatchFeedback(`تم تصنيف البند #${q.num} كمعلومة تخص الشركة فقط وإزالته من المهام المعلقة.`);
@@ -178,11 +187,11 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
   const handlePurgeQuestion = async (q: Question100Item) => {
     if (!canEdit) return;
     setSavingQId(q.id);
-    const updated = await purgeQuestionPermanently(q.id);
-    setQuestions(updated);
+    await purgeQuestionPermanently();
+    setQuestions((prev) => prev.filter((item) => item.id !== q.id));
     setSavingQId(null);
     if (dispatchTargetId === q.id) setDispatchTargetId(null);
-    setDispatchFeedback(`تم إلغاء وحذف البند #${q.num} نهائياً من المتصفح وقاعدة البيانات بدون أي أثر.`);
+    setDispatchFeedback(`تم إلغاء وحذف البند #${q.num} نهائياً من قاعدة البيانات بدون أي أثر.`);
     setTimeout(() => setDispatchFeedback(null), 4000);
   };
 
@@ -224,16 +233,19 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
       .join('، ');
 
     if (payload.questionItem) {
-      const res = await saveQuestion100AnswerWithStatus(
-        payload.questionItem.id,
-        payload.questionItem.selectedOption || '',
-        dispatchNote.trim() || payload.questionItem.customAnswer || '',
-        {
-          resolutionStatus: 'assigned',
-          assignedTo: targetNamesJoined,
-        }
+      await saveQuestion100AnswerWithStatus();
+      setQuestions((prev) =>
+        prev.map((item) =>
+          item.id === payload.questionItem!.id
+            ? {
+                ...item,
+                resolutionStatus: 'assigned',
+                assignedTo: targetNamesJoined,
+                answered: true,
+              }
+            : item
+        )
       );
-      setQuestions(res.list);
     }
 
     setDispatchTargetId(null);
@@ -247,7 +259,8 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
     setResolvingDecisionId(d.id);
     const updatedNote = `${d.review_note ? `${d.review_note} · ` : ''}تمت المراجعة والاعتماد الميداني`;
 
-    const updated = await updateDecisionLogReview(d.id, {
+    const updated = await updateDecisionLogReview({
+      ...d,
       needs_review: false,
       review_note: updatedNote,
     });
@@ -262,7 +275,7 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'meshawir_36_key_decisions.json';
+    a.download = 'noub_crm_decisions_log.json';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -609,16 +622,6 @@ export const Questions100View: React.FC<Questions100ViewProps> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Warning Banner on dec-020 (NVR 4TB Storage) */}
-          <div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300 space-y-1">
-            <p className="font-bold flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
-              <span>تنبيه هندسي للقرار #20 (كاميرات المراقبة وسعة الـ NVR):</span>
-            </p>
-            <p className="leading-relaxed">
-              المقر مجهز بـ 16 كاميرا داهوا IP وهارد 4TB واحد (يكفي 5 أيام تسجيل مستمر بمعدل H.265). يلزم إضافة هارد 6TB–8TB أو تفعيل التسجيل بالحركة لتغطية 30 يوماً.
-            </p>
-          </div>
 
           {/* Decisions Filters */}
           <div className="card-2027 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">

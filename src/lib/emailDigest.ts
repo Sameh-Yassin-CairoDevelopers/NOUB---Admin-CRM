@@ -53,7 +53,6 @@ export interface SendDigestResponse {
   sentAt: string;
 }
 
-const EMAIL_DIGEST_SETTINGS_KEY = 'noub_crm_email_digest_settings_v1';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const DEFAULT_EMAIL_DIGEST_SETTINGS: EmailDigestSettings = {
@@ -68,16 +67,15 @@ export const DEFAULT_EMAIL_DIGEST_SETTINGS: EmailDigestSettings = {
   history: [],
 };
 
+let inMemoryDigestSettings: EmailDigestSettings = { ...DEFAULT_EMAIL_DIGEST_SETTINGS };
+
 export function isValidEmailAddress(email: string): boolean {
   return EMAIL_REGEX.test(email.trim());
 }
 
 export function getTodayIsoDate(): string {
   const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 export function getCurrentHHMM(): string {
@@ -86,52 +84,21 @@ export function getCurrentHHMM(): string {
 }
 
 export function getEmailDigestSettings(): EmailDigestSettings {
-  if (typeof window === 'undefined') return { ...DEFAULT_EMAIL_DIGEST_SETTINGS };
-  try {
-    const raw = window.localStorage.getItem(EMAIL_DIGEST_SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_EMAIL_DIGEST_SETTINGS };
-    const parsed = JSON.parse(raw) as Partial<EmailDigestSettings>;
-    return {
-      enabled: Boolean(parsed.enabled),
-      recipientEmail: typeof parsed.recipientEmail === 'string' ? parsed.recipientEmail : '',
-      sendTime: typeof parsed.sendTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(parsed.sendTime)
-        ? parsed.sendTime
-        : '09:00',
-      minimumSeverity:
-        parsed.minimumSeverity === 'overdue_only' ||
-        parsed.minimumSeverity === 'all_urgent' ||
-        parsed.minimumSeverity === 'overdue_and_high'
-          ? parsed.minimumSeverity
-          : 'overdue_and_high',
-      includeNearDue: parsed.includeNearDue !== false,
-      includeFinancialDues: parsed.includeFinancialDues !== false,
-      lastSentDate: typeof parsed.lastSentDate === 'string' ? parsed.lastSentDate : null,
-      lastSentAt: typeof parsed.lastSentAt === 'string' ? parsed.lastSentAt : null,
-      history: Array.isArray(parsed.history) ? parsed.history.slice(0, 12) : [],
-    };
-  } catch {
-    return { ...DEFAULT_EMAIL_DIGEST_SETTINGS };
-  }
+  return { ...inMemoryDigestSettings };
 }
 
 export function saveEmailDigestSettings(settings: EmailDigestSettings): EmailDigestSettings {
-  const normalized: EmailDigestSettings = {
+  inMemoryDigestSettings = {
     ...settings,
     recipientEmail: settings.recipientEmail.trim().toLowerCase(),
     history: (settings.history || []).slice(0, 12),
   };
-  if (typeof window !== 'undefined') {
-    window.localStorage.setItem(EMAIL_DIGEST_SETTINGS_KEY, JSON.stringify(normalized));
-  }
-  return normalized;
+  return { ...inMemoryDigestSettings };
 }
 
 export function resetEmailDigestSettings(): EmailDigestSettings {
-  const fresh = { ...DEFAULT_EMAIL_DIGEST_SETTINGS };
-  if (typeof window !== 'undefined') {
-    window.localStorage.setItem(EMAIL_DIGEST_SETTINGS_KEY, JSON.stringify(fresh));
-  }
-  return fresh;
+  inMemoryDigestSettings = { ...DEFAULT_EMAIL_DIGEST_SETTINGS };
+  return { ...inMemoryDigestSettings };
 }
 
 export function appendEmailDigestLog(
@@ -158,10 +125,8 @@ export function filterDigestItemsBySettings(
 ): CriticalDigestItem[] {
   return items
     .filter((item) => {
-      if (!settings.includeFinancialDues && item.category.startsWith('التزام مالي')) {
-        return false;
-      }
-      if (item.daysLeft < 0) return true; // Overdue is always critical
+      if (!settings.includeFinancialDues && item.category.startsWith('التزام مالي')) return false;
+      if (item.daysLeft < 0) return true;
       if (!settings.includeNearDue) return false;
       if (settings.minimumSeverity === 'overdue_only') return false;
       if (settings.minimumSeverity === 'overdue_and_high') {
@@ -211,27 +176,22 @@ export function formatLocalDigestText(
 export function buildMailtoDigestHref(recipientEmail: string, subject: string, body: string): string {
   const safeEmail = recipientEmail.replace(/[\r\n\s]+/g, '');
   if (!isValidEmailAddress(safeEmail)) return '#';
-  const params = new URLSearchParams({
-    subject,
-    body: body.slice(0, 1800),
-  });
+  const params = new URLSearchParams({ subject, body: body.slice(0, 1800) });
   return `mailto:${encodeURIComponent(safeEmail)}?${params.toString()}`;
 }
 
 export async function fetchEmailServiceStatus(): Promise<EmailServiceStatus> {
   try {
     const res = await fetch('/api/notifications/status', {
+      credentials: 'include',
       headers: { 'X-Requested-With': 'NOUB-CRM' },
     });
-    if (!res.ok) {
-      return { backendAvailable: false, configured: false, provider: 'none' };
-    }
+    if (!res.ok) return { backendAvailable: false, configured: false, provider: 'none' };
     const data = (await res.json()) as Partial<EmailServiceStatus>;
     return {
       backendAvailable: Boolean(data.backendAvailable),
       configured: Boolean(data.configured),
-      provider:
-        data.provider === 'resend' || data.provider === 'smtp' ? data.provider : 'none',
+      provider: data.provider === 'resend' || data.provider === 'smtp' ? data.provider : 'none',
     };
   } catch {
     return { backendAvailable: false, configured: false, provider: 'none' };
@@ -246,6 +206,7 @@ export async function syncEmailScheduleWithBackend(
   try {
     const res = await fetch('/api/notifications/schedule', {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'NOUB-CRM',
@@ -261,9 +222,7 @@ export async function syncEmailScheduleWithBackend(
         items: items.slice(0, 100),
       }),
     });
-    if (!res.ok) {
-      return { backendAvailable: false, configured: false, provider: 'none' };
-    }
+    if (!res.ok) return { backendAvailable: false, configured: false, provider: 'none' };
     const data = (await res.json()) as { configured?: boolean; provider?: 'resend' | 'smtp' | 'none' };
     return {
       backendAvailable: true,
@@ -284,6 +243,7 @@ export async function sendDailyEmailDigest(
   try {
     const res = await fetch('/api/notifications/send-digest', {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'NOUB-CRM',
@@ -295,10 +255,7 @@ export async function sendDailyEmailDigest(
       }),
     });
 
-    const data = (await res.json().catch(() => ({}))) as Partial<SendDigestResponse> & {
-      error?: string;
-    };
-
+    const data = (await res.json().catch(() => ({}))) as Partial<SendDigestResponse> & { error?: string };
     if (!res.ok) {
       return {
         ok: false,
@@ -331,7 +288,7 @@ export async function sendDailyEmailDigest(
       provider: 'offline',
       subject: localPreview.subject,
       textPreview: localPreview.body,
-      message: 'الاستضافة الحالية ثابتة (بدون خادم بريد). يمكنك إرسال الملخص مباشرة عبر تطبيق البريد أو نسخه.',
+      message: 'الخدمة البريدية غير متصلة حالياً.',
       sentAt: new Date().toISOString(),
     };
   }

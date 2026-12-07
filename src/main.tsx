@@ -28,13 +28,8 @@ function renderBootFallback(reason: string) {
   btn.type = 'button';
   btn.style.cssText =
     'padding:8px 16px;border-radius:8px;border:none;background:#1d4ed8;color:#fff;font-size:12px;font-weight:600;cursor:pointer;';
-  btn.textContent = 'إعادة التحميل ومسح الجلسة المؤقتة';
+  btn.textContent = 'إعادة التحميل';
   btn.addEventListener('click', () => {
-    try {
-      window.localStorage.removeItem('noub_crm_active_user_id_v1');
-    } catch {
-      // ignore
-    }
     window.location.reload();
   });
 

@@ -44,6 +44,7 @@ interface PartnerPortalViewProps {
   currentUser: AppUserAccount;
   onSignOut: () => void;
   onUserUpdated: (user: AppUserAccount) => void;
+  refreshTick?: number;
 }
 
 type PartnerTab = 'inspect' | 'history' | 'profile';
@@ -138,6 +139,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
   currentUser,
   onSignOut,
   onUserUpdated,
+  refreshTick = 0,
 }) => {
   const [activeTab, setActiveTab] = useState<PartnerTab>('inspect');
   const [partners, setPartners] = useState<PartnerRecord[]>(() => getPartnersRegistryLocal());
@@ -160,7 +162,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
 
   const effectivePartnerId = myPartner?.id || currentUser.linkedPartnerId || `partner-${currentUser.id}`;
   const effectivePartnerCode =
-    myPartner?.partnerCode || currentUser.linkedPartnerCode || `4BP-${currentUser.username.toUpperCase()}`;
+    myPartner?.partnerCode || currentUser.linkedPartnerCode || `PRT-${currentUser.username.toUpperCase()}`;
   const effectivePartnerName = myPartner?.nameAr || currentUser.displayLabel;
 
   useEffect(() => {
@@ -173,7 +175,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [refreshTick]);
 
   // ---------- Tab 1: New Vehicle Inspection Form State ----------
   const [selectedBranchId, setSelectedBranchId] = useState('');
@@ -274,6 +276,37 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
     setFormError(null);
   };
 
+  const handleResubmitFromHistory = (item: PartnerInspectionItem) => {
+    if (item.branchId) setSelectedBranchId(item.branchId);
+    setCaptainName(item.captainName);
+    setCaptainPhone(item.captainPhone);
+    setCaptainNationalId(item.captainNationalId || '');
+    setPlateNumber(item.plateNumber);
+    setVehicleMake(item.vehicleMake);
+    setVehicleModel(item.vehicleModel);
+    setVehicleYear(item.vehicleYear);
+    setVehicleColor(item.vehicleColor);
+    setVehicleClass(item.vehicleClass);
+    setOdometerKm(item.odometerKm);
+    setChecks({
+      engineAndCooling: true,
+      brakesAndTires: true,
+      acAndLights: true,
+      bodyAndInterior: true,
+      safetyKit: true,
+    });
+    setVerdict('fit');
+    setTechnicianNotes(
+      `إعادة فحص بعد معالجة ملاحظات الكشف السابق (${item.inspectionCode}): `
+    );
+    setPhotos(item.photos || []);
+    setFormError(null);
+    setLastSubmittedCode(null);
+    setSelectedHistoryItem(null);
+    setActiveTab('inspect');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSubmitInspection = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -298,7 +331,11 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
 
     setSavingInspection(true);
     try {
-      const { items, saved } = await savePartnerInspection({
+      const now = new Date();
+      const code = `INSP-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const newInsp: PartnerInspectionItem = {
+        id: `insp-${Date.now()}`,
+        inspectionCode: code,
         partnerId: effectivePartnerId,
         partnerCode: effectivePartnerCode,
         partnerName: effectivePartnerName,
@@ -321,10 +358,12 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
         photos,
         technicianNotes: technicianNotes.trim(),
         adminReviewStatus: 'pending_review',
-      });
+        createdAt: now.toISOString(),
+      };
+      const items = await savePartnerInspection(newInsp);
       setInspections(items);
       setPartners(getPartnersRegistryLocal());
-      setLastSubmittedCode(saved.inspectionCode);
+      setLastSubmittedCode(newInsp.inspectionCode);
       resetInspectionForm();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
@@ -480,14 +519,14 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
     const nextList = await savePartnerRecord(updatedRecord);
     setPartners(nextList);
     setProfSaving(false);
-    setProfMsg('تم حفظ وتحديث بيانات الشريك والفروع في منظومة 4B بنجاح.');
+    setProfMsg('تم حفظ وتحديث بيانات الشريك والفروع بنجاح.');
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPassMsg(null);
-    if (newPass.trim().length < 4) {
-      setPassMsg({ ok: false, text: 'كلمة المرور يجب أن لا تقل عن 4 أحرف أو أرقام.' });
+    if (newPass.trim().length < 8) {
+      setPassMsg({ ok: false, text: 'كلمة المرور يجب أن لا تقل عن 8 أحرف أو أرقام.' });
       return;
     }
     if (newPass.trim() !== confirmPass.trim()) {
@@ -495,13 +534,17 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
       return;
     }
     setPassSaving(true);
-    const updated = await changeOwnPassword(currentUser.id, newPass.trim());
-    setPassSaving(false);
-    if (updated) {
-      onUserUpdated(updated);
+    try {
+      const updatedList = await changeOwnPassword(currentUser.id, newPass.trim());
+      const updatedUser = updatedList.find((u) => u.id === currentUser.id) || { ...currentUser, password: newPass.trim() };
+      onUserUpdated(updatedUser);
       setNewPass('');
       setConfirmPass('');
       setPassMsg({ ok: true, text: 'تم تحديث كلمة المرور بنجاح.' });
+    } catch (err: any) {
+      setPassMsg({ ok: false, text: err?.message || 'تعذر تحديث كلمة المرور.' });
+    } finally {
+      setPassSaving(false);
     }
   };
 
@@ -510,7 +553,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
       ? 'موقوف مؤقتاً'
       : myPartner?.status === 'pending_review'
         ? 'قيد التوثيق'
-        : 'شريك معتمد 4B';
+        : 'شريك معتمد';
 
   return (
     <div
@@ -557,7 +600,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
               }`}
             >
               <ClipboardCheck className="w-4 h-4" />
-              <span>كشف مركبة جديد (4B)</span>
+              <span>كشف مركبة جديد</span>
             </button>
             <button
               type="button"
@@ -598,7 +641,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
             </p>
           </div>
           <div className="card-2027 p-3 sm:p-4">
-            <p className="text-[11px] font-semibold text-[var(--app-muted)]">معتمدة في 4B</p>
+            <p className="text-[11px] font-semibold text-[var(--app-muted)]">معتمدة للتشغيل</p>
             <p className="text-lg sm:text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
               {myInspections.filter((i) => i.adminReviewStatus === 'approved_for_4b').length}
             </p>
@@ -623,7 +666,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
                       تم إرسال بيان الكشف رقم <span className="font-mono" dir="ltr">{lastSubmittedCode}</span> بنجاح
                     </p>
                     <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                      وصل الفحص والصور فوراً إلى لوحة تشغيل 4B للمراجعة واعتماد المركبة.
+                      وصل الفحص والصور فوراً إلى لوحة التشغيل للمراجعة واعتماد المركبة.
                     </p>
                   </div>
                 </div>
@@ -698,7 +741,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
                           required
                           value={captainPhone}
                           onChange={(e) => setCaptainPhone(e.target.value)}
-                          placeholder="01012345678"
+                          placeholder="+20 1X XXXX XXXX"
                           className="w-full min-h-[44px] px-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-mono text-left"
                         />
                       </div>
@@ -711,7 +754,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
                           dir="ltr"
                           value={captainNationalId}
                           onChange={(e) => setCaptainNationalId(e.target.value)}
-                          placeholder="29504120103418"
+                          placeholder="الرقم القومي أو الرخصة"
                           className="w-full min-h-[44px] px-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] text-sm font-mono text-left"
                         />
                       </div>
@@ -741,7 +784,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
                       </div>
                       <div>
                         <label className="block font-semibold text-[var(--app-muted)] mb-1">
-                          فئة المركبة في 4B *
+                          فئة المركبة *
                         </label>
                         <select
                           value={vehicleClass}
@@ -996,7 +1039,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>تصلح للتشغيل في 4B</span>
+                      <span>تصلح للتشغيل</span>
                     </button>
                     <button
                       type="button"
@@ -1026,13 +1069,13 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
-                      ملاحظات الفني / الورشة لإدارة 4B
+                      ملاحظات الفني / الورشة لإدارة التشغيل
                     </label>
                     <textarea
                       rows={3}
                       value={technicianNotes}
                       onChange={(e) => setTechnicianNotes(e.target.value)}
-                      placeholder="اكتب حالة الإطارات، التكييف، أو أي ملاحظات مطلوبة من الكابتن..."
+                      placeholder="اكتب حالة الإطارات، التكييف، أو أي ملاحظات مطلوبة..."
                       className="w-full p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] text-xs sm:text-sm"
                     />
                   </div>
@@ -1042,7 +1085,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
                     disabled={savingInspection}
                     className="w-full min-h-[52px] px-5 rounded-xl bg-[var(--app-accent)] hover:opacity-95 text-white text-sm font-bold shadow-sm cursor-pointer disabled:opacity-60"
                   >
-                    {savingInspection ? 'جاري إرسال بيان الكشف...' : 'إرسال بيان كشف المركبة إلى إدارة 4B'}
+                    {savingInspection ? 'جاري إرسال بيان الكشف...' : 'إرسال بيان كشف المركبة إلى إدارة التشغيل'}
                   </button>
                 </section>
               </div>
@@ -1068,7 +1111,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
               <div className="card-2027 p-8 text-center space-y-3">
                 <p className="text-sm font-bold text-[var(--app-text)]">لا توجد فحوصات مسجلة حتى الآن</p>
                 <p className="text-xs text-[var(--app-muted)]">
-                  ابدأ بتسجيل أول فحص مركبة للكابتن مع إرفاق الصور وسيظهر هنا مع قرار إدارة 4B.
+                  ابدأ بتسجيل أول فحص مركبة مع إرفاق الصور وسيظهر هنا مع قرار إدارة التشغيل.
                 </p>
                 <button
                   type="button"
@@ -1090,10 +1133,10 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
 
                   const reviewMeta =
                     item.adminReviewStatus === 'approved_for_4b'
-                      ? { label: 'معتمد في 4B ✓', cls: 'text-emerald-700 dark:text-emerald-400' }
+                      ? { label: 'معتمد للتشغيل ✓', cls: 'text-emerald-700 dark:text-emerald-400' }
                       : item.adminReviewStatus === 'rejected'
                         ? { label: 'مرفوض من الإدارة', cls: 'text-red-600 dark:text-red-400' }
-                        : { label: 'قيد مراجعة 4B', cls: 'text-amber-600 dark:text-amber-400' };
+                        : { label: 'قيد مراجعة الإدارة', cls: 'text-amber-600 dark:text-amber-400' };
 
                   return (
                     <div key={item.id} className="card-2027 p-4 space-y-3">
@@ -1134,27 +1177,74 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
                               key={ph.id}
                               type="button"
                               onClick={() => setLightboxPhoto(ph)}
-                              className="w-16 h-12 rounded-lg overflow-hidden border border-[var(--app-border)] shrink-0 cursor-pointer"
+                              className="w-20 h-14 rounded-lg overflow-hidden border border-[var(--app-border)] shrink-0 cursor-pointer bg-slate-900"
                             >
-                              <img src={ph.dataUrl} alt={ph.label} className="w-full h-full object-cover" />
+                              <img
+                                src={ph.dataUrl}
+                                alt={ph.label}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
                             </button>
                           ))}
                         </div>
                       )}
 
-                      <div className="pt-2 border-t border-[var(--app-border)] flex items-center justify-between gap-2 text-xs">
-                        <span className={`font-bold ${reviewMeta.cls}`}>{reviewMeta.label}</span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedHistoryItem(item)}
-                          className="min-h-[38px] px-3 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px] font-bold cursor-pointer"
+                      {/* Compact 3-Step Approval Pipeline */}
+                      <div className="grid grid-cols-3 gap-1.5 text-[10px] font-semibold pt-1">
+                        <div className="px-2 py-1 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-center">
+                          1. مسجل بالورشة ✓
+                        </div>
+                        <div
+                          className={`px-2 py-1 rounded text-center ${
+                            item.adminReviewStatus === 'pending_review'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold'
+                              : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                          }`}
                         >
-                          تفاصيل الكشف
-                        </button>
+                          2. مراجعة التشغيل
+                        </div>
+                        <div
+                          className={`px-2 py-1 rounded text-center ${
+                            item.adminReviewStatus === 'approved_for_4b'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold'
+                              : item.adminReviewStatus === 'rejected'
+                                ? 'bg-red-500/15 text-red-700 dark:text-red-300 font-bold'
+                                : 'bg-[var(--app-surface-2)] text-[var(--app-muted)]'
+                          }`}
+                        >
+                          {item.adminReviewStatus === 'approved_for_4b'
+                            ? '3. معتمدة 4B ✓'
+                            : item.adminReviewStatus === 'rejected'
+                              ? '3. مرفوض للتعديل'
+                              : '3. القرار النهائي'}
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-[var(--app-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className={`font-bold ${reviewMeta.cls}`}>{reviewMeta.label}</span>
+                        <div className="flex items-center gap-1.5">
+                          {(item.adminReviewStatus === 'rejected' || item.verdict === 'conditional') && (
+                            <button
+                              type="button"
+                              onClick={() => handleResubmitFromHistory(item)}
+                              className="min-h-[38px] px-3 rounded-lg bg-[var(--app-accent)] text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              إعادة إرسال بعد الإصلاح
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedHistoryItem(item)}
+                            className="min-h-[38px] px-3 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px] font-bold cursor-pointer"
+                          >
+                            تفاصيل الكشف
+                          </button>
+                        </div>
                       </div>
                       {item.adminReviewNote && (
-                        <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)] text-[11px] text-[var(--app-text)]">
-                          <span className="font-bold">رد الإدارة: </span>
+                        <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px] text-[var(--app-text)]">
+                          <span className="font-bold">رد الإدارة{item.reviewedBy ? ` (${item.reviewedBy})` : ''}: </span>
                           {item.adminReviewNote}
                         </div>
                       )}
@@ -1318,7 +1408,7 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
                 </div>
                 <div>
                   <label className="block font-semibold text-[var(--app-muted)] mb-1">
-                    الخدمات المقدمة لكباتن 4B
+                    الخدمات المقدمة للشريك والأسطول
                   </label>
                   <input
                     type="text"
@@ -1504,12 +1594,12 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
             </form>
 
             <div className="lg:col-span-4 space-y-4">
-              {/* Contract & 4B Coordinator Read-Only Card */}
+              {/* Contract & Coordinator Read-Only Card */}
               <div className="card-2027 p-4 sm:p-5 space-y-2 text-xs border-[var(--app-gold)]/40">
-                <h3 className="text-sm font-bold">تعاقدكم ومنسق 4B المسؤول</h3>
+                <h3 className="text-sm font-bold">تعاقدكم ومنسق الشركة المسؤول</h3>
                 <p>
                   <span className="text-[var(--app-muted)]">منسق التواصل لدينا: </span>
-                  <span className="font-bold">{myPartner?.accountManagerName || 'إدارة تشغيل 4B'}</span>
+                  <span className="font-bold">{myPartner?.accountManagerName || 'إدارة التشغيل'}</span>
                 </p>
                 {myPartner?.contractedByName && (
                   <p>

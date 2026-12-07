@@ -40,9 +40,11 @@ import {
   savePartnerRecord,
 } from '../lib/dataService';
 import {
-  DEFAULT_INITIAL_PASSWORD,
   getAppUsers,
+  isSuperAdminAccount,
   loadAppUsersFromSupabase,
+  quickAuthenticateUserAsync,
+  fetchQuickLoginAccounts,
   ROLE_PRESET_TEMPLATES,
   resetUserPasswordToDefault,
   saveAppUser,
@@ -53,6 +55,8 @@ interface PartnersManagementViewProps {
   currentUser: AppUserAccount;
   canEdit?: boolean;
   sectionMode?: 'partners' | 'inspections' | 'accounts';
+  refreshTick?: number;
+  onSwitchAccount?: (user: AppUserAccount) => void;
 }
 
 type AdminTab = 'partners' | 'inspections' | 'accounts';
@@ -98,6 +102,8 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
   currentUser,
   canEdit = true,
   sectionMode = 'partners',
+  refreshTick = 0,
+  onSwitchAccount,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>(sectionMode);
   const [accountsSearch, setAccountsSearch] = useState('');
@@ -107,13 +113,14 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
     getPartnerInspectionsLocal()
   );
   const [appUsers, setAppUsers] = useState<AppUserAccount[]>(() => getAppUsers());
+  const [quickLoginEnabled, setQuickLoginEnabled] = useState(false);
+  const [switchingUserId, setSwitchingUserId] = useState<string | null>(null);
 
   const canManagePartnerAccounts =
     canEdit &&
-    (currentUser.id === 'acc-admin' ||
+    (isSuperAdminAccount(currentUser) ||
       Boolean(currentUser.canViewAdminDetails) ||
       currentUser.rolePreset === 'ops' ||
-      currentUser.rolePreset === 'app_4b_lead' ||
       currentUser.rolePreset === 'it');
 
   const internalEmployees = useMemo(
@@ -138,6 +145,16 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
       setPartners(pList);
       setInspections(iList);
       setAppUsers(uList);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [refreshTick]);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchQuickLoginAccounts().then((res) => {
+      if (mounted) setQuickLoginEnabled(res.enabled);
     });
     return () => {
       mounted = false;
@@ -195,7 +212,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
   // Partner Login Account Modal State
   const [accountModalPartner, setAccountModalPartner] = useState<PartnerRecord | null>(null);
   const [accUsername, setAccUsername] = useState('');
-  const [accPassword, setAccPassword] = useState('12345678');
+  const [accPassword, setAccPassword] = useState('');
   const [accActive, setAccActive] = useState(true);
   const [accSaving, setAccSaving] = useState(false);
   const [accError, setAccError] = useState<string | null>(null);
@@ -230,7 +247,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
   const openAddPartnerModal = () => {
     const today = new Date().toISOString().slice(0, 10);
     const nextYear = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const nextCode = `4BP-AUT-${String(partners.length + 101).padStart(3, '0')}`;
+    const nextCode = `PRT-AUT-${String(partners.length + 101).padStart(3, '0')}`;
 
     setEditingPartner(null);
     setFormError(null);
@@ -327,7 +344,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
 
   const handleAddBranchRow = () => {
     const nextIdx = String(pBranches.length + 1).padStart(2, '0');
-    const cleanCode = (pCode || '4BP').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+    const cleanCode = (pCode || 'PRT').replace(/[^A-Z0-9]/gi, '').toUpperCase();
     setPBranches((prev) => [
       ...prev,
       {
@@ -418,7 +435,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
 
     const record: PartnerRecord = {
       id: editingPartner?.id || `partner-${Date.now()}`,
-      partnerCode: pCode.trim() || `4BP-AUT-${Date.now().toString().slice(-3)}`,
+      partnerCode: pCode.trim() || `PRT-AUT-${Date.now().toString().slice(-3)}`,
       nameAr: pNameAr.trim(),
       nameEn: pNameEn.trim() || pNameAr.trim(),
       categoryId: pCat,
@@ -434,7 +451,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
       ownerPhone: pOwnerPhone.trim(),
       contactPerson: pContact.trim() || pOwnerName.trim() || 'غير محدد',
       phone: pPhone.trim(),
-      email: pEmail.trim() || 'partner@4b-partners.com',
+      email: pEmail.trim() || 'partner@company.example',
       operationsContactName: pOpsName.trim(),
       operationsContactPhone: pOpsPhone.trim(),
       financeContactName: pFinanceName.trim(),
@@ -468,9 +485,9 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
     setAccountModalPartner(partner);
     setAccError(null);
     setCopiedCreds(false);
+    setAccPassword('');
     if (existing) {
       setAccUsername(existing.username);
-      setAccPassword(existing.password);
       setAccActive(existing.active);
     } else {
       const slug = partner.partnerCode
@@ -478,7 +495,6 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
         .replace(/[^a-z0-9]/g, '')
         .slice(0, 12);
       setAccUsername(slug || `partner${Date.now().toString().slice(-4)}`);
-      setAccPassword(DEFAULT_INITIAL_PASSWORD);
       setAccActive(true);
     }
   };
@@ -492,12 +508,17 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
       setAccError('اسم الدخول يجب أن يتكون من 3 أحرف إنجليزية/أرقام على الأقل بدون مسافات.');
       return;
     }
-    if (pwd.length < 4) {
-      setAccError('كلمة المرور يجب أن لا تقل عن 4 أحرف أو أرقام.');
+
+    const existing = getLinkedAccount(accountModalPartner);
+    if (!existing && pwd.length < 8) {
+      setAccError('كلمة المرور يجب أن لا تقل عن 8 أحرف أو أرقام للحساب الجديد.');
+      return;
+    }
+    if (existing && pwd.length > 0 && pwd.length < 8) {
+      setAccError('في حال تغيير كلمة المرور، يجب أن لا تقل عن 8 أحرف أو أرقام.');
       return;
     }
 
-    const existing = getLinkedAccount(accountModalPartner);
     const duplicate = appUsers.find(
       (u) => u.username.toLowerCase() === uname && u.id !== existing?.id
     );
@@ -513,13 +534,15 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
       ? {
           ...existing,
           username: uname,
-          password: pwd,
+          ...(pwd.length >= 8 ? { password: pwd } : {}),
           displayLabel: `${accountModalPartner.nameAr}`,
           phone: accountModalPartner.phone,
           active: accActive,
           rolePreset: 'field_partner',
+          roleCategory: 'employee',
+          isSuperAdmin: false,
           accountType: 'external_partner',
-          department: 'شركاء 4B الميدانيون',
+          department: 'شركاء الميدان',
           allowedViews: ['partner-portal'],
           canAdd: true,
           canEdit: true,
@@ -538,11 +561,13 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
           mustChangePassword: false,
           displayLabel: accountModalPartner.nameAr,
           adminNote: `حساب شريك ميداني خارجي (شاشة واحدة فقط) ${accountModalPartner.partnerCode}`,
-          jobTitle: 'شريك ميداني خارجي 4B',
-          department: 'شركاء 4B الميدانيون',
+          jobTitle: 'شريك ميداني خارجي',
+          department: 'شركاء الميدان',
           accountType: 'external_partner',
           phone: accountModalPartner.phone,
           rolePreset: 'field_partner',
+          roleCategory: 'employee',
+          isSuperAdmin: false,
           active: accActive,
           allowedViews: tpl.allowedViews,
           exportableViews: tpl.exportableViews,
@@ -581,20 +606,25 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
   };
 
   const handleResetAccountPassword = async (userId: string) => {
-    const nextUsers = await resetUserPasswordToDefault(userId);
+    const pwd = accPassword.trim();
+    if (pwd.length < 8) {
+      setAccError('أدخل كلمة المرور الجديدة (8 أحرف على الأقل) أولاً ثم اضغط تحديث كلمة المرور.');
+      return;
+    }
+    const nextUsers = await resetUserPasswordToDefault(userId, pwd);
     setAppUsers(nextUsers);
-    setAccPassword(DEFAULT_INITIAL_PASSWORD);
-    showNotice(`تمت إعادة تعيين كلمة المرور إلى ${DEFAULT_INITIAL_PASSWORD}.`);
+    setAccError(null);
+    showNotice('تم تحديث كلمة مرور حساب الشريك بنجاح.');
   };
 
   const handleCopyCredentials = async () => {
     if (!accountModalPartner) return;
     const url = typeof window !== 'undefined' ? window.location.origin : '';
     const text = [
-      `بوابة الشريك الميداني 4B — ${accountModalPartner.nameAr}`,
+      `بوابة الشريك الميداني — ${accountModalPartner.nameAr}`,
       `الرابط: ${url}`,
       `اسم المستخدم: ${accUsername}`,
-      `كلمة المرور: ${accPassword}`,
+      accPassword ? `كلمة المرور: ${accPassword}` : 'كلمة المرور: (حسب المسجلة لدى الشريك)',
       `كود الشريك: ${accountModalPartner.partnerCode}`,
     ].join('\n');
     try {
@@ -621,9 +651,24 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
     setReviewNote('');
     showNotice(
       status === 'approved_for_4b'
-        ? `تم اعتماد المركبة (${activeInspection.plateNumber}) للتشغيل في أسطول 4B.`
+        ? `تم اعتماد المركبة (${activeInspection.plateNumber}) للتشغيل في المنظومة.`
         : `تم تسجيل رفض/إرجاع الكشف (${activeInspection.inspectionCode}).`
     );
+  };
+
+  const handleOpenPartnerPortalSandbox = async (userId: string) => {
+    if (!onSwitchAccount) return;
+    setSwitchingUserId(userId);
+    try {
+      const res = await quickAuthenticateUserAsync(userId);
+      if (res.ok) {
+        onSwitchAccount(res.user);
+      } else {
+        showNotice(res.error);
+      }
+    } finally {
+      setSwitchingUserId(null);
+    }
   };
 
   // ---------- Computed Stats & Filters ----------
@@ -699,22 +744,22 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
 
   const headerTitle =
     activeTab === 'inspections'
-      ? 'كشوفات وفحص المركبات الواردة (4B)'
+      ? 'كشوفات وفحص المركبات الواردة'
       : activeTab === 'accounts'
         ? 'حسابات الشركاء الميدانيين ذات الشاشة الواحدة'
-        : 'دليل شركاء 4B والعقود والفروع (Partner Platform)';
+        : 'دليل الشركاء والعقود والفروع (Partner Platform)';
 
   const headerDesc =
     activeTab === 'inspections'
-      ? 'مراجعة تقارير الفحص الميداني وصور المركبات الواردة من الورش والمغاسل واعتمادها للتشغيل في أسطول 4B.'
+      ? 'مراجعة تقارير الفحص الميداني وصور المركبات الواردة من الورش والمغاسل واعتمادها للتشغيل.'
       : activeTab === 'accounts'
         ? 'إصدار وإدارة حسابات الشركاء الخارجية المعزولة بشاشة بوابة واحدة فقط لرفع فحص وصور المركبات دون أي وصول لبيانات موظفي الشركة.'
         : 'ملفات الشركاء الشاملة (من استقطب وتعاقد وتاريخ انتهاء العقد، تعدد الفروع، وربط فريق الشريك بموظفي الشركة).';
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      {/* Shared Datalist of Internal Mashawir / 4B Employees */}
-      <datalist id="mashawir-internal-staff">
+      {/* Shared Datalist of Internal Employees */}
+      <datalist id="company-internal-staff">
         {internalEmployees.map((emp) => (
           <option key={emp.id} value={emp.displayLabel}>
             {emp.department ? `${emp.displayLabel} — ${emp.department}` : emp.displayLabel}
@@ -988,6 +1033,31 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
       {/* ==================== TAB 2: INCOMING VEHICLE INSPECTIONS ==================== */}
       {activeTab === 'inspections' && (
         <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="card-2027 p-3.5">
+              <p className="text-[11px] font-semibold text-[var(--app-muted)]">إجمالي الكشوفات</p>
+              <p className="text-lg font-bold tabular-nums mt-0.5">{inspections.length}</p>
+            </div>
+            <div className="card-2027 p-3.5">
+              <p className="text-[11px] font-semibold text-[var(--app-muted)]">بانتظار الاعتماد</p>
+              <p className="text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+                {inspections.filter((i) => i.adminReviewStatus === 'pending_review').length}
+              </p>
+            </div>
+            <div className="card-2027 p-3.5">
+              <p className="text-[11px] font-semibold text-[var(--app-muted)]">معتمدة للتشغيل</p>
+              <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
+                {inspections.filter((i) => i.adminReviewStatus === 'approved_for_4b').length}
+              </p>
+            </div>
+            <div className="card-2027 p-3.5">
+              <p className="text-[11px] font-semibold text-[var(--app-muted)]">مرفوضة / بعيوب</p>
+              <p className="text-lg font-bold tabular-nums text-red-600 dark:text-red-400 mt-0.5">
+                {inspections.filter((i) => i.adminReviewStatus === 'rejected').length}
+              </p>
+            </div>
+          </div>
+
           <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-1 min-w-[240px]">
               <Search className="w-4 h-4 text-[var(--app-muted)] shrink-0" />
@@ -1019,7 +1089,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
               >
                 <option value="all">كل حالات الاعتماد</option>
                 <option value="pending_review">بانتظار مراجعة الإدارة</option>
-                <option value="approved_for_4b">معتمدة في 4B</option>
+                <option value="approved_for_4b">معتمدة للتشغيل</option>
                 <option value="rejected">مرفوضة / معادة</option>
               </select>
             </div>
@@ -1041,9 +1111,9 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                     <th>المركبة واللوحة</th>
                     <th>الكابتن</th>
                     <th>الشريك والفرع</th>
-                    <th>تقييم الشريك</th>
+                    <th>الفحص والتقييم</th>
                     <th>الصور</th>
-                    <th>اعتماد 4B</th>
+                    <th>اعتماد الإدارة</th>
                     <th>الإجراء</th>
                   </tr>
                 </thead>
@@ -1065,10 +1135,13 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
 
                       const statusLabel =
                         item.adminReviewStatus === 'approved_for_4b'
-                          ? { text: 'معتمد في 4B', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' }
+                          ? { text: 'معتمد للتشغيل ✓', cls: 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10' }
                           : item.adminReviewStatus === 'rejected'
-                            ? { text: 'مرفوض', cls: 'bg-red-500/15 text-red-700 dark:text-red-300' }
-                            : { text: 'قيد المراجعة', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' };
+                            ? { text: 'مرفوض للتعديل', cls: 'border-red-500/40 text-red-700 dark:text-red-300 bg-red-500/10' }
+                            : { text: 'قيد المراجعة', cls: 'border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10' };
+
+                      const failedChecks = CHECKLIST_LABELS.filter((c) => !item.checks[c.key]);
+                      const thumbPhoto = item.photos[0];
 
                       return (
                         <tr key={item.id}>
@@ -1081,11 +1154,30 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                             </div>
                           </td>
                           <td>
-                            <div className="font-bold">
-                              {item.vehicleMake} {item.vehicleModel} ({item.vehicleYear})
-                            </div>
-                            <div className="text-[11px] text-[var(--app-muted)]">
-                              لوحة: <span className="font-bold text-[var(--app-text)]">{item.plateNumber}</span> · {item.vehicleClass}
+                            <div className="flex items-center gap-2.5">
+                              {thumbPhoto && (
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxPhoto(thumbPhoto)}
+                                  className="w-12 h-9 rounded-md overflow-hidden border border-[var(--app-border)] shrink-0 cursor-pointer bg-slate-900"
+                                  title="تكبير صورة المركبة"
+                                >
+                                  <img
+                                    src={thumbPhoto.dataUrl}
+                                    alt={item.plateNumber}
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                              )}
+                              <div className="min-w-0">
+                                <div className="font-bold">
+                                  {item.vehicleMake} {item.vehicleModel} ({item.vehicleYear})
+                                </div>
+                                <div className="text-[11px] text-[var(--app-muted)]">
+                                  لوحة: <span className="font-bold text-[var(--app-text)]">{item.plateNumber}</span> · {item.vehicleClass}
+                                </div>
+                              </div>
                             </div>
                           </td>
                           <td>
@@ -1102,15 +1194,20 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                             </div>
                           </td>
                           <td>
-                            <span className={`text-xs font-bold ${verdictLabel.cls}`}>
+                            <div className={`text-xs font-bold ${verdictLabel.cls}`}>
                               {verdictLabel.text}
-                            </span>
+                            </div>
+                            <div className="text-[10px] text-[var(--app-muted)]">
+                              {failedChecks.length === 0
+                                ? '5/5 بنود سليمة'
+                                : `ملاحظات: ${failedChecks.map((f) => f.label).join('، ')}`}
+                            </div>
                           </td>
                           <td className="font-mono text-xs tabular-nums">
                             {item.photos.length} صور
                           </td>
                           <td>
-                            <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${statusLabel.cls}`}>
+                            <span className={`px-2 py-0.5 rounded border text-[11px] font-bold whitespace-nowrap ${statusLabel.cls}`}>
                               {statusLabel.text}
                             </span>
                           </td>
@@ -1121,7 +1218,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                                 setActiveInspection(item);
                                 setReviewNote(item.adminReviewNote || '');
                               }}
-                              className="px-2.5 py-1 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>معاينة</span>
@@ -1186,7 +1283,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
           <div className="card-2027 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[var(--app-text)]">
-                سجل صلاحيات ودخول الشركاء الميدانيين (4B)
+                سجل صلاحيات ودخول الشركاء الميدانيين
               </h3>
               <span className="text-xs font-semibold text-[var(--app-muted)] tabular-nums">
                 {filteredAccountPartners.length} شريك
@@ -1230,7 +1327,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                                   {linkedAcc.username}
                                 </div>
                                 <div className="text-[10px] text-[var(--app-muted)]">
-                                  باسورد مبدئي: <span className="font-mono">{DEFAULT_INITIAL_PASSWORD}</span>
+                                  كلمة مرور مشفرة (scrypt)
                                 </div>
                               </div>
                             ) : (
@@ -1276,33 +1373,32 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => openPartnerAccountModal(partner)}
-                                  className="px-2.5 py-1 rounded bg-[var(--app-sidebar)] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:opacity-90"
+                                  className="px-2.5 py-1 rounded bg-[var(--app-sidebar)] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:opacity-90 whitespace-nowrap"
                                 >
                                   <KeyRound className="w-3 h-3 text-[var(--app-gold)]" />
                                   <span>{linkedAcc ? 'بيانات الدخول' : 'إصدار حساب'}</span>
                                 </button>
                               )}
+                              {quickLoginEnabled && linkedAcc && linkedAcc.active && onSwitchAccount && (
+                                <button
+                                  type="button"
+                                  disabled={switchingUserId === linkedAcc.id}
+                                  onClick={() => handleOpenPartnerPortalSandbox(linkedAcc.id)}
+                                  className="px-2.5 py-1 rounded border border-[var(--app-accent)] text-[var(--app-accent)] bg-[var(--app-surface)] text-[11px] font-bold cursor-pointer hover:bg-[var(--app-surface-2)] whitespace-nowrap"
+                                >
+                                  {switchingUserId === linkedAcc.id ? 'جاري الدخول...' : 'تجربة البوابة'}
+                                </button>
+                              )}
                               {canManagePartnerAccounts && linkedAcc && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleToggleAccountStatus(linkedAcc.id, !linkedAcc.active)
-                                    }
-                                    className="px-2 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
-                                  >
-                                    {linkedAcc.active ? 'إيقاف' : 'تفعيل'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleResetAccountPassword(linkedAcc.id)}
-                                    title="تصفير كلمة المرور إلى 12345678"
-                                    className="px-2 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <RefreshCw className="w-3 h-3" />
-                                    <span>تصفير</span>
-                                  </button>
-                                </>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleToggleAccountStatus(linkedAcc.id, !linkedAcc.active)
+                                  }
+                                  className="px-2 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                                >
+                                  {linkedAcc.active ? 'إيقاف' : 'تفعيل'}
+                                </button>
                               )}
                             </div>
                           </td>
@@ -1443,11 +1539,11 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                 </div>
               </section>
 
-              {/* Section 2: Internal Mashawir Ownership & Contract Dates */}
+              {/* Section 2: Internal Ownership & Contract Dates */}
               <section className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-3">
                 <h4 className="text-xs font-bold text-[var(--app-text)] flex items-center gap-1.5">
                   <CalendarClock className="w-4 h-4 text-[var(--app-accent)]" />
-                  <span>2. ملكية التعاقد والمتابعة من طرفنا (مشاوير / 4B)</span>
+                  <span>2. ملكية التعاقد والمتابعة من طرف الشركة</span>
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1457,7 +1553,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                     </label>
                     <input
                       type="text"
-                      list="mashawir-internal-staff"
+                      list="company-internal-staff"
                       value={pAcquiredBy}
                       onChange={(e) => setPAcquiredBy(e.target.value)}
                       placeholder="اختر أو اكتب اسم الموظف"
@@ -1470,7 +1566,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                     </label>
                     <input
                       type="text"
-                      list="mashawir-internal-staff"
+                      list="company-internal-staff"
                       value={pContractedBy}
                       onChange={(e) => setPContractedBy(e.target.value)}
                       placeholder="من أبرم ووقع العقد"
@@ -1483,7 +1579,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                     </label>
                     <input
                       type="text"
-                      list="mashawir-internal-staff"
+                      list="company-internal-staff"
                       value={pAccountManager}
                       onChange={(e) => setPAccountManager(e.target.value)}
                       placeholder="منسق التشغيل / مدير الحساب"
@@ -1837,7 +1933,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                         />
                         <input
                           type="text"
-                          list="mashawir-internal-staff"
+                          list="company-internal-staff"
                           value={st.internalLiaisonName || ''}
                           onChange={(e) =>
                             handleUpdateStaffRow(idx, { internalLiaisonName: e.target.value })
@@ -1905,7 +2001,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[var(--app-muted)] mb-1">الخدمات المقدمة لكباتن 4B:</label>
+                    <label className="block font-semibold text-[var(--app-muted)] mb-1">الخدمات المقدمة للأسطول والشركة:</label>
                     <input
                       type="text"
                       value={pServices}
@@ -1983,7 +2079,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
             <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs space-y-1">
               <p className="font-bold">{accountModalPartner.nameAr}</p>
               <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">
-                هذا حساب شريك خارجي وليس موظفاً داخلياً؛ يدخل من الموبايل أو الكمبيوتر على شاشة واحدة معزولة (تسجيل فحص مركبة وصورها، متابعة ردود 4B، وتحديث بيانات فروعه) دون أي وصول لشاشات CRM أو الإدارة.
+                هذا حساب شريك خارجي وليس موظفاً داخلياً؛ يدخل من الموبايل أو الكمبيوتر على شاشة واحدة معزولة (تسجيل فحص مركبة وصورها، متابعة ردود الإدارة، وتحديث بيانات فروعه) دون أي وصول لشاشات CRM أو الإدارة.
               </p>
             </div>
 
@@ -2004,21 +2100,22 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                   required
                   value={accUsername}
                   onChange={(e) => setAccUsername(e.target.value)}
-                  placeholder="alsokoor"
+                  placeholder="partner.user"
                   className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
                 />
               </div>
 
               <div>
                 <label className="block font-semibold text-[var(--app-muted)] mb-1">
-                  كلمة المرور *
+                  كلمة المرور {getLinkedAccount(accountModalPartner) ? '(اختياري — اتركها فارغة للإبقاء على الحالية)' : '* (8 أحرف على الأقل)'}
                 </label>
                 <input
-                  type="text"
+                  type="password"
                   dir="ltr"
-                  required
+                  required={!getLinkedAccount(accountModalPartner)}
                   value={accPassword}
                   onChange={(e) => setAccPassword(e.target.value)}
+                  placeholder={getLinkedAccount(accountModalPartner) ? 'أدخل كلمة مرور جديدة (8+ أحرف) إذا أردت تغييرها' : '8 أحرف أو أرقام على الأقل'}
                   className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
                 />
               </div>
@@ -2046,7 +2143,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                       className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>إعادة ضبط لـ 12345678</span>
+                      <span>تحديث كلمة المرور الآن</span>
                     </button>
                     <button
                       type="button"
@@ -2135,7 +2232,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1.5">
                 <p className="font-bold text-[var(--app-accent)] mb-1">
-                  ملكية التعاقد والمتابعة (طرفنا — مشاوير / 4B)
+                  ملكية التعاقد والمتابعة (من طرف الشركة)
                 </p>
                 <p>
                   <span className="text-[var(--app-muted)]">من استقطب الشريك: </span>
@@ -2241,7 +2338,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
             <div className="space-y-2">
               <h4 className="font-bold flex items-center gap-1.5">
                 <Link2 className="w-4 h-4 text-[var(--app-accent)]" />
-                <span>خريطة ربط موظفي الشريك بموظفي مشاوير ({activePartnerDetail.partnerStaff?.length || 0})</span>
+                <span>خريطة ربط موظفي الشريك بموظفي الشركة ({activePartnerDetail.partnerStaff?.length || 0})</span>
               </h4>
               {!activePartnerDetail.partnerStaff || activePartnerDetail.partnerStaff.length === 0 ? (
                 <p className="text-[var(--app-muted)]">لا يوجد أفراد مضافون في مصفوفة الربط حتى الآن.</p>
@@ -2254,7 +2351,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                         <th>الدور والقسم</th>
                         <th>الفرع</th>
                         <th>الهاتف</th>
-                        <th>الموظف المسؤول لدينا (مشاوير)</th>
+                        <th>الموظف المسؤول لدينا</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2277,7 +2374,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
 
             {activePartnerDetail.servicesOffered && (
               <div className="p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)]">
-                <p className="font-bold mb-1">الخدمات المتاحة لكباتن 4B:</p>
+                <p className="font-bold mb-1">الخدمات المتاحة للأسطول والشركة:</p>
                 <p className="text-[var(--app-muted)]">{activePartnerDetail.servicesOffered}</p>
               </div>
             )}
@@ -2371,12 +2468,12 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
 
             {canEdit && (
               <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-3">
-                <label className="block font-bold">ملاحظة إدارة التشغيل 4B للشريك والكابتن:</label>
+                <label className="block font-bold">ملاحظة إدارة التشغيل للشريك والكابتن:</label>
                 <input
                   type="text"
                   value={reviewNote}
                   onChange={(e) => setReviewNote(e.target.value)}
-                  placeholder="مثال: معتمدة للتشغيل في باقة Comfort أو يرجى استكمال طفاية الحريق..."
+                  placeholder="مثال: معتمدة للتشغيل أو يرجى استكمال أدوات السلامة..."
                   className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
                 />
                 <div className="flex flex-wrap items-center justify-end gap-2">
@@ -2396,7 +2493,7 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                     className="px-5 py-2 rounded-lg bg-emerald-600 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    <span>اعتماد المركبة للتشغيل في 4B</span>
+                    <span>اعتماد المركبة للتشغيل</span>
                   </button>
                 </div>
               </div>

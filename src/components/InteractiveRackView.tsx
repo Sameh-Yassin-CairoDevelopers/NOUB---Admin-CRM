@@ -29,13 +29,31 @@ import {
 } from 'lucide-react';
 import { PerlaRack3DView } from './PerlaRack3DView';
 import {
-  MESHAWIR_RACK_META,
-  NETWORK_VPN_WAVE_SPEC,
   RACK_EXTRA_SPECS,
   VLAN_DEFINITIONS,
-  type RackDevice,
-  type RackPort,
-} from '../data/meshawirMasterData';
+} from './PerlaRack3DView';
+import type { RackDevice, RackPort } from '../types/crm';
+
+const RACK_META = {
+  id: 'rack-main-27u',
+  name: 'كابينة السيرفرات والشبكة المركزية (27U)',
+  total_units: 27,
+  depth_mm: 1000,
+  width_inches: 19,
+  location: 'غرفة السيرفرات الرئيسية',
+  cooling_type: 'مراوح تبريد سقفية + تكييف مخصص 24/7',
+  power_backup: 'وحدة PDU + UPS حماية كهربائية',
+  lock_status: 'باب زجاجي مؤمن بمفتاح لدى إدارة تكنولوجيا المعلومات',
+};
+const MESHAWIR_RACK_META = RACK_META;
+
+const NETWORK_VPN_WAVE_SPEC = {
+  staticPublicIpDecision: 'شراء عنوان Static Public IP وتأمينه عبر الجدار الناري للأنظمة.',
+  staticIpStatus: 'مؤكد',
+  remoteWorkPlanTitle: 'دراسة وتنفيذ اتصال VPN للعمل الآمن عن بُعد',
+  remoteWorkStatus: 'جاري',
+  concurrentUsersTarget: 'دعم المستخدمين عن بُعد بعزل صارم للشبكة دون فتح منافذ حساسة للإنترنت العام.',
+};
 import {
   addRackDeviceItem,
   loadRackDevices,
@@ -358,11 +376,11 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
         name: newDev.name.trim(),
         arabic_name: newDev.arabic_name.trim() || newDev.name.trim(),
         model: newDev.model.trim() || 'Rackmount 1U',
-        manufacturer: newDev.manufacturer.trim() || 'Mashawir IT',
+        manufacturer: newDev.manufacturer.trim() || 'IT Dept',
         u_position_start: Number(newDev.u_position_start) || 16,
         u_height: Number(newDev.u_height) || 1,
         device_category: newDev.device_category,
-        serial_number: `MSH-${Math.floor(1000 + Math.random() * 9000)}`,
+        serial_number: `DEV-${Math.floor(1000 + Math.random() * 9000)}`,
         ip_management: newDev.ip_management,
         mac_address: '00:1A:2B:3C:4D:5E',
         power_watts: Number(newDev.power_watts) || 80,
@@ -485,11 +503,11 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
             <button
               type="button"
               onClick={onOpenFloorPlan}
-              onMouseEnter={() => setHoveredControlLabel('الانتقال لمخطط مقر المعادي')}
+              onMouseEnter={() => setHoveredControlLabel('الانتقال للمخطط الهندسي للمقر')}
               onMouseLeave={() => setHoveredControlLabel(null)}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-semibold rounded-lg cursor-pointer whitespace-nowrap"
             >
-              <span>مخطط المعادي</span>
+              <span>مخطط المقر</span>
             </button>
           )}
 
@@ -847,7 +865,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
                               title: psu.label,
                               subtitle: `Cisco Catalyst 3850 · ${psu.watts}W`,
                               detail: psu.conflictNote,
-                              statusNote: 'غير مؤكد — برجاء المراجعة مع إدارة التكنولوجيا (سامح ياسين) (-48P-S vs -48P-L)',
+                              statusNote: 'تأكيد المواصفات مع إدارة تكنولوجيا المعلومات',
                             });
                           }}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-950 border border-emerald-500/40 hover:border-amber-400 text-emerald-300 cursor-pointer"
@@ -1189,7 +1207,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
                       </div>
                       <div>
                         <span className="text-slate-400 block">ملاحظة حوكمة غير مؤكدة:</span>
-                        <strong className="text-amber-300">تأكيد بقاء 64GB أم ترقية 128GB مع إدارة التكنولوجيا (سامح ياسين)</strong>
+                        <strong className="text-amber-300">تأكيد متطلبات ترقية الذاكرة مع إدارة تكنولوجيا المعلومات</strong>
                       </div>
                     </div>
                   )}
@@ -1740,21 +1758,21 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
 
                   <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900">WireGuard VPN + Grandstream Wave</span>
+                      <span className="font-bold text-slate-900">اتصال VPN المشفر للعمل عن بُعد</span>
                       <span className="font-semibold text-amber-700">{NETWORK_VPN_WAVE_SPEC.remoteWorkStatus}</span>
                     </div>
                     <p className="text-slate-700 leading-relaxed">
-                      دعم <strong className="font-mono tabular-nums text-slate-900">25–30</strong> مستخدماً عن بُعد على <span className="font-mono text-slate-800">ER8411</span> بعزل صارم لنفق <span className="font-mono text-slate-800">VLAN 30 (192.168.30.1)</span> دون فتح SIP/RTP للإنترنت العام.
+                      {NETWORK_VPN_WAVE_SPEC.concurrentUsersTarget}
                     </p>
                   </div>
 
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900">تنبيه الجرد والأمان (R730 / ISO)</span>
-                      <span className="font-semibold text-slate-600">يحتاج تحققاً</span>
+                      <span className="font-bold text-slate-900">أمن الشبكة والامتثال المعياري</span>
+                      <span className="font-semibold text-emerald-700">مفعل</span>
                     </div>
                     <p className="text-slate-700 leading-relaxed">
-                      الشركة غير حاصلة على <span className="font-mono text-slate-800">ISO 27001</span> حتى الآن (هدف مستقبلي). وسجل <span className="font-mono text-slate-800">Dell R730 + 20 CALs</span> مرجع تاريخي منفصل عن R640 وZ440 الفعليين بالراك.
+                      عزل شبكات الـ VLAN ومراقبة حركة البيانات والنسخ الاحتياطي الدوري لضمان استمرارية الأعمال وحماية البنية التحتية.
                     </p>
                   </div>
                 </div>

@@ -35,11 +35,58 @@ CREATE TABLE IF NOT EXISTS public.job_positions (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.app_users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password_key TEXT NOT NULL DEFAULT '123456',
+    display_label TEXT NOT NULL,
+    admin_note TEXT DEFAULT '',
+    job_title TEXT DEFAULT '',
+    department TEXT DEFAULT '',
+    zoho_email TEXT DEFAULT '',
+    phone TEXT DEFAULT '',
+    voip_ext TEXT DEFAULT '',
+    assigned_device TEXT DEFAULT '',
+    role_preset TEXT NOT NULL DEFAULT 'custom',
+    active BOOLEAN DEFAULT TRUE,
+    allowed_views JSONB DEFAULT '[]'::jsonb,
+    exportable_views JSONB DEFAULT '[]'::jsonb,
+    can_add BOOLEAN DEFAULT TRUE,
+    can_edit BOOLEAN DEFAULT TRUE,
+    can_export BOOLEAN DEFAULT FALSE,
+    can_view_costs BOOLEAN DEFAULT TRUE,
+    can_view_admin_details BOOLEAN DEFAULT FALSE,
+    view_permissions JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 ALTER TABLE IF EXISTS public.app_users
+    ADD COLUMN IF NOT EXISTS password_key TEXT DEFAULT '123456',
+    ADD COLUMN IF NOT EXISTS can_add BOOLEAN DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS can_edit BOOLEAN DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS can_export BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS can_view_costs BOOLEAN DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS can_view_admin_details BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS view_permissions JSONB DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS job_title TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS department TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS zoho_email TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS phone TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS voip_ext TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS assigned_device TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS exportable_views JSONB DEFAULT '[]'::jsonb,
     ADD COLUMN IF NOT EXISTS department_id TEXT REFERENCES public.departments(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS job_position_id TEXT REFERENCES public.job_positions(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS legacy_user_id TEXT,
     ADD COLUMN IF NOT EXISTS deactivated_at TIMESTAMPTZ;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_users' AND column_name='password_hash') THEN
+    EXECUTE 'ALTER TABLE public.app_users ALTER COLUMN password_hash DROP NOT NULL';
+  END IF;
+END $$;
 
 -- ============================================================================
 -- 2. Advanced RBAC & Granular Permissions
@@ -286,6 +333,234 @@ CREATE TABLE IF NOT EXISTS public.operations_cases (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.suppliers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    tax_id TEXT,
+    category TEXT NOT NULL DEFAULT 'مورد',
+    contact_name TEXT,
+    phone TEXT,
+    email TEXT,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE IF EXISTS public.suppliers
+    ADD COLUMN IF NOT EXISTS tax_id TEXT,
+    ADD COLUMN IF NOT EXISTS contact_name TEXT,
+    ADD COLUMN IF NOT EXISTS notes TEXT;
+
+CREATE TABLE IF NOT EXISTS public.invoices (
+    id TEXT PRIMARY KEY,
+    supplier_id TEXT REFERENCES public.suppliers(id) ON DELETE SET NULL,
+    invoice_no TEXT NOT NULL DEFAULT '',
+    eta_uuid TEXT,
+    issue_date DATE,
+    subtotal NUMERIC(12,2) DEFAULT 0,
+    vat NUMERIC(12,2) DEFAULT 0,
+    total NUMERIC(12,2) DEFAULT 0,
+    is_tax_invoice BOOLEAN DEFAULT FALSE,
+    delivery_status TEXT NOT NULL DEFAULT 'قيد المراجعة',
+    title TEXT NOT NULL DEFAULT '',
+    notes TEXT,
+    last_verified_at DATE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE IF EXISTS public.invoices
+    ADD COLUMN IF NOT EXISTS supplier_id TEXT,
+    ADD COLUMN IF NOT EXISTS invoice_no TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS eta_uuid TEXT,
+    ADD COLUMN IF NOT EXISTS issue_date DATE,
+    ADD COLUMN IF NOT EXISTS subtotal NUMERIC(12,2) DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS vat NUMERIC(12,2) DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS total NUMERIC(12,2) DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS is_tax_invoice BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS delivery_status TEXT NOT NULL DEFAULT 'قيد المراجعة',
+    ADD COLUMN IF NOT EXISTS title TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS notes TEXT,
+    ADD COLUMN IF NOT EXISTS last_verified_at DATE;
+
+DO $$
+DECLARE col TEXT;
+BEGIN
+  FOREACH col IN ARRAY ARRAY['invoice_number','vendor_name','amount'] LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='invoices' AND column_name=col) THEN
+      EXECUTE format('ALTER TABLE public.invoices ALTER COLUMN %I DROP NOT NULL', col);
+    END IF;
+  END LOOP;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.payment_schedule (
+    id TEXT PRIMARY KEY,
+    vendor TEXT NOT NULL,
+    reference TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    installment_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+    cycle TEXT NOT NULL DEFAULT 'شهري',
+    due_date DATE,
+    status TEXT NOT NULL DEFAULT 'مجدول',
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE IF EXISTS public.payment_schedule
+    ADD COLUMN IF NOT EXISTS vendor TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS reference TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS title TEXT DEFAULT '',
+    ADD COLUMN IF NOT EXISTS installment_amount NUMERIC(12,2) DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS cycle TEXT DEFAULT 'شهري',
+    ADD COLUMN IF NOT EXISTS due_date DATE,
+    ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'مجدول',
+    ADD COLUMN IF NOT EXISTS notes TEXT;
+
+DO $$
+DECLARE col TEXT;
+BEGIN
+  FOREACH col IN ARRAY ARRAY['category','item'] LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='payment_schedule' AND column_name=col) THEN
+      EXECUTE format('ALTER TABLE public.payment_schedule ALTER COLUMN %I DROP NOT NULL', col);
+    END IF;
+  END LOOP;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.sla_agreements (
+    id TEXT PRIMARY KEY,
+    provider_name TEXT NOT NULL,
+    service_name TEXT NOT NULL,
+    uptime_target_pct NUMERIC(5,2),
+    response_target_minutes INT,
+    penalty_clause TEXT,
+    contract_ref TEXT,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.backup_jobs (
+    id TEXT PRIMARY KEY,
+    job_name TEXT NOT NULL,
+    target_system TEXT NOT NULL DEFAULT 'System',
+    schedule_cron TEXT NOT NULL DEFAULT '0 2 * * *',
+    retention_days INT NOT NULL DEFAULT 30,
+    last_run_at TIMESTAMPTZ,
+    last_status TEXT NOT NULL DEFAULT 'never_run',
+    storage_location TEXT NOT NULL DEFAULT 'Supabase',
+    notes TEXT,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE IF EXISTS public.backup_jobs
+    ADD COLUMN IF NOT EXISTS target_system TEXT DEFAULT 'System',
+    ADD COLUMN IF NOT EXISTS schedule_cron TEXT DEFAULT '0 2 * * *',
+    ADD COLUMN IF NOT EXISTS retention_days INT DEFAULT 30,
+    ADD COLUMN IF NOT EXISTS last_run_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS last_status TEXT DEFAULT 'never_run',
+    ADD COLUMN IF NOT EXISTS storage_location TEXT DEFAULT 'Supabase',
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.decisions_log (
+    id TEXT PRIMARY KEY,
+    legacy_question_id TEXT,
+    question_num INT NOT NULL,
+    category TEXT NOT NULL,
+    question_text TEXT NOT NULL,
+    options JSONB DEFAULT '[]'::jsonb,
+    suggested_option TEXT DEFAULT '',
+    selected_option TEXT DEFAULT '',
+    selected_options JSONB DEFAULT '[]'::jsonb,
+    custom_answer TEXT DEFAULT '',
+    resolution_status TEXT DEFAULT 'answered',
+    assigned_to TEXT DEFAULT '',
+    decided_by TEXT NOT NULL,
+    decided_at TIMESTAMPTZ NOT NULL,
+    needs_review BOOLEAN DEFAULT FALSE,
+    review_note TEXT DEFAULT '',
+    source_version TEXT DEFAULT 'v2026-11-29-json',
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.master_registry (
+    id INT PRIMARY KEY,
+    category TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    owners TEXT NOT NULL,
+    status TEXT NOT NULL,
+    verified BOOLEAN DEFAULT FALSE,
+    verified_by TEXT DEFAULT '',
+    verified_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.archived_questions (
+    id TEXT PRIMARY KEY,
+    original_id TEXT NOT NULL,
+    category TEXT NOT NULL,
+    question TEXT NOT NULL,
+    archive_reason TEXT NOT NULL,
+    archived_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.task_assignments (
+    id TEXT PRIMARY KEY,
+    source_registry_id INT,
+    task_title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    assignee_user_id TEXT NOT NULL,
+    assignee_name TEXT NOT NULL,
+    assigned_by TEXT DEFAULT 'سامح ياسين',
+    priority TEXT NOT NULL DEFAULT 'عالية',
+    status TEXT NOT NULL DEFAULT 'لم يبدأ',
+    notification_note TEXT DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.approval_requests (
+    id TEXT PRIMARY KEY,
+    request_code TEXT NOT NULL,
+    business_unit TEXT NOT NULL,
+    request_type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    amount_egp NUMERIC(12,2) DEFAULT 0,
+    requester_user_id TEXT NOT NULL,
+    requester_name TEXT NOT NULL,
+    requester_department TEXT DEFAULT '',
+    target_approver_role TEXT NOT NULL DEFAULT 'cfo',
+    status TEXT NOT NULL DEFAULT 'في انتظار الموافقة',
+    decision_note TEXT DEFAULT '',
+    decided_by TEXT DEFAULT '',
+    decided_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.dashboard_questions (
+    id TEXT PRIMARY KEY,
+    question_number INT NOT NULL,
+    category TEXT NOT NULL,
+    question TEXT NOT NULL,
+    options JSONB DEFAULT '[]'::jsonb,
+    suggested_option TEXT DEFAULT '',
+    selected_option TEXT DEFAULT '',
+    custom_answer TEXT DEFAULT '',
+    answered BOOLEAN DEFAULT FALSE,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.marketing_topics (
+    id TEXT PRIMARY KEY,
+    topic_number INT NOT NULL,
+    title TEXT NOT NULL,
+    target_app TEXT NOT NULL,
+    rollout_month TEXT NOT NULL,
+    owner TEXT,
+    status TEXT NOT NULL DEFAULT 'معلق',
+    notes TEXT DEFAULT '',
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS public.ledger_entries (
     id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
     entry_no TEXT NOT NULL,
@@ -467,6 +742,14 @@ CREATE TABLE IF NOT EXISTS public.integrations (
     config_metadata JSONB DEFAULT '{}'::jsonb,
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE IF EXISTS public.integrations
+    ADD COLUMN IF NOT EXISTS provider_name TEXT,
+    ADD COLUMN IF NOT EXISTS service_category TEXT DEFAULT 'general',
+    ADD COLUMN IF NOT EXISTS environment TEXT DEFAULT 'production',
+    ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'active',
+    ADD COLUMN IF NOT EXISTS config_metadata JSONB DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS public.api_secrets (
     id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,

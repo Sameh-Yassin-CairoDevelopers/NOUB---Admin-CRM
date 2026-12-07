@@ -95,7 +95,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
       refCode: `LGL-2026-${seq}`,
       kind,
       title: title.trim(),
-      counterparty: counterparty.trim() || 'داخلي — مشاوير للمنصات الرقمية',
+      counterparty: counterparty.trim() || 'داخلي — الشركة',
       departmentScope,
       issueDate: new Date().toISOString().slice(0, 10),
       expiryDate: expiryDate || undefined,
@@ -131,7 +131,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
       <html dir="rtl" lang="ar">
       <head><meta charset="utf-8"><title>${item.refCode}</title></head>
       <body style="font-family: Arial, sans-serif; direction: rtl; line-height: 1.7; padding: 24px;">
-        <h2 style="margin-bottom:4px;">شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م</h2>
+        <h2 style="margin-bottom:4px;">ملف الشؤون القانونية الرسمي</h2>
         <p style="color:#475569; margin-top:0;">الشؤون القانونية · المرجع: ${item.refCode} · التصنيف: ${item.kind}</p>
         <hr />
         <h3>${item.title}</h3>
@@ -176,7 +176,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
           </p>
         </div>
         <div className="card-2027 p-4">
-          <p className="text-xs font-semibold text-[var(--app-muted)]">أولوية LTRA (تطبيق 4B)</p>
+          <p className="text-xs font-semibold text-[var(--app-muted)]">تراخيص وتشغيل</p>
           <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-[var(--app-text)]">
             {records.filter((r) => r.kind === 'ترخيص LTRA').length}
           </p>

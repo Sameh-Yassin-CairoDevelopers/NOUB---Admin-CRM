@@ -436,10 +436,10 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-[var(--app-heading,var(--app-text))]">
-                هيكل أرشيف شركة مشاوير على Google Drive ({AGREED_DRIVE_FOLDERS.length} مجلدات رئيسية)
+                هيكل أرشيف الشركة على Google Drive ({AGREED_DRIVE_FOLDERS.length} مجلدات رئيسية)
               </h3>
               <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                إنشاء وتنظيم مجلدات 4B وWIKALA وDARO والمحامي ومجلد «الفواتير فقط»، ورفع الملفات وحصرها ومشاركة روابطها مباشرة مع الفريق.
+                إنشاء وتنظيم مجلدات الإدارات والمشاريع والفواتير والعقود، ورفع الملفات وحصرها ومشاركة روابطها مباشرة مع الفريق.
               </p>
             </div>
           </div>

@@ -1,423 +1,488 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Database,
+  Building2,
   Eye,
   EyeOff,
-  KeyRound,
+  Handshake,
   Lock,
   Palette,
-  Settings2,
   ShieldCheck,
   User,
+  UserCheck,
+  UserPlus,
+  Users,
+  Zap,
 } from 'lucide-react';
-import loginShowcaseImg from '../assets/images/login_hq_showcase_1795891876660.jpg';
 import {
-  authenticateUser,
-  getAppUsers,
-  loadAppUsersFromSupabase,
-  normalizeDepartmentName,
-  stripJobTitleSuffix,
+  authenticateUserAsync,
+  fetchQuickLoginAccounts,
+  quickAuthenticateUserAsync,
+  setupSuperAdminAsync,
+  type QuickLoginAccountItem,
 } from '../lib/authPermissions';
-import {
-  resetSupabaseSchemaCache,
-  testDirectSupabaseConnection,
-} from '../lib/dataService';
-import {
-  getSupabaseConfig,
-  resetSupabaseConfig,
-  saveSupabaseConfig,
-} from '../lib/supabase';
 import { THEME_OPTIONS, type ThemeId } from '../lib/theme';
-import type { AppUserAccount } from '../types/crm';
+import type { AppUserAccount, CompanySettings } from '../types/crm';
 import { NoubBrandLogo } from './NoubBrandLogo';
 
 interface LoginViewProps {
   onSuccess: (user: AppUserAccount) => void;
   theme: ThemeId;
   onChangeTheme: (theme: ThemeId) => void;
+  needsInitialSetup?: boolean;
+  companySettings?: Partial<CompanySettings> | null;
 }
+
+const ROLE_PRESET_SHORT_LABELS: Record<string, string> = {
+  owner_exec: 'إدارة عليا',
+  admin: 'مدير نظام',
+  gm: 'إدارة عامة',
+  cfo: 'مدير مالي',
+  accounting: 'محاسبة',
+  finance: 'مالية',
+  app_4b_lead: 'قائد 4B',
+  app_4b_ops: 'تشغيل 4B',
+  marketing_head: 'مدير تسويق',
+  it: 'تكنولوجيا ونظم',
+  ops: 'عمليات',
+  cs: 'خدمة عملاء',
+  legal: 'شؤون قانونية',
+  field_partner: 'بوابة شريك',
+};
 
 export const LoginView: React.FC<LoginViewProps> = ({
   onSuccess,
   theme,
   onChangeTheme,
+  needsInitialSetup = false,
+  companySettings,
 }) => {
-  const initialCfg = getSupabaseConfig();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [displayLabel, setDisplayLabel] = useState('');
+  const [companyName, setCompanyName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showConfig, setShowConfig] = useState(false);
-  const [showRoleKeys, setShowRoleKeys] = useState(false);
-  const [roleUsers, setRoleUsers] = useState<AppUserAccount[]>(() => getAppUsers());
-  const [sbUrl, setSbUrl] = useState(initialCfg.url);
-  const [sbKey, setSbKey] = useState(initialCfg.anonKey);
-  const [cfgSaved, setCfgSaved] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
-  const [sbState, setSbState] = useState<{
-    checked: boolean;
-    connected: boolean;
-    meshawirReady: boolean;
-  }>({ checked: false, connected: false, meshawirReady: false });
+
+  // Quick-Login Sandbox Switcher State (fetched sanitized metadata from server)
+  const [quickEnabled, setQuickEnabled] = useState(false);
+  const [quickAccounts, setQuickAccounts] = useState<QuickLoginAccountItem[]>([]);
+  const [quickGroup, setQuickGroup] = useState<'employees' | 'partners'>('partners');
+  const [quickLoadingId, setQuickLoadingId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (needsInitialSetup) return;
     let mounted = true;
-    Promise.all([testDirectSupabaseConnection(), loadAppUsersFromSupabase()]).then(
-      ([res, loadedUsers]) => {
-        if (mounted) {
-          setSbState({
-            checked: true,
-            connected: res.connected,
-            meshawirReady: res.meshawirReady,
-          });
-          setRoleUsers(loadedUsers);
-        }
-      }
-    );
+    fetchQuickLoginAccounts().then((res) => {
+      if (!mounted) return;
+      setQuickEnabled(res.enabled);
+      setQuickAccounts(res.accounts);
+    });
     return () => {
       mounted = false;
     };
-  }, [cfgSaved]);
+  }, [needsInitialSetup]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const employeeAccounts = useMemo(
+    () =>
+      quickAccounts.filter(
+        (a) => a.accountType !== 'external_partner' && a.rolePreset !== 'field_partner'
+      ),
+    [quickAccounts]
+  );
+
+  const partnerAccounts = useMemo(
+    () =>
+      quickAccounts.filter(
+        (a) => a.accountType === 'external_partner' || a.rolePreset === 'field_partner'
+      ),
+    [quickAccounts]
+  );
+
+  const brandName = companySettings?.companyName || 'NOUB-CRM';
+  const brandTagline =
+    companySettings?.companyTagline ||
+    'نظام إدارة علاقات العملاء والمؤسسات مفتوح المصدر';
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const result = authenticateUser(username, password);
-    if (result.ok) {
-      onSuccess(result.user);
-    } else {
-      setError(result.error);
+    setSubmitting(true);
+    try {
+      const result = needsInitialSetup
+        ? await setupSuperAdminAsync({
+            username,
+            password,
+            displayLabel: displayLabel.trim() || undefined,
+            companyName: companyName.trim() || undefined,
+          })
+        : await authenticateUserAsync(username, password);
+
+      if (result.ok) {
+        onSuccess(result.user);
+      } else {
+        setError(result.error);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleQuickFill = (acc: AppUserAccount) => {
-    setUsername(acc.username);
-    setPassword(acc.password);
+  const handleQuickLogin = async (acc: QuickLoginAccountItem) => {
     setError(null);
-  };
-
-  const handleSaveConfig = (e: React.FormEvent) => {
-    e.preventDefault();
-    saveSupabaseConfig(sbUrl, sbKey);
-    resetSupabaseSchemaCache();
-    setCfgSaved(true);
-    setTimeout(() => setCfgSaved(false), 2500);
-  };
-
-  const handleResetConfig = () => {
-    resetSupabaseConfig();
-    resetSupabaseSchemaCache();
-    const def = getSupabaseConfig();
-    setSbUrl(def.url);
-    setSbKey(def.anonKey);
-    setCfgSaved(true);
-    setTimeout(() => setCfgSaved(false), 2500);
+    setQuickLoadingId(acc.id);
+    try {
+      const result = await quickAuthenticateUserAsync(acc.id);
+      if (result.ok) {
+        onSuccess(result.user);
+      } else {
+        setError(result.error);
+      }
+    } finally {
+      setQuickLoadingId(null);
+    }
   };
 
   return (
     <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)] grid grid-cols-1 lg:grid-cols-12 items-stretch">
-      {/* Right Column (RTL first visual column): Architectural HQ Showcase */}
-      <div className="lg:col-span-6 relative min-h-[260px] lg:min-h-screen overflow-hidden bg-slate-900">
-        {!imgFailed ? (
-          <img
-            src={loginShowcaseImg}
-            alt="مقر شركة مشاوير للمنصات الرقمية"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover object-center lg:absolute lg:inset-0"
+      {/* Right Column: Brand & Architecture Overview */}
+      <div className="lg:col-span-5 relative min-h-[240px] lg:min-h-screen overflow-hidden bg-gradient-to-br from-[#062F4A] via-[#0A3D62] to-[#0E2439] flex flex-col justify-between p-7 sm:p-10 text-white">
+        <div className="flex items-center justify-between gap-2">
+          <NoubBrandLogo
+            inverted
+            companyName={brandName}
+            subtitle={brandTagline}
+            logoUrl={companySettings?.logoUrl}
           />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 lg:absolute lg:inset-0" />
-        )}
-
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/45 to-slate-950/20" />
-
-        <div className="relative lg:absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-12 text-white">
-          <p className="text-xs font-mono tracking-wider uppercase text-slate-300 mb-2">
-            MESHAWIR DIGITAL PLATFORMS · MAADI HQ
-          </p>
-          <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold leading-snug max-w-xl">
-            شركة مشاوير للمنصات الرقمية — منظومة التشغيل الموحدة
-          </h2>
-          <p className="mt-2.5 text-xs sm:text-sm text-slate-200 max-w-lg leading-relaxed">
-            إدارة مستقلة ومترابطة للوحدات الثلاث مع فصل الصلاحيات المالية والتسويقية والفنية واعتماد الطلبات بين الإدارات.
-          </p>
-          <div className="mt-5 pt-4 border-t border-white/20 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-semibold text-slate-100">
-            <span>4B الموحد (العملاء + الكابتن)</span>
-            <span className="text-white/40">·</span>
-            <span>سوق WIKALA</span>
-            <span className="text-white/40">·</span>
-            <span>سوبر آب DARO</span>
-            <span className="text-white/40">·</span>
-            <span>مقر المعادي</span>
-          </div>
+          <span className="px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/10 border border-white/20 text-slate-200 shrink-0">
+            4B · CRM
+          </span>
         </div>
-      </div>
 
-      {/* Left Column (RTL second column): Executive Login Form */}
-      <div className="lg:col-span-6 flex items-center justify-center p-5 sm:p-8 lg:p-12">
-        <div className="w-full max-w-md card-2027 p-6 sm:p-8 space-y-5">
-          <div className="pb-4 border-b border-[var(--app-border)]">
-            <NoubBrandLogo
-              inverted={theme === 'dark'}
-              subtitle="بوابة دخول الإدارات والشركاء الميدانيين"
-            />
-            <p className="mt-2.5 text-xs text-[var(--app-muted)] leading-relaxed">
-              أدخل اسم المستخدم وكلمة المرور لفتح لوحة إدارتك أو بوابة الشريك الميداني (4B) المخصصة لك فقط.
-            </p>
-          </div>
-
-          {/* Theme quick selector */}
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-[var(--app-muted)] font-medium">
-              <Palette className="w-3.5 h-3.5" />
-              <span>مظهر الواجهة</span>
-            </span>
-            <div className="flex items-center gap-1">
-              {THEME_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  title={opt.label}
-                  onClick={() => onChangeTheme(opt.id)}
-                  className={`px-2 py-1 text-[11px] font-semibold rounded-md border transition-colors cursor-pointer ${
-                    theme === opt.id
-                      ? 'border-[var(--app-accent)] bg-[var(--app-accent)] text-white'
-                      : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)] hover:opacity-80'
-                  }`}
-                >
-                  {opt.shortLabel}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Direct Supabase Status */}
-          <div className="p-3 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <Database className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
-              <div className="min-w-0">
-                <p className="font-semibold">اتصال Supabase المباشر</p>
-                <p className="text-[11px] text-[var(--app-muted)] font-mono truncate" dir="ltr">
-                  {sbUrl.replace('https://', '')}
+        <div className="my-auto py-8 max-w-lg space-y-4">
+          <p className="text-xs font-mono tracking-wider uppercase text-[var(--app-gold,#D9A441)]">
+            ROLE-BASED WORKSPACES · PARTNER FIELD PORTAL
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold leading-snug">
+            {companySettings?.initialized && brandName !== 'NOUB-CRM'
+              ? brandName
+              : 'منصة NOUB-CRM لإدارة العمليات والشركاء'}
+          </h1>
+          <p className="text-sm text-slate-200 leading-relaxed">
+            بيئة تشغيل موحدة تربط مهام الإدارات والعمليات والمالية مباشرة ببوابة الشركاء الميدانيين (الورش والمغاسل)، مع عزل كامل لكل حساب وفق صلاحياته الوظيفية.
+          </p>
+          {!needsInitialSetup && quickEnabled && quickAccounts.length > 0 && (
+            <div className="pt-2 grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-white/10 border border-white/15">
+                <p className="text-slate-300">حسابات فريق العمل</p>
+                <p className="text-lg font-bold tabular-nums text-white mt-0.5">
+                  {employeeAccounts.length} حساب
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-white/10 border border-white/15">
+                <p className="text-slate-300">بوابات الشركاء المفعلة</p>
+                <p className="text-lg font-bold tabular-nums text-[var(--app-gold,#D9A441)] mt-0.5">
+                  {partnerAccounts.length} شريك
                 </p>
               </div>
             </div>
-            <span
-              className={`text-[11px] font-bold shrink-0 ${
-                !sbState.checked
-                  ? 'text-[var(--app-muted)]'
-                  : sbState.connected
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-amber-600 dark:text-amber-400'
-              }`}
-            >
-              {!sbState.checked
-                ? 'جاري الفحص...'
-                : sbState.meshawirReady
-                  ? 'متصل ومفعّل'
-                  : sbState.connected
-                    ? 'متصل'
-                    : 'وضع هجين فوري'}
-            </span>
-          </div>
+          )}
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="login-username"
-                className="block text-xs font-semibold text-[var(--app-muted)] mb-1.5"
-              >
-                اسم المستخدم (اختياري عند استخدام المفتاح الفريد)
-              </label>
-              <div className="relative">
-                <User className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="login-username"
-                  name="username"
-                  type="text"
-                  autoComplete="username"
-                  dir="ltr"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="superadmin / sameh / fahd / emad / hany / obeid..."
-                  className="w-full pr-9 pl-3 py-2 text-sm font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] text-left"
-                />
+        <div className="pt-4 border-t border-white/15 flex flex-wrap items-center gap-3 text-xs text-slate-300">
+          <span>توزيع مهام معزول لكل موظف</span>
+          <span className="text-white/30">·</span>
+          <span>بوابة شاشة واحدة للشركاء</span>
+          <span className="text-white/30">·</span>
+          <span>وصول فوري لصور وتقارير المركبات</span>
+        </div>
+      </div>
+
+      {/* Left Column: Standard Login + Quick-Login Sandbox Switcher */}
+      <div className="lg:col-span-7 flex flex-col items-center justify-center p-5 sm:p-8 lg:p-10 gap-5 overflow-y-auto">
+        <div className="w-full max-w-2xl space-y-5">
+          {/* Primary Login Card */}
+          <div className="card-2027 p-6 sm:p-7 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--app-border)]">
+              <div>
+                <div className="flex items-center gap-2 text-[var(--app-accent)] mb-1">
+                  {needsInitialSetup ? (
+                    <UserPlus className="w-5 h-5" />
+                  ) : (
+                    <ShieldCheck className="w-5 h-5" />
+                  )}
+                  <h2 className="text-base font-bold text-[var(--app-text)]">
+                    {needsInitialSetup
+                      ? 'تأسيس حساب المشرف العام (أول تشغيل)'
+                      : 'تسجيل الدخول إلى النظام وبوابة الشركاء'}
+                  </h2>
+                </div>
+                <p className="text-xs text-[var(--app-muted)] leading-relaxed">
+                  {needsInitialSetup
+                    ? 'لا يوجد حساب مشرف عام مسجل بعد. أنشئ بيانات المشرف العام واسم الشركة للبدء بأمان.'
+                    : 'أدخل اسم المستخدم وكلمة المرور، أو اختر من حسابات التجربة السريعة بالأسفل لمعاينة صلاحيات الموظفين والشركاء.'}
+                </p>
               </div>
-            </div>
 
-            <div>
-              <label htmlFor="login-password" className="block text-sm font-semibold mb-1.5">
-                كلمة المرور (الافتراضية لأول دخول: 12345678)
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  dir="ltr"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="12345678 أو كلمة مرورك الخاصة"
-                  className="w-full pr-9 pl-9 py-2.5 text-sm font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] text-left"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-medium"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[var(--app-sidebar)] hover:opacity-95 text-[var(--app-sidebar-text)] border border-[var(--app-gold)] text-sm font-semibold rounded-lg transition-opacity cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4 text-[var(--app-gold)]" />
-              <span>دخول إلى لوحة التحكم</span>
-            </button>
-          </form>
-
-          {/* Collapsible Role Keys Directory + Supabase Config */}
-          <div className="pt-3 border-t border-[var(--app-border)] space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setShowRoleKeys((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>دليل مفاتيح الدخول السريعة ({roleUsers.length})</span>
-                {showRoleKeys ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowConfig((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                <span>إعدادات Supabase</span>
-              </button>
-            </div>
-
-            {showRoleKeys && (
-              <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]/60 max-h-56 overflow-y-auto divide-y divide-[var(--app-border)]">
-                {roleUsers.map((acc) => (
+              {/* Theme selector */}
+              <div className="flex items-center gap-1.5 text-xs shrink-0">
+                <Palette className="w-3.5 h-3.5 text-[var(--app-muted)]" />
+                {THEME_OPTIONS.map((opt) => (
                   <button
-                    key={acc.id}
+                    key={opt.id}
                     type="button"
-                    onClick={() => handleQuickFill(acc)}
-                    className="w-full py-2 px-2 flex items-center justify-between gap-2 text-right hover:bg-[var(--app-surface)] rounded transition-colors cursor-pointer"
+                    title={opt.label}
+                    onClick={() => onChangeTheme(opt.id)}
+                    className={`px-2 py-1 text-[11px] font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                      theme === opt.id
+                        ? 'border-[var(--app-accent)] bg-[var(--app-accent)] text-white'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)] hover:opacity-80'
+                    }`}
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[var(--app-text)] truncate">
-                        {stripJobTitleSuffix(acc.displayLabel)}
-                      </p>
-                      <p className="text-[10px] text-[var(--app-muted)] truncate">
-                        {acc.rolePreset === 'field_partner'
-                          ? `بوابة الشريك 4B${acc.linkedPartnerCode ? ` · ${acc.linkedPartnerCode}` : ''}`
-                          : normalizeDepartmentName(acc.department) || 'الإدارة العامة'}
-                      </p>
-                    </div>
-                    <span
-                      className="text-[11px] font-mono tabular-nums text-[var(--app-accent)] shrink-0"
-                      dir="ltr"
-                    >
-                      {acc.username} / {acc.password}
-                    </span>
+                    {opt.shortLabel}
                   </button>
                 ))}
               </div>
-            )}
+            </div>
 
-            {showConfig && (
-              <form
-                onSubmit={handleSaveConfig}
-                className="space-y-3 pt-3 border-t border-[var(--app-border)]"
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {needsInitialSetup && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="setup-company-name"
+                      className="block text-xs font-semibold text-[var(--app-muted)] mb-1.5"
+                    >
+                      اسم الشركة (اختياري)
+                    </label>
+                    <div className="relative">
+                      <Building2 className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="setup-company-name"
+                        type="text"
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        placeholder="NOUB-CRM"
+                        className="w-full pr-9 pl-3 py-2 text-sm border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="setup-display-label"
+                      className="block text-xs font-semibold text-[var(--app-muted)] mb-1.5"
+                    >
+                      الاسم الظاهر للمشرف العام
+                    </label>
+                    <input
+                      id="setup-display-label"
+                      type="text"
+                      value={displayLabel}
+                      onChange={(e) => setDisplayLabel(e.target.value)}
+                      placeholder="المشرف العام"
+                      className="w-full px-3 py-2 text-sm border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label
+                    htmlFor="login-username"
+                    className="block text-xs font-semibold text-[var(--app-muted)] mb-1.5"
+                  >
+                    اسم المستخدم
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="login-username"
+                      name="username"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      dir="ltr"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="username"
+                      className="w-full pr-9 pl-3 py-2 text-sm font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] text-left"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="login-password"
+                    className="block text-xs font-semibold text-[var(--app-muted)] mb-1.5"
+                  >
+                    {needsInitialSetup ? 'كلمة المرور (8 أحرف على الأقل)' : 'كلمة المرور'}
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="login-password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={needsInitialSetup ? 8 : 1}
+                      autoComplete={needsInitialSetup ? 'new-password' : 'current-password'}
+                      dir="ltr"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full pr-9 pl-9 py-2 text-sm font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] text-left"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-medium"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[var(--app-sidebar)] hover:opacity-95 disabled:opacity-60 text-[var(--app-sidebar-text)] border border-[var(--app-gold)] text-sm font-semibold rounded-lg transition-opacity cursor-pointer"
               >
-                <div>
-                  <label
-                    htmlFor="login-sb-url"
-                    className="block text-xs font-semibold text-[var(--app-muted)] mb-1"
-                  >
-                    SUPABASE_URL
-                  </label>
-                  <input
-                    id="login-sb-url"
-                    type="url"
-                    required
-                    dir="ltr"
-                    value={sbUrl}
-                    onChange={(e) => setSbUrl(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] rounded-md text-left"
-                  />
+                <ShieldCheck className="w-4 h-4 text-[var(--app-gold)]" />
+                <span>
+                  {submitting
+                    ? 'جاري التحقق...'
+                    : needsInitialSetup
+                      ? 'تأسيس المشرف العام والدخول'
+                      : 'دخول إلى لوحة التحكم'}
+                </span>
+              </button>
+            </form>
+          </div>
+
+          {/* Quick-Login Sandbox Accounts Switcher (Employees + Field Partners) */}
+          {!needsInitialSetup && quickEnabled && quickAccounts.length > 0 && (
+            <section className="card-2027 p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--app-border)] pb-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-[var(--app-accent)]" />
+                    <h3 className="text-sm font-bold text-[var(--app-text)]">
+                      الدخول السريع — حسابات التجربة والمعاينة
+                    </h3>
+                  </div>
+                  <p className="text-[11px] text-[var(--app-muted)]">
+                    انتقل بضغطة واحدة لتجربة صلاحيات أي موظف أو بوابة فحص السيارات لأي شريك (ورشة / مغسلة).
+                  </p>
                 </div>
-                <div>
-                  <label
-                    htmlFor="login-sb-key"
-                    className="block text-xs font-semibold text-[var(--app-muted)] mb-1"
-                  >
-                    SUPABASE_PUBLISHABLE_KEY
-                  </label>
-                  <input
-                    id="login-sb-key"
-                    type="text"
-                    required
-                    dir="ltr"
-                    value={sbKey}
-                    onChange={(e) => setSbKey(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] rounded-md text-left"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2">
+
+                {/* Segmented Switcher */}
+                <div className="inline-flex rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] p-0.5 text-xs">
                   <button
-                    type="submit"
-                    className="px-3 py-1.5 bg-[var(--app-accent)] hover:opacity-90 text-white text-xs font-semibold rounded-md cursor-pointer"
+                    type="button"
+                    onClick={() => setQuickGroup('partners')}
+                    className={`px-3 py-1.5 rounded-md font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+                      quickGroup === 'partners'
+                        ? 'bg-[var(--app-sidebar)] text-white'
+                        : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                    }`}
                   >
-                    حفظ الاتصال
+                    <Handshake className="w-3.5 h-3.5 text-[var(--app-gold)]" />
+                    <span>بوابات الشركاء ({partnerAccounts.length})</span>
                   </button>
                   <button
                     type="button"
-                    onClick={handleResetConfig}
-                    className="px-3 py-1.5 bg-[var(--app-surface-2)] hover:opacity-80 text-[var(--app-text)] text-xs font-medium rounded-md cursor-pointer"
+                    onClick={() => setQuickGroup('employees')}
+                    className={`px-3 py-1.5 rounded-md font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+                      quickGroup === 'employees'
+                        ? 'bg-[var(--app-sidebar)] text-white'
+                        : 'text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                    }`}
                   >
-                    استعادة الافتراضي
+                    <Users className="w-3.5 h-3.5 text-[var(--app-gold)]" />
+                    <span>فريق العمل والموظفون ({employeeAccounts.length})</span>
                   </button>
                 </div>
-                {cfgSaved && (
-                  <p className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>تم تحديث إعدادات الاتصال بنجاح</span>
-                  </p>
-                )}
-              </form>
-            )}
-          </div>
+              </div>
+
+              {quickGroup === 'partners' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {partnerAccounts.map((acc) => {
+                    const busy = quickLoadingId === acc.id;
+                    return (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        disabled={Boolean(quickLoadingId)}
+                        onClick={() => handleQuickLogin(acc)}
+                        className="p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] hover:border-[var(--app-accent)] hover:bg-[var(--app-surface-2)] text-right flex items-center justify-between gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[var(--app-text)] truncate">
+                            {acc.displayLabel}
+                          </p>
+                          <p className="text-[11px] font-mono text-[var(--app-muted)] truncate mt-0.5" dir="ltr">
+                            @{acc.username} · {acc.linkedPartnerCode || 'PRT'}
+                          </p>
+                        </div>
+                        <span className="text-[11px] font-bold text-[var(--app-accent)] shrink-0 whitespace-nowrap">
+                          {busy ? 'دخول...' : 'فتح البوابة'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {employeeAccounts.map((acc) => {
+                    const busy = quickLoadingId === acc.id;
+                    const roleLabel = acc.isSuperAdmin
+                      ? 'المشرف العام'
+                      : ROLE_PRESET_SHORT_LABELS[acc.rolePreset] || acc.department || 'موظف';
+                    return (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        disabled={Boolean(quickLoadingId)}
+                        onClick={() => handleQuickLogin(acc)}
+                        className="p-2.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] hover:border-[var(--app-accent)] hover:bg-[var(--app-surface-2)] text-right flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <UserCheck className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
+                            <p className="text-xs font-bold text-[var(--app-text)] truncate">
+                              {acc.displayLabel}
+                            </p>
+                          </div>
+                          <p className="text-[10px] text-[var(--app-muted)] truncate mt-0.5">
+                            {roleLabel} · <span className="font-mono" dir="ltr">@{acc.username}</span>
+                          </p>
+                        </div>
+                        {busy && (
+                          <span className="text-[10px] font-bold text-[var(--app-accent)] shrink-0">
+                            ...
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       </div>
     </div>

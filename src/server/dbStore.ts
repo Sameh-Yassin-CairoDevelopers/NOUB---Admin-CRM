@@ -1,0 +1,1624 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import type {
+  AppUserAccount,
+  ArchiveActionType,
+  ArchiveDecisionLogItem,
+  ArchiveQuestionItem,
+  AuditLogRecord,
+  CompanyApprovedRecord,
+  CompanySettings,
+  HistoricalArchiveItem,
+  TaskAssignmentRecord,
+  UnifiedTaskStatus,
+  UserRoleCategory,
+  UserWorkspaceResetItem,
+  ViewId,
+} from '../types/crm';
+import { hashPassword, verifyPassword, generateSessionToken, type SessionRecord } from './cryptoAuth';
+import { extractAllHistoricalArchive } from './archiveExtractor';
+import { applyAutomatedCrmDistribution, ensurePartnerEcosystemSeeds } from './autoDistributor';
+import { isItemDismissedByUserAnswers } from './userAnswersIngestion';
+
+export interface StoredUser extends Omit<AppUserAccount, 'password'> {
+  passwordHash: string;
+  passwordSalt: string;
+}
+
+export interface CrmRuntimeDatabase {
+  schemaVersion: number;
+  companySettings: CompanySettings;
+  users: StoredUser[];
+  sessions: Record<string, SessionRecord>;
+  taskAssignments: TaskAssignmentRecord[];
+  companyApprovedRecords: CompanyApprovedRecord[];
+  historicalArchiveItems: HistoricalArchiveItem[];
+  archiveQuestions: ArchiveQuestionItem[];
+  archiveDecisionLogs: ArchiveDecisionLogItem[];
+  userWorkspaceResets: UserWorkspaceResetItem[];
+  auditLogs: AuditLogRecord[];
+  tables: Record<string, Array<Record<string, any>>>;
+  archiveExtractedAt: string | null;
+}
+
+const RUNTIME_DIR = path.resolve(process.cwd(), 'database/runtime');
+const STORE_FILE = path.join(RUNTIME_DIR, 'crm_store.json');
+
+type RealtimeListener = (event: { type: string; entity: string; companyId: string; at: string }) => void;
+const listeners = new Set<RealtimeListener>();
+
+export function subscribeRealtime(listener: RealtimeListener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function emitRealtimeEvent(type: string, entity: string, companyId = 'default-company') {
+  const payload = { type, entity, companyId, at: new Date().toISOString() };
+  for (const listener of listeners) {
+    try {
+      listener(payload);
+    } catch {
+      // ignore disconnected listeners
+    }
+  }
+}
+
+export const ALL_STANDARD_VIEWS: ViewId[] = [
+  'dash',
+  'dash-alerts',
+  'dash-charts',
+  'task-routing',
+  'documents',
+  'legal-workspace',
+  'ops-workspace',
+  'cs-workspace',
+  'approvals',
+  'app-workspace',
+  'org-hub',
+  'marketing',
+  'partners',
+  'tourism',
+  'apps',
+  'deliverables',
+  'team',
+  'hardware_assets',
+  'telecom_lines',
+  'domains',
+  'providers',
+  'sites',
+  'payments',
+];
+
+export const ALL_SUPERADMIN_VIEWS: ViewId[] = [
+  ...ALL_STANDARD_VIEWS,
+  'archive-c',
+  'archive-questions',
+  'company-setup',
+  'permissions',
+  'settings',
+  'settings-sync',
+  'settings-alerts',
+  'settings-audit',
+  'master-registry',
+  'questions-100',
+  'joint-tasks',
+  'handover',
+  'floorplan',
+  'rack',
+  'broadnet-sms',
+  'eco-overview',
+  'eco-finance',
+  'eco-ledger',
+  'eco-verification',
+  'api_keys',
+  'wanted_domains',
+];
+
+function buildCleanCompanySettings(): CompanySettings {
+  const now = new Date().toISOString();
+  return {
+    id: 'default',
+    companyId: 'default-company',
+    companyName: 'NOUB-CRM',
+    companyTagline: 'نظام إدارة علاقات العملاء والمؤسسات مفتوح المصدر',
+    legalName: '',
+    taxId: '',
+    commercialRegister: '',
+    primaryDomain: '',
+    hqLabel: '',
+    currencyCode: 'EGP',
+    timezone: 'Africa/Cairo',
+    logoUrl: '',
+    departments: [],
+    branches: [],
+    projects: [],
+    initialized: false,
+    legacyZeroedAt: now,
+    updatedBy: '',
+    updatedAt: now,
+  };
+}
+
+function createEmptyDb(): CrmRuntimeDatabase {
+  const extracted = extractAllHistoricalArchive('default-company');
+  return {
+    schemaVersion: 2,
+    companySettings: buildCleanCompanySettings(),
+    users: [],
+    sessions: {},
+    taskAssignments: [],
+    companyApprovedRecords: [],
+    historicalArchiveItems: extracted.items,
+    archiveQuestions: extracted.questions,
+    archiveDecisionLogs: [],
+    userWorkspaceResets: [],
+    auditLogs: [],
+    tables: {
+      apps: [],
+      deliverables: [],
+      team: [],
+      hardware_assets: [],
+      telecom_lines: [],
+      domains: [],
+      wanted_domains: [],
+      providers: [],
+      api_keys: [],
+      sites: [],
+      payments: [],
+      suppliers: [],
+      invoices: [],
+      payment_schedule: [],
+      sla_agreements: [],
+      backup_jobs: [],
+      documents: [],
+      legal_records: [],
+      operations_cases: [],
+      ledger_entries: [],
+      approval_requests: [],
+      marketing_topics: [],
+      partners_4b: [],
+      partner_vehicle_inspections: [],
+      tourism_suppliers: [],
+      decisions_log: [],
+      floor_plan: [],
+      meshawir_rack_devices: [],
+      meshawir_rack_ports: [],
+    },
+    archiveExtractedAt: new Date().toISOString(),
+  };
+}
+
+let memoryStore: CrmRuntimeDatabase | null = null;
+
+function persistStore(db: CrmRuntimeDatabase) {
+  fs.mkdirSync(RUNTIME_DIR, { recursive: true });
+  const tmpFile = `${STORE_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
+  fs.renameSync(tmpFile, STORE_FILE);
+}
+
+export function getStore(): CrmRuntimeDatabase {
+  if (memoryStore) return memoryStore;
+  if (fs.existsSync(STORE_FILE)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')) as CrmRuntimeDatabase;
+      if (!Array.isArray(parsed.historicalArchiveItems) || parsed.historicalArchiveItems.length === 0) {
+        const extracted = extractAllHistoricalArchive(parsed.companySettings?.companyId || 'default-company');
+        parsed.historicalArchiveItems = extracted.items;
+        parsed.archiveQuestions = extracted.questions;
+        parsed.archiveExtractedAt = new Date().toISOString();
+      }
+      // Ensure newly added infrastructure tables exist on loaded runtime DB
+      parsed.tables = parsed.tables || {};
+      if (!Array.isArray(parsed.tables.floor_plan)) parsed.tables.floor_plan = [];
+      if (!Array.isArray(parsed.tables.meshawir_rack_devices)) parsed.tables.meshawir_rack_devices = [];
+      if (!Array.isArray(parsed.tables.meshawir_rack_ports)) parsed.tables.meshawir_rack_ports = [];
+
+      // Zero-trace enforcement on runtime DB load: strip any dismissed/duplicate/cancelled item
+      parsed.historicalArchiveItems = parsed.historicalArchiveItems.filter(
+        (item) =>
+          !isItemDismissedByUserAnswers({
+            id: item.id,
+            sourceReference: item.sourceReference,
+            title: item.title,
+            prevStatus: item.previousStatus,
+            itemKind: item.itemKind,
+          })
+      );
+      parsed.archiveQuestions = (parsed.archiveQuestions || []).filter(
+        (q) =>
+          !isItemDismissedByUserAnswers({
+            id: q.id,
+            title: q.questionText,
+            itemKind: q.chosenAction === 'cancel_task' ? 'cancelled' : undefined,
+          })
+      );
+      parsed.taskAssignments = (parsed.taskAssignments || []).filter(
+        (t) =>
+          !isItemDismissedByUserAnswers({
+            id: t.sourceArchiveId || t.id,
+            sourceReference: t.sourceQuestionId,
+            title: t.taskTitle,
+          })
+      );
+      parsed.companyApprovedRecords = (parsed.companyApprovedRecords || []).filter(
+        (r) =>
+          !isItemDismissedByUserAnswers({
+            id: r.sourceArchiveId || r.id,
+            sourceReference: r.sourceQuestionId,
+            title: r.title,
+          })
+      );
+      if (Array.isArray(parsed.tables.marketing_topics)) {
+        parsed.tables.marketing_topics = parsed.tables.marketing_topics.filter(
+          (mt) => !isItemDismissedByUserAnswers({ id: mt.id, title: mt.title })
+        );
+      }
+      if (!Array.isArray(parsed.tables.partners_4b)) parsed.tables.partners_4b = [];
+      if (!Array.isArray(parsed.tables.partner_vehicle_inspections)) {
+        parsed.tables.partner_vehicle_inspections = [];
+      }
+
+      // If workspace already initialized, ensure 5 partners, 5 inspections & partner accounts exist
+      if (Array.isArray(parsed.users) && parsed.users.length > 0) {
+        ensurePartnerEcosystemSeeds(parsed, parsed.companySettings?.companyId || 'default-company');
+        for (const u of parsed.users) {
+          if (u.mustChangePassword && !u.isSuperAdmin && u.accountType === 'internal') {
+            u.mustChangePassword = false;
+          }
+        }
+      }
+
+      memoryStore = parsed;
+      persistStore(memoryStore);
+      return memoryStore;
+    } catch {
+      // recreate cleanly if corrupted
+    }
+  }
+  memoryStore = createEmptyDb();
+  persistStore(memoryStore);
+  return memoryStore;
+}
+
+export function sanitizeUser(u: StoredUser): AppUserAccount {
+  const { passwordHash: _h, passwordSalt: _s, ...rest } = u;
+  return {
+    ...rest,
+    password: '',
+  };
+}
+
+export function isSuperAdminUser(user: Pick<StoredUser, 'isSuperAdmin' | 'roleCategory' | 'rolePreset'> | null | undefined): boolean {
+  if (!user) return false;
+  return Boolean(user.isSuperAdmin || user.roleCategory === 'super_admin');
+}
+
+export function needsInitialAdminSetup(): boolean {
+  const db = getStore();
+  return !db.users.some((u) => isSuperAdminUser(u) && u.active);
+}
+
+export function setupInitialSuperAdmin(params: {
+  username: string;
+  password: string;
+  displayLabel?: string;
+  companyName?: string;
+}): { user: AppUserAccount; token: string } {
+  const db = getStore();
+  if (db.users.some((u) => isSuperAdminUser(u) && u.active)) {
+    throw new Error('حساب المشرف العام مُنشأ بالفعل.');
+  }
+  const cleanUsername = String(params.username || '').trim().toLowerCase();
+  if (cleanUsername.length < 3) {
+    throw new Error('اسم المستخدم يجب أن لا يقل عن 3 أحرف.');
+  }
+  if (!params.password || params.password.length < 8) {
+    throw new Error('كلمة المرور يجب أن لا تقل عن 8 أحرف.');
+  }
+
+  const { hash, salt } = hashPassword(params.password);
+  const now = new Date().toISOString();
+  const companyId = db.companySettings.companyId || 'default-company';
+
+  if (params.companyName && params.companyName.trim()) {
+    db.companySettings.companyName = params.companyName.trim();
+    db.companySettings.initialized = true;
+    db.companySettings.updatedBy = cleanUsername;
+    db.companySettings.updatedAt = now;
+  }
+
+  const superAdmin: StoredUser = {
+    id: `usr-sa-${crypto.randomUUID().slice(0, 8)}`,
+    username: cleanUsername,
+    displayLabel: String(params.displayLabel || 'المشرف العام للنظام').trim(),
+    adminNote: 'Super Admin — الصلاحية الكاملة للأرشيف المركزي وإعادة التأسيس',
+    jobTitle: 'المشرف العام',
+    department: 'الإدارة العليا',
+    accountType: 'internal',
+    rolePreset: 'owner_exec',
+    roleCategory: 'super_admin',
+    isSuperAdmin: true,
+    companyId,
+    operationalZeroedAt: now,
+    active: true,
+    mustChangePassword: false,
+    allowedViews: [...ALL_SUPERADMIN_VIEWS],
+    exportableViews: [...ALL_SUPERADMIN_VIEWS],
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: true,
+    canApproveFinancials: true,
+    granularActions: [
+      'view',
+      'create',
+      'edit',
+      'delete',
+      'approve',
+      'reject',
+      'assign',
+      'export',
+      'import',
+      'download',
+      'upload',
+      'print',
+      'archive',
+      'restore',
+      'share',
+      'manage_permissions',
+    ],
+    passwordHash: hash,
+    passwordSalt: salt,
+    updated_at: now,
+  };
+
+  db.users.push(superAdmin);
+
+  // Execute clean initial consolidation & role-based distribution automatically
+  applyAutomatedCrmDistribution(db, superAdmin);
+
+  const token = generateSessionToken();
+  db.sessions[token] = {
+    token,
+    userId: superAdmin.id,
+    companyId,
+    roleCategory: 'super_admin',
+    isSuperAdmin: true,
+    createdAt: now,
+    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
+  };
+
+  appendAudit(db, 'app_users', superAdmin.id, 'INSERT', null, sanitizeUser(superAdmin), superAdmin.displayLabel);
+  persistStore(db);
+  emitRealtimeEvent('auth', 'setup', companyId);
+
+  return { user: sanitizeUser(superAdmin), token };
+}
+
+export function triggerAutomatedDistribution(actor: StoredUser) {
+  if (!isSuperAdminUser(actor)) {
+    throw new Error('فقط المشرف العام يملك صلاحية تشغيل التوزيع التلقائي الموحد.');
+  }
+  const db = getStore();
+  const summary = applyAutomatedCrmDistribution(db, actor);
+  persistStore(db);
+  emitRealtimeEvent('auto_distribute', 'all', db.companySettings.companyId);
+  return summary;
+}
+
+export function authenticateUser(username: string, password: string): { user: AppUserAccount; token: string } {
+  const db = getStore();
+  const normalized = String(username || '').trim().toLowerCase();
+  const user = db.users.find((u) => u.username.toLowerCase() === normalized);
+  if (!user || !user.active) {
+    throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة.');
+  }
+  if (!verifyPassword(password, user.passwordHash, user.passwordSalt)) {
+    throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة.');
+  }
+
+  const now = new Date().toISOString();
+  const token = generateSessionToken();
+  db.sessions[token] = {
+    token,
+    userId: user.id,
+    companyId: user.companyId || db.companySettings.companyId || 'default-company',
+    roleCategory: user.roleCategory || (user.isSuperAdmin ? 'super_admin' : 'employee'),
+    isSuperAdmin: isSuperAdminUser(user),
+    createdAt: now,
+    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
+  };
+  persistStore(db);
+
+  return { user: sanitizeUser(user), token };
+}
+
+export interface QuickLoginAccountSummary {
+  id: string;
+  username: string;
+  displayLabel: string;
+  department: string;
+  jobTitle: string;
+  rolePreset: AppUserAccount['rolePreset'];
+  roleCategory: AppUserAccount['roleCategory'];
+  isSuperAdmin: boolean;
+  accountType: 'internal' | 'external_partner';
+  linkedPartnerId?: string;
+  linkedPartnerCode?: string;
+  voipExt?: string;
+}
+
+export function isQuickLoginEnabled(): boolean {
+  if (process.env.ALLOW_DEMO_QUICK_LOGIN === 'false') return false;
+  return !needsInitialAdminSetup();
+}
+
+export function listQuickLoginAccounts(): QuickLoginAccountSummary[] {
+  if (!isQuickLoginEnabled()) return [];
+  const db = getStore();
+  return db.users
+    .filter((u) => u.active)
+    .map((u) => ({
+      id: u.id,
+      username: u.username,
+      displayLabel: u.displayLabel,
+      department: u.department || '',
+      jobTitle: u.jobTitle || '',
+      rolePreset: u.rolePreset,
+      roleCategory: u.roleCategory || (u.isSuperAdmin ? 'super_admin' : 'employee'),
+      isSuperAdmin: isSuperAdminUser(u),
+      accountType: u.rolePreset === 'field_partner' ? 'external_partner' : 'internal',
+      linkedPartnerId: u.linkedPartnerId,
+      linkedPartnerCode: u.linkedPartnerCode,
+      voipExt: u.voipExt,
+    }));
+}
+
+export function issueQuickSandboxLogin(
+  userIdOrUsername: string
+): { user: AppUserAccount; token: string } {
+  if (!isQuickLoginEnabled()) {
+    throw new Error('الدخول السريع لحسابات التجربة معطل في إعدادات البيئة الحالية.');
+  }
+  const db = getStore();
+  const key = String(userIdOrUsername || '').trim().toLowerCase();
+  const user = db.users.find(
+    (u) => u.active && (u.id.toLowerCase() === key || u.username.toLowerCase() === key)
+  );
+  if (!user) {
+    throw new Error('حساب التجربة غير موجود أو معطل.');
+  }
+
+  const now = new Date().toISOString();
+  const token = generateSessionToken();
+  const companyId = user.companyId || db.companySettings.companyId || 'default-company';
+  db.sessions[token] = {
+    token,
+    userId: user.id,
+    companyId,
+    roleCategory: user.roleCategory || (user.isSuperAdmin ? 'super_admin' : 'employee'),
+    isSuperAdmin: isSuperAdminUser(user),
+    createdAt: now,
+    expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
+  };
+  appendAudit(
+    db,
+    'app_users',
+    user.id,
+    'UPDATE',
+    null,
+    { quickSandboxLogin: true, username: user.username },
+    user.displayLabel
+  );
+  persistStore(db);
+
+  return { user: sanitizeUser(user), token };
+}
+
+export function changeOwnAccountPassword(
+  actor: StoredUser,
+  newPassword: string
+): AppUserAccount {
+  const clean = String(newPassword || '').trim();
+  if (clean.length < 8) {
+    throw new Error('كلمة المرور يجب أن لا تقل عن 8 أحرف أو أرقام.');
+  }
+  const db = getStore();
+  const target = db.users.find((u) => u.id === actor.id && u.active);
+  if (!target) {
+    throw new Error('الحساب غير موجود.');
+  }
+  const { hash, salt } = hashPassword(clean);
+  target.passwordHash = hash;
+  target.passwordSalt = salt;
+  target.mustChangePassword = false;
+  target.updated_at = new Date().toISOString();
+  appendAudit(
+    db,
+    'app_users',
+    target.id,
+    'UPDATE',
+    null,
+    { passwordChangedSelf: true },
+    target.displayLabel
+  );
+  persistStore(db);
+  emitRealtimeEvent('update', 'app_users', target.companyId || 'default-company');
+  return sanitizeUser(target);
+}
+
+export function resolveSessionUser(token: string | null): StoredUser | null {
+  if (!token) return null;
+  const db = getStore();
+  const sess = db.sessions[token];
+  if (!sess) return null;
+  if (new Date(sess.expiresAt).getTime() <= Date.now()) {
+    delete db.sessions[token];
+    persistStore(db);
+    return null;
+  }
+  const user = db.users.find((u) => u.id === sess.userId && u.active);
+  return user || null;
+}
+
+export function revokeSession(token: string | null) {
+  if (!token) return;
+  const db = getStore();
+  if (db.sessions[token]) {
+    delete db.sessions[token];
+    persistStore(db);
+  }
+}
+
+export function createOrUpdateUserAccount(
+  actor: StoredUser,
+  payload: Partial<AppUserAccount> & { username: string; password?: string; roleCategory?: UserRoleCategory }
+): AppUserAccount {
+  const db = getStore();
+  const now = new Date().toISOString();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  const cleanUsername = String(payload.username || '').trim().toLowerCase();
+  if (!cleanUsername) throw new Error('اسم المستخدم مطلوب.');
+
+  const existingIdx = db.users.findIndex((u) =>
+    payload.id ? u.id === payload.id : u.username.toLowerCase() === cleanUsername
+  );
+
+  const requestedCategory: UserRoleCategory =
+    payload.roleCategory || (existingIdx >= 0 ? db.users[existingIdx].roleCategory || 'employee' : 'employee');
+
+  if (requestedCategory === 'super_admin' && !isSuperAdminUser(actor)) {
+    throw new Error('فقط المشرف العام يمكنه إنشاء أو تعديل حساب مشرف عام.');
+  }
+
+  const defaultViews: ViewId[] =
+    requestedCategory === 'super_admin'
+      ? [...ALL_SUPERADMIN_VIEWS]
+      : requestedCategory === 'admin'
+        ? [...ALL_STANDARD_VIEWS, 'permissions', 'settings', 'company-setup']
+        : requestedCategory === 'sales_manager' || requestedCategory === 'team_lead'
+          ? ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners']
+          : ['dash', 'task-routing', 'documents'];
+
+  if (existingIdx >= 0) {
+    const prev = db.users[existingIdx];
+    let passwordHash = prev.passwordHash;
+    let passwordSalt = prev.passwordSalt;
+    if (payload.password && payload.password.trim().length >= 8) {
+      const hashed = hashPassword(payload.password.trim());
+      passwordHash = hashed.hash;
+      passwordSalt = hashed.salt;
+    }
+
+    const updated: StoredUser = {
+      ...prev,
+      ...payload,
+      id: prev.id,
+      username: cleanUsername,
+      companyId,
+      roleCategory: requestedCategory,
+      isSuperAdmin: requestedCategory === 'super_admin',
+      allowedViews: payload.allowedViews?.length ? payload.allowedViews : prev.allowedViews,
+      passwordHash,
+      passwordSalt,
+      updated_at: now,
+    };
+    db.users[existingIdx] = updated;
+    appendAudit(db, 'app_users', updated.id, 'UPDATE', sanitizeUser(prev), sanitizeUser(updated), actor.displayLabel);
+    persistStore(db);
+    emitRealtimeEvent('update', 'app_users', companyId);
+    return sanitizeUser(updated);
+  }
+
+  if (!payload.password || payload.password.trim().length < 8) {
+    throw new Error('كلمة المرور مطلوبة (8 أحرف على الأقل) عند إنشاء مستخدم جديد.');
+  }
+  const { hash, salt } = hashPassword(payload.password.trim());
+  const created: StoredUser = {
+    id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+    username: cleanUsername,
+    displayLabel: String(payload.displayLabel || cleanUsername).trim(),
+    adminNote: String(payload.adminNote || '').trim(),
+    jobTitle: String(payload.jobTitle || '').trim(),
+    department: String(payload.department || '').trim(),
+    accountType: payload.accountType || 'internal',
+    rolePreset: payload.rolePreset || (requestedCategory === 'sales_manager' ? 'ops' : requestedCategory === 'team_lead' ? 'ops' : 'custom'),
+    roleCategory: requestedCategory,
+    isSuperAdmin: requestedCategory === 'super_admin',
+    companyId,
+    operationalZeroedAt: now,
+    active: payload.active !== false,
+    mustChangePassword: Boolean(payload.mustChangePassword),
+    allowedViews: payload.allowedViews?.length ? payload.allowedViews : defaultViews,
+    exportableViews: payload.exportableViews || defaultViews,
+    canAdd: payload.canAdd ?? (requestedCategory !== 'employee'),
+    canEdit: payload.canEdit ?? (requestedCategory !== 'employee'),
+    canExport: payload.canExport ?? (requestedCategory === 'super_admin' || requestedCategory === 'admin'),
+    canViewCosts: payload.canViewCosts ?? (requestedCategory === 'super_admin' || requestedCategory === 'admin'),
+    canViewAdminDetails: requestedCategory === 'super_admin' || requestedCategory === 'admin',
+    canApproveFinancials: payload.canApproveFinancials ?? false,
+    passwordHash: hash,
+    passwordSalt: salt,
+    updated_at: now,
+  };
+
+  db.users.push(created);
+  // Zero workspace proof log on new non-superadmin accounts
+  if (!isSuperAdminUser(created)) {
+    db.userWorkspaceResets.push({
+      id: `rst-${crypto.randomUUID().slice(0, 8)}`,
+      companyId,
+      userId: created.id,
+      username: created.username,
+      roleCategory: requestedCategory,
+      clearedTaskCount: 0,
+      archivedLegacyCount: db.historicalArchiveItems.length,
+      resetReason: 'Clean zero-legacy account initialization',
+      resetBy: actor.displayLabel,
+      resetAt: now,
+    });
+  }
+  appendAudit(db, 'app_users', created.id, 'INSERT', null, sanitizeUser(created), actor.displayLabel);
+  persistStore(db);
+  emitRealtimeEvent('insert', 'app_users', companyId);
+  return sanitizeUser(created);
+}
+
+export function zeroAllNonAdminWorkspaces(actor: StoredUser): { resetsCount: number; clearedTasks: number } {
+  if (!isSuperAdminUser(actor)) {
+    throw new Error('فقط المشرف العام يملك صلاحية تصفير مساحات المستخدمين.');
+  }
+  const db = getStore();
+  const now = new Date().toISOString();
+  const companyId = db.companySettings.companyId || 'default-company';
+  let clearedTasks = 0;
+
+  // Move any active tasks assigned to non-superadmin users back into Archive Class C if not already archived
+  const remainingTasks: TaskAssignmentRecord[] = [];
+  for (const t of db.taskAssignments) {
+    if (t.assignedToSuperadmin) {
+      remainingTasks.push(t);
+    } else {
+      clearedTasks += 1;
+      db.historicalArchiveItems.unshift({
+        id: `arc-c-rst-${crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        reviewCode: 'C',
+        sourceType: 'supabase_live',
+        sourceName: 'تصفير مساحات العمل',
+        sourceReference: `task_reset:${t.id}`,
+        historicalDate: now.slice(0, 10),
+        previousStatus: t.status,
+        previousOwner: t.assigneeName,
+        category: `مهام مؤرشفة بالتصفير · ${t.category}`,
+        itemKind: 'task',
+        title: t.taskTitle,
+        description: t.notificationNote || 'تم نقلها للأرشيف المركزي أثناء تصفير حسابات المستخدمين.',
+        rawPayload: t,
+        conflictGroupId: null,
+        duplicateGroupId: null,
+        mergedIntoId: null,
+        mergedSources: [],
+        availabilityStatus: 'available',
+        reviewState: 'pending_review',
+        linkedTaskIds: [],
+        linkedCompanyRecordId: null,
+        decisionNote: 'نقلت من حساب مستخدم أثناء التصفير',
+        decidedBy: actor.displayLabel,
+        decidedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  }
+  db.taskAssignments = remainingTasks;
+
+  let resetsCount = 0;
+  db.users.forEach((u) => {
+    if (!isSuperAdminUser(u)) {
+      u.operationalZeroedAt = now;
+      resetsCount += 1;
+      db.userWorkspaceResets.push({
+        id: `rst-${crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        userId: u.id,
+        username: u.username,
+        roleCategory: u.roleCategory || 'employee',
+        clearedTaskCount: clearedTasks,
+        archivedLegacyCount: db.historicalArchiveItems.length,
+        resetReason: 'تصفير مساحات المستخدمين ومديري المبيعات ومديري الفرق ونقل البيانات للأرشيف المركزي',
+        resetBy: actor.displayLabel,
+        resetAt: now,
+      });
+    }
+  });
+
+  db.companySettings.legacyZeroedAt = now;
+  db.companySettings.updatedAt = now;
+  persistStore(db);
+  emitRealtimeEvent('reset', 'workspaces', companyId);
+  return { resetsCount, clearedTasks };
+}
+
+export function getTasksForUser(user: StoredUser): TaskAssignmentRecord[] {
+  const db = getStore();
+  const companyId = user.companyId || db.companySettings.companyId || 'default-company';
+  const scoped = db.taskAssignments.filter((t) => (t.companyId || 'default-company') === companyId);
+  if (isSuperAdminUser(user)) {
+    return scoped;
+  }
+  // Regular users, sales managers, and team leads ONLY see tasks explicitly assigned to them
+  return scoped.filter(
+    (t) =>
+      t.assigneeUserId === user.id ||
+      (Array.isArray(t.assigneeUserIds) && t.assigneeUserIds.includes(user.id))
+  );
+}
+
+export function splitTaskAssignment(
+  actor: StoredUser,
+  sourceTaskId: string,
+  input: {
+    itemIds: string[];
+    mode: 'new_task' | 'existing_task';
+    targetTaskId?: string;
+    newTaskTitle?: string;
+    newCategory?: string;
+    newPriority?: 'حرجة' | 'عالية' | 'متوسطة';
+    assigneeUserIds?: string[];
+    startDate?: string | null;
+    dueDate?: string | null;
+    notificationNote?: string;
+    keepInSource?: boolean;
+  }
+): { sourceTask: TaskAssignmentRecord; targetTask: TaskAssignmentRecord; movedCount: number } {
+  const db = getStore();
+  const sourceIdx = db.taskAssignments.findIndex((t) => t.id === sourceTaskId);
+  if (sourceIdx < 0) {
+    throw new Error('المهمة المصدر غير موجودة.');
+  }
+  const sourceTask = db.taskAssignments[sourceIdx];
+  const isOwnerOrAdmin =
+    isSuperAdminUser(actor) ||
+    actor.roleCategory === 'admin' ||
+    sourceTask.assigneeUserId === actor.id ||
+    (Array.isArray(sourceTask.assigneeUserIds) && sourceTask.assigneeUserIds.includes(actor.id));
+  if (!isOwnerOrAdmin) {
+    throw new Error('غير مصرح بتقسيم هذه المهمة.');
+  }
+
+  const checklist = Array.isArray(sourceTask.checklistItems) ? sourceTask.checklistItems : [];
+  const selectedIdSet = new Set(Array.isArray(input.itemIds) ? input.itemIds : []);
+  const itemsToMove = checklist.filter((c) => selectedIdSet.has(c.id));
+  if (itemsToMove.length === 0) {
+    throw new Error('يرجى تحديد بند واحد على الأقل لنقله أو تقسيمه.');
+  }
+
+  const now = new Date().toISOString();
+  const companyId = sourceTask.companyId || actor.companyId || 'default-company';
+  let targetTask: TaskAssignmentRecord;
+
+  if (input.mode === 'existing_task') {
+    if (!input.targetTaskId || input.targetTaskId === sourceTask.id) {
+      throw new Error('يرجى اختيار مهمة هدف صالحة لنقل البنود إليها.');
+    }
+    const targetIdx = db.taskAssignments.findIndex((t) => t.id === input.targetTaskId);
+    if (targetIdx < 0) {
+      throw new Error('المهمة الهدف غير موجودة.');
+    }
+    targetTask = db.taskAssignments[targetIdx];
+    const existingTargetChecklist = Array.isArray(targetTask.checklistItems) ? targetTask.checklistItems : [];
+    const existingIds = new Set(existingTargetChecklist.map((c) => c.id));
+    const appended = itemsToMove.map((item) =>
+      existingIds.has(item.id)
+        ? { ...item, id: `${item.id}-mv-${crypto.randomUUID().slice(0, 4)}` }
+        : { ...item }
+    );
+    targetTask.checklistItems = [...existingTargetChecklist, ...appended];
+    targetTask.updatedAt = now;
+  } else {
+    const requestedIds = Array.isArray(input.assigneeUserIds) && input.assigneeUserIds.length > 0
+      ? input.assigneeUserIds
+      : sourceTask.assigneeUserIds?.length
+        ? sourceTask.assigneeUserIds
+        : [sourceTask.assigneeUserId];
+    const recipients = requestedIds
+      .map((uid) => db.users.find((u) => u.id === uid))
+      .filter((u): u is StoredUser => Boolean(u));
+    const resolvedIds = recipients.length > 0 ? recipients.map((r) => r.id) : [actor.id];
+    const resolvedName =
+      recipients.length > 0 ? recipients.map((r) => r.displayLabel).join(' + ') : actor.displayLabel;
+
+    targetTask = {
+      id: `tsk-phase-${crypto.randomUUID().slice(0, 8)}`,
+      companyId,
+      sourceArchiveId: sourceTask.sourceArchiveId || null,
+      sourceQuestionId: sourceTask.sourceQuestionId || null,
+      redefinedFromTaskId: sourceTask.id,
+      assignedToSuperadmin: resolvedIds.every((id) => {
+        const u = db.users.find((usr) => usr.id === id);
+        return isSuperAdminUser(u);
+      }),
+      assigneeUserIds: resolvedIds,
+      assigneeUserId: resolvedIds[0],
+      assigneeName: resolvedName,
+      assignedBy: actor.displayLabel,
+      taskTitle: String(input.newTaskTitle || `${sourceTask.taskTitle} — مرحلة مقسمة`).trim().slice(0, 320),
+      category: String(input.newCategory || sourceTask.category || 'متابعة تنفيذية').trim().slice(0, 120),
+      priority: input.newPriority || sourceTask.priority || 'عالية',
+      status: 'لم يبدأ',
+      notificationNote:
+        String(input.notificationNote || '').trim() ||
+        `مرحلة مقسمة من (${sourceTask.taskTitle}) وتضم ${itemsToMove.length} بنداً.`,
+      checklistItems: itemsToMove.map((it) => ({ ...it })),
+      startDate: input.startDate || null,
+      dueDate: input.dueDate || sourceTask.dueDate || null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.taskAssignments.unshift(targetTask);
+  }
+
+  if (!input.keepInSource) {
+    sourceTask.checklistItems = checklist.filter((c) => !selectedIdSet.has(c.id));
+    sourceTask.updatedAt = now;
+  }
+
+  appendAudit(
+    db,
+    'task_assignments',
+    sourceTask.id,
+    'UPDATE',
+    null,
+    { splitMovedCount: itemsToMove.length, targetTaskId: targetTask.id, mode: input.mode },
+    actor.displayLabel
+  );
+  persistStore(db);
+  emitRealtimeEvent('update', 'task_assignments', companyId);
+
+  return { sourceTask, targetTask, movedCount: itemsToMove.length };
+}
+
+export function executeArchiveAction(
+  actor: StoredUser,
+  archiveItemId: string,
+  input: {
+    actionType: ArchiveActionType;
+    decisionNote?: string;
+    taskTitle?: string;
+    taskCategory?: string;
+    priority?: 'حرجة' | 'عالية' | 'متوسطة';
+    assigneeUserIds?: string[];
+    newStatus?: UnifiedTaskStatus;
+    targetTaskId?: string;
+    companySection?: CompanyApprovedRecord['section'];
+    duplicateIds?: string[];
+    questionId?: string;
+  }
+): {
+  archiveItem: HistoricalArchiveItem;
+  createdTasks: TaskAssignmentRecord[];
+  approvedRecord?: CompanyApprovedRecord;
+  decisionLog: ArchiveDecisionLogItem;
+} {
+  if (!isSuperAdminUser(actor)) {
+    throw new Error('فقط المشرف العام يمكنه تنفيذ إجراءات الأرشيف المركزي.');
+  }
+  const db = getStore();
+  const idx = db.historicalArchiveItems.findIndex((i) => i.id === archiveItemId);
+  if (idx < 0) {
+    throw new Error('البند الأرشيفي غير موجود.');
+  }
+
+  const item = db.historicalArchiveItems[idx];
+  const beforeSnapshot = { ...item };
+  const now = new Date().toISOString();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  const note = String(input.decisionNote || '').trim();
+  const createdTasks: TaskAssignmentRecord[] = [];
+  let approvedRecord: CompanyApprovedRecord | undefined;
+  const targetAssigneeIds: string[] = Array.isArray(input.assigneeUserIds) ? input.assigneeUserIds : [];
+
+  const createTaskForAssignees = (opts: {
+    userIds: string[];
+    superadminPersonal?: boolean;
+    redefinedFrom?: string | null;
+    reactivated?: boolean;
+    status?: UnifiedTaskStatus;
+  }) => {
+    const title = String(input.taskTitle || item.title).trim();
+    const category = String(input.taskCategory || item.category).trim();
+    const priority = input.priority || 'عالية';
+
+    if (opts.superadminPersonal) {
+      const t: TaskAssignmentRecord = {
+        id: `tsk-${crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        sourceArchiveId: item.id,
+        sourceQuestionId: input.questionId || null,
+        redefinedFromTaskId: opts.redefinedFrom || null,
+        assignedToSuperadmin: true,
+        assigneeUserIds: [actor.id],
+        assigneeUserId: actor.id,
+        assigneeName: `${actor.displayLabel} (مهمة شخصية للمشرف العام)`,
+        assignedBy: actor.displayLabel,
+        taskTitle: title,
+        category,
+        priority,
+        status: opts.status || 'لم يبدأ',
+        notificationNote: note || `منبثقة عن الأرشيف (${item.id})`,
+        reactivatedCount: opts.reactivated ? 1 : 0,
+        reactivatedAt: opts.reactivated ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.taskAssignments.unshift(t);
+      createdTasks.push(t);
+      item.linkedTaskIds = Array.from(new Set([...item.linkedTaskIds, t.id]));
+      return;
+    }
+
+    const recipients = opts.userIds
+      .map((uid) => db.users.find((u) => u.id === uid))
+      .filter((u): u is StoredUser => Boolean(u));
+
+    if (recipients.length === 0) {
+      throw new Error('يرجى اختيار موظف واحد على الأقل لإسناد المهمة.');
+    }
+
+    if (recipients.length === 1) {
+      const target = recipients[0];
+      const t: TaskAssignmentRecord = {
+        id: `tsk-${crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        sourceArchiveId: item.id,
+        sourceQuestionId: input.questionId || null,
+        redefinedFromTaskId: opts.redefinedFrom || null,
+        assignedToSuperadmin: false,
+        assigneeUserIds: [target.id],
+        assigneeUserId: target.id,
+        assigneeName: target.displayLabel,
+        assignedBy: actor.displayLabel,
+        taskTitle: title,
+        category,
+        priority,
+        status: opts.status || 'لم يبدأ',
+        notificationNote: note || `مهمة معتمدة من الأرشيف (${item.id})`,
+        reactivatedCount: opts.reactivated ? 1 : 0,
+        reactivatedAt: opts.reactivated ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.taskAssignments.unshift(t);
+      createdTasks.push(t);
+      item.linkedTaskIds = Array.from(new Set([...item.linkedTaskIds, t.id]));
+    } else {
+      // Create a unified task entry carrying multi-assignee array AND readable display list
+      const t: TaskAssignmentRecord = {
+        id: `tsk-${crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        sourceArchiveId: item.id,
+        sourceQuestionId: input.questionId || null,
+        redefinedFromTaskId: opts.redefinedFrom || null,
+        assignedToSuperadmin: false,
+        assigneeUserIds: recipients.map((r) => r.id),
+        assigneeUserId: recipients[0].id,
+        assigneeName: recipients.map((r) => r.displayLabel).join(' + '),
+        assignedBy: actor.displayLabel,
+        taskTitle: title,
+        category,
+        priority,
+        status: opts.status || 'لم يبدأ',
+        notificationNote: note || `مهمة جماعية من الأرشيف (${item.id})`,
+        reactivatedCount: opts.reactivated ? 1 : 0,
+        reactivatedAt: opts.reactivated ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.taskAssignments.unshift(t);
+      createdTasks.push(t);
+      item.linkedTaskIds = Array.from(new Set([...item.linkedTaskIds, t.id]));
+    }
+  };
+
+  switch (input.actionType) {
+    case 'approve_company_info':
+    case 'move_to_company_definition': {
+      const section = input.companySection || 'identity';
+      approvedRecord = {
+        id: `cmp-rec-${crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        section,
+        title: String(input.taskTitle || item.title),
+        valueSummary: note || item.description || item.title,
+        structuredData: {
+          sourceArchiveId: item.id,
+          sourceName: item.sourceName,
+          sourceReference: item.sourceReference,
+          rawPayload: item.rawPayload,
+        },
+        sourceArchiveId: item.id,
+        sourceQuestionId: input.questionId || null,
+        approvedBy: actor.displayLabel,
+        approvedAt: now,
+        updatedAt: now,
+      };
+      db.companyApprovedRecords.unshift(approvedRecord);
+      item.linkedCompanyRecordId = approvedRecord.id;
+      item.reviewState = 'approved_company_info';
+      db.companySettings.initialized = true;
+      db.companySettings.updatedAt = now;
+      break;
+    }
+    case 'convert_to_new_task': {
+      if (targetAssigneeIds.length > 0) {
+        createTaskForAssignees({ userIds: targetAssigneeIds });
+      } else {
+        createTaskForAssignees({ userIds: [actor.id], superadminPersonal: true });
+      }
+      item.reviewState = 'converted_to_task';
+      break;
+    }
+    case 'redefine_old_task': {
+      createTaskForAssignees({
+        userIds: targetAssigneeIds.length > 0 ? targetAssigneeIds : [actor.id],
+        superadminPersonal: targetAssigneeIds.length === 0,
+        redefinedFrom: input.targetTaskId || item.sourceReference,
+      });
+      item.reviewState = 'redefined_task';
+      break;
+    }
+    case 'assign_single_user': {
+      createTaskForAssignees({ userIds: targetAssigneeIds.slice(0, 1) });
+      item.reviewState = 'assigned';
+      break;
+    }
+    case 'assign_multi_users': {
+      createTaskForAssignees({ userIds: targetAssigneeIds });
+      item.reviewState = 'assigned';
+      break;
+    }
+    case 'assign_superadmin_personal': {
+      createTaskForAssignees({ userIds: [actor.id], superadminPersonal: true });
+      item.reviewState = 'assigned';
+      break;
+    }
+    case 'cancel_task': {
+      item.reviewState = 'cancelled';
+      db.taskAssignments.forEach((t) => {
+        if (t.id === input.targetTaskId || t.sourceArchiveId === item.id) {
+          t.status = 'ملغي';
+          t.cancellationReason = note || 'إلغاء بقرار المشرف العام';
+          t.updatedAt = now;
+        }
+      });
+      break;
+    }
+    case 'reactivate_task': {
+      item.reviewState = 'reactivated';
+      const existingLinked = db.taskAssignments.find(
+        (t) => t.id === input.targetTaskId || t.sourceArchiveId === item.id
+      );
+      if (existingLinked) {
+        existingLinked.status = 'لم يبدأ';
+        existingLinked.reactivatedCount = (existingLinked.reactivatedCount || 0) + 1;
+        existingLinked.reactivatedAt = now;
+        existingLinked.updatedAt = now;
+        if (targetAssigneeIds.length > 0) {
+          const users = targetAssigneeIds
+            .map((id) => db.users.find((u) => u.id === id))
+            .filter((u): u is StoredUser => Boolean(u));
+          if (users.length > 0) {
+            existingLinked.assigneeUserIds = users.map((u) => u.id);
+            existingLinked.assigneeUserId = users[0].id;
+            existingLinked.assigneeName = users.map((u) => u.displayLabel).join(' + ');
+            existingLinked.assignedToSuperadmin = users.every((u) => isSuperAdminUser(u));
+          }
+        }
+        createdTasks.push(existingLinked);
+      } else {
+        createTaskForAssignees({
+          userIds: targetAssigneeIds.length > 0 ? targetAssigneeIds : [actor.id],
+          superadminPersonal: targetAssigneeIds.length === 0,
+          reactivated: true,
+        });
+      }
+      break;
+    }
+    case 'update_task_status': {
+      const nextStatus: UnifiedTaskStatus = input.newStatus || 'جاري';
+      db.taskAssignments.forEach((t) => {
+        if (t.id === input.targetTaskId || t.sourceArchiveId === item.id) {
+          t.status = nextStatus;
+          t.updatedAt = now;
+        }
+      });
+      item.reviewState = nextStatus === 'ملغي' ? 'cancelled' : 'assigned';
+      break;
+    }
+    case 'merge_duplicates': {
+      const dupIds = Array.isArray(input.duplicateIds)
+        ? input.duplicateIds.filter((id) => id !== item.id)
+        : [];
+      const sourcesList = [...item.mergedSources];
+      if (!sourcesList.some((s) => s.id === item.id)) {
+        sourcesList.push({
+          id: item.id,
+          sourceName: item.sourceName,
+          sourceReference: item.sourceReference,
+        });
+      }
+      for (const did of dupIds) {
+        const dItem = db.historicalArchiveItems.find((x) => x.id === did);
+        if (dItem) {
+          if (!sourcesList.some((s) => s.id === dItem.id)) {
+            sourcesList.push({
+              id: dItem.id,
+              sourceName: dItem.sourceName,
+              sourceReference: dItem.sourceReference,
+            });
+          }
+          dItem.mergedIntoId = item.id;
+          dItem.reviewState = 'merged';
+          dItem.decidedBy = actor.displayLabel;
+          dItem.decidedAt = now;
+          dItem.updatedAt = now;
+        }
+      }
+      item.mergedSources = sourcesList;
+      item.reviewState = 'merged';
+      break;
+    }
+    case 'defer_for_later': {
+      item.reviewState = 'deferred';
+      break;
+    }
+    case 'mark_unapproved': {
+      item.reviewState = 'rejected_unapproved';
+      break;
+    }
+    case 'record_superadmin_decision': {
+      item.reviewState = item.reviewState === 'pending_review' ? 'approved_company_info' : item.reviewState;
+      break;
+    }
+  }
+
+  if (note) {
+    item.decisionNote = note;
+  }
+  item.decidedBy = actor.displayLabel;
+  item.decidedAt = now;
+  item.updatedAt = now;
+
+  const decisionLog: ArchiveDecisionLogItem = {
+    id: `dl-${crypto.randomUUID().slice(0, 8)}`,
+    companyId,
+    archiveItemId: item.id,
+    questionId: input.questionId || null,
+    actionType: input.actionType,
+    actorUserId: actor.id,
+    actorName: actor.displayLabel,
+    decisionNote: note,
+    targetTaskIds: createdTasks.map((t) => t.id),
+    targetAssigneeIds,
+    beforeSnapshot,
+    afterSnapshot: { ...item },
+    createdAt: now,
+  };
+  db.archiveDecisionLogs.unshift(decisionLog);
+
+  appendAudit(
+    db,
+    'historical_archive_items',
+    item.id,
+    'UPDATE',
+    beforeSnapshot,
+    item,
+    actor.displayLabel
+  );
+  persistStore(db);
+  emitRealtimeEvent('action', 'historical_archive_items', companyId);
+
+  return { archiveItem: item, createdTasks, approvedRecord, decisionLog };
+}
+
+export function answerArchiveQuestion(
+  actor: StoredUser,
+  questionId: string,
+  input: {
+    selectedOptions: string[];
+    answerText?: string;
+    chosenAction?: ArchiveActionType;
+    assigneeUserIds?: string[];
+    taskTitle?: string;
+    companySection?: CompanyApprovedRecord['section'];
+  }
+): {
+  question: ArchiveQuestionItem;
+  createdTasks: TaskAssignmentRecord[];
+  approvedRecord?: CompanyApprovedRecord;
+} {
+  if (!isSuperAdminUser(actor)) {
+    throw new Error('فقط المشرف العام يمكنه حسم أسئلة الأرشيف.');
+  }
+  const db = getStore();
+  const q = db.archiveQuestions.find((item) => item.id === questionId);
+  if (!q) {
+    throw new Error('السؤال غير موجود.');
+  }
+  const now = new Date().toISOString();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  q.selectedOptions = Array.isArray(input.selectedOptions) ? input.selectedOptions : [];
+  q.answerText = String(input.answerText || q.selectedOptions.join(' | ')).trim();
+  q.chosenAction = input.chosenAction || 'record_superadmin_decision';
+  q.answered = true;
+  q.answeredBy = actor.displayLabel;
+  q.answeredAt = now;
+  q.updatedAt = now;
+
+  const createdTasks: TaskAssignmentRecord[] = [];
+  let approvedRecord: CompanyApprovedRecord | undefined;
+
+  const primaryArchiveId = q.relatedArchiveIds[0];
+  if (primaryArchiveId && input.chosenAction) {
+    const res = executeArchiveAction(actor, primaryArchiveId, {
+      actionType: input.chosenAction,
+      decisionNote: `قرار سؤال #${q.questionNumber}: ${q.answerText}`,
+      taskTitle: input.taskTitle || `${q.questionText.slice(0, 140)} — ${q.answerText.slice(0, 80)}`,
+      taskCategory: q.sectionTitle,
+      assigneeUserIds: input.assigneeUserIds,
+      companySection: input.companySection,
+      questionId: q.id,
+    });
+    createdTasks.push(...res.createdTasks);
+    approvedRecord = res.approvedRecord;
+    q.resultingTaskIds = Array.from(new Set([...q.resultingTaskIds, ...createdTasks.map((t) => t.id)]));
+    if (approvedRecord) {
+      q.resultingCompanyRecordId = approvedRecord.id;
+    }
+  } else {
+    const action = q.chosenAction || 'record_superadmin_decision';
+    if (action === 'approve_company_info' || action === 'move_to_company_definition') {
+      approvedRecord = {
+        id: `cmp-rec-${crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        section: input.companySection || 'governance',
+        title: String(input.taskTitle || q.questionText.slice(0, 180)),
+        valueSummary: q.answerText || q.selectedOptions.join(' | '),
+        structuredData: { sourceQuestionId: q.id, sectionTitle: q.sectionTitle },
+        sourceArchiveId: null,
+        sourceQuestionId: q.id,
+        approvedBy: actor.displayLabel,
+        approvedAt: now,
+        updatedAt: now,
+      };
+      db.companyApprovedRecords.unshift(approvedRecord);
+      q.resultingCompanyRecordId = approvedRecord.id;
+      db.companySettings.initialized = true;
+      db.companySettings.updatedAt = now;
+    } else if (
+      action === 'convert_to_new_task' ||
+      action === 'redefine_old_task' ||
+      action === 'assign_single_user' ||
+      action === 'assign_multi_users' ||
+      action === 'assign_superadmin_personal' ||
+      action === 'reactivate_task'
+    ) {
+      const requestedIds = Array.isArray(input.assigneeUserIds) ? input.assigneeUserIds : [];
+      const recipients = requestedIds
+        .map((uid) => db.users.find((u) => u.id === uid))
+        .filter((u): u is StoredUser => Boolean(u));
+      const isPersonal = action === 'assign_superadmin_personal' || recipients.length === 0;
+      const t: TaskAssignmentRecord = {
+        id: `tsk-${crypto.randomUUID().slice(0, 8)}`,
+        companyId,
+        sourceArchiveId: null,
+        sourceQuestionId: q.id,
+        redefinedFromTaskId: null,
+        assignedToSuperadmin: isPersonal,
+        assigneeUserIds: isPersonal ? [actor.id] : recipients.map((u) => u.id),
+        assigneeUserId: isPersonal ? actor.id : recipients[0].id,
+        assigneeName: isPersonal ? `${actor.displayLabel} (مهمة شخصية للمشرف العام)` : recipients.map((u) => u.displayLabel).join(' + '),
+        assignedBy: actor.displayLabel,
+        taskTitle: String(input.taskTitle || `${q.questionText.slice(0, 140)} — ${q.answerText.slice(0, 80)}`),
+        category: q.sectionTitle,
+        priority: 'عالية',
+        status: 'لم يبدأ',
+        notificationNote: `منبثقة عن سؤال #${q.questionNumber}: ${q.answerText}`,
+        reactivatedCount: action === 'reactivate_task' ? 1 : 0,
+        reactivatedAt: action === 'reactivate_task' ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.taskAssignments.unshift(t);
+      createdTasks.push(t);
+      q.resultingTaskIds = Array.from(new Set([...q.resultingTaskIds, t.id]));
+    }
+
+    db.archiveDecisionLogs.unshift({
+      id: `dl-${crypto.randomUUID().slice(0, 8)}`,
+      companyId,
+      archiveItemId: primaryArchiveId || null,
+      questionId: q.id,
+      actionType: action,
+      actorUserId: actor.id,
+      actorName: actor.displayLabel,
+      decisionNote: q.answerText,
+      targetTaskIds: createdTasks.map((t) => t.id),
+      targetAssigneeIds: input.assigneeUserIds || [],
+      createdAt: now,
+    });
+  }
+
+  persistStore(db);
+  emitRealtimeEvent('answer', 'archive_question_bank', companyId);
+  return { question: q, createdTasks, approvedRecord };
+}
+
+function appendAudit(
+  db: CrmRuntimeDatabase,
+  tableName: string,
+  recordId: string,
+  action: 'INSERT' | 'UPDATE' | 'DELETE',
+  oldValues: Record<string, any> | null,
+  newValues: Record<string, any> | null,
+  changedBy: string
+) {
+  db.auditLogs.unshift({
+    id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+    table_name: tableName,
+    record_id: recordId,
+    action,
+    old_values: oldValues,
+    new_values: newValues,
+    changed_by: changedBy,
+    changed_at: new Date().toISOString(),
+  });
+  if (db.auditLogs.length > 2000) {
+    db.auditLogs.length = 2000;
+  }
+}
+
+export function saveStore() {
+  const db = getStore();
+  persistStore(db);
+}
+
+export function exportFullRuntimeBackup(): Record<string, any> {
+  const db = getStore();
+  // Exclude live session tokens and password hashes from portable JSON export; keep safe user structure
+  return {
+    exportedAt: new Date().toISOString(),
+    schemaVersion: db.schemaVersion,
+    companySettings: db.companySettings,
+    users: db.users.map(({ passwordHash: _h, passwordSalt: _s, ...u }) => u),
+    taskAssignments: db.taskAssignments,
+    companyApprovedRecords: db.companyApprovedRecords,
+    historicalArchiveItems: db.historicalArchiveItems,
+    archiveQuestions: db.archiveQuestions,
+    archiveDecisionLogs: db.archiveDecisionLogs,
+    userWorkspaceResets: db.userWorkspaceResets,
+    auditLogs: db.auditLogs,
+    tables: db.tables,
+  };
+}
+
+export function restoreFromRuntimeBackup(
+  actor: StoredUser,
+  snapshot: Record<string, any>
+): { restoredArchiveCount: number; restoredTasksCount: number; restoredQuestionsCount: number } {
+  if (!isSuperAdminUser(actor)) {
+    throw new Error('فقط المشرف العام يملك صلاحية الاستعادة من النسخة الاحتياطية.');
+  }
+  const db = getStore();
+  if (snapshot.companySettings && typeof snapshot.companySettings === 'object') {
+    db.companySettings = { ...db.companySettings, ...snapshot.companySettings };
+  }
+  if (Array.isArray(snapshot.taskAssignments)) {
+    db.taskAssignments = snapshot.taskAssignments;
+  }
+  if (Array.isArray(snapshot.companyApprovedRecords)) {
+    db.companyApprovedRecords = snapshot.companyApprovedRecords;
+  }
+  if (Array.isArray(snapshot.historicalArchiveItems)) {
+    db.historicalArchiveItems = snapshot.historicalArchiveItems;
+  }
+  if (Array.isArray(snapshot.archiveQuestions)) {
+    db.archiveQuestions = snapshot.archiveQuestions;
+  }
+  if (Array.isArray(snapshot.archiveDecisionLogs)) {
+    db.archiveDecisionLogs = snapshot.archiveDecisionLogs;
+  }
+  if (snapshot.tables && typeof snapshot.tables === 'object') {
+    db.tables = { ...db.tables, ...snapshot.tables };
+  }
+  appendAudit(db, 'system_backup', 'restore', 'UPDATE', null, { restoredAt: new Date().toISOString() }, actor.displayLabel);
+  persistStore(db);
+  emitRealtimeEvent('restore', 'all', db.companySettings.companyId);
+  return {
+    restoredArchiveCount: db.historicalArchiveItems.length,
+    restoredTasksCount: db.taskAssignments.length,
+    restoredQuestionsCount: db.archiveQuestions.length,
+  };
+}
+
+export function exportQuestionBankAnswers(actor: StoredUser): Record<string, any> {
+  if (!isSuperAdminUser(actor)) {
+    throw new Error('فقط المشرف العام يملك صلاحية تصدير إجابات بنك الأسئلة.');
+  }
+  const db = getStore();
+  const answeredQuestions = db.archiveQuestions.filter((q) => q.answered);
+  return {
+    exportType: 'NOUB_QUESTION_BANK_ANSWERS_V1',
+    exportedAt: new Date().toISOString(),
+    exportedBy: actor.displayLabel,
+    summary: {
+      totalQuestions: db.archiveQuestions.length,
+      answeredCount: answeredQuestions.length,
+      pendingCount: db.archiveQuestions.length - answeredQuestions.length,
+      approvedCompanyRecordsCount: db.companyApprovedRecords.length,
+      createdTasksCount: db.taskAssignments.length,
+      decisionLogsCount: db.archiveDecisionLogs.length,
+    },
+    companySettings: db.companySettings,
+    questions: db.archiveQuestions,
+    approvedCompanyRecords: db.companyApprovedRecords,
+    taskAssignments: db.taskAssignments,
+    archiveDecisionLogs: db.archiveDecisionLogs,
+  };
+}
+
+export function importQuestionBankAnswers(
+  actor: StoredUser,
+  payload: Record<string, any>
+): { importedAnswers: number; approvedRecordsCount: number; tasksCount: number } {
+  if (!isSuperAdminUser(actor)) {
+    throw new Error('فقط المشرف العام يملك صلاحية استيراد إجابات بنك الأسئلة.');
+  }
+  const db = getStore();
+  const incomingQuestions = Array.isArray(payload.questions) ? payload.questions : [];
+  if (incomingQuestions.length === 0) {
+    throw new Error('الملف لا يحتوي على قائمة أسئلة صالحة.');
+  }
+
+  const incomingById = new Map<string, any>();
+  for (const iq of incomingQuestions) {
+    if (iq && typeof iq.id === 'string') {
+      incomingById.set(iq.id, iq);
+    }
+  }
+
+  let importedAnswers = 0;
+  for (const q of db.archiveQuestions) {
+    const match = incomingById.get(q.id);
+    if (!match) continue;
+    if (match.answered || (Array.isArray(match.selectedOptions) && match.selectedOptions.length > 0) || match.answerText) {
+      q.selectedOptions = Array.isArray(match.selectedOptions) ? match.selectedOptions : [];
+      q.answerText = typeof match.answerText === 'string' ? match.answerText : '';
+      q.chosenAction = match.chosenAction || q.chosenAction || null;
+      q.answered = Boolean(match.answered);
+      q.answeredBy = typeof match.answeredBy === 'string' ? match.answeredBy : actor.displayLabel;
+      q.answeredAt = match.answeredAt || new Date().toISOString();
+      q.resultingTaskIds = Array.isArray(match.resultingTaskIds) ? match.resultingTaskIds : q.resultingTaskIds;
+      q.resultingCompanyRecordId = match.resultingCompanyRecordId || q.resultingCompanyRecordId || null;
+      q.updatedAt = new Date().toISOString();
+      if (q.answered) importedAnswers += 1;
+    }
+  }
+
+  if (payload.companySettings && typeof payload.companySettings === 'object') {
+    db.companySettings = { ...db.companySettings, ...payload.companySettings };
+  }
+
+  if (Array.isArray(payload.approvedCompanyRecords)) {
+    const existingIds = new Set(db.companyApprovedRecords.map((r) => r.id));
+    for (const rec of payload.approvedCompanyRecords) {
+      if (rec && typeof rec.id === 'string' && !existingIds.has(rec.id)) {
+        db.companyApprovedRecords.push(rec);
+        existingIds.add(rec.id);
+      }
+    }
+  }
+
+  if (Array.isArray(payload.taskAssignments)) {
+    const existingTaskIds = new Set(db.taskAssignments.map((t) => t.id));
+    for (const t of payload.taskAssignments) {
+      if (t && typeof t.id === 'string' && !existingTaskIds.has(t.id)) {
+        db.taskAssignments.push(t);
+        existingTaskIds.add(t.id);
+      }
+    }
+  }
+
+  if (Array.isArray(payload.archiveDecisionLogs)) {
+    const existingLogIds = new Set(db.archiveDecisionLogs.map((l) => l.id));
+    for (const l of payload.archiveDecisionLogs) {
+      if (l && typeof l.id === 'string' && !existingLogIds.has(l.id)) {
+        db.archiveDecisionLogs.push(l);
+        existingLogIds.add(l.id);
+      }
+    }
+  }
+
+  appendAudit(
+    db,
+    'archive_question_bank',
+    'import',
+    'UPDATE',
+    null,
+    { importedAnswers },
+    actor.displayLabel
+  );
+  persistStore(db);
+  emitRealtimeEvent('import_answers', 'archive_question_bank', db.companySettings.companyId);
+
+  return {
+    importedAnswers,
+    approvedRecordsCount: db.companyApprovedRecords.length,
+    tasksCount: db.taskAssignments.length,
+  };
+}
+
+function sqlStr(val: unknown): string {
+  if (val === null || val === undefined) return 'NULL';
+  const cleaned = String(val).replace(/\0/g, '').replace(/'/g, "''");
+  return `'${cleaned}'`;
+}
+
+function sqlJson(val: unknown): string {
+  const raw = JSON.stringify(val ?? null).replace(/\0/g, '').replace(/'/g, "''");
+  return `'${raw}'::jsonb`;
+}
+
+function sqlBool(val: unknown): string {
+  return val ? 'TRUE' : 'FALSE';
+}
+
+function sqlTs(val: unknown): string {
+  if (!val || typeof val !== 'string' || !val.trim()) return 'NULL';
+  return `${sqlStr(val)}::timestamptz`;
+}
+
+export function buildPopulatedCleanSql(actor: StoredUser): { filename: string; sql: string; stats: Record<string, number> } {
+  if (!isSuperAdminUser(actor)) {
+    throw new Error("فقط المشرف العام يملك صلاحية توليد ملف SQL الكامل.");
+  }
+  const db = getStore();
+  const baseSqlPath = path.resolve(process.cwd(), "database/clean_noub_crm_supabase.sql");
+  const cleanSql = fs.existsSync(baseSqlPath) ? fs.readFileSync(baseSqlPath, "utf8") : "";
+
+  return {
+    filename: "noub_crm_supabase_clean_" + new Date().toISOString().slice(0, 10) + ".sql",
+    sql: cleanSql,
+    stats: {
+      tasksCount: db.taskAssignments.length,
+      approvedRecordsCount: db.companyApprovedRecords.length,
+      invoicesCount: (db.tables.invoices || []).length,
+      ledgerCount: (db.tables.ledger_entries || []).length,
+      usersCount: db.users.length,
+    },
+  };
+}

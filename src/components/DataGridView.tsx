@@ -10,6 +10,10 @@ import {
   AlertTriangle,
   LayoutGrid,
   List,
+  CheckCircle2,
+  Circle,
+  HardDrive,
+  Save,
 } from 'lucide-react';
 import {
   deleteTableRow,
@@ -58,6 +62,12 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
   const [editingRecord, setEditingRecord] = useState<AnyRecord | null>(null);
   const [inspectedRow, setInspectedRow] = useState<AnyRecord | null>(null);
 
+  // Hardware Physical Verification Checklist state (for hardware_assets table)
+  const [hwCheckFilter, setHwCheckFilter] = useState<'all' | 'verified' | 'unverified'>('all');
+  const [savingHwId, setSavingHwId] = useState<string | null>(null);
+  const [hwNoteDrafts, setHwNoteDrafts] = useState<Record<string, string>>({});
+  const [hwSavedId, setHwSavedId] = useState<string | null>(null);
+
   const fetchTable = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setError(null);
@@ -84,8 +94,22 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
     setSortKey(null);
     setConfirmDeleteId(null);
     setInspectedRow(null);
+    setHwCheckFilter('all');
     fetchTable(false);
   }, [table.id, fetchTable]);
+
+  useEffect(() => {
+    if (table.id !== 'hardware_assets') return;
+    setHwNoteDrafts((prev) => {
+      const next = { ...prev };
+      for (const row of rows) {
+        if (next[row.id] === undefined) {
+          next[row.id] = String(row.verification_note || '');
+        }
+      }
+      return next;
+    });
+  }, [table.id, rows]);
 
   useEffect(() => {
     if (refreshTick > 0) {
@@ -172,6 +196,40 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
       await insertTableRow(table.id, payload);
     }
     await fetchTable();
+  };
+
+  const handleToggleHardwareExists = async (row: AnyRecord) => {
+    if (!canEdit || table.id !== 'hardware_assets') return;
+    const nextVal = !Boolean(row.verified_exists);
+    setSavingHwId(row.id);
+    setRows((prev) =>
+      prev.map((r) => (r.id === row.id ? { ...r, verified_exists: nextVal } : r))
+    );
+    try {
+      await updateTableRow('hardware_assets', row.id, { verified_exists: nextVal });
+      await fetchTable(true);
+    } catch (err: any) {
+      setError(err?.message || 'تعذر حفظ حالة تأكيد الجهاز.');
+      await fetchTable(true);
+    } finally {
+      setSavingHwId(null);
+    }
+  };
+
+  const handleSaveHardwareNote = async (row: AnyRecord) => {
+    if (!canEdit || table.id !== 'hardware_assets') return;
+    const noteText = hwNoteDrafts[row.id] ?? String(row.verification_note || '');
+    setSavingHwId(row.id);
+    try {
+      await updateTableRow('hardware_assets', row.id, { verification_note: noteText });
+      await fetchTable(true);
+      setHwSavedId(row.id);
+      setTimeout(() => setHwSavedId((curr) => (curr === row.id ? null : curr)), 2000);
+    } catch (err: any) {
+      setError(err?.message || 'تعذر حفظ ملاحظة الجرد.');
+    } finally {
+      setSavingHwId(null);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -301,8 +359,198 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
     );
   };
 
+  const hardwareVerifiedCount = useMemo(
+    () => (table.id === 'hardware_assets' ? rows.filter((r) => Boolean(r.verified_exists)).length : 0),
+    [table.id, rows]
+  );
+
+  const hardwareChecklistRows = useMemo(() => {
+    if (table.id !== 'hardware_assets') return [];
+    return rows.filter((r) => {
+      if (hwCheckFilter === 'verified') return Boolean(r.verified_exists);
+      if (hwCheckFilter === 'unverified') return !Boolean(r.verified_exists);
+      return true;
+    });
+  }, [table.id, rows, hwCheckFilter]);
+
   return (
     <div className="space-y-4">
+      {/* Interactive Hardware Verification Checklist Panel */}
+      {table.id === 'hardware_assets' && !loading && (
+        <div className="card-2027 overflow-hidden border-[var(--app-accent)]/35">
+          <div className="p-4 bg-[var(--app-surface-2)] border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--app-accent)]/15 text-[var(--app-accent)] flex items-center justify-center shrink-0">
+                <HardDrive className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-[var(--app-text)]">
+                  بيان جرد وتأكيد وجود الأجهزة الفعلي (Checkbox)
+                </h3>
+                <p className="text-xs text-[var(--app-muted)]">
+                  علّم صح أمام كل جهاز أو معدة متواجدة فعلياً بالمقر أو الراك، وسجّل ملاحظة الحالة أو الفحص.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="text-left">
+                <div className="text-xs font-bold font-mono tabular-nums text-[var(--app-text)]">
+                  {hardwareVerifiedCount} / {rows.length} مؤكد وجوده (
+                  {rows.length > 0 ? Math.round((hardwareVerifiedCount / rows.length) * 100) : 0}%)
+                </div>
+                <div className="w-36 h-2 rounded-full bg-[var(--app-border)] overflow-hidden mt-1">
+                  <div
+                    className="h-full bg-emerald-500 transition-all"
+                    style={{
+                      width: `${
+                        rows.length > 0 ? Math.round((hardwareVerifiedCount / rows.length) * 100) : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="ui-tab-bar">
+                <button
+                  type="button"
+                  onClick={() => setHwCheckFilter('all')}
+                  className={`ui-tab-btn ${hwCheckFilter === 'all' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  الكل ({rows.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHwCheckFilter('verified')}
+                  className={`ui-tab-btn ${hwCheckFilter === 'verified' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  مؤكد وجوده ({hardwareVerifiedCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHwCheckFilter('unverified')}
+                  className={`ui-tab-btn ${hwCheckFilter === 'unverified' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  غير مؤكد ({rows.length - hardwareVerifiedCount})
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="divide-y divide-[var(--app-border)] max-h-[420px] overflow-y-auto">
+            {hardwareChecklistRows.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[var(--app-muted)]">
+                لا توجد أجهزة ضمن هذا التصنيف.
+              </div>
+            ) : (
+              hardwareChecklistRows.map((row) => {
+                const isVerified = Boolean(row.verified_exists);
+                const isSaving = savingHwId === row.id;
+                const isJustSaved = hwSavedId === row.id;
+                const noteDraft =
+                  hwNoteDrafts[row.id] !== undefined
+                    ? hwNoteDrafts[row.id]
+                    : String(row.verification_note || '');
+                const noteDirty = noteDraft !== String(row.verification_note || '');
+
+                return (
+                  <div
+                    key={row.id}
+                    className={`p-3 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+                      isVerified ? 'bg-emerald-500/5' : 'bg-amber-500/5'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3 min-w-[260px] flex-1">
+                      <button
+                        type="button"
+                        disabled={!canEdit || isSaving}
+                        onClick={() => handleToggleHardwareExists(row)}
+                        aria-label={`تأكيد وجود ${row.name}`}
+                        className={`mt-0.5 p-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                          isVerified
+                            ? 'text-emerald-600 hover:bg-emerald-500/15'
+                            : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
+                        }`}
+                      >
+                        {isVerified ? (
+                          <CheckCircle2 className="w-5 h-5" />
+                        ) : (
+                          <Circle className="w-5 h-5" />
+                        )}
+                      </button>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {row.asset_code && (
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] font-mono text-[10px] font-bold">
+                              {row.asset_code}
+                            </span>
+                          )}
+                          <span className="text-xs font-bold text-[var(--app-text)]">
+                            {row.name}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              isVerified
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            {isVerified ? 'موجود فعلياً' : 'غير مؤكد / مطلوب جرد'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--app-muted)]">
+                          {row.location && <span>الموقع: {row.location}</span>}
+                          {row.vendor && <span>المورد: {row.vendor}</span>}
+                          {row.invoice_ref && <span>الفاتورة: {row.invoice_ref}</span>}
+                          {row.status && <span>الحالة: {row.status}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 w-full sm:w-auto sm:min-w-[300px]">
+                      <input
+                        type="text"
+                        disabled={!canEdit}
+                        value={noteDraft}
+                        onChange={(e) =>
+                          setHwNoteDrafts((prev) => ({ ...prev, [row.id]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && canEdit) {
+                            e.preventDefault();
+                            handleSaveHardwareNote(row);
+                          }
+                        }}
+                        placeholder="ملاحظة الجرد (مثال: تم الفحص ويعمل 100%)"
+                        className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                      {canEdit && (
+                        <button
+                          type="button"
+                          disabled={isSaving || (!noteDirty && !isJustSaved)}
+                          onClick={() => handleSaveHardwareNote(row)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                            isJustSaved
+                              ? 'bg-emerald-600 text-white'
+                              : noteDirty
+                                ? 'bg-[var(--app-accent)] text-white'
+                                : 'border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-muted)] opacity-60'
+                          }`}
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{isJustSaved ? 'تم الحفظ' : 'حفظ'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">

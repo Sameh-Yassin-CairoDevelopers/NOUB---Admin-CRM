@@ -6,17 +6,20 @@ import {
   ExternalLink,
   Handshake,
   Layers,
+  Plus,
   ShieldCheck,
   UserCheck,
   Users,
 } from 'lucide-react';
 import {
   getAppUsers,
+  isSuperAdminAccount,
   loadAppUsersFromSupabase,
   normalizeDepartmentName,
   stripJobTitleSuffix,
 } from '../lib/authPermissions';
-import type { AppUserAccount, ViewId } from '../types/crm';
+import { fetchCompanySettings, getCompanySettingsLocal, loadSuppliers } from '../lib/dataService';
+import type { AppUserAccount, CompanySettings, SupplierRecord, ViewId } from '../types/crm';
 
 interface OrgGovernanceViewProps {
   currentUser: AppUserAccount;
@@ -25,142 +28,18 @@ interface OrgGovernanceViewProps {
   sectionMode?: 'depts' | 'sop' | 'partners';
 }
 
-interface DepartmentDefinition {
-  id: string;
-  number: string;
-  title: string;
-  subtitle: string;
-  targetView?: ViewId;
-  userIds: string[];
-}
-
-interface ExternalPartnerCard {
-  id: string;
-  name: string;
-  departmentLabel: string;
-  scope: string;
-  statusText: string;
-}
-
-const TARGET_DEPARTMENTS: DepartmentDefinition[] = [
-  {
-    id: 'dept-exec',
-    number: '01',
-    title: 'الإدارة التنفيذية',
-    subtitle: 'القرار الاستراتيجي والتوجيه العام للشركة (ذ.م.م)',
-    targetView: 'approvals',
-    userIds: ['acc-user10'],
-  },
-  {
-    id: 'dept-it',
-    number: '02',
-    title: 'إدارة التكنولوجيا',
-    subtitle: 'البنية التحتية، الشبكات، السحابة، الدعم الفني، وتطوير الويب',
-    targetView: 'rack',
-    userIds: ['acc-sameh-tech', 'acc-user6', 'acc-user7'],
-  },
-  {
-    id: 'dept-ops',
-    number: '03',
-    title: 'إدارة العمليات',
-    subtitle: 'تشغيل الكباتن والأسطول الميداني لتطبيق 4B ومتابعة بيانات الرحلات',
-    targetView: 'ops-workspace',
-    userIds: ['acc-user8', 'acc-user13', 'acc-user21'],
-  },
-  {
-    id: 'dept-finance',
-    number: '04',
-    title: 'الإدارة المالية',
-    subtitle: 'الموازنات، الاعتماد المالي، مطابقة الفواتير الضريبية، والدفتر العام',
-    targetView: 'eco-finance',
-    userIds: ['acc-user9', 'acc-user17'],
-  },
-  {
-    id: 'dept-legal',
-    number: '05',
-    title: 'الشؤون القانونية',
-    subtitle: 'التعاقدات، تراخيص LTRA، إيداعات ITIDA، والمذكرات القانونية',
-    targetView: 'legal-workspace',
-    userIds: ['acc-user18', 'acc-user19'],
-  },
-  {
-    id: 'dept-cs',
-    number: '06',
-    title: 'خدمة العملاء',
-    subtitle: 'استقبال شكاوى الركاب والكباتن، التصعيد التشغيلي، ومستوى الخدمة SLA',
-    targetView: 'cs-workspace',
-    userIds: ['acc-user22'],
-  },
-  {
-    id: 'dept-marketing',
-    number: '07',
-    title: 'التسويق والدعاية',
-    subtitle: 'إدارة الحملات الرقمية، الهوية البصرية، ونشر التطبيقات الثلاثة',
-    targetView: 'marketing',
-    userIds: ['acc-user1'],
-  },
-  {
-    id: 'dept-sales',
-    number: '08',
-    title: 'المبيعات والشراكات',
-    subtitle: 'تعاقدات الشركات (4B Prepaid B2B) والشراكات التجارية للأسواق',
-    targetView: 'eco-4b',
-    userIds: [],
-  },
-  {
-    id: 'dept-hr',
-    number: '09',
-    title: 'الموارد البشرية',
-    subtitle: 'التعيينات، ملفات الموظفين، الحضور والانصراف، والعُهد الإدارية',
-    targetView: 'documents',
-    userIds: [],
-  },
-  {
-    id: 'dept-qa',
-    number: '10',
-    title: 'الجودة ومراقبة الأداء',
-    subtitle: 'اختبارات الإصدارات، فحص جودة التطبيقات، ومؤشرات الالتزام التشغيلي',
-    targetView: 'app-workspace',
-    userIds: [],
-  },
-];
-
-const EXTERNAL_PARTNERS: ExternalPartnerCard[] = [
-  {
-    id: 'ext-zidan',
-    name: 'مكتب محمد زيدان',
-    departmentLabel: 'جهات خارجية متعاقدة',
-    scope: 'المراجعة الضريبية الخارجية، القوائم المالية الختامية، والملفات الضريبية الرسمية.',
-    statusText: 'شريك خارجي متعاقد',
-  },
-  {
-    id: 'ext-valuetech',
-    name: 'شركة قيمة تك (ValueTech)',
-    departmentLabel: 'جهات خارجية متعاقدة',
-    scope: 'تطوير وتسليم تطبيقات 4B وWIKALA وDARO وفق مراحل الاستلام M1–M5.',
-    statusText: 'جهة خارجية متعاقدة — لا تدخل ضمن الموظفين الداخليين',
-  },
-  {
-    id: 'ext-mist',
-    name: 'MIST / Tea Computer',
-    departmentLabel: 'جهات خارجية متعاقدة',
-    scope: 'الدعم الفني المتخصص، الاستضافة، وإدارة حلول النسخ الاحتياطي للأنظمة.',
-    statusText: 'جهة خارجية متعاقدة — اتفاقيات SLA وتشغيل مساند',
-  },
-];
-
 const SOP_STAGES = [
   {
     step: '01',
     title: 'رفع الطلب من الإدارة',
-    owner: 'العمليات / التسويق / القانونية / التكنولوجيا',
+    owner: 'الإدارات التشغيلية والخدمية',
     detail: 'تسجيل الميزانية أو طلب التغيير أو التعاقد برقم متابعة من شاشة دورة الاعتماد.',
   },
   {
     step: '02',
     title: 'المراجعة الفنية والتشغيلية',
-    owner: 'إدارة التكنولوجيا وإدارة العمليات',
-    detail: 'التحقق من الجاهزية التقنية والتشغيلية وعدم تعارض التنفيذ مع أولوية إطلاق 4B.',
+    owner: 'إدارة التكنولوجيا والعمليات',
+    detail: 'التحقق من الجاهزية الفنية والتشغيلية وتوافق المتطلبات مع خطة الشركة المعتمدة.',
   },
   {
     step: '03',
@@ -171,8 +50,8 @@ const SOP_STAGES = [
   {
     step: '04',
     title: 'التوثيق والأرشفة والتسليم',
-    owner: 'إدارة التكنولوجيا والشؤون القانونية',
-    detail: 'توثيق العقد أو العهدة في مركز الوثائق والأرشيف وتفعيل الخدمة أو الصلاحيات.',
+    owner: 'الوثائق والشؤون القانونية',
+    detail: 'توثيق العقد أو العهدة في مركز الوثائق وتفعيل الخدمة أو الصلاحيات.',
   },
   {
     step: '05',
@@ -182,12 +61,38 @@ const SOP_STAGES = [
   },
 ];
 
+const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
+  id: '',
+  companyId: 'default',
+  companyName: 'NOUB-CRM',
+  companyTagline: '',
+  legalName: '',
+  taxId: '',
+  commercialRegister: '',
+  primaryDomain: '',
+  hqLabel: 'المقر الرئيسي',
+  currencyCode: 'EGP',
+  timezone: 'UTC',
+  logoUrl: '',
+  departments: [],
+  branches: [],
+  projects: [],
+  initialized: false,
+  legacyZeroedAt: null,
+  updatedBy: '',
+  updatedAt: new Date().toISOString(),
+};
+
 export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
   currentUser,
   onNavigateView,
   sectionMode = 'depts',
 }) => {
   const [users, setUsers] = useState<AppUserAccount[]>(() => getAppUsers());
+  const [companySettings, setCompanySettings] = useState<CompanySettings>(
+    () => getCompanySettingsLocal() || DEFAULT_COMPANY_SETTINGS
+  );
+  const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const [activeSubTab, setActiveSubTab] = useState<'depts' | 'sop' | 'partners'>(sectionMode);
 
   useEffect(() => {
@@ -196,50 +101,87 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
 
   useEffect(() => {
     let mounted = true;
-    loadAppUsersFromSupabase().then((loaded) => {
-      if (mounted) setUsers(loaded);
-    });
+    Promise.all([loadAppUsersFromSupabase(), fetchCompanySettings(), loadSuppliers()]).then(
+      ([loadedUsers, settings, loadedSuppliers]) => {
+        if (!mounted) return;
+        setUsers(loadedUsers);
+        setCompanySettings(settings || DEFAULT_COMPANY_SETTINGS);
+        setSuppliers(loadedSuppliers);
+      }
+    );
     return () => {
       mounted = false;
     };
   }, []);
 
   const canManageRoster =
-    currentUser.id === 'acc-admin' ||
+    isSuperAdminAccount(currentUser) ||
     Boolean(currentUser.canViewAdminDetails) ||
     currentUser.rolePreset === 'hr' ||
     currentUser.rolePreset === 'owner_exec';
 
-  const usersById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
-
-  const internalUsersCount = useMemo(
-    () => users.filter((u) => u.accountType !== 'external_partner').length,
+  const internalUsers = useMemo(
+    () => users.filter((u) => u.accountType !== 'external_partner'),
     [users]
   );
 
+  const externalPartnerUsers = useMemo(
+    () => users.filter((u) => u.accountType === 'external_partner'),
+    [users]
+  );
+
+  const dynamicDepartments = useMemo(() => {
+    const configured = (companySettings?.departments || []).map((d, index) => {
+      const title = typeof d === 'string' ? d : d.name;
+      const id = typeof d === 'string' ? `dept-${index + 1}` : d.id || `dept-${index + 1}`;
+      return {
+        id,
+        number: String(index + 1).padStart(2, '0'),
+        title: String(title || ''),
+      };
+    });
+
+    const seen = new Set(configured.map((d) => normalizeDepartmentName(d.title)));
+    users.forEach((u) => {
+      const deptName = normalizeDepartmentName(u.department);
+      if (deptName && !seen.has(deptName) && u.accountType !== 'external_partner') {
+        seen.add(deptName);
+        configured.push({
+          id: `dept-user-${configured.length + 1}`,
+          number: String(configured.length + 1).padStart(2, '0'),
+          title: deptName,
+        });
+      }
+    });
+
+    return configured;
+  }, [companySettings?.departments, users]);
+
   const activeDeptsCount = useMemo(
-    () => TARGET_DEPARTMENTS.filter((d) => d.userIds.length > 0).length,
-    []
+    () =>
+      dynamicDepartments.filter((d) =>
+        internalUsers.some((u) => normalizeDepartmentName(u.department) === normalizeDepartmentName(d.title))
+      ).length,
+    [dynamicDepartments, internalUsers]
   );
 
   return (
     <div className="space-y-6">
-      {/* Royal Egyptian KPI Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="royal-kpi-card royal-kpi-blue">
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
-                الإدارات المعتمدة (ذ.م.م)
+                الأقسام والإدارات المعتمدة
               </p>
               <Building2 className="w-6 h-6 royal-kpi-icon shrink-0" />
             </div>
-            <div className="flex items-center gap-2">
-              <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
-                10 إدارات
-              </p>
-            </div>
-            <p className="text-[11px] text-[var(--app-muted)]">نطاق العمل: 4B ثم WIKALA ثم DARO</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
+              {dynamicDepartments.length}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)]">
+              {companySettings.companyName || 'تُدار من إعدادات تعريف الشركة'}
+            </p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -248,16 +190,14 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
-                الأعضاء المسجلون
+                الأعضاء الداخليون
               </p>
               <Users className="w-6 h-6 royal-kpi-icon shrink-0" />
             </div>
-            <div className="flex items-center gap-2">
-              <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
-                {internalUsersCount}
-              </p>
-            </div>
-            <p className="text-[11px] text-[var(--app-muted)]">معروضون بالاسم والإدارة فقط</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
+              {internalUsers.length}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)]">مسكنون عبر شاشة الصلاحيات</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -266,16 +206,14 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
-                الجهات الخارجية المتعاقدة
+                الجهات والموردون الخارجيون
               </p>
               <Handshake className="w-6 h-6 royal-kpi-icon shrink-0" />
             </div>
-            <div className="flex items-center gap-2">
-              <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
-                {EXTERNAL_PARTNERS.length} جهات
-              </p>
-            </div>
-            <p className="text-[11px] text-[var(--app-muted)]">معزولة تماماً عن الهيكل الداخلي</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
+              {externalPartnerUsers.length + suppliers.length}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)]">معزولون عن الهيكل الداخلي</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -283,24 +221,28 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
         <div className="royal-kpi-card royal-kpi-red">
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-[var(--app-danger)]">
-                الإدارات المفعلة حالياً
-              </p>
+              <p className="text-xs font-bold text-[var(--app-danger)]">الإدارات النشطة حالياً</p>
               <Clock className="w-6 h-6 royal-kpi-icon shrink-0" />
             </div>
-            <div className="flex items-center gap-2">
-              <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
-                {activeDeptsCount} من 10
-              </p>
-            </div>
-            <p className="text-[11px] text-[var(--app-muted)]">تُدار بيانات الموظفين من الإعدادات</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
+              {activeDeptsCount} من {dynamicDepartments.length}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)]">حسب توزيع المستخدمين المسجلين</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
       </div>
 
       {canManageRoster && onNavigateView && (
-        <div className="flex flex-wrap items-center justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-4">
+          <button
+            type="button"
+            onClick={() => onNavigateView('company-setup')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span>تعديل تعريف الشركة والأقسام</span>
+          </button>
           <button
             type="button"
             onClick={() => onNavigateView('permissions')}
@@ -312,7 +254,6 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
         </div>
       )}
 
-      {/* 5-Stage Governance SOP */}
       {activeSubTab === 'sop' && (
         <div className="card-2027 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -351,86 +292,106 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
         </div>
       )}
 
-      {/* 10 Target Departments Directory (Name & Department ONLY) */}
       {activeSubTab === 'depts' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {TARGET_DEPARTMENTS.map((dept) => {
-            const members = dept.userIds
-              .map((id) => usersById.get(id))
-              .filter(Boolean) as AppUserAccount[];
-            const useRedHeader = dept.id === 'dept-exec' || members.length === 0;
+        <>
+          {dynamicDepartments.length === 0 ? (
+            <div className="card-2027 p-8 text-center space-y-3">
+              <Building2 className="w-10 h-10 text-[var(--app-muted)] mx-auto" />
+              <h3 className="text-sm font-bold">لم يتم تعريف أقسام الشركة بعد</h3>
+              <p className="text-xs text-[var(--app-muted)] max-w-md mx-auto">
+                أضف الأقسام والإدارات الخاصة بشركتك من شاشة تعريف الشركة أو قم بتسكين الموظفين في شاشة الصلاحيات لتظهر هنا تلقائياً.
+              </p>
+              {canManageRoster && onNavigateView && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateView('company-setup')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>إضافة أقسام الشركة الآن</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {dynamicDepartments.map((dept) => {
+                const members = internalUsers.filter(
+                  (u) => normalizeDepartmentName(u.department) === normalizeDepartmentName(dept.title)
+                );
+                const hasMembers = members.length > 0;
 
-            return (
-              <div key={dept.id} className="royal-dept-card flex flex-col justify-between">
-                <div>
-                  {/* Colored Royal Department Header */}
-                  <div
-                    className={`px-4 py-3 flex items-center justify-between gap-3 ${
-                      useRedHeader ? 'royal-dept-header-red' : 'royal-dept-header-green'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="px-2 py-0.5 rounded-full font-mono text-xs font-extrabold tabular-nums royal-dept-num-badge shrink-0">
-                        {dept.number}
-                      </span>
-                      <Building2 className="w-4 h-4 text-[var(--app-gold)] shrink-0" />
-                      <h4 className="text-sm font-bold truncate">{dept.title}</h4>
+                return (
+                  <div key={dept.id} className="royal-dept-card flex flex-col justify-between">
+                    <div>
+                      <div
+                        className={`px-4 py-3 flex items-center justify-between gap-3 ${
+                          hasMembers ? 'royal-dept-header-green' : 'royal-dept-header-red'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="px-2 py-0.5 rounded-full font-mono text-xs font-extrabold tabular-nums royal-dept-num-badge shrink-0">
+                            {dept.number}
+                          </span>
+                          <Building2 className="w-4 h-4 text-[var(--app-gold)] shrink-0" />
+                          <h4 className="text-sm font-bold truncate">{dept.title}</h4>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold font-mono tabular-nums shrink-0">
+                          <Users className="w-3.5 h-3.5 text-[var(--app-gold)]" />
+                          <span>{hasMembers ? `${members.length} عضو` : 'بدون تسكين'}</span>
+                        </span>
+                      </div>
+
+                      <div className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-[var(--app-border)]">
+                          <p className="text-xs text-[var(--app-muted)] leading-relaxed">
+                            قسم تشغيلي معرف ضمن الهيكل التنظيمي للشركة.
+                          </p>
+                          {onNavigateView && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigateView('task-routing')}
+                              className="royal-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              <span>مهام القسم</span>
+                              <ArrowLeft className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="divide-y divide-[var(--app-border)]">
+                          {members.length === 0 ? (
+                            <p className="py-1.5 text-xs text-[var(--app-muted)]">
+                              لا يوجد موظفون مسكنون في هذا القسم بعد — يتم التسكين من شاشة الصلاحيات.
+                            </p>
+                          ) : (
+                            members.map((member) => (
+                              <div
+                                key={member.id}
+                                className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <UserCheck className="w-3.5 h-3.5 text-[var(--app-success)] shrink-0" />
+                                  <span className="text-xs font-bold text-[var(--app-heading,var(--app-text))] truncate">
+                                    {stripJobTitleSuffix(member.displayLabel)}
+                                  </span>
+                                </div>
+                                <span className="text-[11px] font-semibold text-[var(--app-accent)] shrink-0">
+                                  {member.jobTitle || normalizeDepartmentName(member.department) || dept.title}
+                                </span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold font-mono tabular-nums shrink-0">
-                      <Users className="w-3.5 h-3.5 text-[var(--app-gold)]" />
-                      <span>{members.length === 0 ? 'بدون تسكين' : `${members.length} عضو`}</span>
-                    </span>
                   </div>
-
-                  {/* Warm Sand Card Body */}
-                  <div className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-[var(--app-border)]">
-                      <p className="text-xs text-[var(--app-muted)] leading-relaxed">{dept.subtitle}</p>
-                      {dept.targetView && onNavigateView && (
-                        <button
-                          type="button"
-                          onClick={() => onNavigateView(dept.targetView!)}
-                          className="royal-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <span>فتح الصفحة</span>
-                          <ArrowLeft className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="divide-y divide-[var(--app-border)]">
-                      {members.length === 0 ? (
-                        <p className="py-1.5 text-xs text-[var(--app-muted)]">
-                          لا يوجد موظفون مسكنون في هذه الإدارة بعد — يتم التسكين من الإعدادات.
-                        </p>
-                      ) : (
-                        members.map((member) => (
-                          <div
-                            key={member.id}
-                            className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <UserCheck className="w-3.5 h-3.5 text-[var(--app-success)] shrink-0" />
-                              <span className="text-xs font-bold text-[var(--app-heading,var(--app-text))] truncate">
-                                {stripJobTitleSuffix(member.displayLabel)}
-                              </span>
-                            </div>
-                            <span className="text-[11px] font-semibold text-[var(--app-accent)] shrink-0">
-                              {normalizeDepartmentName(member.department) || dept.title}
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
-      {/* External Partners Section (Strictly separated from internal staff) */}
       {activeSubTab === 'partners' && (
         <div className="card-2027 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
@@ -438,51 +399,88 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
               <ExternalLink className="w-4 h-4 text-[var(--app-accent)]" />
               <div>
                 <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  الجهات الخارجية المتعاقدة (External Partners)
+                  الجهات الخارجية والموردون المتعاقدون (External Partners)
                 </h3>
                 <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                  جهات خارجية ومكاتب متعاقدة منفصلة تماماً عن الهيكل الإداري والموظفين الداخليين.
+                  جهات وموردون مسجلون في النظام ومنفصلون تماماً عن الموظفين الداخليين.
                 </p>
               </div>
             </div>
             <span className="text-xs font-mono font-bold text-[var(--app-muted)]">
-              {EXTERNAL_PARTNERS.length} جهات متعاقدة
+              {externalPartnerUsers.length + suppliers.length} جهة مسجلة
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {EXTERNAL_PARTNERS.map((partner) => (
-              <div
-                key={partner.id}
-                className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h4 className="text-xs font-bold text-[var(--app-text)]">{partner.name}</h4>
-                    <p className="text-[11px] font-semibold text-[var(--app-accent)] mt-0.5">
-                      {partner.departmentLabel}
-                    </p>
+          {externalPartnerUsers.length === 0 && suppliers.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[var(--app-muted)] space-y-2">
+              <p>لا توجد جهات خارجية أو موردون مسجلون حتى الآن.</p>
+              {onNavigateView && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateView('partners')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>فتح إدارة الشركاء</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {externalPartnerUsers.map((partner) => (
+                <div
+                  key={partner.id}
+                  className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold text-[var(--app-text)]">
+                        {stripJobTitleSuffix(partner.displayLabel)}
+                      </h4>
+                      <p className="text-[11px] font-semibold text-[var(--app-accent)] mt-0.5">
+                        {partner.department || 'شريك خارجي'}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded border border-slate-500/30 text-[10px] font-semibold text-[var(--app-muted)] shrink-0">
+                      حساب شريك
+                    </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded border border-slate-500/30 text-[10px] font-semibold text-[var(--app-muted)] shrink-0">
-                    جهة خارجية
-                  </span>
+                  <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">
+                    {partner.adminNote || 'حساب شريك خارجي مرتبط ببوابة الشركاء.'}
+                  </p>
                 </div>
-                <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">{partner.scope}</p>
-                <div className="pt-2 border-t border-[var(--app-border)] text-[10px] font-mono text-[var(--app-muted)]">
-                  <span>{partner.statusText}</span>
+              ))}
+              {suppliers.map((sup) => (
+                <div
+                  key={sup.id}
+                  className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold text-[var(--app-text)]">{sup.name}</h4>
+                      <p className="text-[11px] font-semibold text-[var(--app-accent)] mt-0.5">
+                        {sup.category}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded border border-slate-500/30 text-[10px] font-semibold text-[var(--app-muted)] shrink-0">
+                      مورد متعاقد
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">
+                    {sup.notes || sup.contact_name || 'مورد مسجل في السجل المالي.'}
+                  </p>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Footer note */}
       <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--app-muted)]">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
           <span>
-            تُعرض الإدارات بالاسم والإدارة فقط؛ وتتم كافة تعديلات تعريف الموظفين وحساباتهم من شاشة الإعدادات.
+            تُدار بيانات الأقسام والموظفين ديناميكياً من شاشة تعريف الشركة وشاشة الصلاحيات بدون أي بيانات ثابتة.
           </span>
         </div>
       </div>

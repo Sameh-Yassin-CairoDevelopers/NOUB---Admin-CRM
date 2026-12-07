@@ -128,7 +128,7 @@ export interface AgreedDriveFolderDef {
   subfolders?: string[];
 }
 
-export const DRIVE_ROOT_FOLDER_NAME = 'NOUB-CRM — أرشيف شركة مشاوير الرسمي';
+export const DRIVE_ROOT_FOLDER_NAME = 'NOUB-CRM — الأرشيف السحابي الرسمي';
 
 export const AGREED_DRIVE_FOLDERS: AgreedDriveFolderDef[] = [
   {
@@ -139,67 +139,53 @@ export const AGREED_DRIVE_FOLDERS: AgreedDriveFolderDef[] = [
     subfolders: ['العقود التأسيسية', 'محاضر التفويض'],
   },
   {
-    key: '4b',
-    name: '02_تطبيق_4B_الموحد',
-    category: 'تطبيق 4B',
-    description: 'كافة ملفات تطبيق 4B (الراكب والكابتن)، خطة قيمة تك، مواصفات السيرفرات، وتصحيحات البيانات.',
-    subfolders: ['خطة التنفيذ والـ APK', 'تقارير التدقيق والتصحيح', 'باقة 4B Prepaid B2B'],
-  },
-  {
-    key: 'wikala',
-    name: '03_منصة_وكالة_WIKALA',
-    category: 'تطبيق WIKALA',
-    description: 'عقود منصة وكالة، هيكل عمولات الوكلاء، وملفات التسليم والتصميم.',
-    subfolders: ['عقود وعمولات الوكلاء', 'الأصول والتصاميم'],
-  },
-  {
-    key: 'daro',
-    name: '04_تطبيق_دارو_DARO',
-    category: 'تطبيق DARO',
-    description: 'ملفات تطبيق دارو، الشحن والسياحة والفنادق والطيران، وملاحظات الواجهات.',
-    subfolders: ['السياحة والفنادق والطيران', 'الشحن واللوجستيات'],
+    key: 'apps',
+    name: '02_المشاريع_والتطبيقات',
+    category: 'التطبيقات والمشاريع',
+    description: 'ملفات التطبيقات والمشروعات المعتمدة في إعدادات الشركة.',
+    subfolders: ['خطة التنفيذ', 'تقارير التدقيق'],
   },
   {
     key: 'legal',
-    name: '05_المحامي_والشؤون_القانونية',
+    name: '03_الشؤون_القانونية_والتراخيص',
     category: 'الشؤون القانونية',
-    description: 'مجلد المحامي: العقود، تراخيص LTRA، إيداعات ITIDA، والمذكرات والخطابات الرسمية.',
-    subfolders: ['العقود الرسمية', 'تراخيص LTRA و ITIDA', 'الإنذارات والمذكرات'],
+    description: 'العقود، التراخيص، والمذكرات والخطابات الرسمية.',
+    subfolders: ['العقود الرسمية', 'التراخيص'],
   },
   {
     key: 'invoices_only',
-    name: '06_الفواتير_فقط',
+    name: '04_الفواتير_فقط',
     category: 'الفواتير والحصر',
-    description: 'مجلد مخصص للفواتير الضريبية والإلكترونية فقط (WE، BroadNet، الموردين) لتسهيل الجرد والحصر الفوري.',
-    subfolders: ['فواتير WE Cloud والاتصالات', 'فواتير BroadNet وخدمات السحابة', 'فواتير الموردين والتشغيل'],
+    description: 'مجلد مخصص للفواتير الضريبية والإلكترونية لتسهيل الجرد والحصر الفوري.',
+    subfolders: ['فواتير الاتصالات والسحابة', 'فواتير الموردين والتشغيل'],
   },
   {
     key: 'finance',
-    name: '07_المالية_والعقود_والدفعات',
+    name: '05_المالية_والعقود_والدفعات',
     category: 'الإدارة المالية',
-    description: 'جداول الأقساط، الدفتر العام، أوامر الشراء PO، ومراجعة المكتب المحاسبي.',
+    description: 'جداول الأقساط، الدفتر العام، أوامر الشراء، والمراجعة المحاسبية.',
   },
   {
     key: 'it',
-    name: '08_إدارة_التكنولوجيا_والبنية_التحتية',
+    name: '06_التكنولوجيا_والبنية_التحتية',
     category: 'إدارة التكنولوجيا',
-    description: 'الراك 27U، مخطط مقر المعادي، الدومينات، بوابات السحابة، ونسخ الأمان الاحتياطية.',
+    description: 'مخططات الشبكة، السيرفرات، الدومينات، بوابات السحابة، ونسخ الأمان الاحتياطية.',
   },
   {
     key: 'ops_partners',
-    name: '09_العمليات_والشركاء_وخدمة_العملاء',
+    name: '07_العمليات_والشركاء_وخدمة_العملاء',
     category: 'العمليات والشركاء',
-    description: 'شبكة الشركاء الميدانيين 4B، فحص المركبات، الكباتن، وبلاغات خدمة العملاء SLA.',
+    description: 'شبكة الشركاء، الموردين، وبلاغات خدمة العملاء.',
   },
   {
     key: 'marketing',
-    name: '10_التسويق_والدعاية',
+    name: '08_التسويق_والدعاية',
     category: 'التسويق والدعاية',
-    description: 'خطة النشر 12 شهراً، الميزانية الإعلانية، والحملات الترويجية.',
+    description: 'خطة النشر، الميزانية الإعلانية، والحملات الترويجية.',
   },
   {
     key: 'hr',
-    name: '11_الموارد_البشرية_وملفات_الموظفين',
+    name: '09_الموارد_البشرية_وملفات_الموظفين',
     category: 'الموارد البشرية',
     description: 'السير الذاتية، مسوغات التعيين، العُهد الإدارية، وسجلات الفريق.',
   },
@@ -235,30 +221,14 @@ export interface StoredDriveStructureSnapshot {
   folders: StoredDriveDirectoryEntry[];
 }
 
-const DRIVE_STRUCTURE_CACHE_KEY = 'noub_crm_google_drive_structure_v1';
+let inMemoryDriveStructure: StoredDriveStructureSnapshot | null = null;
 
 export function getSavedDriveStructure(): StoredDriveStructureSnapshot | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(DRIVE_STRUCTURE_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredDriveStructureSnapshot;
-    if (parsed && parsed.rootFolderId && Array.isArray(parsed.folders)) {
-      return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return null;
+  return inMemoryDriveStructure;
 }
 
 export function saveDriveStructureSnapshot(snapshot: StoredDriveStructureSnapshot): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(DRIVE_STRUCTURE_CACHE_KEY, JSON.stringify(snapshot));
-  } catch {
-    // ignore storage errors
-  }
+  inMemoryDriveStructure = snapshot;
 }
 
 async function driveFetchJson<T>(
@@ -382,7 +352,7 @@ export async function ensureAgreedDriveStructure(
     accessToken,
     DRIVE_ROOT_FOLDER_NAME,
     undefined,
-    'الهيكل التنظيمي الرسمي لشركة مشاوير للمنصات الرقمية (NOUB-CRM)'
+    'الهيكل التنظيمي السحابي الرسمي لنظام NOUB-CRM'
   );
   if (rootRes.created) createdCount += 1;
   else reusedCount += 1;

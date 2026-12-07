@@ -135,6 +135,9 @@ export type ViewId =
   | 'tourism-hotels'
   | 'tourism-transport'
   | 'tourism-concierge'
+  | 'archive-c'
+  | 'archive-questions'
+  | 'company-setup'
   | TableId;
 
 export type RolePreset =
@@ -213,6 +216,10 @@ export interface AppUserAccount {
   voipExt?: string;
   assignedDevice?: string;
   rolePreset: RolePreset;
+  roleCategory?: UserRoleCategory;
+  isSuperAdmin?: boolean;
+  companyId?: string;
+  operationalZeroedAt?: string | null;
   active: boolean;
   allowedViews: ViewId[];
   exportableViews?: ViewId[];
@@ -227,6 +234,8 @@ export interface AppUserAccount {
   viewPermissions?: Partial<Record<ViewId, ViewActionAccess>>;
   updated_at?: string;
 }
+
+export type UserRoleCategory = 'super_admin' | 'admin' | 'sales_manager' | 'team_lead' | 'employee';
 
 export interface MarketingTopicItem {
   id: string;
@@ -349,6 +358,53 @@ export interface FloorPlanState {
   devices: FloorPlanDeviceNode[];
 }
 
+export interface RackDevice {
+  id: string;
+  rack_id: string;
+  name: string;
+  arabic_name: string;
+  model: string;
+  manufacturer: string;
+  u_position_start: number;
+  u_height: number;
+  device_category: 'patch_panel' | 'switch' | 'server' | 'spacer' | 'nvr' | 'pbx' | 'firewall' | 'pdu';
+  serial_number: string;
+  ip_management: string;
+  mac_address: string;
+  power_watts: number;
+  operating_temp_c: number;
+  status: 'online' | 'standby' | 'offline';
+  notes: string;
+}
+
+export interface RackPort {
+  id: string;
+  device_id: string;
+  port_number: number;
+  label: string;
+  status: 'active' | 'standby' | 'free';
+  connected_device: string;
+  device_type: string;
+  user_endpoint: string;
+  ip_address: string;
+  mac_address: string;
+  vlan_name: string;
+  vlan_id: number;
+  speed_duplex: string;
+  poe_watts: number;
+  cable_color: string;
+  patch_panel_cross_port: number | null;
+  notes: string;
+}
+
+export interface VlanDefinition {
+  id: number;
+  groupKey: string;
+  name: string;
+  colorHex: string;
+  badgeClass: string;
+}
+
 export type QuestionResolutionStatus =
   | 'pending'
   | 'answered'
@@ -429,7 +485,7 @@ export interface SupplierRecord {
   notes: string | null;
 }
 
-export type InvoiceDeliveryStatus = 'قيد التسليم';
+export type InvoiceDeliveryStatus = 'قيد التسليم' | 'قيد المراجعة' | 'مؤكد ومعتمد' | 'مستبعد / خطأ';
 
 export interface InvoiceRecord {
   id: string;
@@ -495,9 +551,31 @@ export type DecisionRecord = DecisionLogRecord;
 export type UnifiedTaskStatus = 'لم يبدأ' | 'جاري' | 'مكتمل' | 'متوقف' | 'ملغي';
 export const UNIFIED_TASK_STATUSES: UnifiedTaskStatus[] = ['لم يبدأ', 'جاري', 'مكتمل', 'متوقف', 'ملغي'];
 
+export interface TaskChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+  refId?: string;
+  completedBy?: string;
+  completedAt?: string | null;
+  resultNote?: string;
+}
+
 export interface TaskAssignmentRecord {
   id: string;
+  companyId?: string;
   sourceRegistryId?: number;
+  sourceArchiveId?: string | null;
+  sourceQuestionId?: string | null;
+  redefinedFromTaskId?: string | null;
+  assignedToSuperadmin?: boolean;
+  assigneeUserIds?: string[];
+  checklistItems?: TaskChecklistItem[];
+  cancellationReason?: string;
+  reactivatedCount?: number;
+  reactivatedAt?: string | null;
+  startDate?: string | null;
+  dueDate?: string | null;
   taskTitle: string;
   category: string;
   assigneeUserId: string;
@@ -525,12 +603,12 @@ export interface MarketingAppProgressRecord {
 }
 
 export type ApprovalBusinessUnit =
-  | '4B الموحد'
-  | 'WIKALA'
-  | 'DARO'
-  | 'الدعاية والتسويق'
-  | 'البنية التحتية'
-  | 'الإدارة العامة';
+  | 'الإدارة العامة'
+  | 'إدارة المبيعات'
+  | 'إدارة العمليات'
+  | 'التسويق والحملات'
+  | 'البنية التحتية والتقنية'
+  | 'الشؤون القانونية';
 
 export type ApprovalRequestType =
   | 'ميزانية / مصروف'
@@ -642,7 +720,7 @@ export interface LedgerEntryItem {
   entryDate: string;
   entryType: 'إيراد' | 'مصروف' | 'تسوية' | 'أصل';
   accountName: string;
-  appScope: '4B' | 'WIKALA' | 'DARO' | 'مشترك';
+  appScope: string;
   description: string;
   debitEgp: number;
   creditEgp: number;
@@ -824,6 +902,207 @@ export interface TourismSupplierRecord {
   createdAt: string;
   updatedAt?: string;
 }
+
+export type ArchiveActionType =
+  | 'approve_company_info'
+  | 'convert_to_new_task'
+  | 'redefine_old_task'
+  | 'assign_single_user'
+  | 'assign_multi_users'
+  | 'assign_superadmin_personal'
+  | 'cancel_task'
+  | 'reactivate_task'
+  | 'update_task_status'
+  | 'merge_duplicates'
+  | 'move_to_company_definition'
+  | 'defer_for_later'
+  | 'mark_unapproved'
+  | 'record_superadmin_decision';
+
+export interface CompanyDepartmentDef {
+  id: string;
+  name: string;
+  headTitle?: string;
+  description?: string;
+}
+
+export interface CompanyBranchDef {
+  id: string;
+  name: string;
+  city?: string;
+  address?: string;
+}
+
+export interface CompanyProjectDef {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+}
+
+export interface CompanySettings {
+  id: string;
+  companyId: string;
+  companyName: string;
+  companyTagline: string;
+  legalName: string;
+  taxId: string;
+  commercialRegister: string;
+  primaryDomain: string;
+  hqLabel: string;
+  currencyCode: string;
+  timezone: string;
+  logoUrl: string;
+  departments: CompanyDepartmentDef[];
+  branches: CompanyBranchDef[];
+  projects: CompanyProjectDef[];
+  initialized: boolean;
+  legacyZeroedAt: string | null;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export type ArchiveSourceType =
+  | 'supabase_live'
+  | 'excel_sheet'
+  | 'sql_dump'
+  | 'code_seed'
+  | 'pdf_invoice'
+  | 'audit_diff'
+  | 'source_unavailable';
+
+export type ArchiveReviewState =
+  | 'pending_review'
+  | 'approved_company_info'
+  | 'converted_to_task'
+  | 'redefined_task'
+  | 'assigned'
+  | 'cancelled'
+  | 'reactivated'
+  | 'merged'
+  | 'deferred'
+  | 'rejected_unapproved'
+  | 'archived_later';
+
+export interface HistoricalArchiveItem {
+  id: string;
+  companyId: string;
+  reviewCode: 'C';
+  sourceType: ArchiveSourceType;
+  sourceName: string;
+  sourceReference: string;
+  historicalDate: string;
+  previousStatus: string;
+  previousOwner: string;
+  category: string;
+  itemKind:
+    | 'fact'
+    | 'task'
+    | 'invoice'
+    | 'conflict'
+    | 'idea'
+    | 'cancelled'
+    | 'duplicate_candidate'
+    | 'audit_change'
+    | 'unavailable_source';
+  title: string;
+  description: string;
+  rawPayload: Record<string, any>;
+  conflictGroupId: string | null;
+  duplicateGroupId: string | null;
+  mergedIntoId: string | null;
+  mergedSources: Array<{ id: string; sourceName: string; sourceReference: string }>;
+  availabilityStatus: 'available' | 'partial' | 'source_unavailable';
+  reviewState: ArchiveReviewState;
+  linkedTaskIds: string[];
+  linkedCompanyRecordId: string | null;
+  decisionNote: string;
+  decidedBy: string;
+  decidedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyApprovedRecord {
+  id: string;
+  companyId: string;
+  section:
+    | 'identity'
+    | 'departments'
+    | 'employees'
+    | 'apps'
+    | 'partners'
+    | 'finance'
+    | 'legal'
+    | 'infrastructure'
+    | 'governance';
+  title: string;
+  valueSummary: string;
+  structuredData: Record<string, any>;
+  sourceArchiveId: string | null;
+  sourceQuestionId: string | null;
+  approvedBy: string;
+  approvedAt: string;
+  updatedAt: string;
+}
+
+export interface ArchiveDecisionLogItem {
+  id: string;
+  companyId: string;
+  archiveItemId: string | null;
+  questionId: string | null;
+  actionType: ArchiveActionType;
+  actorUserId: string;
+  actorName: string;
+  decisionNote: string;
+  targetTaskIds: string[];
+  targetAssigneeIds: string[];
+  beforeSnapshot?: Record<string, any> | null;
+  afterSnapshot?: Record<string, any> | null;
+  createdAt: string;
+}
+
+export interface ArchiveQuestionItem {
+  id: string;
+  companyId: string;
+  sectionCode: string;
+  sectionTitle: string;
+  questionNumber: number;
+  questionText: string;
+  questionContext: string;
+  questionType:
+    | 'single_choice'
+    | 'multi_choice'
+    | 'conflict_resolution'
+    | 'reactivation'
+    | 'company_approval';
+  relatedArchiveIds: string[];
+  conflictGroupId: string | null;
+  options: string[];
+  selectedOptions: string[];
+  answerText: string;
+  chosenAction: ArchiveActionType | null;
+  answered: boolean;
+  answeredBy: string;
+  answeredAt: string | null;
+  resultingTaskIds: string[];
+  resultingCompanyRecordId: string | null;
+  updatedAt: string;
+}
+
+export interface UserWorkspaceResetItem {
+  id: string;
+  companyId: string;
+  userId: string;
+  username: string;
+  roleCategory: UserRoleCategory;
+  clearedTaskCount: number;
+  archivedLegacyCount: number;
+  resetReason: string;
+  resetBy: string;
+  resetAt: string;
+}
+
 
 
 

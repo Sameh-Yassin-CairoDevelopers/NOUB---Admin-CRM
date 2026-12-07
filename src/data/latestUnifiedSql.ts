@@ -1,4 +1,6 @@
-import { DEFAULT_APP_USERS, PURGED_USER_IDS } from '../lib/authPermissions';
+// Preserved historical reference for SQL migrations
+const DEFAULT_APP_USERS: any[] = [];
+const PURGED_USER_IDS: string[] = [];
 import { ZOHO_EMAILS } from './handoverData';
 import { JOINT_TASKS_DATA } from './jointTasks';
 import { MASTER_REGISTRY } from './masterRegistry';
@@ -27,6 +29,7 @@ import {
   BACKUP_JOBS_SEED,
   DECISIONS_36_SEED,
   INVOICES_SEED,
+  LEDGER_ENTRIES_SEED,
   normalizeUnifiedTaskStatus,
   PAYMENT_SCHEDULE_SEED,
   SLA_AGREEMENTS_SEED,
@@ -99,7 +102,7 @@ export function buildLatestUnifiedSupabaseSql(): string {
 
   const quotationRows = MESHAWIR_QUOTATIONS.map(
     (q) =>
-      `(${sqlStr(q.id)}, ${sqlStr(q.provider_id)}, ${sqlStr(q.quote_number)}, ${sqlStr(q.title)}, ${sqlStr(q.submission_date)}, ${sqlNum(q.subtotal_egp)}, ${sqlNum(q.vat_egp)}, ${sqlNum(q.total_egp)}, ${sqlBool(q.is_tax_invoice)}, ${sqlStr(q.eta_uuid)}, ${sqlStr('قيد التسليم')})`
+      `(${sqlStr(q.id)}, ${sqlStr(q.provider_id)}, ${sqlStr(q.quote_number)}, ${sqlStr(q.title)}, ${sqlStr(q.submission_date)}, ${sqlNum(q.subtotal_egp)}, ${sqlNum(q.vat_egp)}, ${sqlNum(q.total_egp)}, ${sqlBool(q.is_tax_invoice)}, ${sqlStr(q.eta_uuid)}, ${sqlStr(q.status || 'قيد المراجعة')})`
   ).join(',\n');
 
   const zoneRows = MESHAWIR_FACILITY_ZONES.map(
@@ -161,7 +164,7 @@ export function buildLatestUnifiedSupabaseSql(): string {
     return `(${sqlStr(`joint-${jt.id}`)}, ${sqlNum(jt.id)}, ${sqlStr(jt.title)}, ${sqlStr(jt.section)}, ${sqlStr(assigneeId)}, ${sqlStr(assigneeName)}, ${sqlStr('المشرف العام')}, ${sqlStr(priority)}, ${sqlStr(mappedStatus)}, ${sqlStr(note)})`;
   }).join(',\n');
 
-  const appUserRows = DEFAULT_APP_USERS.map((u) => {
+  const appUserRows = DEFAULT_APP_USERS.map((u: any) => {
     const encodedVp = {
       ...(u.viewPermissions || {}),
       __mustChangePassword: Boolean(u.mustChangePassword),
@@ -169,7 +172,7 @@ export function buildLatestUnifiedSupabaseSql(): string {
     return `(${sqlStr(u.id)}, ${sqlStr(u.username)}, ${sqlStr(u.password)}, ${sqlStr(u.displayLabel)}, ${sqlStr(u.adminNote)}, ${sqlStr(u.jobTitle || '')}, ${sqlStr(u.department || '')}, ${sqlStr(u.zohoEmail || '')}, ${sqlStr(u.phone || '')}, ${sqlStr(u.voipExt || '')}, ${sqlStr(u.assignedDevice || '')}, ${sqlStr(u.rolePreset)}, ${sqlBool(u.active)}, ${sqlJson(u.allowedViews)}, ${sqlJson(u.exportableViews || [])}, ${sqlBool(u.canAdd)}, ${sqlBool(u.canEdit)}, ${sqlBool(u.canExport)}, ${sqlBool(u.canViewCosts)}, ${sqlBool(u.canViewAdminDetails)}, ${sqlJson(encodedVp)})`;
   }).join(',\n');
 
-  const purgedUserIdList = Array.from(PURGED_USER_IDS).map((id) => sqlStr(id)).join(', ');
+  const purgedUserIdList = Array.from(PURGED_USER_IDS).map((id: string) => sqlStr(id)).join(', ');
 
   const marketingTopicRows = MARKETING_PENDING_TOPICS_SEED.map(
     (t) =>
@@ -194,7 +197,12 @@ export function buildLatestUnifiedSupabaseSql(): string {
 
   const invoiceRows = INVOICES_SEED.map(
     (inv) =>
-      `(${sqlStr(inv.id)}, ${sqlStr(inv.supplier_id)}, ${sqlStr(inv.invoice_no)}, ${sqlStr(inv.eta_uuid)}, ${sqlStr(inv.issue_date)}, ${sqlNum(inv.subtotal)}, ${sqlNum(inv.vat)}, ${sqlNum(inv.total)}, ${sqlBool(inv.is_tax_invoice)}, ${sqlStr('قيد التسليم')}, ${sqlStr(inv.title)}, ${sqlStr(inv.notes)}, ${sqlStr(inv.last_verified_at || null)})`
+      `(${sqlStr(inv.id)}, ${sqlStr(inv.supplier_id)}, ${sqlStr(inv.invoice_no)}, ${sqlStr(inv.eta_uuid)}, ${sqlStr(inv.issue_date)}, ${sqlNum(inv.subtotal)}, ${sqlNum(inv.vat)}, ${sqlNum(inv.total)}, ${sqlBool(inv.is_tax_invoice)}, ${sqlStr(inv.delivery_status)}, ${sqlStr(inv.title)}, ${sqlStr(inv.notes)}, ${sqlStr(inv.last_verified_at || null)})`
+  ).join(',\n');
+
+  const ledgerEntryRows = LEDGER_ENTRIES_SEED.map(
+    (g) =>
+      `(${sqlStr(g.id)}, ${sqlStr(g.entryNo)}, ${sqlStr(g.entryDate)}, ${sqlStr(g.entryType)}, ${sqlStr(g.accountName)}, ${sqlStr(g.appScope)}, ${sqlStr(g.description)}, ${sqlNum(g.debitEgp)}, ${sqlNum(g.creditEgp)}, ${sqlStr(g.invoiceRef || '')}, ${sqlStr(g.status)}, ${sqlStr(g.recordedBy)})`
   ).join(',\n');
 
   const paymentScheduleRows = PAYMENT_SCHEDULE_SEED.map(
@@ -224,12 +232,13 @@ export function buildLatestUnifiedSupabaseSql(): string {
 
   return `-- ==============================================================================
 -- NOUB CRM + MESHAWIR DIGITAL PLATFORMS — LATEST UNIFIED IDEMPOTENT SUPABASE SQL
--- Version: 2026-11-30 (Zero-Conflict Upsert + Protected 36 Decisions + Clean Operational Tables)
+-- Version: 2026-12-04 (Self-Healing Schema + Finance Cleanup + Feb-Dec Rent + ETA Invoices)
 -- Includes:
 --   1. Core 10 NOUB CRM tables + Unified 3 Apps Only (4B, WIKALA, DARO)
---   2. Operational Tables: decisions_log (36 protected), suppliers (11), invoices (13 قيد التسليم),
---      payment_schedule (WE Fiber & Cloud), sla_agreements, backup_jobs, audit_log, master_registry, archived_questions
---   3. View public.v_due (telecom, domains, providers & scheduled payments)
+--   2. Operational & Workspace Tables: decisions_log (36 protected), suppliers (${SUPPLIERS_SEED.length}),
+--      invoices (${INVOICES_SEED.length} editable/confirmable), ledger_entries (includes 11 months Rent Feb-Dec 2026 + ETA),
+--      payment_schedule, sla_agreements, backup_jobs, documents, legal_records, operations_cases, audit_log, audit_logs
+--   3. Self-healing ALTER TABLE blocks to upgrade older dumps cleanly without browser sync failures
 --   4. RBAC Permissions table (public.app_users: ${DEFAULT_APP_USERS.length} verified accounts + purge of fictitious users)
 --   5. Unified Task Statuses ('لم يبدأ', 'جاري', 'مكتمل', 'متوقف', 'ملغي')
 --   6. Clean Meshawir tables (6 Projects, Rack 27U, Leased Lines, 16 CCTV, 6 Active Sector VoIP Contacts)
@@ -672,7 +681,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 8) Payments (Includes 45,000 EGP Marketing Contract & BroadNet ETA SA/2026/668)
+  -- 8) Payments (Includes 45k Marketing Contract, BroadNet SA/2026/668, Digital Dreams SO-4-4310)
   INSERT INTO public.payments (paid_on, item, amount, method, ref, notes)
   SELECT v.paid_on::date, v.item, v.amount, v.method, v.ref, v.notes
   FROM (VALUES
@@ -682,11 +691,12 @@ BEGIN
     ('2026-09-28', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850 48P)', 11970.00::numeric, 'تحويل بنكي', 'ETA #1172', NULL),
     ('2026-09-28', 'إذن المنشاوي البستان (هاردات SAS 1.2TB و 2TB) — بانتظار الضريبية', 8510.00::numeric, 'نقدي', 'إذن مؤقت #001096', NULL),
     ('2026-09-28', 'فاتورة فودافون صقر قريش (راوتر H153-381 والشريحة والباقة)', 3326.46::numeric, 'نقدي', '748994', NULL),
-    ('2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951.00::numeric, 'نقدي', 'ETA Tiba', NULL),
+    ('2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951.00::numeric, 'نقدي', 'ETA #40-0217871', NULL),
     ('2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508.00::numeric, 'تحويل بنكي', 'EC #1331', NULL),
     ('2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254.00::numeric, 'تحويل بنكي', 'EC #1325', NULL),
     ('2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000.00::numeric, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد (نشر 4B ثم WIKALA ثم DARO واستدامة عام كامل)'),
-    ('2026-11-12', 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS: 10k OTP + 10k Bulk)', 5399.04::numeric, 'InstaPay #901178292895', 'ETA SA/2026/668 · Client #219197', 'UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · Senders: 4B / Daro / Wikala / EPL / BROADNET')
+    ('2026-11-12', 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS: 10k OTP + 10k Bulk)', 5399.04::numeric, 'InstaPay #901178292895', 'ETA SA/2026/668 · Client #219197', 'UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · Senders: 4B / Daro / Wikala / EPL / BROADNET'),
+    ('2026-11-16', 'فاتورة ديجيتال دريمز الضريبية SO-4-4310 (سنترال UCM6304A + راوتر ER8411 + ملحقات)', 59625.00::numeric, 'تحويل / شيك', 'ETA DJS8K95P056MXPZYZ61QTH7M10', 'الإجمالي الدقيق 59,625.00 ج.م (52,302.63 + 7,322.37 ض.ق.م)')
   ) AS v(paid_on, item, amount, method, ref, notes)
   WHERE NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.item = v.item AND p.paid_on = v.paid_on::date);
 
@@ -824,7 +834,8 @@ CREATE TABLE IF NOT EXISTS public.app_users (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Safe migrations for existing app_users table
+-- Safe self-healing migrations for existing app_users table (upgrades schema_only_dump.sql)
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS password_key TEXT DEFAULT '123456';
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS can_add BOOLEAN DEFAULT TRUE;
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS can_view_costs BOOLEAN DEFAULT TRUE;
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS view_permissions JSONB DEFAULT '{}'::jsonb;
@@ -835,6 +846,12 @@ ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS phone TEXT DEFAULT '';
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS voip_ext TEXT DEFAULT '';
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS assigned_device TEXT DEFAULT '';
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS exportable_views JSONB DEFAULT '[]'::jsonb;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_users' AND column_name='password_hash') THEN
+    EXECUTE 'ALTER TABLE public.app_users ALTER COLUMN password_hash DROP NOT NULL';
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.task_assignments (
   id TEXT PRIMARY KEY,
@@ -1252,43 +1269,84 @@ CREATE TABLE IF NOT EXISTS public.suppliers (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   tax_id TEXT,
-  category TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'مورد',
   contact_name TEXT,
   phone TEXT,
   email TEXT,
   notes TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS tax_id TEXT;
+ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS contact_name TEXT;
+ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS notes TEXT;
 
 CREATE TABLE IF NOT EXISTS public.invoices (
   id TEXT PRIMARY KEY,
   supplier_id TEXT REFERENCES public.suppliers(id) ON DELETE SET NULL,
-  invoice_no TEXT NOT NULL,
+  invoice_no TEXT NOT NULL DEFAULT '',
   eta_uuid TEXT,
   issue_date DATE,
   subtotal NUMERIC(12,2) DEFAULT 0,
   vat NUMERIC(12,2) DEFAULT 0,
   total NUMERIC(12,2) DEFAULT 0,
   is_tax_invoice BOOLEAN DEFAULT FALSE,
-  delivery_status TEXT NOT NULL DEFAULT 'قيد التسليم',
-  title TEXT NOT NULL,
+  delivery_status TEXT NOT NULL DEFAULT 'قيد المراجعة',
+  title TEXT NOT NULL DEFAULT '',
   notes TEXT,
   last_verified_at DATE,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS supplier_id TEXT;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS invoice_no TEXT DEFAULT '';
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS eta_uuid TEXT;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS issue_date DATE;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS subtotal NUMERIC(12,2) DEFAULT 0;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS vat NUMERIC(12,2) DEFAULT 0;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS total NUMERIC(12,2) DEFAULT 0;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS is_tax_invoice BOOLEAN DEFAULT FALSE;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS delivery_status TEXT NOT NULL DEFAULT 'قيد المراجعة';
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS title TEXT DEFAULT '';
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS last_verified_at DATE;
+DO $$
+DECLARE col TEXT;
+BEGIN
+  FOREACH col IN ARRAY ARRAY['invoice_number','vendor_name','amount'] LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='invoices' AND column_name=col) THEN
+      EXECUTE format('ALTER TABLE public.invoices ALTER COLUMN %I DROP NOT NULL', col);
+    END IF;
+  END LOOP;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.payment_schedule (
   id TEXT PRIMARY KEY,
-  vendor TEXT NOT NULL,
-  reference TEXT NOT NULL,
-  title TEXT NOT NULL,
+  vendor TEXT NOT NULL DEFAULT '',
+  reference TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
   installment_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
-  cycle TEXT NOT NULL,
+  cycle TEXT NOT NULL DEFAULT 'شهري',
   due_date DATE,
   status TEXT NOT NULL DEFAULT 'مجدول',
   notes TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS vendor TEXT DEFAULT '';
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS reference TEXT DEFAULT '';
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS title TEXT DEFAULT '';
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS installment_amount NUMERIC(12,2) DEFAULT 0;
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS cycle TEXT DEFAULT 'شهري';
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS due_date DATE;
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'مجدول';
+ALTER TABLE public.payment_schedule ADD COLUMN IF NOT EXISTS notes TEXT;
+DO $$
+DECLARE col TEXT;
+BEGIN
+  FOREACH col IN ARRAY ARRAY['category','item'] LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='payment_schedule' AND column_name=col) THEN
+      EXECUTE format('ALTER TABLE public.payment_schedule ALTER COLUMN %I DROP NOT NULL', col);
+    END IF;
+  END LOOP;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.sla_agreements (
   id TEXT PRIMARY KEY,
@@ -1305,15 +1363,22 @@ CREATE TABLE IF NOT EXISTS public.sla_agreements (
 CREATE TABLE IF NOT EXISTS public.backup_jobs (
   id TEXT PRIMARY KEY,
   job_name TEXT NOT NULL,
-  target_system TEXT NOT NULL,
-  schedule_cron TEXT NOT NULL,
+  target_system TEXT NOT NULL DEFAULT 'System',
+  schedule_cron TEXT NOT NULL DEFAULT '0 2 * * *',
   retention_days INT NOT NULL DEFAULT 30,
   last_run_at TIMESTAMPTZ,
   last_status TEXT NOT NULL DEFAULT 'never_run',
-  storage_location TEXT NOT NULL,
+  storage_location TEXT NOT NULL DEFAULT 'Supabase',
   notes TEXT,
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+ALTER TABLE public.backup_jobs ADD COLUMN IF NOT EXISTS target_system TEXT DEFAULT 'System';
+ALTER TABLE public.backup_jobs ADD COLUMN IF NOT EXISTS schedule_cron TEXT DEFAULT '0 2 * * *';
+ALTER TABLE public.backup_jobs ADD COLUMN IF NOT EXISTS retention_days INT DEFAULT 30;
+ALTER TABLE public.backup_jobs ADD COLUMN IF NOT EXISTS last_run_at TIMESTAMPTZ;
+ALTER TABLE public.backup_jobs ADD COLUMN IF NOT EXISTS last_status TEXT DEFAULT 'never_run';
+ALTER TABLE public.backup_jobs ADD COLUMN IF NOT EXISTS storage_location TEXT DEFAULT 'Supabase';
+ALTER TABLE public.backup_jobs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS public.audit_log (
   id TEXT PRIMARY KEY,
@@ -1346,6 +1411,139 @@ CREATE TABLE IF NOT EXISTS public.archived_questions (
   question TEXT NOT NULL,
   archive_reason TEXT NOT NULL,
   archived_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Workspace Tables (DMS, Legal, Operations & CS, General Ledger, Audit Trail, Org Structure)
+CREATE TABLE IF NOT EXISTS public.departments (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  name TEXT NOT NULL UNIQUE,
+  code TEXT NOT NULL UNIQUE,
+  description TEXT,
+  parent_department_id TEXT,
+  manager_user_id TEXT,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.job_positions (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  title TEXT NOT NULL,
+  department_id TEXT,
+  description TEXT,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.documents (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  doc_code TEXT,
+  title TEXT NOT NULL,
+  category TEXT,
+  department TEXT,
+  linked_entity_type TEXT,
+  linked_entity_ref TEXT,
+  confidentiality TEXT DEFAULT 'مقيد بالقسم',
+  version INT DEFAULT 1,
+  file_name TEXT NOT NULL DEFAULT '',
+  file_path TEXT DEFAULT '',
+  file_size INT,
+  file_size_label TEXT DEFAULT '—',
+  mime_type TEXT DEFAULT 'text/plain',
+  content_preview TEXT DEFAULT '',
+  data_url TEXT,
+  uploaded_by TEXT,
+  uploaded_by_name TEXT,
+  is_archived BOOLEAN DEFAULT FALSE,
+  archived BOOLEAN DEFAULT FALSE,
+  current_version INT DEFAULT 1,
+  access_log JSONB DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS doc_code TEXT;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS category TEXT;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS department TEXT;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS linked_entity_type TEXT;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS linked_entity_ref TEXT;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS confidentiality TEXT DEFAULT 'مقيد بالقسم';
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS file_size_label TEXT DEFAULT '—';
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS content_preview TEXT DEFAULT '';
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS data_url TEXT;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS uploaded_by_name TEXT;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS archived BOOLEAN DEFAULT FALSE;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS current_version INT DEFAULT 1;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS access_log JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='documents' AND column_name='file_path') THEN
+    EXECUTE 'ALTER TABLE public.documents ALTER COLUMN file_path DROP NOT NULL';
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.legal_records (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  ref_code TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  counterparty TEXT DEFAULT '',
+  department_scope TEXT DEFAULT '',
+  issue_date TEXT,
+  expiry_date TEXT,
+  status TEXT NOT NULL DEFAULT 'قيد المراجعة',
+  counsel_name TEXT DEFAULT '',
+  summary TEXT DEFAULT '',
+  body_text TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.operations_cases (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  case_code TEXT NOT NULL,
+  domain TEXT NOT NULL,
+  category TEXT DEFAULT '',
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  priority TEXT NOT NULL DEFAULT 'متوسطة',
+  status TEXT NOT NULL DEFAULT 'جديد',
+  assignee_name TEXT DEFAULT '',
+  reporter_or_client TEXT DEFAULT '',
+  sla_target_hours INT DEFAULT 24,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.ledger_entries (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  entry_no TEXT NOT NULL,
+  entry_date TEXT NOT NULL,
+  entry_type TEXT NOT NULL,
+  account_name TEXT NOT NULL,
+  app_scope TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  debit_egp NUMERIC(14,2) DEFAULT 0,
+  credit_egp NUMERIC(14,2) DEFAULT 0,
+  invoice_ref TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'مراجعة',
+  recorded_by TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  actor_id TEXT,
+  actor_name TEXT,
+  action_type TEXT NOT NULL,
+  target_table TEXT NOT NULL,
+  target_id TEXT,
+  details TEXT,
+  previous_state JSONB,
+  new_state JSONB,
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS public.partners_4b (
@@ -1670,18 +1868,11 @@ WHERE id IN ('tm-ali-qa', 'tm-sara-hr', 'tm-shaker-mkt', 'tm-mkt-1', 'tm-mkt-2',
 
 DELETE FROM public.meshawir_rack_devices WHERE id ILIKE '%opnsense%' OR name ILIKE '%OPNsense%';
 
--- 11. Quotations & ETA Tax Invoices (Locked to 'قيد التسليم')
-UPDATE public.meshawir_quotations SET status = 'قيد التسليم' WHERE status <> 'قيد التسليم';
-
+-- 11. Quotations & ETA Tax Invoices (Preserving verified statuses)
 INSERT INTO public.meshawir_quotations (id, provider_id, quote_number, title, submission_date, subtotal_egp, vat_egp, total_egp, is_tax_invoice, eta_uuid, status)
 VALUES
 ${quotationRows}
-ON CONFLICT (id) DO UPDATE SET
-  subtotal_egp = EXCLUDED.subtotal_egp,
-  vat_egp = EXCLUDED.vat_egp,
-  total_egp = EXCLUDED.total_egp,
-  eta_uuid = EXCLUDED.eta_uuid,
-  status = 'قيد التسليم';
+ON CONFLICT (id) DO NOTHING;
 
 -- 12. Facility Zones (10 Maadi HQ Zones)
 INSERT INTO public.meshawir_facility_zones (id, zone_name, allocated_purpose, dimensions_text, capacity_people, workstation_ports_count, cctv_cameras_count, assigned_staff, notes)
@@ -1725,27 +1916,32 @@ ON CONFLICT (id) DO UPDATE SET
   assigned_to = EXCLUDED.assigned_to,
   updated_at = NOW();
 
--- 16. General Ledger Summary (All Invoice/PO rows locked to 'قيد التسليم' until Finance handover)
+-- 16. General Ledger Summary & Full Ledger Entries (Feb-Dec 2026 Rent + Digital Dreams + Verified Invoices)
 INSERT INTO public.meshawir_general_ledger (id, item_number, category, title, detail, amount_egp, invoice_ref, status, date_recorded)
 VALUES
-('gl-01', 1, 'servers_hw', 'فاتورة QTS #1169 (R640 + 2x Z440)', 'سيرفر ديل بلاتينيوم + محطتا عمل HP Z440 شاملة الضريبة', 96295.80, '7ZYZDKGHRVSDN70R4SP81F3M10', 'قيد التسليم', '2026-09-26'),
-('gl-02', 2, 'network_hw', 'فاتورة QTS #1172 (Cisco 3850 48P)', 'سويتش سيسكو 48 منفذ PoE+ بباور مزدوج شاملة الضريبة', 11970.00, 'K1G9T4WV39B521M0EYV8EM3M10', 'قيد التسليم', '2026-09-28'),
-('gl-03', 3, 'workstations', 'فاتورة تكنو ستورز الدقي', '3 أجهزة Dell i5 الجيل 10 + 3 شاشات HP بكاميرا + ملحقات', 39901.14, '2YMG3N8EF4WVMEB3V67G7PTK10', 'قيد التسليم', '2026-06-09'),
-('gl-04', 4, 'rack_cabling', 'فاتورة رد لاين البستان #15947', 'راك بيرلا 27U عمق 1000 + I-Pook PK65H + أدوات كبس', 18550.00, '6T3HM2FA86TEDZEBQHYPFWMK10', 'قيد التسليم', '2026-03-29'),
-('gl-05', 5, 'storage_cables', 'إذن المنشاوي النقدي #001096 (قيد المراجعة)', 'هاردات HP SAS 1.2TB/2TB وكابلات (بانتظار مراجعة q-024)', 8510.00, '#001096', 'قيد التسليم', '2026-09-28'),
-('gl-06', 6, 'telecom', 'فاتورة فودافون صقر قريش #748994', 'راوتر H153-381 + شريحة + باقة 520 ج.م', 3326.46, '#748994', 'قيد التسليم', '2026-09-28'),
-('gl-07', 7, 'furniture', 'فاتورة طيبة رنين الفسطاط', 'سلم 6 درجات + 4 كراسي راتان + طاولة', 2951.00, '34GAMWHCFDFNTGX5QWDGJ8PK10', 'قيد التسليم', '2026-03-26'),
-('gl-08', 8, 'domains_hosting', 'فواتير EC (#1331 و #1325)', 'استضافة Host1 (2,508 ج.م) + دومين mashawer.com.eg (1,254 ج.م)', 3762.00, 'TX-43672852285', 'قيد التسليم', '2026-08-11'),
-('gl-09', 9, 'cctv', 'عرض الأصدقاء (كاميرات المعادي)', '16 كاميرا Hikvision + NVR 4K + 4TB Purple + تمديدات', 55050.00, 'PO-FRIENDS-55050', 'قيد التسليم', '2026-09-24'),
+('gl-01', 1, 'servers_hw', 'فاتورة QTS #1169 (R640 + 2x Z440)', 'سيرفر ديل بلاتينيوم + محطتا عمل HP Z440 شاملة الضريبة', 96295.80, '7ZYZDKGHRVSDN70R4SP81F3M10', 'مؤكد ومعتمد', '2026-09-26'),
+('gl-02', 2, 'network_hw', 'فاتورة QTS #1172 (Cisco 3850 48P)', 'سويتش سيسكو 48 منفذ PoE+ بباور مزدوج شاملة الضريبة', 11970.00, 'K1G9T4WV39B521M0EYV8EM3M10', 'مؤكد ومعتمد', '2026-09-28'),
+('gl-03', 3, 'workstations', 'فاتورة تكنو ستورز الدقي', '3 أجهزة Dell i5 الجيل 10 + 3 شاشات HP بكاميرا + ملحقات', 39901.14, '2YMG3N8EF4WVMEB3V67G7PTK10', 'مؤكد ومعتمد', '2026-06-09'),
+('gl-04', 4, 'rack_cabling', 'فاتورة رد لاين البستان #15947', 'راك بيرلا 27U عمق 1000 + I-Pook PK65H + أدوات كبس', 18550.00, '6T3HM2FA86TEDZEBQHYPFWMK10', 'مؤكد ومعتمد', '2026-03-29'),
+('gl-05', 5, 'storage_cables', 'إذن المنشاوي النقدي #001096 (قيد المراجعة)', 'هاردات HP SAS 1.2TB/2TB وكابلات (بانتظار مراجعة q-024)', 8510.00, '#001096', 'قيد المراجعة', '2026-09-28'),
+('gl-06', 6, 'telecom', 'فاتورة فودافون صقر قريش #748994', 'راوتر H153-381 + شريحة + باقة 520 ج.م', 3326.46, '#748994', 'مؤكد ومعتمد', '2026-09-28'),
+('gl-07', 7, 'furniture', 'فاتورة طيبة رنين الفسطاط #40-0217871', 'سلم 6 درجات + 4 كراسي راتان + طاولة', 2951.00, '34GAMWHCFDFNTGX5QWDGJ8PK10', 'مؤكد ومعتمد', '2026-03-26'),
+('gl-08', 8, 'domains_hosting', 'فواتير EC (#1331 و #1325)', 'استضافة Host1 (2,508 ج.م) + دومين mashawer.com.eg (1,254 ج.م)', 3762.00, 'TX-43672852285', 'مؤكد ومعتمد', '2026-08-11'),
+('gl-09', 9, 'cctv', 'عرض الأصدقاء (كاميرات المعادي)', '16 كاميرا Hikvision + NVR 4K + 4TB Purple + تمديدات', 55050.00, 'PO-FRIENDS-55050', 'قيد المراجعة', '2026-09-24'),
 ('gl-10', 10, 'we_telecom', 'أمر شراء WE L3VPN (order#6078927)', 'فايبر 24Mbps للمقر + 6 فروع محافظات 4Mbps (سنوي · E6248558)', 360000.00, 'order#6078927', 'قيد التسليم', '2026-09-29'),
 ('gl-11', 11, 'we_cloud', 'أمر شراء WE Cloud & WAF (order#6078933)', '3 خوادم 4B + 20Mbps + F5 WAF + 7 SSL VPN + باك أب 30 يوم (سنوي · E6248558)', 807496.00, 'order#6078933', 'قيد التسليم', '2026-09-29'),
-('gl-12', 12, 'sms_gateway', 'فاتورة BroadNet الضريبية SA/2026/668', '20,000 SMS (10k OTP + 10k Bulk) · Client #219197 · InstaPay #901178292895', 5399.04, '15XYS9GFWGF1964VCZ4ZH77M10', 'قيد التسليم', '2026-11-12')
+('gl-12', 12, 'sms_gateway', 'فاتورة BroadNet الضريبية SA/2026/668', '20,000 SMS (10k OTP + 10k Bulk) · Client #219197 · InstaPay #901178292895', 5399.04, '15XYS9GFWGF1964VCZ4ZH77M10', 'مؤكد ومعتمد', '2026-11-12'),
+('gl-13', 13, 'voip_network', 'فاتورة ديجيتال دريمز الضريبية SO-4-4310', 'سنترال Grandstream UCM6304A + راوتر ER8411 + هواتف IP + كابلات (59,625.00 ج.م)', 59625.00, 'DJS8K95P056MXPZYZ61QTH7M10', 'مؤكد ومعتمد', '2026-11-16')
 ON CONFLICT (id) DO UPDATE SET
   title = EXCLUDED.title,
   detail = EXCLUDED.detail,
   amount_egp = EXCLUDED.amount_egp,
-  invoice_ref = EXCLUDED.invoice_ref,
-  status = 'قيد التسليم';
+  invoice_ref = EXCLUDED.invoice_ref;
+
+INSERT INTO public.ledger_entries (id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by)
+VALUES
+${ledgerEntryRows}
+ON CONFLICT (id) DO NOTHING;
 
 -- 17. Strategic Inquiries (11 Decisions including Unconfirmed Conflicts & Open Proposals)
 INSERT INTO public.system_inquiries (id, question, context, category, urgency, options, answered, answer)
@@ -1892,25 +2088,11 @@ ON CONFLICT (id) DO UPDATE SET
   phone = EXCLUDED.phone,
   notes = EXCLUDED.notes;
 
--- 26. Invoices (13 Records — Locked strictly to 'قيد التسليم' until Finance handover)
-UPDATE public.invoices SET delivery_status = 'قيد التسليم' WHERE delivery_status <> 'قيد التسليم';
-
+-- 26. Invoices (Non-destructive insert: preserves your Finance cleanup & approvals in Supabase)
 INSERT INTO public.invoices (id, supplier_id, invoice_no, eta_uuid, issue_date, subtotal, vat, total, is_tax_invoice, delivery_status, title, notes, last_verified_at)
 VALUES
 ${invoiceRows}
-ON CONFLICT (id) DO UPDATE SET
-  supplier_id = EXCLUDED.supplier_id,
-  invoice_no = EXCLUDED.invoice_no,
-  eta_uuid = EXCLUDED.eta_uuid,
-  issue_date = EXCLUDED.issue_date,
-  subtotal = EXCLUDED.subtotal,
-  vat = EXCLUDED.vat,
-  total = EXCLUDED.total,
-  is_tax_invoice = EXCLUDED.is_tax_invoice,
-  delivery_status = 'قيد التسليم',
-  title = EXCLUDED.title,
-  notes = EXCLUDED.notes,
-  last_verified_at = EXCLUDED.last_verified_at;
+ON CONFLICT (id) DO NOTHING;
 
 -- 27. Payment Schedule (WE Fiber & Cloud — Unscheduled activation dates)
 INSERT INTO public.payment_schedule (id, vendor, reference, title, installment_amount, cycle, due_date, status, notes)
@@ -1962,7 +2144,9 @@ ON CONFLICT (id) DO UPDATE SET
   question = EXCLUDED.question,
   archive_reason = EXCLUDED.archive_reason;
 
--- Disable RLS across all Meshawir, CRM, RBAC, Operational, Questions & Workspace tables
+-- Disable RLS & grant full client CRUD across Meshawir, CRM, RBAC, Operational, Questions & Workspace tables
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+
 DO $$ DECLARE t TEXT; BEGIN
   FOREACH t IN ARRAY ARRAY[
     'app_users','marketing_topics','task_assignments','approval_requests','dashboard_questions',
@@ -1970,7 +2154,7 @@ DO $$ DECLARE t TEXT; BEGIN
     'audit_log','master_registry','archived_questions',
     'hardware_assets','telecom_lines','domains','wanted_domains','providers','api_keys',
     'sites','payments','apps','deliverables','team',
-    'documents','legal_records','operations_cases','ledger_entries',
+    'departments','job_positions','documents','legal_records','operations_cases','ledger_entries',
     'meshawir_enterprises','projects','meshawir_project_milestones','meshawir_team_profiles',
     'service_providers','meshawir_quotations','meshawir_server_racks','meshawir_rack_devices',
     'meshawir_rack_ports','meshawir_4b_leased_lines','meshawir_cctv_cameras','meshawir_voip_extensions',
@@ -1985,6 +2169,15 @@ DO $$ DECLARE t TEXT; BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Append-only immutable audit_logs
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+REVOKE UPDATE, DELETE ON public.audit_logs FROM anon, authenticated;
+GRANT SELECT, INSERT ON public.audit_logs TO anon, authenticated;
+DROP POLICY IF EXISTS "Allow audit logs append" ON public.audit_logs;
+DROP POLICY IF EXISTS "Allow audit logs read" ON public.audit_logs;
+CREATE POLICY "Allow audit logs append" ON public.audit_logs FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Allow audit logs read" ON public.audit_logs FOR SELECT TO anon, authenticated USING (true);
 `;
 }
 

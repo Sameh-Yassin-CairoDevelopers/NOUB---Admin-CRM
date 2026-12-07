@@ -416,3 +416,50 @@ export const INITIAL_MAADI_FLOORPLAN_STATE: FloorPlanState = {
   voipPoints: MAADI_FLOORPLAN_VOIP,
   devices: MAADI_FLOORPLAN_DEVICES,
 };
+
+const EDITABLE_ROOM_INDEX: Record<string, number> = {
+  'room-1-exec': 1,
+  'room-2-finance': 2,
+  'room-3-legal': 3,
+  'room-4-ops': 4,
+  'room-5-cto': 5,
+  'room-6-backend': 6,
+  'room-7-qa': 7,
+};
+
+/**
+ * يعيد مخطط مقر المعادي بالـ 7 غرف الأصلية + القاعة + الممر + الاستقبال + دورتي المياه + غرفة السيرفرات
+ * مع الحفاظ الكامل على المساحات والأبعاد والكاميرات الـ 16 ومسارات كابلات Cat6 والأجهزة،
+ * مع تفريغ مسميات الإدارات في الغرف السبع لتخصيصها يدوياً من المستخدم بسهولة.
+ */
+export function buildEditableMaadiFloorPlanState(): FloorPlanState {
+  return {
+    rooms: MAADI_FLOORPLAN_ROOMS.map((room) => {
+      const idx = EDITABLE_ROOM_INDEX[room.id];
+      if (!idx) {
+        return {
+          ...room,
+          equipment: [...(room.equipment || [])],
+          occupants: room.occupants ? room.occupants.map((o) => ({ ...o })) : [],
+          wallJacks: room.wallJacks ? room.wallJacks.map((j) => ({ ...j })) : [],
+          deskPhones: room.deskPhones ? room.deskPhones.map((p) => ({ ...p })) : [],
+        };
+      }
+      return {
+        ...room,
+        name: `غرفة ${idx} — (غير معينة · حدد الإدارة)`,
+        shortLabel: `غرفة ${idx}`,
+        owner: 'غير محدد — اختر الإدارة أو القسم',
+        notes: `غرفة ${idx} بمساحة ${room.areaSqm} م² (${room.dimensionsText}) — جاهزة لتحديد الإدارة والمسؤول من لوحة الفحص.`,
+        uncertainNote: undefined,
+        occupants: [],
+        equipment: [...(room.equipment || [])],
+        wallJacks: room.wallJacks ? room.wallJacks.map((j) => ({ ...j })) : [],
+        deskPhones: room.deskPhones ? room.deskPhones.map((p) => ({ ...p })) : [],
+      };
+    }),
+    cameras: MAADI_FLOORPLAN_CAMERAS.map((c) => ({ ...c })),
+    voipPoints: MAADI_FLOORPLAN_VOIP.map((v) => ({ ...v })),
+    devices: MAADI_FLOORPLAN_DEVICES.map((d) => ({ ...d })),
+  };
+}

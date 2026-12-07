@@ -4,33 +4,51 @@ import {
   Search,
   CheckCircle2,
   Clock,
-  Trash2,
   Bell,
-  Users,
-  CheckSquare,
-  Square,
   Plus,
   UserCheck,
-  Building2,
-  Layers,
+  RotateCcw,
+  ShieldCheck,
+  XCircle,
+  Archive,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  ListChecks,
+  Calendar,
+  GitBranch,
+  Edit3,
+  Save,
+  X,
 } from 'lucide-react';
-import type { MasterRegistryItem } from '../data/masterRegistry';
-import { JOINT_TASKS_DATA } from '../data/jointTasks';
-import { getAppUsers, normalizeDepartmentName, stripJobTitleSuffix } from '../lib/authPermissions';
 import {
-  deleteTaskAssignment,
-  getMasterRegistryLocal,
+  getAppUsers,
+  isSuperAdminAccount,
+  loadAppUsersFromSupabase,
+  normalizeDepartmentName,
+  stripJobTitleSuffix,
+} from '../lib/authPermissions';
+import {
+  answerArchiveQuestionApi,
+  fetchArchiveQuestions,
   getTaskAssignmentsLocal,
-  loadMasterRegistryItems,
   loadTaskAssignments,
-  markRegistryItemAsCompanyInfo,
-  purgeRegistryItemPermanently,
   saveTaskAssignmentsBatch,
+  subscribeLocalDataChanged,
   updateTaskAssignmentStatus,
+  updateTaskChecklistItems,
+  updateTaskDetails,
+  splitTaskAssignmentApi,
 } from '../lib/dataService';
 import { getSavedDriveStructure } from '../lib/googleDriveService';
 import { UNIFIED_TASK_STATUSES, normalizeUnifiedTaskStatus } from '../data/qbitOperationalSeeds';
-import type { AppUserAccount, TaskAssignmentRecord } from '../types/crm';
+import type {
+  AppUserAccount,
+  ArchiveActionType,
+  ArchiveQuestionItem,
+  TaskAssignmentRecord,
+  TaskChecklistItem,
+} from '../types/crm';
 
 interface TaskRoutingViewProps {
   currentUser: AppUserAccount;
@@ -49,57 +67,106 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   pendingDriveRef,
   onConsumePendingDriveRef,
 }) => {
-  const isExecutiveOrAdmin =
-    currentUser.id === 'acc-admin' ||
-    currentUser.rolePreset === 'admin' ||
-    currentUser.rolePreset === 'owner_exec' ||
-    currentUser.rolePreset === 'gm';
+  const isSuperAdmin = isSuperAdminAccount(currentUser);
+  const canViewAllUsersTasks = isSuperAdmin || currentUser.roleCategory === 'admin';
 
   const [assignments, setAssignments] = useState<TaskAssignmentRecord[]>(() =>
     getTaskAssignmentsLocal()
   );
-  const [registryItems, setRegistryItems] = useState<MasterRegistryItem[]>(() =>
-    getMasterRegistryLocal()
-  );
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [assigneeIds, setAssigneeIds] = useState<string[]>(['acc-sameh-tech']);
-  const [priority, setPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
-  const [notificationNote, setNotificationNote] = useState<string>('');
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('الكل');
-  const [onlyUnassigned, setOnlyUnassigned] = useState(true);
-  const [activeSubTab, setActiveSubTab] = useState<'inbox' | 'assign'>('inbox');
+  const [users, setUsers] = useState<AppUserAccount[]>(() => getAppUsers());
   const [partnerFilterId, setPartnerFilterId] = useState<string>(
-    isExecutiveOrAdmin ? 'all' : currentUser.id
+    canViewAllUsersTasks ? 'all' : currentUser.id
   );
   const [statusFilter, setStatusFilter] = useState<'all' | TaskAssignmentRecord['status']>('all');
   const [inboxSearch, setInboxSearch] = useState('');
   const [sentBanner, setSentBanner] = useState<string | null>(null);
 
-  // Quick custom shared task form
+  // New task creation composer
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
-  const [customCategory, setCustomCategory] = useState('متابعة تنفيذية مشتركة');
-  const [customAssigneeIds, setCustomAssigneeIds] = useState<string[]>(['acc-sameh-tech']);
+  const [customCategory, setCustomCategory] = useState('متابعة تنفيذية');
+  const [customAssigneeIds, setCustomAssigneeIds] = useState<string[]>([currentUser.id]);
+  const [assignToSuperAdminSelf, setAssignToSuperAdminSelf] = useState(false);
   const [customPriority, setCustomPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [customNote, setCustomNote] = useState('');
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customDueDate, setCustomDueDate] = useState('');
+
+  // Super Admin remaining genuinely unresolved executive questions (~10 items max)
+  const [pendingQuestions, setPendingQuestions] = useState<ArchiveQuestionItem[]>([]);
+  const [questionsPanelOpen, setQuestionsPanelOpen] = useState(true);
+  const [questionDrafts, setQuestionDrafts] = useState<
+    Record<string, { selectedOption: string; answerText: string; chosenAction: ArchiveActionType }>
+  >({});
+  const [savingQuestionId, setSavingQuestionId] = useState<string | null>(null);
+
+  // Expanded checklist state per task card + per-item result notes
+  const [expandedTaskIds, setExpandedTaskIds] = useState<Record<string, boolean>>({});
+  const [updatingChecklistTaskId, setUpdatingChecklistTaskId] = useState<string | null>(null);
+  const [itemNoteDrafts, setItemNoteDrafts] = useState<Record<string, string>>({});
+  const [savedItemNoteKey, setSavedItemNoteKey] = useState<string | null>(null);
+
+  // Inline Task Details Editor (dates, priority, assignees)
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editStartDate, setEditStartDate] = useState('');
+  const [editDueDate, setEditDueDate] = useState('');
+  const [editPriority, setEditPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
+  const [editAssigneeIds, setEditAssigneeIds] = useState<string[]>([]);
+  const [savingTaskEdit, setSavingTaskEdit] = useState(false);
+
+  // Split Task Modal state
+  const [splitSourceTask, setSplitSourceTask] = useState<TaskAssignmentRecord | null>(null);
+  const [splitSelectedIds, setSplitSelectedIds] = useState<string[]>([]);
+  const [splitMode, setSplitMode] = useState<'new_task' | 'existing_task'>('new_task');
+  const [splitTargetTaskId, setSplitTargetTaskId] = useState('');
+  const [splitNewTitle, setSplitNewTitle] = useState('');
+  const [splitNewCategory, setSplitNewCategory] = useState('');
+  const [splitNewPriority, setSplitNewPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
+  const [splitAssigneeIds, setSplitAssigneeIds] = useState<string[]>([]);
+  const [splitStartDate, setSplitStartDate] = useState('');
+  const [splitDueDate, setSplitDueDate] = useState('');
+  const [splitKeepInSource, setSplitKeepInSource] = useState(false);
+  const [splittingBusy, setSplittingBusy] = useState(false);
 
   const driveFolders = useMemo(() => getSavedDriveStructure()?.folders || [], []);
 
-  const users = useMemo(
-    () => getAppUsers().filter((u) => u.active),
-    []
-  );
+  const refreshAll = async () => {
+    const [rows, loadedUsers, loadedQuestions] = await Promise.all([
+      loadTaskAssignments(),
+      loadAppUsersFromSupabase(),
+      isSuperAdmin ? fetchArchiveQuestions().catch(() => [] as ArchiveQuestionItem[]) : Promise.resolve([]),
+    ]);
+    setAssignments(rows);
+    onAssignmentsChanged?.(rows);
+    if (loadedUsers.length > 0) {
+      setUsers(loadedUsers.filter((u) => u.active));
+    }
+    if (isSuperAdmin) {
+      const openQs = loadedQuestions.filter((q) => !q.answered);
+      setPendingQuestions(openQs);
+      setQuestionDrafts((prev) => {
+        const next = { ...prev };
+        for (const q of openQs) {
+          if (!next[q.id]) {
+            next[q.id] = {
+              selectedOption: q.options?.[0] || '',
+              answerText: '',
+              chosenAction: 'approve_company_info',
+            };
+          }
+        }
+        return next;
+      });
+    }
+  };
 
   useEffect(() => {
-    loadTaskAssignments().then((rows) => {
-      setAssignments(rows);
-      onAssignmentsChanged?.(rows);
+    refreshAll();
+    const unsub = subscribeLocalDataChanged(() => {
+      setAssignments(getTaskAssignmentsLocal());
     });
-    loadMasterRegistryItems().then((rows) => {
-      setRegistryItems(rows);
-    });
-  }, []);
+    return () => unsub();
+  }, [isSuperAdmin]);
 
   useEffect(() => {
     if (pendingDriveRef && canAdd) {
@@ -116,224 +183,276 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   }, [pendingDriveRef, canAdd, onConsumePendingDriveRef]);
 
   useEffect(() => {
-    setPartnerFilterId(isExecutiveOrAdmin ? 'all' : currentUser.id);
-  }, [currentUser.id, isExecutiveOrAdmin]);
+    setPartnerFilterId(canViewAllUsersTasks ? 'all' : currentUser.id);
+  }, [currentUser.id, canViewAllUsersTasks]);
 
-  useEffect(() => {
-    if (users.length === 0) return;
-    setAssigneeIds((prev) => {
-      const valid = prev.filter((id) => users.some((u) => u.id === id));
-      return valid.length > 0 ? valid : [users[0].id];
-    });
-    setCustomAssigneeIds((prev) => {
-      const valid = prev.filter((id) => users.some((u) => u.id === id));
-      return valid.length > 0 ? valid : [users[0].id];
-    });
-  }, [users]);
-
-  const toggleUserSelection = (
-    uid: string,
-    setter: React.Dispatch<React.SetStateAction<string[]>>
-  ) => {
-    setter((prev) => (prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]));
-  };
-
-  const assignedRegistryIds = useMemo(() => {
-    const set = new Set<number>();
-    assignments.forEach((a) => {
-      if (a.sourceRegistryId && !a.id.startsWith('joint-')) {
-        set.add(a.sourceRegistryId);
-      }
-    });
-    return set;
-  }, [assignments]);
-
-  const jointIdSet = useMemo(() => new Set(JOINT_TASKS_DATA.map((j) => j.id)), []);
-  const totalMasterCount = registryItems.length;
-  const openRegistryItems = useMemo(
-    () =>
-      registryItems.filter(
-        (item) =>
-          !assignedRegistryIds.has(item.id) &&
-          item.kind !== 'معلومة تخص الشركة فقط' &&
-          !jointIdSet.has(item.id)
-      ),
-    [registryItems, assignedRegistryIds, jointIdSet]
-  );
-  const remainingUnassignedCount = openRegistryItems.length;
-
-  const categories = useMemo(() => {
-    const set = new Set<string>();
-    registryItems.forEach((r) => set.add(r.category));
-    return ['الكل', ...Array.from(set)];
-  }, [registryItems]);
-
-  const filteredRegistry = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return registryItems.filter((item) => {
-      const isAssigned = assignedRegistryIds.has(item.id);
-      const isCompanyInfo = item.kind === 'معلومة تخص الشركة فقط';
-      if (onlyUnassigned && (isAssigned || isCompanyInfo)) return false;
-      if (categoryFilter !== 'الكل' && item.category !== categoryFilter) return false;
-      if (!term) return true;
-      return (
-        item.title.toLowerCase().includes(term) ||
-        item.category.toLowerCase().includes(term) ||
-        item.owners.toLowerCase().includes(term)
-      );
-    });
-  }, [registryItems, search, categoryFilter, onlyUnassigned, assignedRegistryIds]);
-
-  const visibleRegistry = filteredRegistry.slice(0, 80);
-
-  const toggleSelect = (id: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+  const toggleUserSelection = (uid: string) => {
+    setCustomAssigneeIds((prev) =>
+      prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]
     );
-  };
-
-  const handleBatchAssign = async () => {
-    if (!canAdd || selectedIds.length === 0) return;
-    const targetUsers = users.filter((u) => assigneeIds.includes(u.id));
-    if (targetUsers.length === 0) return;
-
-    const nowMs = Date.now();
-    const now = new Date(nowMs).toISOString();
-    const assignedByClean = stripJobTitleSuffix(currentUser.displayLabel);
-    const chosenItems = selectedIds
-      .map((regId) => registryItems.find((r) => r.id === regId))
-      .filter((r): r is MasterRegistryItem => Boolean(r));
-
-    const newRecords: TaskAssignmentRecord[] = [];
-    chosenItems.forEach((item, itemIdx) => {
-      targetUsers.forEach((targetUser, userIdx) => {
-        newRecords.push({
-          id: `assign-${item.id}-${targetUser.id}-${nowMs}-${itemIdx}-${userIdx}`,
-          sourceRegistryId: item.id,
-          taskTitle: item.title,
-          category: item.category,
-          assigneeUserId: targetUser.id,
-          assigneeName: stripJobTitleSuffix(targetUser.displayLabel),
-          assignedBy: assignedByClean,
-          priority,
-          status: 'لم يبدأ',
-          notificationNote:
-            notificationNote.trim() || `مهمة مشتركة مسندة من ${assignedByClean} للمتابعة.`,
-          createdAt: now,
-          updatedAt: now,
-        });
-      });
-    });
-
-    const next = await saveTaskAssignmentsBatch(newRecords);
-    setAssignments(next);
-    onAssignmentsChanged?.(next);
-    setSelectedIds([]);
-    setNotificationNote('');
-    const names = targetUsers.map((u) => stripJobTitleSuffix(u.displayLabel)).join('، ');
-    setSentBanner(
-      `تم إسناد ${chosenItems.length} بند إلى (${names}) وظهرت فوراً في إشعاراتهم.`
-    );
-    setTimeout(() => setSentBanner(null), 4000);
-  };
-
-  const handleMarkRegistryCompanyInfo = async (itemsToMark: MasterRegistryItem[]) => {
-    if (!canEdit || itemsToMark.length === 0) return;
-    const actor = stripJobTitleSuffix(currentUser.displayLabel);
-    let updatedRegistry = registryItems;
-    for (const item of itemsToMark) {
-      updatedRegistry = await markRegistryItemAsCompanyInfo(item, actor);
-    }
-    setRegistryItems(updatedRegistry);
-    const markedSet = new Set(itemsToMark.map((i) => i.id));
-    setSelectedIds((prev) => prev.filter((id) => !markedSet.has(id)));
-    setSentBanner(
-      `تم تصنيف ${itemsToMark.length} بند كمعلومة تخص الشركة فقط وإزالتها من المهام المعلقة.`
-    );
-    setTimeout(() => setSentBanner(null), 4000);
-  };
-
-  const handlePurgeRegistryItems = async (idsToPurge: number[]) => {
-    if (!canEdit || idsToPurge.length === 0) return;
-    let updatedRegistry = registryItems;
-    for (const id of idsToPurge) {
-      updatedRegistry = await purgeRegistryItemPermanently(id);
-    }
-    setRegistryItems(updatedRegistry);
-    const purgedSet = new Set(idsToPurge);
-    setSelectedIds((prev) => prev.filter((id) => !purgedSet.has(id)));
-    const nextAssignments = getTaskAssignmentsLocal();
-    setAssignments(nextAssignments);
-    onAssignmentsChanged?.(nextAssignments);
-    setSentBanner(
-      `تم إلغاء وحذف ${idsToPurge.length} بند نهائياً من قاعدة البيانات بدون أي أثر.`
-    );
-    setTimeout(() => setSentBanner(null), 4000);
   };
 
   const handleCreateCustomTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canAdd || !customTitle.trim()) return;
-    const targetUsers = users.filter((u) => customAssigneeIds.includes(u.id));
+
+    const effectiveAssignees = assignToSuperAdminSelf
+      ? [currentUser.id]
+      : canViewAllUsersTasks
+        ? customAssigneeIds
+        : [currentUser.id];
+
+    const targetUsers = users.filter((u) => effectiveAssignees.includes(u.id));
     if (targetUsers.length === 0) return;
 
-    const nowMs = Date.now();
-    const now = new Date(nowMs).toISOString();
+    const now = new Date().toISOString();
     const assignedByClean = stripJobTitleSuffix(currentUser.displayLabel);
+    const targetNames = targetUsers.map((u) => stripJobTitleSuffix(u.displayLabel)).join('، ');
 
-    const newTasks: TaskAssignmentRecord[] = targetUsers.map((targetUser, idx) => {
-      const targetName = stripJobTitleSuffix(targetUser.displayLabel);
-      return {
-        id: `custom-${targetUser.id}-${nowMs}-${idx}`,
-        taskTitle: customTitle.trim(),
-        category: customCategory.trim() || 'متابعة تنفيذية',
-        assigneeUserId: targetUser.id,
-        assigneeName: targetName,
-        assignedBy: assignedByClean,
-        priority: customPriority,
-        status: 'لم يبدأ',
-        notificationNote:
-          customNote.trim() || `مهمة مشتركة موجهة من ${assignedByClean} إلى ${targetName}.`,
-        createdAt: now,
-        updatedAt: now,
-      };
-    });
+    const newTask: TaskAssignmentRecord = {
+      id: `tsk-${Date.now()}`,
+      companyId: currentUser.companyId || 'default-company',
+      assignedToSuperadmin: assignToSuperAdminSelf,
+      assigneeUserIds: targetUsers.map((u) => u.id),
+      assigneeUserId: targetUsers[0].id,
+      assigneeName: targetNames,
+      assignedBy: assignedByClean,
+      taskTitle: customTitle.trim(),
+      category: customCategory.trim() || 'متابعة تنفيذية',
+      priority: customPriority,
+      status: 'لم يبدأ',
+      startDate: customStartDate || null,
+      dueDate: customDueDate || null,
+      notificationNote:
+        customNote.trim() ||
+        (assignToSuperAdminSelf
+          ? 'مهمة شخصية مسندة إلى المشرف العام.'
+          : `مهمة مسندة من ${assignedByClean}.`),
+      createdAt: now,
+      updatedAt: now,
+    };
 
-    const next = await saveTaskAssignmentsBatch(newTasks);
+    const next = await saveTaskAssignmentsBatch([newTask]);
     setAssignments(next);
     onAssignmentsChanged?.(next);
     setCustomTitle('');
     setCustomNote('');
+    setCustomStartDate('');
+    setCustomDueDate('');
+    setAssignToSuperAdminSelf(false);
     setShowCustomForm(false);
-    if (targetUsers.length === 1) {
-      setPartnerFilterId(targetUsers[0].id);
-    }
-    const names = targetUsers.map((u) => stripJobTitleSuffix(u.displayLabel)).join('، ');
-    setSentBanner(`تمت إضافة المهمة المشتركة وإرسال إشعار فوري إلى (${names}).`);
+    setSentBanner(`تمت إضافة المهمة وتوجيهها بنجاح إلى (${targetNames}).`);
     setTimeout(() => setSentBanner(null), 4000);
   };
 
   const handleStatusChange = async (id: string, status: TaskAssignmentRecord['status']) => {
-    if (!canEdit && currentUser.rolePreset !== 'admin') {
+    if (!canEdit && !canViewAllUsersTasks) {
       const target = assignments.find((a) => a.id === id);
-      if (!target || target.assigneeUserId !== currentUser.id) return;
+      const isMine =
+        target &&
+        (target.assigneeUserId === currentUser.id ||
+          (Array.isArray(target.assigneeUserIds) && target.assigneeUserIds.includes(currentUser.id)));
+      if (!isMine) return;
     }
     const next = await updateTaskAssignmentStatus(id, status);
     setAssignments(next);
     onAssignmentsChanged?.(next);
     if (status === 'ملغي') {
-      setSentBanner('تم إلغاء المهمة وحذفها نهائياً من قاعدة البيانات بدون أثر.');
+      setSentBanner('تم وسم المهمة كملغاة مع الاحتفاظ بسجلها لإمكانية إعادة التفعيل لاحقاً.');
       setTimeout(() => setSentBanner(null), 4000);
     }
   };
 
-  const handleRemoveAssignment = async (id: string) => {
-    if (!canEdit) return;
-    const next = await deleteTaskAssignment(id);
-    setAssignments(next);
-    onAssignmentsChanged?.(next);
-    setSentBanner('تم حذف المهمة نهائياً من المتصفح وقاعدة البيانات بدون أثر.');
-    setTimeout(() => setSentBanner(null), 4000);
+  const handleToggleChecklistItem = async (task: TaskAssignmentRecord, itemId: string) => {
+    const isMine =
+      task.assigneeUserId === currentUser.id ||
+      (Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.includes(currentUser.id));
+    if (!canEdit && !canViewAllUsersTasks && !isMine) return;
+
+    const actorClean = stripJobTitleSuffix(currentUser.displayLabel);
+    const nowIso = new Date().toISOString();
+    const currentItems: TaskChecklistItem[] = Array.isArray(task.checklistItems)
+      ? task.checklistItems
+      : [];
+    const nextItems = currentItems.map((it) => {
+      if (it.id !== itemId) return it;
+      const nextDone = !it.done;
+      return {
+        ...it,
+        done: nextDone,
+        completedBy: nextDone ? actorClean : undefined,
+        completedAt: nextDone ? nowIso : null,
+      };
+    });
+    // Optimistic update
+    setAssignments((prev) =>
+      prev.map((row) => (row.id === task.id ? { ...row, checklistItems: nextItems } : row))
+    );
+    setUpdatingChecklistTaskId(task.id);
+    try {
+      const updated = await updateTaskChecklistItems(task.id, nextItems);
+      setAssignments(updated);
+      onAssignmentsChanged?.(updated);
+    } catch {
+      const reloaded = await loadTaskAssignments();
+      setAssignments(reloaded);
+    } finally {
+      setUpdatingChecklistTaskId(null);
+    }
+  };
+
+  const handleSaveChecklistItemNote = async (task: TaskAssignmentRecord, itemId: string) => {
+    const isMine =
+      task.assigneeUserId === currentUser.id ||
+      (Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.includes(currentUser.id));
+    if (!canEdit && !canViewAllUsersTasks && !isMine) return;
+
+    const draftKey = `${task.id}::${itemId}`;
+    const currentItems: TaskChecklistItem[] = Array.isArray(task.checklistItems)
+      ? task.checklistItems
+      : [];
+    const existingItem = currentItems.find((x) => x.id === itemId);
+    const noteText =
+      itemNoteDrafts[draftKey] !== undefined
+        ? itemNoteDrafts[draftKey].trim()
+        : String(existingItem?.resultNote || '');
+
+    const nextItems = currentItems.map((it) =>
+      it.id === itemId ? { ...it, resultNote: noteText } : it
+    );
+    setUpdatingChecklistTaskId(task.id);
+    try {
+      const updated = await updateTaskChecklistItems(task.id, nextItems);
+      setAssignments(updated);
+      onAssignmentsChanged?.(updated);
+      setSavedItemNoteKey(draftKey);
+      setTimeout(() => setSavedItemNoteKey((k) => (k === draftKey ? null : k)), 2000);
+    } catch {
+      const reloaded = await loadTaskAssignments();
+      setAssignments(reloaded);
+    } finally {
+      setUpdatingChecklistTaskId(null);
+    }
+  };
+
+  const openInlineTaskEditor = (task: TaskAssignmentRecord) => {
+    setEditingTaskId(task.id);
+    setEditStartDate(task.startDate || '');
+    setEditDueDate(task.dueDate || '');
+    setEditPriority(task.priority);
+    const ids =
+      Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.length > 0
+        ? task.assigneeUserIds
+        : [task.assigneeUserId];
+    setEditAssigneeIds(ids);
+  };
+
+  const handleSaveInlineTaskEdit = async (taskId: string) => {
+    if (!canEdit && !canViewAllUsersTasks) return;
+    if (editAssigneeIds.length === 0) return;
+    setSavingTaskEdit(true);
+    try {
+      const targetNames = users
+        .filter((u) => editAssigneeIds.includes(u.id))
+        .map((u) => stripJobTitleSuffix(u.displayLabel))
+        .join('، ');
+      const updated = await updateTaskDetails(taskId, {
+        startDate: editStartDate || null,
+        dueDate: editDueDate || null,
+        priority: editPriority,
+        assigneeUserIds: editAssigneeIds,
+        assigneeName: targetNames || undefined,
+      });
+      setAssignments(updated);
+      onAssignmentsChanged?.(updated);
+      setEditingTaskId(null);
+      setSentBanner('تم تحديث تواريخ المهمة والمسؤولين بنجاح.');
+      setTimeout(() => setSentBanner(null), 3500);
+    } finally {
+      setSavingTaskEdit(false);
+    }
+  };
+
+  const openSplitTaskModal = (task: TaskAssignmentRecord) => {
+    const items = Array.isArray(task.checklistItems) ? task.checklistItems : [];
+    setSplitSourceTask(task);
+    setSplitSelectedIds(items.slice(0, Math.min(25, items.length)).map((x) => x.id));
+    setSplitMode('new_task');
+    const otherTasks = assignments.filter(
+      (x) => x.id !== task.id && normalizeUnifiedTaskStatus(x.status) !== 'ملغي'
+    );
+    setSplitTargetTaskId(otherTasks[0]?.id || '');
+    setSplitNewTitle(`مرحلة إضافية — ${task.taskTitle}`);
+    setSplitNewCategory(task.category || 'متابعة تنفيذية');
+    setSplitNewPriority(task.priority);
+    setSplitAssigneeIds(
+      Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.length > 0
+        ? task.assigneeUserIds
+        : [task.assigneeUserId]
+    );
+    setSplitStartDate(task.startDate || '');
+    setSplitDueDate(task.dueDate || '');
+    setSplitKeepInSource(false);
+  };
+
+  const handleExecuteSplitTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!splitSourceTask || splitSelectedIds.length === 0) return;
+    if (splitMode === 'new_task' && (!splitNewTitle.trim() || splitAssigneeIds.length === 0)) return;
+    if (splitMode === 'existing_task' && !splitTargetTaskId) return;
+
+    setSplittingBusy(true);
+    try {
+      const res = await splitTaskAssignmentApi(splitSourceTask.id, {
+        itemIds: splitSelectedIds,
+        mode: splitMode,
+        targetTaskId: splitMode === 'existing_task' ? splitTargetTaskId : undefined,
+        newTaskTitle: splitMode === 'new_task' ? splitNewTitle.trim() : undefined,
+        newCategory: splitMode === 'new_task' ? splitNewCategory.trim() : undefined,
+        newPriority: splitMode === 'new_task' ? splitNewPriority : undefined,
+        assigneeUserIds: splitMode === 'new_task' ? splitAssigneeIds : undefined,
+        startDate: splitMode === 'new_task' ? splitStartDate || null : undefined,
+        dueDate: splitMode === 'new_task' ? splitDueDate || null : undefined,
+        keepInSource: splitKeepInSource,
+      });
+      setAssignments(res.tasks);
+      onAssignmentsChanged?.(res.tasks);
+      setSplitSourceTask(null);
+      setSentBanner(
+        splitMode === 'new_task'
+          ? `تم فصل ونقل ${res.movedCount} بند إلى مهمة جديدة مستقلة (${res.targetTask.taskTitle}).`
+          : `تم نقل ${res.movedCount} بند وإلحاقها بالمهمة المستهدفة بنجاح.`
+      );
+      setTimeout(() => setSentBanner(null), 4500);
+    } finally {
+      setSplittingBusy(false);
+    }
+  };
+
+  const handleResolveOpenQuestion = async (q: ArchiveQuestionItem) => {
+    if (!isSuperAdmin) return;
+    const draft = questionDrafts[q.id] || {
+      selectedOption: q.options?.[0] || '',
+      answerText: '',
+      chosenAction: 'approve_company_info' as ArchiveActionType,
+    };
+    if (!draft.selectedOption && !draft.answerText.trim()) return;
+    setSavingQuestionId(q.id);
+    try {
+      await answerArchiveQuestionApi(q.id, {
+        selectedOptions: draft.selectedOption ? [draft.selectedOption] : [],
+        answerText: draft.answerText.trim() || draft.selectedOption,
+        chosenAction: draft.chosenAction,
+        assigneeUserIds: [currentUser.id],
+        taskTitle: q.questionText,
+        companySection: 'governance',
+      });
+      await refreshAll();
+      setSentBanner(`تم حسم السؤال (${q.questionText.slice(0, 48)}...) واعتماده بنجاح.`);
+      setTimeout(() => setSentBanner(null), 4000);
+    } finally {
+      setSavingQuestionId(null);
+    }
   };
 
   const workloadByUser = useMemo(() => {
@@ -342,28 +461,45 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       { id: string; name: string; total: number; pending: number; done: number }
     >();
     assignments.forEach((a) => {
-      const curr = map.get(a.assigneeUserId) || {
-        id: a.assigneeUserId,
-        name: stripJobTitleSuffix(a.assigneeName),
-        total: 0,
-        pending: 0,
-        done: 0,
-      };
-      curr.total += 1;
-      if (a.status === 'مكتمل') curr.done += 1;
-      else curr.pending += 1;
-      map.set(a.assigneeUserId, curr);
+      const ids = Array.isArray(a.assigneeUserIds) && a.assigneeUserIds.length > 0
+        ? a.assigneeUserIds
+        : [a.assigneeUserId];
+      ids.forEach((uid) => {
+        const userObj = users.find((u) => u.id === uid);
+        const curr = map.get(uid) || {
+          id: uid,
+          name: stripJobTitleSuffix(userObj?.displayLabel || a.assigneeName),
+          total: 0,
+          pending: 0,
+          done: 0,
+        };
+        curr.total += 1;
+        if (a.status === 'مكتمل') curr.done += 1;
+        else if (a.status !== 'ملغي') curr.pending += 1;
+        map.set(uid, curr);
+      });
     });
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
-  }, [assignments]);
+  }, [assignments, users]);
+
+  const matchesAssignee = (a: TaskAssignmentRecord, uid: string) =>
+    a.assigneeUserId === uid || (Array.isArray(a.assigneeUserIds) && a.assigneeUserIds.includes(uid));
 
   const visibleInboxTasks = useMemo(() => {
     const term = inboxSearch.trim().toLowerCase();
     return assignments.filter((a) => {
-      if (!isExecutiveOrAdmin && a.assigneeUserId !== currentUser.id) {
+      if (!canViewAllUsersTasks && !matchesAssignee(a, currentUser.id)) {
         return false;
       }
-      if (isExecutiveOrAdmin && partnerFilterId !== 'all' && a.assigneeUserId !== partnerFilterId) {
+      if (canViewAllUsersTasks && partnerFilterId === 'superadmin_personal' && !a.assignedToSuperadmin) {
+        return false;
+      }
+      if (
+        canViewAllUsersTasks &&
+        partnerFilterId !== 'all' &&
+        partnerFilterId !== 'superadmin_personal' &&
+        !matchesAssignee(a, partnerFilterId)
+      ) {
         return false;
       }
       if (statusFilter !== 'all' && normalizeUnifiedTaskStatus(a.status) !== statusFilter) return false;
@@ -375,16 +511,18 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         (a.notificationNote || '').toLowerCase().includes(term)
       );
     });
-  }, [assignments, isExecutiveOrAdmin, currentUser.id, partnerFilterId, statusFilter, inboxSearch]);
+  }, [assignments, canViewAllUsersTasks, currentUser.id, partnerFilterId, statusFilter, inboxSearch]);
 
   const scopedForStats = useMemo(
     () =>
-      isExecutiveOrAdmin
+      canViewAllUsersTasks
         ? partnerFilterId === 'all'
           ? assignments
-          : assignments.filter((a) => a.assigneeUserId === partnerFilterId)
-        : assignments.filter((a) => a.assigneeUserId === currentUser.id),
-    [assignments, isExecutiveOrAdmin, partnerFilterId, currentUser.id]
+          : partnerFilterId === 'superadmin_personal'
+            ? assignments.filter((a) => a.assignedToSuperadmin)
+            : assignments.filter((a) => matchesAssignee(a, partnerFilterId))
+        : assignments.filter((a) => matchesAssignee(a, currentUser.id)),
+    [assignments, canViewAllUsersTasks, partnerFilterId, currentUser.id]
   );
 
   const pendingCount = scopedForStats.filter(
@@ -396,6 +534,9 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const doneCount = scopedForStats.filter(
     (a) => normalizeUnifiedTaskStatus(a.status) === 'مكتمل'
   ).length;
+  const cancelledCount = scopedForStats.filter(
+    (a) => normalizeUnifiedTaskStatus(a.status) === 'ملغي'
+  ).length;
 
   return (
     <div className="space-y-5">
@@ -405,22 +546,23 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           <div className="p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
-                {isExecutiveOrAdmin ? 'إجمالي المهام المشتركة والمسندة' : 'مهامي المشتركة والمسندة'}
+                {canViewAllUsersTasks ? 'إجمالي المهام المعينة' : 'مهامي المسندة'}
               </p>
               <Send className="w-4 h-4 royal-kpi-icon shrink-0" />
             </div>
             <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
               {scopedForStats.length}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">موزعة مباشرة في إشعارات الحسابات</p>
+            <p className="text-[11px] text-[var(--app-muted)] mt-1">مربوطة مباشرة بقاعدة البيانات</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
+
         <div className="royal-kpi-card royal-kpi-red">
           <div className="p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
-                بانتظار الاستلام / التنبيه
+                بانتظار البدء
               </p>
               <Bell className="w-4 h-4 royal-kpi-icon shrink-0" />
             </div>
@@ -431,96 +573,91 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           </div>
           <div className="royal-kpi-bar" />
         </div>
+
         <div className="royal-kpi-card royal-kpi-sand">
           <div className="p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
-                قيد التنفيذ والمتابعة
+                نشطة / قيد المتابعة
               </p>
               <Clock className="w-4 h-4 royal-kpi-icon shrink-0" />
             </div>
             <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
               {pendingCount}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">منجز منها: {doneCount} مهمة</p>
+            <p className="text-[11px] text-[var(--app-muted)] mt-1">ملغاة محفوظة: {cancelledCount}</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
-        {isExecutiveOrAdmin ? (
-          <div className="royal-kpi-card royal-kpi-green">
-            <div className="p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
-                  المتبقي من السجل العام ({totalMasterCount})
-                </p>
-                <Layers className="w-4 h-4 royal-kpi-icon shrink-0" />
-              </div>
-              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
-                {remainingUnassignedCount}
+
+        <div className="royal-kpi-card royal-kpi-green">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
+                المهام المنجزة
               </p>
-              <p className="text-[11px] text-[var(--app-muted)] mt-1">جاهز للتوجيه عند الحاجة</p>
+              <CheckCircle2 className="w-4 h-4 royal-kpi-icon shrink-0" />
             </div>
-            <div className="royal-kpi-bar" />
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
+              {doneCount}
+            </p>
+            <p className="text-[11px] text-[var(--app-muted)] mt-1">تُحدّث تلقائياً دون ترحيل يدوي</p>
           </div>
-        ) : (
-          <div className="royal-kpi-card royal-kpi-green">
-            <div className="p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-bold text-[var(--app-heading,var(--app-text))]">
-                  المهام المنجزة
-                </p>
-                <CheckCircle2 className="w-4 h-4 royal-kpi-icon shrink-0" />
-              </div>
-              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
-                {doneCount}
-              </p>
-              <p className="text-[11px] text-[var(--app-muted)] mt-1">من إجمالي مهامك المسندة</p>
-            </div>
-            <div className="royal-kpi-bar" />
-          </div>
-        )}
+          <div className="royal-kpi-bar" />
+        </div>
       </div>
 
-      {/* Sub-navigation + Quick Add */}
+      {/* Standalone 753 Offline Question Bank Banner */}
+      <div className="card-2027 border-blue-500/40 bg-blue-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
+            753
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-[var(--app-text)]">
+              بنك الأسئلة والمهام الشامل (753 بنداً أصلياً) — أداة العمل والفرز المستقلة
+            </h3>
+            <p className="text-xs text-[var(--app-muted)]">
+              ملف HTML مستقل كامل يعمل مباشرة على لابتوبك بدون سيرفر أو إنترنت، لحسم وتوزيع كل البنود الـ 753 وتجميع المهام الكبرى وقوائم الـ Checklists بحرية، مع حفظ تلقائي وتصدير JSON/SQL.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <a
+            href="/offline_question_bank_master.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer hover:opacity-90"
+          >
+            <span>فتح الأداة في صفحة مستقلة</span>
+          </a>
+          <a
+            href="/offline_question_bank_master.html"
+            download="offline_question_bank_master_753.html"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-semibold cursor-pointer hover:bg-[var(--app-surface-2)]"
+          >
+            <span>تحميل الملف للعمل أوفلاين</span>
+          </a>
+        </div>
+      </div>
+
+      {/* Header Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="ui-tab-bar">
+        <div className="text-xs text-[var(--app-muted)]">
+          {isSuperAdmin
+            ? 'المهام المجمعة موزعة حسب الأدوار وبداخل كل مهمة بنود المراجعة التفصيلية؛ ويمكنك إنشاء مهام إضافية في أي وقت.'
+            : 'تظهر هنا المهام وبنود التنفيذ المجمعة المسندة لحسابك.'}
+        </div>
+        {canAdd && (
           <button
             type="button"
-            onClick={() => setActiveSubTab('inbox')}
-            className={`ui-tab-btn ${activeSubTab === 'inbox' ? 'ui-tab-btn-active' : ''}`}
+            onClick={() => setShowCustomForm((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
           >
-            <Bell className="w-3.5 h-3.5" />
-            <span>
-              {isExecutiveOrAdmin
-                ? `المهام المشتركة والإشعارات (${assignments.length})`
-                : `مهامي المشتركة وإشعاراتي (${scopedForStats.length})`}
-            </span>
+            <Plus className="w-3.5 h-3.5" />
+            <span>إنشاء وإسناد مهمة جديدة</span>
           </button>
-
-          {canAdd && isExecutiveOrAdmin && (
-            <button
-              type="button"
-              onClick={() => setActiveSubTab('assign')}
-              className={`ui-tab-btn ${activeSubTab === 'assign' ? 'ui-tab-btn-active' : ''}`}
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>توزيع من السجل العام ({filteredRegistry.length})</span>
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {canAdd && (
-            <button
-              type="button"
-              onClick={() => setShowCustomForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>إضافة مهمة مشتركة جديدة</span>
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
       {sentBanner && (
@@ -529,11 +666,144 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         </div>
       )}
 
-      {/* Quick Custom Shared Task Form */}
+      {/* Remaining Unresolved Questions for Super Admin ONLY (Auto-hides at 0) */}
+      {isSuperAdmin && pendingQuestions.length > 0 && (
+        <div className="card-2027 border-amber-500/40 overflow-hidden">
+          <div className="px-4 py-3 bg-amber-500/10 border-b border-amber-500/25 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <HelpCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <div className="min-w-0">
+                <h3 className="text-xs sm:text-sm font-bold text-[var(--app-text)]">
+                  قرارات متبقية للحسم النهائي ({pendingQuestions.length})
+                </h3>
+                <p className="text-[11px] text-[var(--app-muted)]">
+                  هذه فقط النقاط التي لم يُحسم قرارها تلقائياً؛ بمجرد اعتمادها يختفي هذا الصندوق نهائياً.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setQuestionsPanelOpen((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[11px] font-semibold cursor-pointer"
+            >
+              <span>{questionsPanelOpen ? 'طي القائمة' : 'عرض الأسئلة'}</span>
+              {questionsPanelOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
+
+          {questionsPanelOpen && (
+            <div className="divide-y divide-[var(--app-border)] max-h-[520px] overflow-y-auto">
+              {pendingQuestions.map((q, idx) => {
+                const draft = questionDrafts[q.id] || {
+                  selectedOption: q.options?.[0] || '',
+                  answerText: '',
+                  chosenAction: 'approve_company_info' as ArchiveActionType,
+                };
+                const isSaving = savingQuestionId === q.id;
+                return (
+                  <div key={q.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <span className="inline-block text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300">
+                          سؤال #{idx + 1} · {q.id}
+                        </span>
+                        <p className="text-xs sm:text-sm font-bold text-[var(--app-text)] leading-snug">
+                          {q.questionText}
+                        </p>
+                        {q.questionContext && (
+                          <p className="text-[11px] text-[var(--app-muted)]">{q.questionContext}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {Array.isArray(q.options) && q.options.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {q.options.map((opt) => {
+                          const checked = draft.selectedOption === opt;
+                          return (
+                            <label
+                              key={opt}
+                              className={`flex items-start gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                                checked
+                                  ? 'border-[var(--app-accent)] bg-[var(--app-accent)]/10 font-bold text-[var(--app-text)]'
+                                  : 'border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-muted)] hover:text-[var(--app-text)]'
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`open-q-${q.id}`}
+                                checked={checked}
+                                onChange={() =>
+                                  setQuestionDrafts((prev) => ({
+                                    ...prev,
+                                    [q.id]: { ...draft, selectedOption: opt },
+                                  }))
+                                }
+                                className="mt-0.5 accent-[var(--app-accent)]"
+                              />
+                              <span>{opt}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <input
+                        type="text"
+                        value={draft.answerText}
+                        onChange={(e) =>
+                          setQuestionDrafts((prev) => ({
+                            ...prev,
+                            [q.id]: { ...draft, answerText: e.target.value },
+                          }))
+                        }
+                        placeholder="أو اكتب قراراً مخصصاً / ملاحظة تنفيذية..."
+                        className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                      />
+                      <select
+                        value={draft.chosenAction}
+                        onChange={(e) =>
+                          setQuestionDrafts((prev) => ({
+                            ...prev,
+                            [q.id]: {
+                              ...draft,
+                              chosenAction: e.target.value as ArchiveActionType,
+                            },
+                          }))
+                        }
+                        className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                      >
+                        <option value="approve_company_info">اعتماد في بيانات الشركة</option>
+                        <option value="convert_to_new_task">تحويل إلى مهمة تنفيذية</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={isSaving || (!draft.selectedOption && !draft.answerText.trim())}
+                        onClick={() => handleResolveOpenQuestion(q)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{isSaving ? 'جاري الاعتماد...' : 'اعتماد وحسم'}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Quick Task Form */}
       {showCustomForm && canAdd && (
         <form onSubmit={handleCreateCustomTask} className="card-2027 p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold">توجيه مهمة مشتركة جديدة وإرسال إشعار فوري</h4>
+            <h4 className="text-sm font-bold">إسناد مهمة جديدة وإرسال تنبيه فوري</h4>
             <button
               type="button"
               onClick={() => setShowCustomForm(false)}
@@ -545,60 +815,67 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="md:col-span-2">
               <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                عنوان المهمة المشتركة
+                عنوان المهمة
               </label>
               <input
                 type="text"
                 required
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
-                placeholder="مثال: مراجعة ميزانية حملة 4B / تجهيز ملف السيرفرات..."
+                placeholder="مثال: مراجعة ملف التعاقدات / متابعة خطة المبيعات..."
                 className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
               />
             </div>
-            <div className="md:col-span-2">
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-semibold text-[var(--app-muted)]">
-                  توجيه إلى الموظفين (اختيار واحد أو أكثر — {customAssigneeIds.length})
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCustomAssigneeIds((prev) =>
-                      prev.length === users.length ? [] : users.map((u) => u.id)
-                    )
-                  }
-                  className="text-[10px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
-                >
-                  {customAssigneeIds.length === users.length ? 'إلغاء الكل' : 'تحديد الكل'}
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto p-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-                {users.map((u) => {
-                  const checked = customAssigneeIds.includes(u.id);
-                  return (
-                    <label
-                      key={u.id}
-                      className={`flex items-center gap-2 px-2 py-1 rounded text-xs cursor-pointer ${
-                        checked
-                          ? 'bg-[var(--app-accent)]/10 font-bold text-[var(--app-text)]'
-                          : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
-                      }`}
-                    >
+
+            {canViewAllUsersTasks && (
+              <div className="md:col-span-2 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-[var(--app-muted)]">
+                    توجيه إلى ({assignToSuperAdminSelf ? 'المشرف العام شخصياً' : `${customAssigneeIds.length} مختار`})
+                  </label>
+                  {isSuperAdmin && (
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--app-accent)] cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleUserSelection(u.id, setCustomAssigneeIds)}
+                        checked={assignToSuperAdminSelf}
+                        onChange={(e) => setAssignToSuperAdminSelf(e.target.checked)}
                         className="rounded accent-[var(--app-accent)]"
                       />
-                      <span className="truncate">
-                        {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
-                      </span>
+                      <span>مهمة شخصية للمشرف العام</span>
                     </label>
-                  );
-                })}
+                  )}
+                </div>
+
+                {!assignToSuperAdminSelf && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto p-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
+                    {users.map((u) => {
+                      const checked = customAssigneeIds.includes(u.id);
+                      return (
+                        <label
+                          key={u.id}
+                          className={`flex items-center gap-2 px-2 py-1 rounded text-xs cursor-pointer ${
+                            checked
+                              ? 'bg-[var(--app-accent)]/10 font-bold text-[var(--app-text)]'
+                              : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleUserSelection(u.id)}
+                            className="rounded accent-[var(--app-accent)]"
+                          />
+                          <span className="truncate">
+                            {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'عام'}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </div>
+            )}
+
             <div>
               <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
                 الأولوية
@@ -627,7 +904,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             <div className="md:col-span-2 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="block text-[11px] font-semibold text-[var(--app-muted)]">
-                  تفاصيل / ملاحظة الإشعار (يمكن إرفاق رابط مجلد Google Drive)
+                  تفاصيل / ملاحظة التنفيذ
                 </label>
                 {driveFolders.length > 0 && (
                   <select
@@ -640,7 +917,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                     }}
                     className="px-2 py-1 rounded border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
                   >
-                    <option value="">+ إدراج رابط مجلد Google Drive...</option>
+                    <option value="">+ إدراج رابط مجلد Drive...</option>
                     {driveFolders.map((df) => (
                       <option key={df.folderId} value={`📁 مجلد ${df.name}: ${df.webViewLink}`}>
                         {df.name}
@@ -653,7 +930,29 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                 type="text"
                 value={customNote}
                 onChange={(e) => setCustomNote(e.target.value)}
-                placeholder="مطلوب المراجعة والرد في أقرب وقت..."
+                placeholder="مطلوب المراجعة والرد..."
+                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                تاريخ البدء
+              </label>
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                موعد التسليم النهائي
+              </label>
+              <input
+                type="date"
+                value={customDueDate}
+                onChange={(e) => setCustomDueDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
               />
             </div>
@@ -661,131 +960,274 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={customAssigneeIds.length === 0}
+              disabled={!assignToSuperAdminSelf && canViewAllUsersTasks && customAssigneeIds.length === 0}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>حفظ وإرسال إشعار فوري ({customAssigneeIds.length})</span>
+              <span>حفظ وإرسال المهمة</span>
             </button>
           </div>
         </form>
       )}
 
-      {activeSubTab === 'inbox' ? (
-        <div className="space-y-4">
-          {/* Partner Selector Cards for Admin / Executive */}
-          {isExecutiveOrAdmin && workloadByUser.length > 0 && (
-            <div className="card-2027 p-4 space-y-2.5">
-              <div className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-[var(--app-accent)]" />
-                <h4 className="text-xs font-bold text-[var(--app-text)]">
-                  مهامي المشتركة حسب الشخص (اختر أي موظف لعرض مهامه المشتركة معك)
-                </h4>
-              </div>
-              <div className="flex flex-wrap gap-2">
+      {/* Assignee Filter Cards for Super Admin / Admin */}
+      {canViewAllUsersTasks && (
+        <div className="card-2027 p-4 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-[var(--app-accent)]" />
+            <h4 className="text-xs font-bold text-[var(--app-text)]">
+              توزيع المهام حسب المسؤول
+            </h4>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setPartnerFilterId('all')}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                partnerFilterId === 'all'
+                  ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                  : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)]'
+              }`}
+            >
+              جميع المهام ({assignments.length})
+            </button>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setPartnerFilterId('superadmin_personal')}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                  partnerFilterId === 'superadmin_personal'
+                    ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                    : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)]'
+                }`}
+              >
+                مهام المشرف العام الشخصية ({assignments.filter((a) => a.assignedToSuperadmin).length})
+              </button>
+            )}
+            {workloadByUser.map((info) => {
+              const selected = partnerFilterId === info.id;
+              return (
                 <button
+                  key={info.id}
                   type="button"
-                  onClick={() => setPartnerFilterId('all')}
+                  onClick={() => setPartnerFilterId(info.id)}
                   className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                    partnerFilterId === 'all'
+                    selected
                       ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                      : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)]'
+                      : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)] hover:opacity-85'
                   }`}
                 >
-                  جميع الأشخاص ({assignments.length})
+                  <span>{info.name}</span>
+                  <span className="mr-1.5 font-mono text-[11px] opacity-80">
+                    ({info.pending} مفتوحة / {info.total})
+                  </span>
                 </button>
-                {workloadByUser.map((info) => {
-                  const selected = partnerFilterId === info.id;
-                  return (
-                    <button
-                      key={info.id}
-                      type="button"
-                      onClick={() => setPartnerFilterId(info.id)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                        selected
-                          ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                          : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)] hover:opacity-85'
-                      }`}
-                    >
-                      <span>{info.name.split('—')[0].trim()}</span>
-                      <span className="mr-1.5 font-mono text-[11px] opacity-80">
-                        ({info.pending} مفتوحة / {info.total})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Filter Strip for Inbox */}
-          <div className="card-2027 p-3.5 flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-3.5 h-3.5 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={inboxSearch}
-                onChange={(e) => setInboxSearch(e.target.value)}
-                placeholder="ابحث داخل المهام المشتركة..."
-                className="w-full pr-9 pl-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-              />
-            </div>
-
-            <div className="ui-tab-bar">
-              {(
-                [
-                  { id: 'all', label: 'الكل' },
-                  { id: 'لم يبدأ', label: 'لم يبدأ' },
-                  { id: 'جاري', label: 'جاري' },
-                  { id: 'متوقف', label: 'متوقف' },
-                  { id: 'مكتمل', label: 'مكتمل' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setStatusFilter(opt.id)}
-                  className={`ui-tab-btn ${statusFilter === opt.id ? 'ui-tab-btn-active' : ''}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
+        </div>
+      )}
 
-          <div className="card-2027 divide-y divide-[var(--app-border)]">
-            {visibleInboxTasks.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[var(--app-muted)]">
-                لا توجد مهام مطابقة للفلاتر الحالية.
-              </div>
-            ) : (
-              visibleInboxTasks.map((a) => {
-                const currentStatus = normalizeUnifiedTaskStatus(a.status);
-                return (
-                <div
-                  key={a.id}
-                  className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-[var(--app-surface-2)]/50"
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
+      {/* Search & Status Filter */}
+      <div className="card-2027 p-3.5 flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-3.5 h-3.5 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={inboxSearch}
+            onChange={(e) => setInboxSearch(e.target.value)}
+            placeholder="ابحث داخل المهام..."
+            className="w-full pr-9 pl-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+          />
+        </div>
+
+        <div className="ui-tab-bar">
+          {(
+            [
+              { id: 'all', label: 'الكل' },
+              { id: 'لم يبدأ', label: 'لم يبدأ' },
+              { id: 'جاري', label: 'جاري' },
+              { id: 'متوقف', label: 'متوقف' },
+              { id: 'مكتمل', label: 'مكتمل' },
+              { id: 'ملغي', label: 'ملغي' },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setStatusFilter(opt.id)}
+              className={`ui-tab-btn ${statusFilter === opt.id ? 'ui-tab-btn-active' : ''}`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Task List */}
+      <div className="card-2027 divide-y divide-[var(--app-border)]">
+        {visibleInboxTasks.length === 0 ? (
+          <div className="p-10 text-center space-y-2">
+            <ShieldCheck className="w-8 h-8 text-[var(--app-muted)] mx-auto opacity-60" />
+            <p className="text-sm font-bold text-[var(--app-text)]">
+              لا توجد مهام مسندة أو مطابقة حالياً
+            </p>
+            <p className="text-xs text-[var(--app-muted)] max-w-md mx-auto">
+              {isSuperAdmin
+                ? 'يمكنك إنشاء مهمة جديدة أعلاه أو تعديل توزيع المهام المسندة للفريق في أي وقت.'
+                : 'تظهر هنا جميع المهام المجمعة وبنود المتابعة المسندة لحسابك.'}
+            </p>
+          </div>
+        ) : (
+          visibleInboxTasks.map((a) => {
+            const currentStatus = normalizeUnifiedTaskStatus(a.status);
+            const isCancelled = currentStatus === 'ملغي';
+            const checklist = Array.isArray(a.checklistItems) ? a.checklistItems : [];
+            const checklistDone = checklist.filter((c) => c.done).length;
+            const progressPct =
+              checklist.length > 0
+                ? Math.round((checklistDone / checklist.length) * 100)
+                : currentStatus === 'مكتمل'
+                  ? 100
+                  : 0;
+            const isExpanded = Boolean(expandedTaskIds[a.id]);
+            const isEditingThis = editingTaskId === a.id;
+            const canToggleChecklist =
+              canEdit ||
+              canViewAllUsersTasks ||
+              matchesAssignee(a, currentUser.id);
+
+            return (
+              <div
+                key={a.id}
+                className={`p-4 space-y-3 hover:bg-[var(--app-surface-2)]/50 ${
+                  isCancelled ? 'opacity-70' : ''
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--app-muted)]">
-                      {a.sourceRegistryId && (
-                        <span className="font-mono font-bold">#{a.sourceRegistryId}</span>
-                      )}
-                      <span className="font-bold text-[var(--app-accent)]">{stripJobTitleSuffix(a.assigneeName)}</span>
+                      <span className="font-bold text-[var(--app-accent)]">
+                        {stripJobTitleSuffix(a.assigneeName)}
+                      </span>
                       <span>·</span>
                       <span>{a.category}</span>
                       <span>·</span>
                       <span>أولوية: {a.priority}</span>
                       <span>·</span>
                       <span>من: {stripJobTitleSuffix(a.assignedBy)}</span>
+                      {a.startDate && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-[10px]">
+                          <Calendar className="w-3 h-3" />
+                          <span>البداية: {a.startDate}</span>
+                        </span>
+                      )}
+                      {a.dueDate && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 font-mono text-[10px]">
+                          <Calendar className="w-3 h-3" />
+                          <span>الاستحقاق: {a.dueDate}</span>
+                        </span>
+                      )}
+                      {a.assignedToSuperadmin && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold">
+                          شخصية للمشرف العام
+                        </span>
+                      )}
+                      {a.sourceArchiveId && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-700 dark:text-sky-300 font-semibold">
+                          <Archive className="w-3 h-3" />
+                          <span>مرتبط بسجل سابق</span>
+                        </span>
+                      )}
+                      {a.redefinedFromTaskId && (
+                        <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-700 dark:text-purple-300 font-semibold">
+                          مرحلة منقولة / معاد تقسيمها
+                        </span>
+                      )}
+                      {Number(a.reactivatedCount || 0) > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
+                          أعيد تفعيلها ×{a.reactivatedCount}
+                        </span>
+                      )}
                     </div>
-                    <p className="text-sm font-bold leading-snug">{a.taskTitle}</p>
+                    <p className={`text-sm font-bold leading-snug ${isCancelled ? 'line-through' : ''}`}>
+                      {a.taskTitle}
+                    </p>
                     {a.notificationNote && (
                       <p className="text-xs text-[var(--app-muted)]">{a.notificationNote}</p>
                     )}
+                    {checklist.length > 0 && (
+                      <div className="flex items-center gap-2.5 max-w-md pt-0.5">
+                        <div className="flex-1 h-1.5 rounded-full bg-[var(--app-border)] overflow-hidden">
+                          <div
+                            className={`h-full transition-all ${
+                              progressPct === 100 ? 'bg-emerald-500' : 'bg-[var(--app-accent)]'
+                            }`}
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                        <span className="font-mono tabular-nums text-[11px] font-bold text-[var(--app-text)]">
+                          {progressPct}% ({checklistDone}/{checklist.length})
+                        </span>
+                      </div>
+                    )}
+                    {isCancelled && a.cancellationReason && (
+                      <p className="text-[11px] text-red-600 dark:text-red-400">
+                        سبب الإلغاء: {a.cancellationReason}
+                      </p>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    {checklist.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedTaskIds((prev) => ({
+                            ...prev,
+                            [a.id]: !prev[a.id],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                      >
+                        <ListChecks className="w-3.5 h-3.5 text-[var(--app-accent)]" />
+                        <span>
+                          بنود المراجعة ({checklistDone}/{checklist.length})
+                        </span>
+                        {isExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+
+                    {checklist.length > 0 && canToggleChecklist && (
+                      <button
+                        type="button"
+                        onClick={() => openSplitTaskModal(a)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300 hover:bg-purple-500/20 text-xs font-semibold cursor-pointer"
+                        title="فصل ونقل بنود محددة إلى مهمة جديدة أو قائمة أخرى"
+                      >
+                        <GitBranch className="w-3.5 h-3.5" />
+                        <span>تقسيم ونقل بنود</span>
+                      </button>
+                    )}
+
+                    {(canEdit || canViewAllUsersTasks) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isEditingThis ? setEditingTaskId(null) : openInlineTaskEditor(a)
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                        title="تعديل التواريخ والمسؤولين"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>التواريخ</span>
+                      </button>
+                    )}
+
                     <select
                       value={currentStatus}
                       onChange={(e) =>
@@ -795,322 +1237,546 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                     >
                       {UNIFIED_TASK_STATUSES.map((st) => (
                         <option key={st} value={st}>
-                          {st === 'ملغي' ? 'ملغي (حذف نهائي)' : st}
+                          {st}
                         </option>
                       ))}
                     </select>
+
+                    {isCancelled && (canEdit || isSuperAdmin) && (
+                      <button
+                        type="button"
+                        onClick={() => handleStatusChange(a.id, 'لم يبدأ')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>إعادة تفعيل</span>
+                      </button>
+                    )}
+
                     {currentStatus === 'مكتمل' ? (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    ) : isCancelled ? (
+                      <XCircle className="w-4 h-4 text-red-600" />
                     ) : (
                       <Clock className="w-4 h-4 text-amber-500" />
                     )}
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveAssignment(a.id)}
-                        aria-label="حذف المهمة"
-                        className="p-1.5 rounded-lg text-[var(--app-muted)] hover:text-red-600 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
                   </div>
                 </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      ) : visibleRegistry.length === 0 && onlyUnassigned && !search && categoryFilter === 'الكل' ? (
-        <div className="card-2027 p-8 text-center space-y-2.5">
-          <CheckCircle2 className="w-9 h-9 text-emerald-600 dark:text-emerald-400 mx-auto" />
-          <h4 className="text-sm font-bold text-[var(--app-text)]">
-            تم توزيع أو تصنيف كافة البنود المعلقة في السجل العام
-          </h4>
-          <p className="text-xs text-[var(--app-muted)] max-w-md mx-auto leading-relaxed">
-            لا توجد أي بنود غير مسندة حالياً؛ تم إخفاء لوحة التوزيع وأزرارها تلقائياً. يمكنك عرض البنود المسندة أو المعلومات المصنفة بتعطيل خيار «غير المسندة فقط».
-          </p>
-          <button
-            type="button"
-            onClick={() => setOnlyUnassigned(false)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
-          >
-            <span>عرض كافة بنود السجل</span>
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
-          {/* Left 2 cols: Registry Picker */}
-          <div className="xl:col-span-2 card-2027 p-4 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-3.5 h-3.5 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="ابحث في بنود السجل الشامل..."
-                  className="w-full pr-9 pl-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-                />
+
+                {isEditingThis && (
+                  <div className="p-3 rounded-xl border border-[var(--app-accent)]/40 bg-[var(--app-surface)] space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[var(--app-text)]">
+                        تعديل تواريخ التنفيذ والأولوية والمسؤولين
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTaskId(null)}
+                        className="text-xs text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                      >
+                        إغلاق
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                          تاريخ البدء
+                        </label>
+                        <input
+                          type="date"
+                          value={editStartDate}
+                          onChange={(e) => setEditStartDate(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                          موعد التسليم (Due Date)
+                        </label>
+                        <input
+                          type="date"
+                          value={editDueDate}
+                          onChange={(e) => setEditDueDate(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                          الأولوية
+                        </label>
+                        <select
+                          value={editPriority}
+                          onChange={(e) =>
+                            setEditPriority(e.target.value as TaskAssignmentRecord['priority'])
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface-2)]"
+                        >
+                          <option value="حرجة">حرجة</option>
+                          <option value="عالية">عالية</option>
+                          <option value="متوسطة">متوسطة</option>
+                        </select>
+                      </div>
+                    </div>
+                    {canViewAllUsersTasks && (
+                      <div className="space-y-1">
+                        <span className="block text-[10px] font-semibold text-[var(--app-muted)]">
+                          المسؤولون عن المهمة ({editAssigneeIds.length})
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {users.map((u) => {
+                            const selected = editAssigneeIds.includes(u.id);
+                            return (
+                              <button
+                                key={u.id}
+                                type="button"
+                                onClick={() =>
+                                  setEditAssigneeIds((prev) =>
+                                    prev.includes(u.id)
+                                      ? prev.filter((x) => x !== u.id)
+                                      : [...prev, u.id]
+                                  )
+                                }
+                                className={`px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
+                                  selected
+                                    ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                                    : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)]'
+                                }`}
+                              >
+                                {stripJobTitleSuffix(u.displayLabel)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={savingTaskEdit || editAssigneeIds.length === 0}
+                        onClick={() => handleSaveInlineTaskEdit(a.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{savingTaskEdit ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {checklist.length > 0 && isExpanded && (
+                  <div className="mr-1 sm:mr-3 p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] space-y-2">
+                    <div className="flex items-center justify-between text-[11px] text-[var(--app-muted)] pb-1.5 border-b border-[var(--app-border)]">
+                      <span className="font-bold text-[var(--app-text)]">
+                        قائمة البنود المدمجة داخل المهمة ({checklistDone} مكتمل من {checklist.length} · {progressPct}%)
+                      </span>
+                      {updatingChecklistTaskId === a.id && <span>جاري الحفظ...</span>}
+                    </div>
+                    <div className="space-y-2 pt-1">
+                      {checklist.map((item) => {
+                        const draftKey = `${a.id}::${item.id}`;
+                        const noteValue =
+                          itemNoteDrafts[draftKey] !== undefined
+                            ? itemNoteDrafts[draftKey]
+                            : String(item.resultNote || '');
+                        const noteDirty = noteValue.trim() !== String(item.resultNote || '').trim();
+                        const noteJustSaved = savedItemNoteKey === draftKey;
+
+                        return (
+                          <div
+                            key={item.id}
+                            className={`p-2.5 rounded-lg border text-xs space-y-2 transition-colors ${
+                              item.done
+                                ? 'border-emerald-500/30 bg-emerald-500/5'
+                                : 'border-[var(--app-border)] bg-[var(--app-surface-2)]/40'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={item.done}
+                                disabled={!canToggleChecklist}
+                                onChange={() => handleToggleChecklistItem(a, item.id)}
+                                className="mt-0.5 rounded accent-[var(--app-accent)] shrink-0 cursor-pointer"
+                              />
+                              <div
+                                onClick={() => canToggleChecklist && handleToggleChecklistItem(a, item.id)}
+                                className={`flex-1 space-y-1 ${canToggleChecklist ? 'cursor-pointer' : ''}`}
+                              >
+                                <span
+                                  className={`block leading-relaxed ${
+                                    item.done
+                                      ? 'line-through text-[var(--app-muted)]'
+                                      : 'text-[var(--app-text)] font-medium'
+                                  }`}
+                                >
+                                  {item.text}
+                                </span>
+                                {(item.completedBy || item.completedAt) && (
+                                  <span className="inline-block text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">
+                                    ✓ تم التأكيد بواسطة: {item.completedBy || 'عضو الفريق'}
+                                    {item.completedAt
+                                      ? ` (${new Date(item.completedAt).toLocaleDateString('ar-EG')})`
+                                      : ''}
+                                  </span>
+                                )}
+                              </div>
+                              {item.refId && (
+                                <span className="font-mono text-[10px] text-[var(--app-muted)] shrink-0">
+                                  {item.refId}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Result / Test Note Row */}
+                            <div className="flex items-center gap-1.5 pr-6">
+                              <input
+                                type="text"
+                                disabled={!canToggleChecklist}
+                                value={noteValue}
+                                onChange={(e) =>
+                                  setItemNoteDrafts((prev) => ({
+                                    ...prev,
+                                    [draftKey]: e.target.value,
+                                  }))
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' && canToggleChecklist) {
+                                    e.preventDefault();
+                                    handleSaveChecklistItemNote(a, item.id);
+                                  }
+                                }}
+                                placeholder="أضف نتيجة التنفيذ أو الاختبار (مثال: تمت التجربة وتعمل بنسبة 100%)..."
+                                className="flex-1 px-2.5 py-1 rounded border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
+                              />
+                              {canToggleChecklist && (
+                                <button
+                                  type="button"
+                                  disabled={!noteDirty && !noteJustSaved}
+                                  onClick={() => handleSaveChecklistItemNote(a, item.id)}
+                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                                    noteJustSaved
+                                      ? 'bg-emerald-600 text-white'
+                                      : noteDirty
+                                        ? 'bg-[var(--app-accent)] text-white'
+                                        : 'border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-muted)] opacity-60'
+                                  }`}
+                                >
+                                  <Save className="w-3 h-3" />
+                                  <span>{noteJustSaved ? 'حُفظ' : 'حفظ النتيجة'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+            );
+          })
+        )}
+      </div>
+
+      {/* Split Task / Move Checklist Items Modal */}
+      {splitSourceTask && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !splittingBusy && setSplitSourceTask(null)}
+        >
+          <form
+            onSubmit={handleExecuteSplitTask}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--app-border)] pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-[var(--app-text)] flex items-center gap-2">
+                  <GitBranch className="w-4 h-4 text-purple-500" />
+                  <span>تقسيم المهمة ونقل بنود محددة</span>
+                </h3>
+                <p className="text-xs text-[var(--app-muted)] mt-0.5">
+                  المهمة المصدر: {splitSourceTask.taskTitle} ({splitSelectedIds.length} من{' '}
+                  {(splitSourceTask.checklistItems || []).length} بند محدد)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSplitSourceTask(null)}
+                className="p-1.5 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
               >
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c === 'الكل' ? 'كل الأقسام' : c}
-                  </option>
-                ))}
-              </select>
-              <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer px-2">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Quick selection helpers */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setSplitSelectedIds((splitSourceTask.checklistItems || []).map((x) => x.id))
+                }
+                className="px-2.5 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
+              >
+                تحديد الكل
+              </button>
+              <button
+                type="button"
+                onClick={() => setSplitSelectedIds([])}
+                className="px-2.5 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
+              >
+                إلغاء التحديد
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSplitSelectedIds(
+                    (splitSourceTask.checklistItems || []).slice(0, 25).map((x) => x.id)
+                  )
+                }
+                className="px-2.5 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
+              >
+                أول 25 بند
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const items = splitSourceTask.checklistItems || [];
+                  setSplitSelectedIds(
+                    items.slice(0, Math.ceil(items.length / 2)).map((x) => x.id)
+                  );
+                }}
+                className="px-2.5 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
+              >
+                النصف الأول
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSplitSelectedIds(
+                    (splitSourceTask.checklistItems || [])
+                      .filter((x) => !x.done)
+                      .map((x) => x.id)
+                  )
+                }
+                className="px-2.5 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
+              >
+                غير المكتمل فقط
+              </button>
+            </div>
+
+            {/* Checklist items picker */}
+            <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--app-border)] divide-y divide-[var(--app-border)] bg-[var(--app-surface-2)]/30">
+              {(splitSourceTask.checklistItems || []).map((item, idx) => {
+                const checked = splitSelectedIds.includes(item.id);
+                return (
+                  <label
+                    key={item.id}
+                    className={`flex items-start gap-2 px-3 py-2 text-xs cursor-pointer ${
+                      checked ? 'bg-[var(--app-accent)]/10 font-semibold' : ''
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setSplitSelectedIds((prev) =>
+                          prev.includes(item.id)
+                            ? prev.filter((x) => x !== item.id)
+                            : [...prev, item.id]
+                        )
+                      }
+                      className="mt-0.5 rounded accent-[var(--app-accent)] shrink-0"
+                    />
+                    <span className="font-mono text-[10px] text-[var(--app-muted)] shrink-0">
+                      #{idx + 1}
+                    </span>
+                    <span className="flex-1 leading-snug">{item.text}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            {/* Destination mode */}
+            <div className="space-y-3 pt-1">
+              <div className="ui-tab-bar">
+                <button
+                  type="button"
+                  onClick={() => setSplitMode('new_task')}
+                  className={`ui-tab-btn ${splitMode === 'new_task' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  إنشاء مهمة / مرحلة جديدة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSplitMode('existing_task')}
+                  className={`ui-tab-btn ${
+                    splitMode === 'existing_task' ? 'ui-tab-btn-active' : ''
+                  }`}
+                >
+                  إلحاق بمهمة قائمة أخرى
+                </button>
+              </div>
+
+              {splitMode === 'new_task' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      عنوان المهمة / المرحلة الجديدة
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={splitNewTitle}
+                      onChange={(e) => setSplitNewTitle(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      القسم / التصنيف
+                    </label>
+                    <input
+                      type="text"
+                      value={splitNewCategory}
+                      onChange={(e) => setSplitNewCategory(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      الأولوية
+                    </label>
+                    <select
+                      value={splitNewPriority}
+                      onChange={(e) =>
+                        setSplitNewPriority(e.target.value as TaskAssignmentRecord['priority'])
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                    >
+                      <option value="حرجة">حرجة</option>
+                      <option value="عالية">عالية</option>
+                      <option value="متوسطة">متوسطة</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      تاريخ البدء
+                    </label>
+                    <input
+                      type="date"
+                      value={splitStartDate}
+                      onChange={(e) => setSplitStartDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      موعد التسليم
+                    </label>
+                    <input
+                      type="date"
+                      value={splitDueDate}
+                      onChange={(e) => setSplitDueDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1">
+                    <span className="block text-[11px] font-semibold text-[var(--app-muted)]">
+                      توجيه المرحلة الجديدة إلى:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {users.map((u) => {
+                        const checked = splitAssigneeIds.includes(u.id);
+                        return (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() =>
+                              setSplitAssigneeIds((prev) =>
+                                prev.includes(u.id)
+                                  ? prev.filter((x) => x !== u.id)
+                                  : [...prev, u.id]
+                              )
+                            }
+                            className={`px-2.5 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
+                              checked
+                                ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                                : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)]'
+                            }`}
+                          >
+                            {stripJobTitleSuffix(u.displayLabel)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    اختر المهمة المستهدفة لإلحاق البنود بها
+                  </label>
+                  <select
+                    value={splitTargetTaskId}
+                    onChange={(e) => setSplitTargetTaskId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                  >
+                    {assignments
+                      .filter(
+                        (x) =>
+                          x.id !== splitSourceTask.id &&
+                          normalizeUnifiedTaskStatus(x.status) !== 'ملغي'
+                      )
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.taskTitle} ({stripJobTitleSuffix(t.assigneeName)})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--app-muted)] cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={onlyUnassigned}
-                  onChange={(e) => setOnlyUnassigned(e.target.checked)}
+                  checked={splitKeepInSource}
+                  onChange={(e) => setSplitKeepInSource(e.target.checked)}
                   className="rounded accent-[var(--app-accent)]"
                 />
-                <span>غير المسندة فقط</span>
+                <span>إبقاء نسخة من البنود في المهمة الأصلية (افتراضياً: نقل كامل بدون تكرار)</span>
               </label>
             </div>
 
-            <div className="divide-y divide-[var(--app-border)] max-h-[560px] overflow-y-auto">
-              {visibleRegistry.map((item) => {
-                const checked = selectedIds.includes(item.id);
-                const already = assignedRegistryIds.has(item.id);
-                const isCompanyInfo = item.kind === 'معلومة تخص الشركة فقط';
-                return (
-                  <div
-                    key={item.id}
-                    className={`px-3 py-2.5 flex flex-wrap items-start justify-between gap-2.5 hover:bg-[var(--app-surface-2)]/70 transition-colors ${
-                      checked ? 'bg-blue-500/8' : ''
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleSelect(item.id)}
-                      className="flex-1 min-w-[220px] text-right flex items-start gap-3 cursor-pointer"
-                    >
-                      {checked ? (
-                        <CheckSquare className="w-4 h-4 text-[var(--app-accent)] shrink-0 mt-0.5" />
-                      ) : (
-                        <Square className="w-4 h-4 text-[var(--app-muted)] shrink-0 mt-0.5" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--app-muted)]">
-                          <span className="font-mono font-bold tabular-nums">#{item.id}</span>
-                          <span>·</span>
-                          <span>{item.category}</span>
-                          <span>·</span>
-                          <span>{item.kind}</span>
-                          {already && (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                              · تم إسناده
-                            </span>
-                          )}
-                          {isCompanyInfo && (
-                            <span className="text-sky-600 dark:text-sky-400 font-semibold">
-                              · معلومة تخص الشركة فقط
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs font-semibold mt-0.5 leading-snug">{item.title}</p>
-                      </div>
-                    </button>
-
-                    {canEdit && (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {!isCompanyInfo && (
-                          <button
-                            type="button"
-                            onClick={() => handleMarkRegistryCompanyInfo([item])}
-                            title="تصنيف كمعلومة تخص الشركة فقط وإزالته من المهام المعلقة"
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-[10px] font-bold text-sky-700 dark:text-sky-300 cursor-pointer"
-                          >
-                            <Building2 className="w-3 h-3" />
-                            <span>معلومة للشركة</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handlePurgeRegistryItems([item.id])}
-                          title="إلغاء وحذف البند نهائياً من قاعدة البيانات بدون أثر"
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-[10px] font-bold text-red-700 dark:text-red-300 cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>حذف نهائي</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {visibleRegistry.length === 0 && (
-                <p className="text-xs text-[var(--app-muted)] text-center py-8">
-                  لا توجد بنود مطابقة للفلاتر الحالية.
-                </p>
-              )}
-            </div>
-            {filteredRegistry.length > 80 && (
-              <p className="text-[11px] text-[var(--app-muted)]">
-                يتم عرض أول 80 بند من أصل {filteredRegistry.length} — استخدم البحث أو القسم للتضييق.
-              </p>
-            )}
-          </div>
-
-          {/* Right Col: Multi-User Assignment Composer */}
-          <div className="card-2027 p-4 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-[var(--app-accent)]" />
-                <h4 className="text-sm font-bold">توجيه البنود المختارة ({selectedIds.length})</h4>
-              </div>
-              {selectedIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds([])}
-                  className="text-[11px] text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
-                >
-                  إلغاء التحديد
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-semibold text-[var(--app-muted)]">
-                    تعيين إلى المستخدمين (اختيار متعدد — {assigneeIds.length})
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAssigneeIds((prev) =>
-                        prev.length === users.length ? [] : users.map((u) => u.id)
-                      )
-                    }
-                    className="text-[10px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
-                  >
-                    {assigneeIds.length === users.length ? 'إلغاء الكل' : 'تحديد الكل'}
-                  </button>
-                </div>
-                <div className="max-h-44 overflow-y-auto p-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] space-y-1">
-                  {users.map((u) => {
-                    const checked = assigneeIds.includes(u.id);
-                    return (
-                      <label
-                        key={u.id}
-                        className={`flex items-center gap-2 px-2 py-1 rounded text-xs cursor-pointer ${
-                          checked
-                            ? 'bg-[var(--app-accent)]/10 font-bold text-[var(--app-text)]'
-                            : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleUserSelection(u.id, setAssigneeIds)}
-                          className="rounded accent-[var(--app-accent)]"
-                        />
-                        <span className="truncate">
-                          {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'الإدارة العامة'}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  درجة الأولوية
-                </label>
-                <select
-                  value={priority}
-                  onChange={(e) =>
-                    setPriority(e.target.value as TaskAssignmentRecord['priority'])
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs font-medium bg-[var(--app-surface)]"
-                >
-                  <option value="حرجة">حرجة — تنفيذ فوري</option>
-                  <option value="عالية">عالية</option>
-                  <option value="متوسطة">متوسطة</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)]">
-                    رسالة الإشعار المرفقة
-                  </label>
-                  {driveFolders.length > 0 && (
-                    <select
-                      defaultValue=""
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (!val) return;
-                        setNotificationNote((prev) => (prev ? `${prev}\n${val}` : val));
-                        e.target.value = '';
-                      }}
-                      className="px-2 py-1 rounded border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
-                    >
-                      <option value="">+ إرفاق مجلد Google Drive</option>
-                      {driveFolders.map((df) => (
-                        <option key={df.folderId} value={`📁 مجلد ${df.name}: ${df.webViewLink}`}>
-                          {df.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-                <textarea
-                  rows={3}
-                  value={notificationNote}
-                  onChange={(e) => setNotificationNote(e.target.value)}
-                  placeholder="مثال: برجاء المراجعة وتنفيذ هذا البند قبل نهاية الأسبوع..."
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-                />
-              </div>
-
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
               <button
                 type="button"
-                disabled={!canAdd || selectedIds.length === 0 || assigneeIds.length === 0}
-                onClick={handleBatchAssign}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+                disabled={splittingBusy}
+                onClick={() => setSplitSourceTask(null)}
+                className="px-3.5 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" />
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  splittingBusy ||
+                  splitSelectedIds.length === 0 ||
+                  (splitMode === 'new_task' &&
+                    (!splitNewTitle.trim() || splitAssigneeIds.length === 0)) ||
+                  (splitMode === 'existing_task' && !splitTargetTaskId)
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+              >
+                <GitBranch className="w-3.5 h-3.5" />
                 <span>
-                  إسناد ({selectedIds.length}) لـ {assigneeIds.length} مستخدم وإرسال إشعار
+                  {splittingBusy
+                    ? 'جاري التنفيذ...'
+                    : `تأكيد نقل ${splitSelectedIds.length} بند`}
                 </span>
               </button>
-
-              {canEdit && selectedIds.length > 0 && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleMarkRegistryCompanyInfo(
-                        registryItems.filter((item) => selectedIds.includes(item.id))
-                      )
-                    }
-                    className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer"
-                  >
-                    <Building2 className="w-3.5 h-3.5" />
-                    <span>معلومة للشركة ({selectedIds.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePurgeRegistryItems(selectedIds)}
-                    className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-[11px] font-bold cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>حذف نهائي ({selectedIds.length})</span>
-                  </button>
-                </div>
-              )}
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>

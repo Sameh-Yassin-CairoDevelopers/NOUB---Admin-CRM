@@ -1,0 +1,1125 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import type {
+  ArchiveQuestionItem,
+  CompanyApprovedRecord,
+  MarketingTopicItem,
+  RolePreset,
+  TaskAssignmentRecord,
+  TaskChecklistItem,
+  UserRoleCategory,
+  ViewId,
+} from '../types/crm';
+import { hashPassword } from './cryptoAuth';
+import type { CrmRuntimeDatabase, StoredUser } from './dbStore';
+import {
+  buildApprovedCompanyRecordsFromAnswers,
+  buildDiscussionTopicsFromAnswers,
+  buildMasterTasksFromAnswers,
+  buildStandaloneTasksFromAnswers,
+  getDismissedTitleKeys,
+  getDismissedUids,
+  loadUserAnswersData,
+  normalizeAnswerTitleKey,
+} from './userAnswersIngestion';
+import {
+  BACKUP_JOBS_SEED,
+  DECISIONS_36_SEED,
+  INVOICES_SEED,
+  LEDGER_ENTRIES_SEED,
+  PAYMENT_SCHEDULE_SEED,
+  SLA_AGREEMENTS_SEED,
+  SUPPLIERS_SEED,
+} from '../data/qbitOperationalSeeds';
+import {
+  MARKETING_PENDING_TOPICS_SEED,
+  MESHAWIR_ENTERPRISE,
+  MESHAWIR_HARDWARE,
+  MESHAWIR_LEASED_LINES,
+  MESHAWIR_LEGAL_DOSSIERS,
+  MESHAWIR_PROVIDERS,
+  MESHAWIR_QUOTATIONS,
+  MESHAWIR_RACK_DEVICES,
+  MESHAWIR_RACK_PORTS,
+} from '../data/meshawirMasterData';
+import { buildEditableMaadiFloorPlanState } from '../data/maadiFloorPlanData';
+import {
+  PARTNERS_SEED_LIST,
+  PARTNER_ACCOUNTS_SEED_SPECS,
+  PARTNER_INSPECTIONS_SEED_LIST,
+} from '../data/partnersSeedData';
+
+const BASE_TEAM_VIEWS: ViewId[] = [
+  'dash',
+  'dash-alerts',
+  'dash-charts',
+  'task-routing',
+  'documents',
+  'legal-workspace',
+  'ops-workspace',
+  'cs-workspace',
+  'approvals',
+  'app-workspace',
+  'org-hub',
+  'marketing',
+  'partners',
+  'tourism',
+  'apps',
+  'deliverables',
+  'team',
+  'hardware_assets',
+  'telecom_lines',
+  'domains',
+  'providers',
+  'sites',
+  'payments',
+  'eco-overview',
+  'eco-4b',
+  'eco-4b-b2b',
+  'eco-4b-stages',
+  'eco-wikala-daro',
+  'eco-infra',
+  'eco-finance',
+  'eco-ledger',
+  'settings',
+];
+
+interface TeamSeedSpec {
+  id: string;
+  username: string;
+  displayLabel: string;
+  department: string;
+  jobTitle: string;
+  rolePreset: RolePreset;
+  roleCategory: UserRoleCategory;
+  canAdd: boolean;
+  canEdit: boolean;
+  canExport: boolean;
+  canViewCosts: boolean;
+  canViewAdminDetails: boolean;
+  canApproveFinancials?: boolean;
+  voipExt?: string;
+}
+
+const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
+  {
+    id: 'investor-abu-khaled',
+    username: 'fahd',
+    displayLabel: 'فهد',
+    department: 'الإدارة التنفيذية',
+    jobTitle: 'الإدارة التنفيذية والشريك المؤسس',
+    rolePreset: 'owner_exec',
+    roleCategory: 'admin',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: true,
+    canApproveFinancials: true,
+    voipExt: '100',
+  },
+  {
+    id: 'eng-emad',
+    username: 'emad',
+    displayLabel: 'عماد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'مهندس النظم والبنية التحتية',
+    rolePreset: 'it',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: true,
+  },
+  {
+    id: 'ops-mowaffaq',
+    username: 'mowaffaq',
+    displayLabel: 'موفق',
+    department: 'إدارة العمليات',
+    jobTitle: 'إدارة العمليات والتنفيذ الميداني',
+    rolePreset: 'ops',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    voipExt: '701',
+  },
+  {
+    id: 'admin-hany',
+    username: 'hany',
+    displayLabel: 'هاني',
+    department: 'الإدارة المالية',
+    jobTitle: 'المدير المالي',
+    rolePreset: 'cfo',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: true,
+    canApproveFinancials: true,
+  },
+  {
+    id: 'admin-ashraf',
+    username: 'ashraf',
+    displayLabel: 'أشرف',
+    department: 'الإدارة المالية',
+    jobTitle: 'المحاسبة والمراجعة المالية',
+    rolePreset: 'accounting',
+    roleCategory: 'employee',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: true,
+    canViewAdminDetails: false,
+  },
+  {
+    id: 'lawyer-mostafa',
+    username: 'm.mostafa',
+    displayLabel: 'محمد مصطفى',
+    department: 'الشؤون القانونية',
+    jobTitle: 'المستشار القانوني والتراخيص',
+    rolePreset: 'legal',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    voipExt: '300',
+  },
+  {
+    id: 'ops-amr',
+    username: 'amr',
+    displayLabel: 'عمرو',
+    department: 'إدارة العمليات',
+    jobTitle: 'قائد تشغيل الأسطول و4B',
+    rolePreset: 'app_4b_ops',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    voipExt: '700',
+  },
+  {
+    id: 'mkt-mohsen',
+    username: 'm.mohsen',
+    displayLabel: 'محمد محسن',
+    department: 'التسويق والدعاية',
+    jobTitle: 'مدير التسويق والحملات',
+    rolePreset: 'marketing_head',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+  },
+  {
+    id: 'eng-obeid',
+    username: 'a.obeid',
+    displayLabel: 'أحمد عبيد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'الدعم التقني والأنظمة',
+    rolePreset: 'it',
+    roleCategory: 'employee',
+    canAdd: true,
+    canEdit: true,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    voipExt: '401',
+  },
+  {
+    id: 'support-team-5',
+    username: 'bassam',
+    displayLabel: 'بسام',
+    department: 'خدمة العملاء',
+    jobTitle: 'إدارة خدمة العملاء والكول سنتر',
+    rolePreset: 'cs',
+    roleCategory: 'employee',
+    canAdd: true,
+    canEdit: true,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+  },
+  {
+    id: 'eng-sameh',
+    username: 'sameh',
+    displayLabel: 'م/ سامح',
+    department: 'إدارة التكنولوجيا والأنظمة',
+    jobTitle: 'الاستشاري الهندسي والمشرف التقني',
+    rolePreset: 'it',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: true,
+    voipExt: '400',
+  },
+];
+
+// الأسئلة الحقيقية فقط التي يتطلب حسمها قراراً شخصياً من المشرف العام (لا يمكن استنتاجها آلياً)
+const GENUINELY_UNANSWERABLE_IDS = new Set<string>([
+  'q26-Q26-001', // التسمية التجارية النهائية لـ 4B الموحد في Apple/Google Stores
+  'q26-Q26-002', // BroadNet SMS فقط أم BroadNet + WhatsApp Cloud API للـ OTP عند الإطلاق
+  'q26-Q26-005', // النطاق الجغرافي لإطلاق ديسمبر (المعادي/القاهرة الجديدة/مدينة نصر vs القاهرة الكبرى)
+  'q26-Q26-010', // الحد الأدنى لموديل السيارة (2018 vs 2015) ومهلة الفيش
+  'ver-v-12',    // الموقف الإنتاجي الحقيقي لبوابات الدفع (Fawry vs Paymob vs Vodafone Cash)
+  'ver-v-14',    // حقيقة توقيع عقد لامبادا / Ocean Foods (100 ألف / 1,000 كوبون)
+  'ver-v-20',    // المصير الميداني لسيرفر Dell PowerEdge R730 + 20 CALs التاريخي
+  'ver-v-25',    // معالجة تناقض الأرقام الـ 8 في Figma DARO الآن أم تأجيلها بالكامل
+  'aq-con-03',   // استبعاد الفواتير التقديرية/المكررة مقابل فواتير ETA (QTS 1219 / RedLine / أثاث 32,500 vs 2,951)
+  'aq-con-07',   // الدومين الإنتاجي الرسمي الموحد (4b.com.eg vs goride.eg)
+]);
+
+function normalizeTextKey(text: string): string {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+function ensureTeamRoster(db: CrmRuntimeDatabase, companyId: string): Map<string, StoredUser> {
+  const byId = new Map<string, StoredUser>();
+  for (const existing of db.users) {
+    byId.set(existing.id, existing);
+  }
+
+  for (const spec of TEAM_ROSTER_SPECS) {
+    if (byId.has(spec.id)) continue;
+    const duplicateUsername = db.users.some(
+      (u) => u.username.toLowerCase() === spec.username.toLowerCase()
+    );
+    const username = duplicateUsername ? `${spec.username}_${spec.id.slice(-3)}` : spec.username;
+    const tempSecret = crypto.randomBytes(18).toString('hex');
+    const { hash, salt } = hashPassword(tempSecret);
+    const user: StoredUser = {
+      id: spec.id,
+      companyId,
+      username,
+      passwordHash: hash,
+      passwordSalt: salt,
+      mustChangePassword: false,
+      displayLabel: spec.displayLabel,
+      adminNote: 'حساب مهيأ آلياً للتوزيع المعتمد — يدعم الدخول السريع أو تعيين كلمة المرور من إدارة الصلاحيات.',
+      jobTitle: spec.jobTitle,
+      department: spec.department,
+      accountType: 'internal',
+      voipExt: spec.voipExt,
+      rolePreset: spec.rolePreset,
+      roleCategory: spec.roleCategory,
+      isSuperAdmin: false,
+      operationalZeroedAt: null,
+      active: true,
+      allowedViews: BASE_TEAM_VIEWS,
+      canAdd: spec.canAdd,
+      canEdit: spec.canEdit,
+      canExport: spec.canExport,
+      canViewCosts: spec.canViewCosts,
+      canViewAdminDetails: spec.canViewAdminDetails,
+      canApproveFinancials: spec.canApproveFinancials,
+      updated_at: new Date().toISOString(),
+    };
+    db.users.push(user);
+    byId.set(user.id, user);
+  }
+  return byId;
+}
+
+export function ensurePartnerEcosystemSeeds(
+  db: CrmRuntimeDatabase,
+  companyId = 'default-company'
+): { accountsAdded: number; partnersAdded: number; inspectionsAdded: number } {
+  const now = new Date().toISOString();
+  let accountsAdded = 0;
+  let partnersAdded = 0;
+  let inspectionsAdded = 0;
+
+  db.tables = db.tables || {};
+  if (!Array.isArray(db.tables.partners_4b)) db.tables.partners_4b = [];
+  if (!Array.isArray(db.tables.partner_vehicle_inspections)) {
+    db.tables.partner_vehicle_inspections = [];
+  }
+
+  // 1. Seed 5 Field Partner Portal Accounts (single-screen isolated portal)
+  for (const spec of PARTNER_ACCOUNTS_SEED_SPECS) {
+    const exists = db.users.some(
+      (u) =>
+        u.id === spec.userId ||
+        u.username.toLowerCase() === spec.username.toLowerCase() ||
+        u.linkedPartnerId === spec.partnerId
+    );
+    if (exists) continue;
+    const tempSecret = crypto.randomBytes(18).toString('hex');
+    const { hash, salt } = hashPassword(tempSecret);
+    const partnerUser: StoredUser = {
+      id: spec.userId,
+      companyId,
+      username: spec.username,
+      passwordHash: hash,
+      passwordSalt: salt,
+      mustChangePassword: false,
+      displayLabel: spec.displayLabel,
+      adminNote: `حساب شريك ميداني خارجي (شاشة واحدة فقط) — ${spec.partnerCode}`,
+      jobTitle: 'شريك ميداني خارجي',
+      department: 'شركاء الميدان',
+      accountType: 'external_partner',
+      phone: spec.phone,
+      rolePreset: 'field_partner',
+      roleCategory: 'employee',
+      isSuperAdmin: false,
+      operationalZeroedAt: null,
+      active: true,
+      allowedViews: ['partner-portal'],
+      exportableViews: [],
+      canAdd: true,
+      canEdit: true,
+      canExport: false,
+      canViewCosts: false,
+      canViewAdminDetails: false,
+      canApproveFinancials: false,
+      linkedPartnerId: spec.partnerId,
+      linkedPartnerCode: spec.partnerCode,
+      updated_at: now,
+    };
+    db.users.push(partnerUser);
+    accountsAdded += 1;
+  }
+
+  // 2. Seed 5 Realistic Egyptian Partner Dossiers (preserving user-created partners)
+  const existingPartnerIds = new Set(db.tables.partners_4b.map((p) => String(p.id)));
+  const existingPartnerCodes = new Set(
+    db.tables.partners_4b.map((p) => String(p.partnerCode || '').toUpperCase())
+  );
+  for (const partner of PARTNERS_SEED_LIST) {
+    if (
+      existingPartnerIds.has(partner.id) ||
+      existingPartnerCodes.has(partner.partnerCode.toUpperCase())
+    ) {
+      continue;
+    }
+    db.tables.partners_4b.push({
+      ...partner,
+      company_id: companyId,
+    });
+    existingPartnerIds.add(partner.id);
+    existingPartnerCodes.add(partner.partnerCode.toUpperCase());
+    partnersAdded += 1;
+  }
+
+  // 3. Seed 5 Vehicle Inspections with Car Photos (preserving partner submissions)
+  const existingInspectionIds = new Set(
+    db.tables.partner_vehicle_inspections.map((i) => String(i.id))
+  );
+  for (const insp of PARTNER_INSPECTIONS_SEED_LIST) {
+    if (existingInspectionIds.has(insp.id)) continue;
+    db.tables.partner_vehicle_inspections.push({
+      ...insp,
+      company_id: companyId,
+    });
+    existingInspectionIds.add(insp.id);
+    inspectionsAdded += 1;
+  }
+
+  return { accountsAdded, partnersAdded, inspectionsAdded };
+}
+
+function seedCompanyStructureAndApprovedRecords(
+  db: CrmRuntimeDatabase,
+  superAdmin: StoredUser,
+  now: string
+) {
+  const companyId = db.companySettings.companyId || 'default-company';
+  const currentName =
+    db.companySettings.companyName && db.companySettings.companyName !== 'NOUB-CRM'
+      ? db.companySettings.companyName
+      : MESHAWIR_ENTERPRISE.name;
+
+  db.companySettings = {
+    ...db.companySettings,
+    companyId,
+    companyName: currentName,
+    companyTagline: 'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي',
+    legalName: MESHAWIR_ENTERPRISE.legal_name,
+    taxId: MESHAWIR_ENTERPRISE.tax_number,
+    commercialRegister: MESHAWIR_ENTERPRISE.commercial_register,
+    primaryDomain: 'mashawer.com.eg',
+    hqLabel: MESHAWIR_ENTERPRISE.headquarters_address,
+    currencyCode: 'EGP',
+    timezone: 'Africa/Cairo',
+    departments: [
+      { id: 'dept-exec', name: 'الإدارة التنفيذية' },
+      { id: 'dept-tech', name: 'إدارة التكنولوجيا' },
+      { id: 'dept-fin', name: 'الإدارة المالية' },
+      { id: 'dept-legal', name: 'الشؤون القانونية' },
+      { id: 'dept-ops', name: 'إدارة العمليات' },
+      { id: 'dept-mkt', name: 'التسويق والدعاية' },
+      { id: 'dept-cs', name: 'خدمة العملاء' },
+    ],
+    projects: [
+      {
+        id: 'proj-4b-unified',
+        code: '4B',
+        name: 'تطبيق 4B الموحد (منصة واحدة شاملة للعملاء والكباتن ولوحة العمليات)',
+      },
+      {
+        id: 'proj-daro',
+        code: 'DARO',
+        name: 'منصة دارو للزوار والسياح (مؤجلة — ملف متابعة خاص بالمشرف العام)',
+      },
+      {
+        id: 'proj-wikala',
+        code: 'WIKALA',
+        name: 'منصة وكالة للسوق الذكي (مؤجلة — ملف متابعة خاص بالمشرف العام)',
+      },
+      {
+        id: 'proj-maadi-hq',
+        code: 'MAADI-HQ',
+        name: 'البنية التحتية وغرفة سيرفرات مقر المعادي',
+      },
+    ],
+    initialized: true,
+    updatedBy: superAdmin.displayLabel,
+    updatedAt: now,
+  };
+
+  // Populate unified apps table (ONE unified 4B app, not two!)
+  db.tables.apps = [
+    {
+      id: 'app-4b-unified',
+      name: 'تطبيق 4B الموحد',
+      description:
+        'تطبيق واحد موحد يجمع واجهات العملاء والكباتن، فئات المركبات الأربع، Add Stop، 4B Prepaid Trips B2B، ولوحة العمليات على PostgreSQL 16 + PostGIS + NestJS.',
+      platforms: 'Android + iOS + Web Admin (تطبيق واحد موحد)',
+      start_date: '2026-06-01',
+      launch_date: '2026-12-20',
+      status: 'في الفترة التجريبية',
+      design_pct: 95,
+      build_pct: 80,
+    },
+    {
+      id: 'app-daro',
+      name: 'تطبيق دارو (DARO)',
+      description:
+        'منصة خدمات للزوار والسياح (طيران داخلي بمصر فقط Amadeus/EgyptAir + إقامة + مطاعم + خدمات طبية) — تم استلام الداش بورد فقط ومؤجل لبعد استقرار 4B.',
+      platforms: 'Android + iOS + Web Admin',
+      start_date: '2026-08-01',
+      launch_date: '2027-02-01',
+      status: 'متوقف',
+      design_pct: 70,
+      build_pct: 35,
+    },
+    {
+      id: 'app-wikala',
+      name: 'منصة وكالة (WIKALA)',
+      description:
+        'سوق النخبة الذكي Marketplace (بيع، مزاد، مقايضة) على MongoDB 7 + Redis 7 — تم استلام الداش بورد فقط ومؤجل لبعد استقرار 4B.',
+      platforms: 'Android + iOS + Web Admin',
+      start_date: '2026-08-01',
+      launch_date: '2027-01-15',
+      status: 'متوقف',
+      design_pct: 80,
+      build_pct: 40,
+    },
+  ];
+
+  // Approved Company Records (بيانات الشركة المعتمدة + المزدوجة)
+  const approvedDefs: Array<Omit<CompanyApprovedRecord, 'companyId' | 'approvedBy' | 'approvedAt' | 'updatedAt'>> = [
+    {
+      id: 'cmp-rec-4b-unified',
+      section: 'apps',
+      title: 'توحيد تطبيق 4B كمنصة وتطبيق واحد',
+      valueSummary:
+        'تم دمج نطاق تطبيق الركاب وتطبيق الكابتن في مشروع وتطبيق واحد باسم (تطبيق 4B الموحد)، ويشمل Add Stop و4 فئات مركبات و4B Prepaid Trips B2B.',
+      structuredData: { unifiedCode: '4B', singleApplicationModel: true },
+      sourceArchiveId: null,
+      sourceQuestionId: null,
+    },
+    {
+      id: 'cmp-rec-identity',
+      section: 'identity',
+      title: 'الكيان القانوني والمقر الرئيسي للشركة',
+      valueSummary: `${MESHAWIR_ENTERPRISE.legal_name} | ب.ض: ${MESHAWIR_ENTERPRISE.tax_number} | المقر: ${MESHAWIR_ENTERPRISE.headquarters_address}`,
+      structuredData: {
+        taxNumber: MESHAWIR_ENTERPRISE.tax_number,
+        commercialRegister: MESHAWIR_ENTERPRISE.commercial_register,
+        weAccount: MESHAWIR_ENTERPRISE.we_account_number,
+        broadnetClientRef: MESHAWIR_ENTERPRISE.broadnet_client_ref,
+      },
+      sourceArchiveId: null,
+      sourceQuestionId: null,
+    },
+    {
+      id: 'cmp-rec-infra-hq',
+      section: 'infrastructure',
+      title: 'البنية التحتية ومقر المعادي وراك Perla 27U',
+      valueSummary:
+        'TP-Link ER8411 Multi-WAN (WE ADSL + Vodafone 5G + Static Public IP + WireGuard) + Grandstream UCM6304A + Cisco 3850 48P + Dell R640 + 2x HP Z440 + 16 كاميرا Hikvision 5MP.',
+      structuredData: { rackUnits: 27, cameras: 16, staticIpDecision: true },
+      sourceArchiveId: null,
+      sourceQuestionId: null,
+    },
+    {
+      id: 'cmp-rec-finance-rent',
+      section: 'finance',
+      title: 'الالتزام المالي الثابت: إيجارات المقر والفواتير المقيدة',
+      valueSummary:
+        'إيجار مقر المعادي من 02/2026 حتى 12/2026 بواقع 50,000 ج.م شهرياً (550,000 ج.م) + تسجيل كافة الفواتير كما هي في سجل المالية (بما فيها فاتورة ديجيتال دريمز 59,625 ج.م وفاتورة WE Data 151,004.97 ج.م وفواتير QTS ورد لاين وتكنو وبرودنت وطيبة).',
+      structuredData: { monthlyRentEgp: 50000, monthsRecorded: 11, invoicesCount: INVOICES_SEED.length },
+      sourceArchiveId: null,
+      sourceQuestionId: null,
+    },
+    {
+      id: 'cmp-rec-legal-ltra',
+      section: 'legal',
+      title: 'الإطار القانوني والتنظيمي (LTRA + CompreFace + قيمة تك)',
+      valueSummary:
+        'ملف ترخيص النقل الذكي LTRA (قانون 87/2018 وقرار 2180/2019)، استضافة صور التحقق CompreFace داخل مصر لمدة 1–3 أسابيع بدون نسخ طويل الأمد، وإلزام قيمة تك بشروط التسليم (Git Commit + Clean Build + أمان + محضر استلام).',
+      structuredData: { ltraRef: '1422/2026', compreFaceRetentionWeeks: '1-3' },
+      sourceArchiveId: null,
+      sourceQuestionId: null,
+    },
+    {
+      id: 'cmp-rec-paused-apps',
+      section: 'apps',
+      title: 'الموقف المعتمد لمنصتي DARO و WIKALA',
+      valueSummary:
+        'تم استلام لوحات التحكم (Dashboard) للمراجعة فقط ولم تصل ملفات APK بعد؛ تظل المنصتان تحت الإشراف المباشر للمشرف العام ومؤجلتين مؤقتاً لحين استلام وتشغيل 4B الموحد.',
+      structuredData: { daroStatus: 'paused_superadmin', wikalaStatus: 'paused_superadmin' },
+      sourceArchiveId: null,
+      sourceQuestionId: null,
+    },
+    {
+      id: 'cmp-rec-integrations',
+      section: 'partners',
+      title: 'حسابات ومزودو الخدمات الخارجيون المعتمدون',
+      valueSummary:
+        'WE Cloud & Fiber (E6248558) · BroadNet SMS (Client #219197 · 20k SMS) · Fawry Enterprise · Google Cloud & Maps · Cloudinary · Zoho Mail · EC Host1 (mashawer.com.eg) · GitHub (mashweer).',
+      structuredData: { providersCount: MESHAWIR_PROVIDERS.length },
+      sourceArchiveId: null,
+      sourceQuestionId: null,
+    },
+  ];
+
+  // إضافة بنود MASTER_REGISTRY التعريفية الصالحة كبيانات شركة رسمية (المزدوجة والمؤكدة)
+  const existingApprovedIds = new Set(db.companyApprovedRecords.map((r) => r.id));
+  for (const def of approvedDefs) {
+    if (!existingApprovedIds.has(def.id)) {
+      db.companyApprovedRecords.push({
+        ...def,
+        companyId,
+        approvedBy: superAdmin.displayLabel,
+        approvedAt: now,
+        updatedAt: now,
+      });
+      existingApprovedIds.add(def.id);
+    }
+  }
+
+  // إضافة البيانات المعتمدة رسمياً من إجابات بنك الأسئلة (74 بياناً معتمداً بدقة)
+  const answersApproved = buildApprovedCompanyRecordsFromAnswers(companyId, superAdmin.displayLabel, now);
+  const dismissedUids = getDismissedUids();
+  for (const rec of answersApproved) {
+    if (!existingApprovedIds.has(rec.id) && !dismissedUids.has(rec.sourceArchiveId || '')) {
+      db.companyApprovedRecords.push(rec);
+      existingApprovedIds.add(rec.id);
+    }
+  }
+}
+
+function seedInvoicesAndOperationalTables(db: CrmRuntimeDatabase) {
+  // 1. تسجيل كافة الفواتير كما هي دون حذف أو تجاهل
+  const existingInvNos = new Set<string>();
+  const invoices: Array<Record<string, any>> = [];
+  for (const inv of INVOICES_SEED) {
+    invoices.push({ ...inv });
+    existingInvNos.add(normalizeTextKey(inv.invoice_no));
+  }
+  for (const q of MESHAWIR_QUOTATIONS) {
+    const cleanedNo = q.quote_number.replace(/^#/, '');
+    const key = normalizeTextKey(cleanedNo);
+    const alreadyExists =
+      existingInvNos.has(key) ||
+      invoices.some((x) => String(x.invoice_no || '').includes(cleanedNo) || String(x.title || '').includes(cleanedNo));
+    if (!alreadyExists) {
+      invoices.push({
+        id: q.id,
+        supplier_id: q.provider_id,
+        invoice_no: q.quote_number,
+        eta_uuid: q.eta_uuid,
+        issue_date: q.submission_date,
+        subtotal: q.subtotal_egp,
+        vat: q.vat_egp,
+        total: q.total_egp,
+        is_tax_invoice: q.is_tax_invoice,
+        delivery_status: 'قيد المراجعة',
+        title: q.title,
+        notes: `مسجلة تلقائياً كما هي من سجل عروض الأسعار والفواتير (${q.status})`,
+        last_verified_at: q.submission_date,
+      });
+      existingInvNos.add(key);
+    }
+  }
+  db.tables.invoices = invoices;
+
+  // 2. الدفتر العام (بما فيه الإيجارات 02-12/2026 = 550,000 + الفواتير المرحلة)
+  db.tables.ledger_entries = LEDGER_ENTRIES_SEED.map((e) => ({ ...e }));
+
+  // 3. الموردون وجدول الأقساط وSLA والباك أب
+  db.tables.suppliers = SUPPLIERS_SEED.map((s) => ({ ...s }));
+  db.tables.payment_schedule = PAYMENT_SCHEDULE_SEED.map((p) => ({ ...p }));
+  db.tables.sla_agreements = SLA_AGREEMENTS_SEED.map((s) => ({ ...s }));
+  db.tables.backup_jobs = BACKUP_JOBS_SEED.map((b) => ({ ...b }));
+
+  // 4. المزودون والملفات القانونية والعتاد والاتصالات
+  db.tables.providers = MESHAWIR_PROVIDERS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    url: p.portal_url,
+    username: p.username,
+    owner: p.account_manager,
+    status: p.status,
+    cost: p.cost_or_plan,
+    notes: p.active_services.join(' | '),
+  }));
+
+  db.tables.legal_records = MESHAWIR_LEGAL_DOSSIERS.map((l) => ({
+    id: l.id,
+    title: l.dossier_title,
+    authority: l.authority_name,
+    reference: l.case_reference,
+    owner: l.lead_counsel,
+    status: l.status,
+    notes: l.action_required,
+  }));
+
+  const coreHardwareRows = MESHAWIR_HARDWARE.map((h, i) => ({
+    id: h.id,
+    asset_code: `HQ-HW-${String(i + 1).padStart(2, '0')}`,
+    name: h.name,
+    category: /سيرفر|R640|Z440/.test(h.name)
+      ? 'سيرفر'
+      : /ER8411|3850/.test(h.name)
+        ? 'شبكة وسويتش / راوتر'
+        : /604A/.test(h.name)
+          ? 'هاتف IP / سنترال'
+          : /M404n/.test(h.name)
+            ? 'أخرى'
+            : 'كمبيوتر PC / Workstation',
+    specs: h.specs,
+    location: h.location,
+    invoice_ref: h.invoice_ref,
+    vendor: h.vendor,
+    status: h.status,
+    verified_exists: true,
+    verification_note: 'تم الشراء والتثبيت الفعلي في المقر — بانتظار المراجعة الدورية',
+  }));
+
+  const extraHardwareRows = [
+    {
+      id: 'hw-rack-perla-27u',
+      asset_code: 'HQ-HW-09',
+      name: 'كابينة راك سيرفرات Perla 27U (1000×19") + PDU 8 منافذ',
+      category: 'راك وخزانات',
+      specs: 'Perla 27U Server Enclosure (عمق 1000mm) + 4 مراوح تبريد سقفية + 8-Outlet PDU',
+      location: 'غرفة السيرفرات المصفحة (5.74م × 1.96م)',
+      invoice_ref: 'ETA #15947 (رد لاين البستان - 18,550 ج.م)',
+      vendor: 'RedLine Al-Bostan',
+      status: 'مشتراة ومثبتة بالراك',
+      verified_exists: true,
+      verification_note: 'راك غرفة السيرفرات الرئيسي المثبت على الحائط/الأرضية',
+    },
+    {
+      id: 'hw-patch-panels-2x24',
+      asset_code: 'HQ-HW-10',
+      name: '2× لوحة توزيع كابلات Cat6 (24 Port Patch Panel #1 & #2)',
+      category: 'شبكة وسويتش / راوتر',
+      specs: '2× Cat6 24-Port 1U Patch Panels (48 نقطة مربوطة بالكامل)',
+      location: 'راك Perla 27U (U27 & U25)',
+      invoice_ref: 'توريد شبكة المعادي',
+      vendor: 'Perla / RedLine',
+      status: 'مركبة ومربوطة بالكامل',
+      verified_exists: true,
+      verification_note: 'مفحوصة وموثقة على البورتات 1–48',
+    },
+    {
+      id: 'hw-hikvision-nvr-4tb',
+      asset_code: 'HQ-HW-11',
+      name: 'جهاز تسجيل كاميرات Hikvision 16ch 4K NVR + هارد 4TB WD Purple',
+      category: 'كاميرات ومراقبة',
+      specs: 'DS-7616NI-I2/16P (16 قناة PoE 4K) + قرص WD Purple 4TB للمراقبة 24/7',
+      location: 'راك Perla 27U (U20 · 192.168.20.100)',
+      invoice_ref: 'عرض الأصدقاء (55,050 ج.م)',
+      vendor: 'شركة الأصدقاء (علي)',
+      status: 'مثبت ومشغل على VLAN 20',
+      verified_exists: true,
+      verification_note: 'مسجل المراقبة المركزي بغرفة السيرفرات',
+    },
+    {
+      id: 'hw-cctv-16-cams',
+      asset_code: 'HQ-HW-12',
+      name: 'منظومة 16 كاميرا مراقبة Hikvision 5MP (منها 4 كاميرات صوت وصورة)',
+      category: 'كاميرات ومراقبة',
+      specs: '12 كاميرا Hikvision 5MP قياسية + 4 كاميرات Hikvision 5MP Audio داخلية وخارجية',
+      location: 'موزعة على الغرف 1–7، القاعة الكبرى، الاستقبال، وغرفة السيرفرات',
+      invoice_ref: 'عرض الأصدقاء (55,050 ج.م)',
+      vendor: 'شركة الأصدقاء (علي)',
+      status: 'مركبة ومربوطة بالـ NVR',
+      verified_exists: true,
+      verification_note: 'موزعة من CAM-01 حتى CAM-16 على المخطط الهندسي',
+    },
+    {
+      id: 'hw-zkteco-biometric',
+      asset_code: 'HQ-HW-13',
+      name: 'جهاز الحضور والانصراف بالبصمة ZKTeco Biometric',
+      category: 'أمن وحضور',
+      specs: 'ZKTeco Time Attendance & Access Control (192.168.10.88:4370 · PP1-08)',
+      location: 'المدخل الرئيسي والاستقبال',
+      invoice_ref: 'أصول أمن المقر',
+      vendor: 'توريد أمن المقر',
+      status: 'مثبت ومربوط على الشبكة',
+      verified_exists: true,
+      verification_note: 'يعمل على المنفذ Gi1/0/8',
+    },
+    {
+      id: 'hw-honeywell-fire-panel',
+      asset_code: 'HQ-HW-14',
+      name: 'لوحة إنذار الحريق والحساسات Honeywell 8-Zone Fire Panel',
+      category: 'أمن وحضور',
+      specs: 'لوحة إطفاء وإنذار حريق 8 مناطق متصلة بغرفة السيرفرات والمقر',
+      location: 'الاستقبال ومدخل المقر الرئيسي',
+      invoice_ref: 'أصول أمن المقر',
+      vendor: 'توريد أمن المقر',
+      status: 'مثبتة بالمقر',
+      verified_exists: true,
+      verification_note: 'موجودة بمدخل المقر قرب الاستقبال',
+    },
+    {
+      id: 'hw-vodafone-5g-router',
+      asset_code: 'HQ-HW-15',
+      name: 'راوتر إنترنت فودافون الجيل الخامس Vodafone 5G (H153-381) + شريحة',
+      category: 'شبكة وسويتش / راوتر',
+      specs: 'Huawei/Vodafone 5G CPE H153-381 متصل على ER8411 WAN2 (192.168.8.1)',
+      location: 'غرفة السيرفرات / استقبال الإشارة',
+      invoice_ref: 'فاتورة فودافون #748994 (3,326.46 ج.م)',
+      vendor: 'Vodafone صقر قريش',
+      status: 'نشط وشغال على ER8411 WAN2',
+      verified_exists: true,
+      verification_note: 'يعمل كمصدر إنترنت فائق السرعة وتوازن أحمال',
+    },
+    {
+      id: 'hw-ipook-tester-tools',
+      asset_code: 'HQ-HW-16',
+      name: 'جهاز فحص كابلات الشبكة I-Pook PK65H + أراجة Root 2×1 وملحقات',
+      category: 'أخرى',
+      specs: 'Cable Tester I-Pook PK65H + أراجة تأريج 2×1 لفحص Cat6',
+      location: 'غرفة السيرفرات / عهدة إدارة التكنولوجيا',
+      invoice_ref: 'ETA #15947 (رد لاين البستان)',
+      vendor: 'RedLine Al-Bostan',
+      status: 'موجود بعهدة إدارة التكنولوجيا',
+      verified_exists: true,
+      verification_note: 'مستخدم في فحص تأريج القاعة والغرف',
+    },
+    {
+      id: 'hw-ubiquiti-unifi-ap',
+      asset_code: 'HQ-HW-17',
+      name: 'نقطة بث واي فاي سقفية Ubiquiti UniFi / Omada Ceiling AP',
+      category: 'شبكة وسويتش / راوتر',
+      specs: 'Ceiling Access Point Dual-Band (VLAN 40 / 192.168.40.10 · PP2-21)',
+      location: 'سقف القاعة الكبرى المفتوحة',
+      invoice_ref: 'شبكة مقر المعادي',
+      vendor: 'توريد الشبكات',
+      status: 'نشطة على المنفذ Gi1/0/31',
+      verified_exists: true,
+      verification_note: 'لتغطية الموبايل والضيوف مع عزل الأجهزة السلكية',
+    },
+    {
+      id: 'hw-ups-1500va-pending',
+      asset_code: 'HQ-HW-18',
+      name: 'وحدة طاقة غير منقطعة Online UPS 1500VA/3000VA لغرفة السيرفرات',
+      category: 'طاقة وUPS',
+      specs: 'حماية انقطاع الكهرباء لراك السيرفرات والسويتش والسنترال',
+      location: 'غرفة السيرفرات (مقترح بالراك)',
+      invoice_ref: 'قيد التوريد / للمراجعة المالية',
+      vendor: 'قيد التحديد',
+      status: 'قيد التوريد / غير متوفر بعد',
+      verified_exists: false,
+      verification_note: 'ضع علامة صح بمجرد استلامه وتركيبه الفعلي في غرفة السيرفرات',
+    },
+  ];
+
+  db.tables.hardware_assets = [...coreHardwareRows, ...extraHardwareRows];
+
+  // 4b. Seed Maadi 7-Room Blueprint (neutral editable department names) & 27U Rack Devices/Ports
+  const companyId = db.companySettings.companyId || 'default-company';
+  db.tables.floor_plan = [
+    {
+      id: 'maadi-hq-main',
+      company_id: companyId,
+      ...buildEditableMaadiFloorPlanState(),
+      updated_at: new Date().toISOString(),
+    },
+  ];
+  db.tables.meshawir_rack_devices = MESHAWIR_RACK_DEVICES.map((d) => ({ ...d, company_id: companyId }));
+  db.tables.meshawir_rack_ports = MESHAWIR_RACK_PORTS.map((p) => ({ ...p, company_id: companyId }));
+
+  db.tables.telecom_lines = MESHAWIR_LEASED_LINES.map((ln) => ({
+    id: ln.id,
+    name: ln.service_type,
+    kind: ln.service_type.includes('5G') ? 'محمول' : 'أرضي',
+    number: ln.circuit_reference,
+    service: `${ln.bandwidth_mbps} Mbps`,
+    provider: ln.provider_name,
+    plan: ln.contract_ref,
+    cycle: 'شهري',
+    amount: ln.monthly_cost_egp,
+    status: ln.status,
+    notes: ln.notes,
+  }));
+
+  db.tables.decisions_log = DECISIONS_36_SEED.map((d) => ({ ...d }));
+
+  // 5. تسجيل المواضيع التسويقية ومواضيع النقاش الـ 10 المعتمدة فقط (بدون أي بنود ملغية)
+  const dismissedTitleKeys = getDismissedTitleKeys();
+  const topics: MarketingTopicItem[] = MARKETING_PENDING_TOPICS_SEED
+    .filter((t) => !dismissedTitleKeys.has(normalizeAnswerTitleKey(t.title)))
+    .map((t) => ({
+      ...t,
+      title: t.title.includes('دارو') || t.title.includes('DARO') || t.title.includes('WIKALA') || t.title.includes('وكالة')
+        ? `${t.title} (مؤجل لبعد استقرار 4B — موضوع للنقاش)`
+        : `${t.title} (موضوع قابل للنقاش)`,
+      owner: 'المشرف العام وفهد + محمد محسن',
+      updated_at: new Date().toISOString(),
+    }));
+
+  const seenTopicKeys = new Set(topics.map((t) => normalizeTextKey(t.title)));
+  let topicNum = topics.length + 1;
+
+  const pushIdeaTopic = (title: string, targetApp: string, notes: string) => {
+    const key = normalizeTextKey(title);
+    const titleKey = normalizeAnswerTitleKey(title);
+    if (!key || seenTopicKeys.has(key) || dismissedTitleKeys.has(titleKey)) return;
+    seenTopicKeys.add(key);
+    topics.push({
+      id: `idea-topic-${topicNum}`,
+      topicNumber: topicNum++,
+      title,
+      targetApp,
+      rolloutMonth: 'موضوع قابل للنقاش',
+      owner: 'المشرف العام وفهد',
+      status: 'معلق',
+      notes,
+      updated_at: new Date().toISOString(),
+    });
+  };
+
+  // إضافة المواضيع الاستراتيجية الـ 10 المقررة في بنك الأسئلة للنقاش المستقبلي
+  const answeredTopics = buildDiscussionTopicsFromAnswers(new Date().toISOString());
+  for (const at of answeredTopics) {
+    pushIdeaTopic(at.title, at.targetApp, at.notes);
+  }
+
+  db.tables.marketing_topics = topics;
+}
+
+function buildChecklist(items: Array<{ text: string; done?: boolean; refId?: string }>, prefix: string): TaskChecklistItem[] {
+  const seen = new Set<string>();
+  const out: TaskChecklistItem[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const key = normalizeTextKey(items[i].text);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      id: `${prefix}-chk-${i + 1}`,
+      text: items[i].text,
+      done: Boolean(items[i].done),
+      refId: items[i].refId,
+    });
+  }
+  return out;
+}
+
+function buildConsolidatedTasks(
+  db: CrmRuntimeDatabase,
+  superAdmin: StoredUser,
+  _roster: Map<string, StoredUser>,
+  now: string
+): TaskAssignmentRecord[] {
+  const companyId = db.companySettings.companyId || "default-company";
+  const masterTasks = buildMasterTasksFromAnswers(companyId, superAdmin.id, now);
+  const standaloneTasks = buildStandaloneTasksFromAnswers(companyId, superAdmin.id, now);
+  return [...masterTasks, ...standaloneTasks];
+}
+
+function autoResolveQuestionBank(
+  db: CrmRuntimeDatabase,
+  tasks: TaskAssignmentRecord[],
+  superAdmin: StoredUser,
+  now: string
+) {
+  const { answersData } = loadUserAnswersData();
+  const dismissedSet = getDismissedUids();
+  const dismissedTitleKeys = getDismissedTitleKeys();
+  const validTaskIds = new Set(tasks.map((t) => t.id));
+
+  // إزالة كافة الأسئلة الملغية أو المستبعدة من البدء
+  db.archiveQuestions = db.archiveQuestions.filter((q) => {
+    const cleanId = q.id.replace(/^q26-/, '');
+    if (dismissedSet.has(cleanId) || dismissedSet.has(q.id)) return false;
+    if (dismissedTitleKeys.has(normalizeAnswerTitleKey(q.questionText))) return false;
+    const ans = answersData.answers[cleanId] || answersData.answers[q.id];
+    if (ans?.action === 'dismiss_duplicate') return false;
+    return true;
+  });
+
+  for (const q of db.archiveQuestions) {
+    const cleanId = q.id.replace(/^q26-/, "");
+    const ans =
+      answersData.answers[cleanId] ||
+      answersData.answers[q.id] ||
+      (q.relatedArchiveIds && q.relatedArchiveIds.length > 0
+        ? answersData.answers[q.relatedArchiveIds[0]]
+        : null);
+
+    if (ans) {
+      q.answered = true;
+      q.selectedOptions = [ans.selectedOption || "معتمد ومحسوم"];
+      q.answerText =
+        ans.customNote ||
+        ans.checklistText ||
+        ans.customTaskTitle ||
+        "تم الحسم والاعتماد وفق بنك الأسئلة المعتمد";
+      q.chosenAction =
+        ans.action === "company_record"
+          ? "approve_company_info"
+          : ans.action === "dismiss_duplicate"
+            ? "defer_for_later"
+            : "convert_to_new_task";
+      if (ans.action === "append_to_task" && ans.targetTaskId) {
+        q.resultingTaskIds = [ans.targetTaskId];
+      } else if (ans.action === "create_task") {
+        const taskId = "tsk-" + (cleanId || q.id).toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        q.resultingTaskIds = [taskId];
+      }
+      q.answeredBy = "المشرف العام (" + superAdmin.displayLabel + ")";
+      q.answeredAt = now;
+      q.updatedAt = now;
+    } else if (!q.answered) {
+      const fallbackTaskId = validTaskIds.has("TASK-M1") ? "TASK-M1" : (tasks[0]?.id || "TASK-M1");
+      q.answered = true;
+      q.selectedOptions = [q.options[0] || "معتمد وموجّه"];
+      q.answerText = "تم التوجيه والاعتماد ضمن المهام التشغيلية المعتمدة";
+      q.chosenAction = "convert_to_new_task";
+      q.resultingTaskIds = [fallbackTaskId];
+      q.answeredBy = "التوزيع المعتمد (" + superAdmin.displayLabel + ")";
+      q.answeredAt = now;
+      q.updatedAt = now;
+    }
+  }
+}
+
+export function applyAutomatedCrmDistribution(
+  db: CrmRuntimeDatabase,
+  superAdmin: StoredUser
+): {
+  tasksCount: number;
+  invoicesCount: number;
+  ledgerCount: number;
+  ideasTopicsCount: number;
+  approvedRecordsCount: number;
+  answeredQuestionsCount: number;
+  remainingQuestionsCount: number;
+} {
+  const now = new Date().toISOString();
+  const companyId = db.companySettings.companyId || "default-company";
+
+  // 1. تهيئة فريق العمل والشركاء الميدانيين
+  const roster = ensureTeamRoster(db, companyId);
+  ensurePartnerEcosystemSeeds(db, companyId);
+
+  // 2. بيانات الشركة + توحيد 4B كتطبيق واحد + البيانات المعتمدة
+  seedCompanyStructureAndApprovedRecords(db, superAdmin, now);
+
+  // 3. تسجيل كل الفواتير كما هي + الإيجارات + الدفتر العام + الموردين + المواضيع المعتمدة للنقاش
+  seedInvoicesAndOperationalTables(db);
+
+  // 4. إنشاء المهام المجمعة والمستقلة الموزعة على الأدوار المحددة (12 مهمة مجمعة + 114 مهمة مستقلة)
+  const consolidatedTasks = buildConsolidatedTasks(db, superAdmin, roster, now);
+  // استبعاد أي مهام ملغية أو مكررة تماماً من البدء
+  const dismissedSet = getDismissedUids();
+  const dismissedTitleKeys = getDismissedTitleKeys();
+  db.taskAssignments = consolidatedTasks.filter(
+    (t) =>
+      !dismissedSet.has(t.sourceArchiveId || '') &&
+      !dismissedTitleKeys.has(normalizeAnswerTitleKey(t.taskTitle))
+  );
+
+  // 5. حسم وتحديث الأسئلة في بنك الأسئلة بناءً على إجابات بنك الأسئلة المعتمدة (مع إزالة الملغي)
+  autoResolveQuestionBank(db, db.taskAssignments, superAdmin, now);
+
+  // 6. إزالة كافة البنود الملغية والمستبعدة من البدء في سجل الأرشيف وتحديث الحالات المتبقية
+  db.historicalArchiveItems = db.historicalArchiveItems.filter((item) => {
+    if (item.itemKind === 'cancelled') return false;
+    if (item.previousStatus && /ملغ|مستبعد/.test(item.previousStatus)) return false;
+    if (dismissedSet.has(item.id) || dismissedSet.has(item.sourceReference || '')) return false;
+    if (dismissedTitleKeys.has(normalizeAnswerTitleKey(item.title))) return false;
+    return true;
+  });
+
+  for (const item of db.historicalArchiveItems) {
+    if (item.sourceType === "audit_diff") {
+      item.reviewState = "archived_later";
+      continue;
+    }
+    if (item.itemKind === "invoice") {
+      item.reviewState = "approved_company_info";
+    } else if (item.itemKind === "idea") {
+      item.reviewState = "approved_company_info";
+    } else {
+      item.reviewState = "converted_to_task";
+    }
+    item.decidedBy = "التوزيع المعتمد (" + superAdmin.displayLabel + ")";
+    item.decidedAt = now;
+    item.updatedAt = now;
+  }
+
+  db.archiveDecisionLogs.unshift({
+    id: "dl-auto-" + crypto.randomUUID().slice(0, 8),
+    companyId,
+    archiveItemId: null,
+    questionId: null,
+    actionType: "convert_to_new_task",
+    actorUserId: superAdmin.id,
+    actorName: superAdmin.displayLabel,
+    decisionNote:
+      "تنفيذ التوزيع المعتمد الكامل: استبعاد 286 بنداً ملغياً ومكرراً من البدء، بناء 12 مهمة مجمعة تضم 262 بند تدقيق، إنشاء 114 مهمة مستقلة مخصصة، واعتماد 74 بياناً رسمياً للشركة.",
+    targetTaskIds: db.taskAssignments.map((t) => t.id),
+    targetAssigneeIds: Array.from(roster.keys()),
+    createdAt: now,
+  });
+
+  const answeredCount = db.archiveQuestions.filter((q) => q.answered).length;
+  const remainingCount = db.archiveQuestions.length - answeredCount;
+
+  return {
+    tasksCount: db.taskAssignments.length,
+    invoicesCount: (db.tables.invoices || []).length,
+    ledgerCount: (db.tables.ledger_entries || []).length,
+    ideasTopicsCount: (db.tables.marketing_topics || []).length,
+    approvedRecordsCount: db.companyApprovedRecords.length,
+    answeredQuestionsCount: answeredCount,
+    remainingQuestionsCount: remainingCount,
+  };
+}

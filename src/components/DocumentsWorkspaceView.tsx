@@ -567,7 +567,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
                 type="text"
                 value={linkedEntityRef}
                 onChange={(e) => setLinkedEntityRef(e.target.value)}
-                placeholder="مثال: REQ-2026-001 أو 4B"
+                placeholder="مثال: REQ-2026-001 أو رقم الفاتورة"
                 className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
               />
             </div>

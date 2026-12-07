@@ -1,0 +1,4225 @@
+{
+  "backupId": "pre_reestablishment_backup_2026_12_04",
+  "createdAt": "2026-12-04T18:04:21.715Z",
+  "supabaseProjectUrl": "https://salkyuytjvjxspxbawzg.supabase.co",
+  "tableStatus": {
+    "departments": {
+      "status": 200,
+      "count": 0
+    },
+    "job_positions": {
+      "status": 200,
+      "count": 0
+    },
+    "app_users": {
+      "status": 200,
+      "count": 0
+    },
+    "roles": {
+      "status": 200,
+      "count": 0
+    },
+    "user_roles": {
+      "status": 200,
+      "count": 0
+    },
+    "permissions": {
+      "status": 200,
+      "count": 0
+    },
+    "role_permissions": {
+      "status": 200,
+      "count": 0
+    },
+    "user_permission_overrides": {
+      "status": 200,
+      "count": 0
+    },
+    "telecom_lines": {
+      "status": 200,
+      "count": 0
+    },
+    "domains": {
+      "status": 200,
+      "count": 0
+    },
+    "wanted_domains": {
+      "status": 200,
+      "count": 0
+    },
+    "providers": {
+      "status": 200,
+      "count": 0
+    },
+    "api_keys": {
+      "status": 200,
+      "count": 0
+    },
+    "sites": {
+      "status": 200,
+      "count": 0
+    },
+    "payments": {
+      "status": 200,
+      "count": 0
+    },
+    "apps": {
+      "status": 200,
+      "count": 0
+    },
+    "deliverables": {
+      "status": 200,
+      "count": 0
+    },
+    "team": {
+      "status": 200,
+      "count": 0
+    },
+    "hardware_assets": {
+      "status": 200,
+      "count": 0
+    },
+    "suppliers": {
+      "status": 200,
+      "count": 0
+    },
+    "invoices": {
+      "status": 200,
+      "count": 0
+    },
+    "payment_schedule": {
+      "status": 200,
+      "count": 0
+    },
+    "ledger_entries": {
+      "status": 200,
+      "count": 5
+    },
+    "sla_agreements": {
+      "status": 200,
+      "count": 0
+    },
+    "documents": {
+      "status": 200,
+      "count": 9
+    },
+    "legal_records": {
+      "status": 200,
+      "count": 6
+    },
+    "operations_cases": {
+      "status": 200,
+      "count": 4
+    },
+    "task_assignments": {
+      "status": 200,
+      "count": 0
+    },
+    "approval_requests": {
+      "status": 200,
+      "count": 0
+    },
+    "dashboard_questions": {
+      "status": 200,
+      "count": 0
+    },
+    "marketing_topics": {
+      "status": 200,
+      "count": 0
+    },
+    "decisions_log": {
+      "status": 200,
+      "count": 0
+    },
+    "backup_jobs": {
+      "status": 200,
+      "count": 0
+    },
+    "master_registry": {
+      "status": 200,
+      "count": 0
+    },
+    "archived_questions": {
+      "status": 200,
+      "count": 0
+    },
+    "partners_4b": {
+      "status": 200,
+      "count": 0
+    },
+    "partner_vehicle_inspections": {
+      "status": 200,
+      "count": 0
+    },
+    "tourism_suppliers": {
+      "status": 200,
+      "count": 0
+    },
+    "audit_log": {
+      "status": 200,
+      "count": 0
+    },
+    "audit_logs": {
+      "status": 200,
+      "count": 183
+    },
+    "integrations": {
+      "status": 200,
+      "count": 0
+    },
+    "api_secrets": {
+      "status": 401,
+      "error": "{\"code\":\"42501\",\"details\":null,\"hint\":\"Grant the required privileges to the current role with: GRANT SELECT ON public.ap"
+    },
+    "marketing_app_progress": {
+      "status": 404,
+      "error": "{\"code\":\"PGRST205\",\"details\":null,\"hint\":null,\"message\":\"Could not find the table 'public.marketing_app_progress' in the"
+    },
+    "registry_verifications": {
+      "status": 404,
+      "error": "{\"code\":\"PGRST205\",\"details\":null,\"hint\":null,\"message\":\"Could not find the table 'public.registry_verifications' in the"
+    },
+    "meshawir_team_profiles": {
+      "status": 200,
+      "count": 0
+    },
+    "meshawir_rack_devices": {
+      "status": 200,
+      "count": 0
+    },
+    "meshawir_rack_ports": {
+      "status": 200,
+      "count": 0
+    },
+    "meshawir_cctv_cameras": {
+      "status": 200,
+      "count": 0
+    },
+    "meshawir_voip_extensions": {
+      "status": 200,
+      "count": 0
+    },
+    "meshawir_quotations": {
+      "status": 200,
+      "count": 0
+    },
+    "meshawir_facility_zones": {
+      "status": 200,
+      "count": 0
+    },
+    "meshawir_legal_dossiers": {
+      "status": 200,
+      "count": 0
+    },
+    "floor_plan_state": {
+      "status": 404,
+      "error": "{\"code\":\"PGRST205\",\"details\":null,\"hint\":null,\"message\":\"Could not find the table 'public.floor_plan_state' in the schem"
+    },
+    "joint_tasks": {
+      "status": 404,
+      "error": "{\"code\":\"PGRST205\",\"details\":null,\"hint\":null,\"message\":\"Could not find the table 'public.joint_tasks' in the schema cac"
+    },
+    "handover_items": {
+      "status": 404,
+      "error": "{\"code\":\"PGRST205\",\"details\":null,\"hint\":null,\"message\":\"Could not find the table 'public.handover_items' in the schema "
+    }
+  },
+  "liveTables": {
+    "departments": [],
+    "job_positions": [],
+    "app_users": [],
+    "roles": [],
+    "user_roles": [],
+    "permissions": [],
+    "role_permissions": [],
+    "user_permission_overrides": [],
+    "telecom_lines": [],
+    "domains": [],
+    "wanted_domains": [],
+    "providers": [],
+    "api_keys": [],
+    "sites": [],
+    "payments": [],
+    "apps": [],
+    "deliverables": [],
+    "team": [],
+    "hardware_assets": [],
+    "suppliers": [],
+    "invoices": [],
+    "payment_schedule": [],
+    "ledger_entries": [
+      {
+        "id": "gl-002",
+        "entry_no": "JV-2026-002",
+        "entry_date": "2026-09-28",
+        "entry_type": "أصل",
+        "account_name": "الأصول الثابتة — شبكات ومفاتيح ربط",
+        "app_scope": "مشترك",
+        "description": "توريد سويتش Cisco Catalyst 3850-48P (فاتورة QTS #1172 — قيد التسليم)",
+        "debit_egp": 11970,
+        "credit_egp": 0,
+        "invoice_ref": "ETA #1172",
+        "status": "مراجعة",
+        "recorded_by": "أشرف",
+        "created_at": "2026-12-01T11:39:48.930953+00:00",
+        "updated_at": "2026-12-04T16:48:56.729+00:00"
+      },
+      {
+        "id": "gl-001",
+        "entry_no": "JV-2026-001",
+        "entry_date": "2026-09-26",
+        "entry_type": "أصل",
+        "account_name": "الأصول الثابتة — خوادم وعتاد البنية التحتية",
+        "app_scope": "مشترك",
+        "description": "توريد سيرفر Dell PowerEdge R640 وجهازي HP Z440 (فاتورة QTS #1169 — قيد التسليم)",
+        "debit_egp": 96295.8,
+        "credit_egp": 0,
+        "invoice_ref": "ETA #1169",
+        "status": "مراجعة",
+        "recorded_by": "هاني",
+        "created_at": "2026-12-01T11:39:48.930953+00:00",
+        "updated_at": "2026-12-04T16:48:56.729+00:00"
+      },
+      {
+        "id": "gl-we-e2359364",
+        "entry_no": "JV-2026-005",
+        "entry_date": "2026-12-01",
+        "entry_type": "مصروف",
+        "account_name": "مصروفات الاستضافة السحابية والأمن السيبراني WE Data",
+        "app_scope": "4B",
+        "description": "فاتورة WE Data #E-2359364 (حساب BA6020802) عن شهري نوفمبر وديسمبر 2026 (WAF + Backup + Hosting + SSL VPN + IP Transit)",
+        "debit_egp": 151004.97,
+        "credit_egp": 0,
+        "invoice_ref": "WE E-2359364",
+        "status": "مراجعة",
+        "recorded_by": "هاني",
+        "created_at": "2026-12-03T01:15:32.288035+00:00",
+        "updated_at": "2026-12-04T16:48:56.729+00:00"
+      },
+      {
+        "id": "gl-004",
+        "entry_no": "JV-2026-004",
+        "entry_date": "2026-11-27",
+        "entry_type": "مصروف",
+        "account_name": "مصروفات التسويق والدعاية",
+        "app_scope": "4B",
+        "description": "مخصص الدفعة الأولى من عقد الدعاية السنوي (الربع الأول لإطلاق 4B)",
+        "debit_egp": 11250,
+        "credit_egp": 0,
+        "invoice_ref": "MKT-2026-Q1",
+        "status": "مراجعة",
+        "recorded_by": "أشرف",
+        "created_at": "2026-12-01T11:39:48.930953+00:00",
+        "updated_at": "2026-12-04T16:48:56.729+00:00"
+      },
+      {
+        "id": "gl-003",
+        "entry_no": "JV-2026-003",
+        "entry_date": "2026-11-12",
+        "entry_type": "مصروف",
+        "account_name": "مصروفات التشغيل التقني — بوابات الرسائل OTP",
+        "app_scope": "4B",
+        "description": "شحن باقة BroadNet 20,000 SMS (فاتورة SA/2026/668 — قيد التسليم)",
+        "debit_egp": 5399.04,
+        "credit_egp": 0,
+        "invoice_ref": "ETA SA/2026/668",
+        "status": "مرحّل",
+        "recorded_by": "هاني",
+        "created_at": "2026-12-01T11:39:48.930953+00:00",
+        "updated_at": "2026-12-04T16:48:56.729+00:00"
+      }
+    ],
+    "sla_agreements": [],
+    "documents": [
+      {
+        "id": "doc-002",
+        "title": "ملف تراخيص جهاز تنظيم النقل البري الداخلي والدولي (LTRA)",
+        "file_name": "LTRA_License_4B_Application_Pack.pdf",
+        "file_path": "LTRA_License_4B_Application_Pack.pdf",
+        "file_size": null,
+        "mime_type": "application/pdf",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 3,
+        "created_at": "2026-11-02T11:20:00+00:00",
+        "doc_code": "DMS-2026-002",
+        "category": "ترخيص",
+        "department": "الشؤون القانونية",
+        "linked_entity_type": "project",
+        "linked_entity_ref": "4B",
+        "confidentiality": "سري للغاية",
+        "version": 3,
+        "file_size_label": "2.4 MB",
+        "content_preview": "مستندات التوافق القانوني والتقني (GPS Integrity + تسجيل بيانات المركبات والسائقين) لتطبيق 4B.",
+        "data_url": null,
+        "uploaded_by_name": "محمد مصطفى",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-11-02T11:20:00.000Z",
+            "id": "log-d2-1",
+            "action": "رفع",
+            "actorName": "محمد مصطفى"
+          }
+        ],
+        "updated_at": "2026-11-29T12:00:00+00:00"
+      },
+      {
+        "id": "doc-004",
+        "title": "خطة استلام وتسليم الكود المصدري 4B من شركة قيمة تك (M1–M5)",
+        "file_name": "QemaTech_4B_Handover_Checklist_v2.docx",
+        "file_path": "QemaTech_4B_Handover_Checklist_v2.docx",
+        "file_size": null,
+        "mime_type": "application/msword",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 2,
+        "created_at": "2026-11-25T09:00:00+00:00",
+        "doc_code": "DMS-2026-004",
+        "category": "ملف فني",
+        "department": "إدارة التكنولوجيا",
+        "linked_entity_type": "project",
+        "linked_entity_ref": "ValueTech-4B",
+        "confidentiality": "سري إداري",
+        "version": 2,
+        "file_size_label": "420 KB",
+        "content_preview": "اشتراطات استلام مستودعات GitHub النظيفة، ملفات Keystore، ومتطلبات مطابقة التصميم في Figma.",
+        "data_url": null,
+        "uploaded_by_name": "سامح ياسين",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-11-25T09:00:00.000Z",
+            "id": "log-d4-1",
+            "action": "رفع",
+            "actorName": "سامح ياسين"
+          }
+        ],
+        "updated_at": "2026-11-29T08:45:00+00:00"
+      },
+      {
+        "id": "doc-we-contract-2026",
+        "title": "اتفاقية الحوسبة السحابية والبنية التحتية كخدمة — WE Data (حساب E6248558)",
+        "file_name": "Contract - Mashawer - Acc . # E6248558.pdf",
+        "file_path": "Contract - Mashawer - Acc . # E6248558.pdf",
+        "file_size": null,
+        "mime_type": "application/pdf",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 1,
+        "created_at": "2026-12-02T12:00:00+00:00",
+        "doc_code": "DMS-2026-005",
+        "category": "عقد",
+        "department": "الشؤون القانونية وإدارة التكنولوجيا",
+        "linked_entity_type": "contract",
+        "linked_entity_ref": "E6248558",
+        "confidentiality": "سري للغاية",
+        "version": 1,
+        "file_size_label": "PDF موثق",
+        "content_preview": "اتفاقية بتاريخ 2026-11-26 لمدة سنة تتجدد تلقائياً (إخطار 3 أشهر) بإجمالي سنوي 924,421.44 ج.م ربع سنوياً مقدماً · الموكل: محمد مصطفى (توكيل 2891ب/2026 الجيزة) · نسبة التوافر SLA 99.8% · الممثلون عن WE: محمد أبو لبن وشريف سيد العربي.",
+        "data_url": null,
+        "uploaded_by_name": "سامح ياسين",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-12-02T12:00:00.000Z",
+            "id": "log-wec-1",
+            "action": "رفع",
+            "actorName": "سامح ياسين"
+          }
+        ],
+        "updated_at": "2026-12-02T12:00:00+00:00"
+      },
+      {
+        "id": "doc-we-inv-e2359364",
+        "title": "فاتورة WE Data الضريبية رقم E-2359364 (نوفمبر + ديسمبر 2026)",
+        "file_name": "E6248558 - Mashawer (1).pdf",
+        "file_path": "E6248558 - Mashawer (1).pdf",
+        "file_size": null,
+        "mime_type": "application/pdf",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 1,
+        "created_at": "2026-12-02T12:00:00+00:00",
+        "doc_code": "DMS-2026-006",
+        "category": "فاتورة",
+        "department": "الإدارة المالية",
+        "linked_entity_type": "invoice",
+        "linked_entity_ref": "E-2359364",
+        "confidentiality": "مقيد بالقسم",
+        "version": 1,
+        "file_size_label": "PDF ضريبي",
+        "content_preview": "حساب العميل E6248558 · حساب الفوترة BA6020802 · تاريخ 2026-12-01 · الإجمالي 151,004.974 ج.م (أوامر 6835316 و6835361 و6835362 و6835363) · مستحق خلال 15 يوماً · مدير الائتمان Abdelrahman Mahmoud.",
+        "data_url": null,
+        "uploaded_by_name": "سامح ياسين",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-12-02T12:00:00.000Z",
+            "id": "log-wei-1",
+            "action": "رفع",
+            "actorName": "سامح ياسين"
+          }
+        ],
+        "updated_at": "2026-12-02T12:00:00+00:00"
+      },
+      {
+        "id": "doc-003",
+        "title": "حافظة فواتير العتاد والتوريدات الضريبية (قيد التسليم للمالية)",
+        "file_name": "ETA_Hardware_Invoices_Archive.xlsx",
+        "file_path": "ETA_Hardware_Invoices_Archive.xlsx",
+        "file_size": null,
+        "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 1,
+        "created_at": "2026-11-27T16:10:00+00:00",
+        "doc_code": "DMS-2026-003",
+        "category": "فاتورة",
+        "department": "الإدارة المالية",
+        "linked_entity_type": "invoice",
+        "linked_entity_ref": "ETA-BATCH-2026",
+        "confidentiality": "مقيد بالقسم",
+        "version": 1,
+        "file_size_label": "640 KB",
+        "content_preview": "تشمل فواتير QTS #1169 و #1172، تكنو ستورز، رد لاين البستان، فودافون، وإذن المنشاوي — جميعها في وضع قيد التسليم.",
+        "data_url": null,
+        "uploaded_by_name": "سامح ياسين",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-11-27T16:10:00.000Z",
+            "id": "log-d3-1",
+            "action": "رفع",
+            "actorName": "سامح ياسين"
+          }
+        ],
+        "updated_at": "2026-11-27T16:10:00+00:00"
+      },
+      {
+        "id": "doc-we-po-sslvpn",
+        "title": "أمر شراء WE Data الموقّع والمختوم — رخصة SSL VPN إضافية (8,958 ج.م/سنة)",
+        "file_name": "WE_PO_SSLVPN_2026-11-29.jpg",
+        "file_path": "WE_PO_SSLVPN_2026-11-29.jpg",
+        "file_size": null,
+        "mime_type": "image/jpeg",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 1,
+        "created_at": "2026-12-02T12:00:00+00:00",
+        "doc_code": "DMS-2026-007",
+        "category": "عقد",
+        "department": "إدارة التكنولوجيا والإدارة المالية",
+        "linked_entity_type": "contract",
+        "linked_entity_ref": "E6248558-SSLVPN-PO",
+        "confidentiality": "مقيد بالقسم",
+        "version": 1,
+        "file_size_label": "صورة موقعة ومختومة",
+        "content_preview": "أمر شراء بتاريخ 2026-11-29 لحساب E6248558 (مدير الحساب Ahmed Gharib) لخدمة SSL VPN - 1 Account بقيمة 8,958 ج.م/سنة غير شامل الضرائب (ربع سنوي مقدماً، توريد 4–6 أسابيع) بتوقيع فهد برغش وختم مشاوير س.ت 219197.",
+        "data_url": "/assets/aistudio/WhatsApp_Image_2026-11-29_at_00.40.37_eb6a39be.jpeg",
+        "uploaded_by_name": "سامح ياسين",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-12-02T12:00:00.000Z",
+            "id": "log-wepo-1",
+            "action": "رفع",
+            "actorName": "سامح ياسين"
+          }
+        ],
+        "updated_at": "2026-12-02T12:00:00+00:00"
+      },
+      {
+        "id": "doc-broadnet-inv-668",
+        "title": "فاتورة BroadNet الضريبية والإلكترونية ETA رقم SA/2026/668 (20,000 SMS)",
+        "file_name": "مشاوير للمنصات الرقميه E-Inv.2026-668.pdf",
+        "file_path": "مشاوير للمنصات الرقميه E-Inv.2026-668.pdf",
+        "file_size": null,
+        "mime_type": "application/pdf",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 1,
+        "created_at": "2026-12-02T12:00:00+00:00",
+        "doc_code": "DMS-2026-008",
+        "category": "فاتورة",
+        "department": "الإدارة المالية",
+        "linked_entity_type": "invoice",
+        "linked_entity_ref": "SA/2026/668",
+        "confidentiality": "مقيد بالقسم",
+        "version": 1,
+        "file_size_label": "PDF + ETA UUID",
+        "content_preview": "شركة برودنت تكنولوجيز (س.ت 152193 · ب.ض 557-967-759) · UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · تاريخ 2026-11-12 · 20,000 Bulk SMS × 0.2368 ج.م + ض.ق.م 14% (663.04 ج.م) = 5,399.04 ج.م.",
+        "data_url": null,
+        "uploaded_by_name": "سامح ياسين",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-12-02T12:00:00.000Z",
+            "id": "log-bn-1",
+            "action": "رفع",
+            "actorName": "سامح ياسين"
+          }
+        ],
+        "updated_at": "2026-12-02T12:00:00+00:00"
+      },
+      {
+        "id": "doc-hr-mohanad-cv",
+        "title": "السيرة الذاتية والبيانات الرسمية — مهند هشام رشاد (React / Next.js)",
+        "file_name": "Mohanad Hisham.pdf",
+        "file_path": "Mohanad Hisham.pdf",
+        "file_size": null,
+        "mime_type": "application/pdf",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 1,
+        "created_at": "2026-12-02T12:00:00+00:00",
+        "doc_code": "DMS-2026-009",
+        "category": "ملف فني",
+        "department": "إدارة التكنولوجيا",
+        "linked_entity_type": "user",
+        "linked_entity_ref": "acc-user20",
+        "confidentiality": "مقيد بالقسم",
+        "version": 1,
+        "file_size_label": "CV PDF",
+        "content_preview": "مهند هشام رشاد · القاهرة · الهاتف: 01141842910 · البريد: mohandhisham4@gmail.com · بكالوريوس علوم الحاسب جامعة عين شمس 2025 · مواليد 2002-06-29 · المهارات: React.js, Next.js, JavaScript ES6+, Tailwind CSS, Redux, Context API, REST APIs, Git/GitHub.",
+        "data_url": null,
+        "uploaded_by_name": "سامح ياسين",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-12-02T12:00:00.000Z",
+            "id": "log-cv-1",
+            "action": "رفع",
+            "actorName": "سامح ياسين"
+          }
+        ],
+        "updated_at": "2026-12-02T12:00:00+00:00"
+      },
+      {
+        "id": "doc-001",
+        "title": "عقد السحابة وخط الفايبر مع المصرية للاتصالات WE (PO 6078927 / 6078933)",
+        "file_name": "WE_Cloud_Fiber_Contract_E6248558.pdf",
+        "file_path": "WE_Cloud_Fiber_Contract_E6248558.pdf",
+        "file_size": null,
+        "mime_type": "application/pdf",
+        "category_id": null,
+        "department_id": null,
+        "uploaded_by": null,
+        "entity_type": null,
+        "entity_id": null,
+        "is_archived": false,
+        "current_version": 2,
+        "created_at": "2026-10-15T10:00:00+00:00",
+        "doc_code": "DMS-2026-001",
+        "category": "عقد",
+        "department": "إدارة التكنولوجيا",
+        "linked_entity_type": "contract",
+        "linked_entity_ref": "WE-E6248558",
+        "confidentiality": "سري إداري",
+        "version": 2,
+        "file_size_label": "1.8 MB",
+        "content_preview": "أوامر التوريد المعتمدة: 6078927 (الفايبر والربط) و 6078933 (الخوادم السحابية لـ 4B) + رخصة SSL VPN.",
+        "data_url": null,
+        "uploaded_by_name": "عماد",
+        "archived": false,
+        "access_log": [
+          {
+            "at": "2026-10-15T10:00:00.000Z",
+            "id": "log-d1-1",
+            "action": "رفع",
+            "actorName": "عماد"
+          },
+          {
+            "at": "2026-11-20T14:15:00.000Z",
+            "id": "log-d1-2",
+            "action": "معاينة",
+            "actorName": "هاني"
+          }
+        ],
+        "updated_at": "2026-11-28T09:30:00+00:00"
+      }
+    ],
+    "legal_records": [
+      {
+        "id": "leg-004",
+        "ref_code": "LGL-LTR-2026-04",
+        "kind": "خطاب رسمي",
+        "title": "خطاب تفويض ومطابقة بيانات النطاق الرسمي mashawer.com.eg",
+        "counterparty": "المصرية لنظم الشبكات EC / سجل النطاقات المصري",
+        "department_scope": "إدارة التكنولوجيا والشؤون القانونية",
+        "issue_date": "2026-08-09",
+        "expiry_date": "2027-08-09",
+        "status": "ساري",
+        "counsel_name": "عبد الحليم",
+        "summary": "تثبيت ملكية النطاق والاستضافة حتى أغسطس 2027 وربط جهة الاتصال القانونية.",
+        "body_text": "خطاب رسمي موجه لمزود الخدمة لتأكيد تبعية النطاق لشركة مشاوير للمنصات الرقمية ذ.م.م وتحديد المفوضين بإدارة إعدادات DNS.",
+        "created_at": "2026-12-01T11:39:48.429895+00:00",
+        "updated_at": "2026-11-22T11:30:00+00:00"
+      },
+      {
+        "id": "leg-001",
+        "ref_code": "LGL-LTRA-2026-01",
+        "kind": "ترخيص LTRA",
+        "title": "ملف ترخيص مزاولة نشاط النقل الذكي عبر تطبيق 4B",
+        "counterparty": "جهاز تنظيم النقل البري الداخلي والدولي (LTRA)",
+        "department_scope": "إدارة العمليات والتكنولوجيا",
+        "issue_date": "2026-10-01",
+        "expiry_date": "2027-10-01",
+        "status": "قيد المراجعة",
+        "counsel_name": "محمد مصطفى",
+        "summary": "استيفاء الاشتراطات التنظيمية وربط بيانات الرحلات والسائقين مع المنظومة الحكومية.",
+        "body_text": "تم تجميع السجل التجاري والبطاقة الضريبية وعقود السيرفرات السحابية داخل القرية الذكية مع المصرية للاتصالات WE، وجارٍ استكمال نماذج الربط الفني لـ 4B قبل الإصدار النهائي للترخيص.",
+        "created_at": "2026-12-01T11:39:48.429895+00:00",
+        "updated_at": "2026-11-28T10:00:00+00:00"
+      },
+      {
+        "id": "leg-002",
+        "ref_code": "LGL-CNT-2026-02",
+        "kind": "عقد",
+        "title": "عقد تطوير وتسليم المنصات البرمجية (4B / WIKALA / DARO)",
+        "counterparty": "شركة قيمة تك للحلول البرمجية (ValueTech)",
+        "department_scope": "إدارة التكنولوجيا",
+        "issue_date": "2026-08-01",
+        "expiry_date": "2027-02-01",
+        "status": "ساري",
+        "counsel_name": "محمد مصطفى",
+        "summary": "إلزام المطور بتسليم الكود المصدري النظيف وملفات التوقيع (Keystore) ومطابقة التصميم في المواعيد المحددة.",
+        "body_text": "بموجب ملحق التنفيذ المعتمد، يلتزم الطرف الثاني بتسليم مراحل 4B كاملة مع تقارير الفحص الأمني والأداء قبل صرف الدفعات المربوطة بمحاضر الاستلام.",
+        "created_at": "2026-12-01T11:39:48.429895+00:00",
+        "updated_at": "2026-11-26T15:00:00+00:00"
+      },
+      {
+        "id": "leg-we-iaas-2026",
+        "ref_code": "LGL-WE-IAAS-2026",
+        "kind": "عقد",
+        "title": "اتفاقية الحوسبة السحابية والبنية التحتية كخدمة — WE Data (E6248558)",
+        "counterparty": "الشركة المصرية لنقل البيانات (WE Data) — س.ت 4087 · ب.ض 205-127-088",
+        "department_scope": "إدارة التكنولوجيا والشؤون القانونية والمالية",
+        "issue_date": "2026-11-26",
+        "expiry_date": "2027-11-25",
+        "status": "ساري",
+        "counsel_name": "محمد مصطفى",
+        "summary": "اتفاقية سحابية لمدة سنة تتجدد تلقائياً (إخطار 3 أشهر) بإجمالي سنوي 924,421.44 ج.م ربع سنوياً مقدماً + SLA 99.8%.",
+        "body_text": "تم توقيع الاتفاقية بتاريخ 2026-11-26 بين شركة مشاوير للمنصات الرقمية (س.ت 219197 استثمار القاهرة · ب.ض 757-315-518 · الممثل القانوني فهد برغش خالد نايف برغش الجنفاوي · الموكل بالتوقيع محمد مصطفى محمد أحمد بتوكيل 2891 حرف ب لسنة 2026 توثيق الجيزة) وبين WE Data (يمثلها محمد أبو لبن وشريف سيد العربي). مدة السداد 15 يوماً من الفاتورة الإلكترونية (3 أيام مراجعة، غرامة تأخير 1.5% + سعر المركزي).",
+        "created_at": "2026-12-03T01:15:31.66975+00:00",
+        "updated_at": "2026-12-02T12:00:00+00:00"
+      },
+      {
+        "id": "leg-we-sslvpn-po-2026",
+        "ref_code": "LGL-WE-PO-SSLVPN",
+        "kind": "عقد",
+        "title": "أمر شراء موقّع ومختوم — رخصة SSL VPN (1 Account) مع WE Data",
+        "counterparty": "الشركة المصرية للاتصالات / WE Data (مدير الحساب Ahmed Gharib)",
+        "department_scope": "إدارة التكنولوجيا والشؤون القانونية",
+        "issue_date": "2026-11-29",
+        "expiry_date": "2027-11-28",
+        "status": "ساري",
+        "counsel_name": "محمد مصطفى",
+        "summary": "أمر شراء بقيمة 8,958 ج.م/سنة غير شامل الضرائب (دفع ربع سنوي مقدماً بعد التركيب خلال 4–6 أسابيع).",
+        "body_text": "أمر شراء صادر ومختوم بختم مشاوير للمنصات الرقمية (س.ت 219197) وتوقيع فهد برغش بتاريخ 2026-11-29 لحساب E6248558 للاشتراك السنوي في حساب SSL VPN إضافي بتكلفة 8,958 ج.م سنوياً بدون الضرائب.",
+        "created_at": "2026-12-03T01:15:31.66975+00:00",
+        "updated_at": "2026-12-02T12:00:00+00:00"
+      },
+      {
+        "id": "leg-003",
+        "ref_code": "LGL-MEMO-2026-03",
+        "kind": "مذكرة قانونية",
+        "title": "مذكرة ضوابط حفظ الحقوق والملكية الفكرية وإيداع ITIDA",
+        "counterparty": "هيئة تنمية صناعة تكنولوجيا المعلومات (ITIDA)",
+        "department_scope": "الشؤون القانونية وإدارة التكنولوجيا",
+        "issue_date": "2026-11-18",
+        "expiry_date": "2027-11-18",
+        "status": "بانتظار التوقيع",
+        "counsel_name": "عبد الحليم",
+        "summary": "توثيق ملكية شركة مشاوير للمنصات الرقمية ذ.م.م للكود المصدري والعلامة التجارية.",
+        "body_text": "تُحفظ نسخة كاملة من الكود المصدري بعد اجتياز اختبارات القبول النهائية وتُودع باسم شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م لحماية حقوق الملكية الفكرية.",
+        "created_at": "2026-12-01T11:39:48.429895+00:00",
+        "updated_at": "2026-11-29T09:15:00+00:00"
+      }
+    ],
+    "operations_cases": [
+      {
+        "id": "ops-001",
+        "case_code": "OPS-4B-101",
+        "domain": "operations",
+        "category": "جاهزية الأسطول والكباتن",
+        "title": "تشغيل مجموعة الاختبار الميداني الأولى للكباتن في المعادي والمنيل (50 كابتن)",
+        "description": "التحقق من استقرار استقبال الطلبات، تتبع المسار GPS على الخوادم، وإقفال الرحلة في قاعدة البيانات.",
+        "priority": "حرجة",
+        "status": "قيد المتابعة",
+        "assignee_name": "عمرو وموفق",
+        "reporter_or_client": "تشغيل 4B الميداني",
+        "sla_target_hours": 24,
+        "created_at": "2026-11-28T08:00:00+00:00",
+        "updated_at": "2026-12-04T16:12:21.475+00:00"
+      },
+      {
+        "id": "cs-001",
+        "case_code": "CS-4B-201",
+        "domain": "customer_service",
+        "category": "شكاوى وتفعيل حسابات الكباتن",
+        "title": "معالجة تأخر رسائل التحقق OTP لبعض خطوط الشبكات خلال ساعات الذروة",
+        "description": "مراجعة سجلات BroadNet SMS وتحويل المسار الاحتياطي ومراقبة وصول الرسائل في أقل من 10 ثوانٍ.",
+        "priority": "عالية",
+        "status": "مصعّد",
+        "assignee_name": "بسام",
+        "reporter_or_client": "كباتن الاختبار التجريبي",
+        "sla_target_hours": 4,
+        "created_at": "2026-11-28T13:30:00+00:00",
+        "updated_at": "2026-11-29T11:00:00+00:00"
+      },
+      {
+        "id": "ops-002",
+        "case_code": "OPS-4B-102",
+        "domain": "operations",
+        "category": "تحليل بيانات الرحلات",
+        "title": "مراجعة دقة احتساب المسافة والتسعير الديناميكي مقارنة بخرائط Google Routes",
+        "description": "مطابقة عينات من 100 مسار تجريبي واكتشاف الفروق قبل الإطلاق التجاري لتطبيق 4B.",
+        "priority": "عالية",
+        "status": "جديد",
+        "assignee_name": "عمر",
+        "reporter_or_client": "إدارة العمليات",
+        "sla_target_hours": 48,
+        "created_at": "2026-11-29T09:00:00+00:00",
+        "updated_at": "2026-11-29T09:00:00+00:00"
+      },
+      {
+        "id": "cs-002",
+        "case_code": "CS-4B-202",
+        "domain": "customer_service",
+        "category": "ربط السنترال وقنوات الدعم",
+        "title": "إعداد نصوص الرد الصوتي IVR وتحويلات خدمة العملاء (قطاع 7xx) على سنترال 604A",
+        "description": "توجيه مكالمات الركاب والكباتن الطارئة إلى خدمة العملاء ورفع تقارير وقت الاستجابة.",
+        "priority": "متوسطة",
+        "status": "قيد المتابعة",
+        "assignee_name": "بسام",
+        "reporter_or_client": "مركز خدمة العملاء بالمقر",
+        "sla_target_hours": 24,
+        "created_at": "2026-11-27T10:00:00+00:00",
+        "updated_at": "2026-11-28T16:00:00+00:00"
+      }
+    ],
+    "task_assignments": [],
+    "approval_requests": [],
+    "dashboard_questions": [],
+    "marketing_topics": [],
+    "decisions_log": [],
+    "backup_jobs": [],
+    "master_registry": [],
+    "archived_questions": [],
+    "partners_4b": [],
+    "partner_vehicle_inspections": [],
+    "tourism_suppliers": [],
+    "audit_log": [],
+    "audit_logs": [
+      {
+        "id": "aud-1796175863099-rrw7n",
+        "actor_id": null,
+        "actor_name": "سامح يس (sameh)",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "1",
+        "details": "UPDATE on master_registry (1)",
+        "previous_state": {
+          "verified": false,
+          "verified_by": ""
+        },
+        "new_state": {
+          "verified": true,
+          "verified_by": "سامح يس"
+        },
+        "created_at": "2026-12-02T01:44:23.1+00:00"
+      },
+      {
+        "id": "aud-1796175866076-1p6wz",
+        "actor_id": null,
+        "actor_name": "سامح يس (sameh)",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "1",
+        "details": "UPDATE on master_registry (1)",
+        "previous_state": {
+          "verified": true,
+          "verified_by": "سامح يس"
+        },
+        "new_state": {
+          "verified": false,
+          "verified_by": ""
+        },
+        "created_at": "2026-12-02T01:44:26.077+00:00"
+      },
+      {
+        "id": "aud-1796227981902-tram1",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "a09d777d-bb51-4841-b76f-1ed1d3ba184f",
+        "details": "UPDATE on deliverables (a09d777d-bb51-4841-b76f-1ed1d3ba184f)",
+        "previous_state": {
+          "id": "a09d777d-bb51-4841-b76f-1ed1d3ba184f",
+          "item": "تصميم تجربة المستخدم UX",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "a09d777d-bb51-4841-b76f-1ed1d3ba184f",
+          "item": "تصميم تجربة المستخدم UX",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:01.904+00:00"
+      },
+      {
+        "id": "aud-1796227986431-8n3gb",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "c89a29a4-3097-435b-951a-c78c2e3d8d15",
+        "details": "UPDATE on deliverables (c89a29a4-3097-435b-951a-c78c2e3d8d15)",
+        "previous_state": {
+          "id": "c89a29a4-3097-435b-951a-c78c2e3d8d15",
+          "item": "نظام التصميم والهوية البصرية",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "c89a29a4-3097-435b-951a-c78c2e3d8d15",
+          "item": "نظام التصميم والهوية البصرية",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:06.431+00:00"
+      },
+      {
+        "id": "aud-1796227989093-vkraw",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "b61ddfc3-fc08-4fdd-a850-a78faaf936fa",
+        "details": "UPDATE on deliverables (b61ddfc3-fc08-4fdd-a850-a78faaf936fa)",
+        "previous_state": {
+          "id": "b61ddfc3-fc08-4fdd-a850-a78faaf936fa",
+          "item": "تصميم واجهات المستخدم UI",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "b61ddfc3-fc08-4fdd-a850-a78faaf936fa",
+          "item": "تصميم واجهات المستخدم UI",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:09.094+00:00"
+      },
+      {
+        "id": "aud-1796227994285-iuwvh",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "cfe7ddb7-1f5d-4a63-90e7-f9c1c9dcb365",
+        "details": "UPDATE on deliverables (cfe7ddb7-1f5d-4a63-90e7-f9c1c9dcb365)",
+        "previous_state": {
+          "id": "cfe7ddb7-1f5d-4a63-90e7-f9c1c9dcb365",
+          "item": "النموذج التفاعلي Prototype",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "cfe7ddb7-1f5d-4a63-90e7-f9c1c9dcb365",
+          "item": "النموذج التفاعلي Prototype",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:14.285+00:00"
+      },
+      {
+        "id": "aud-1796228002710-9ei4y",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "20c07bcf-56ab-44ed-bbff-cbcd0aec2740",
+        "details": "UPDATE on deliverables (20c07bcf-56ab-44ed-bbff-cbcd0aec2740)",
+        "previous_state": {
+          "id": "20c07bcf-56ab-44ed-bbff-cbcd0aec2740",
+          "item": "اعتماد التصميم النهائي",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "20c07bcf-56ab-44ed-bbff-cbcd0aec2740",
+          "item": "اعتماد التصميم النهائي",
+          "notes": null,
+          "owner": null,
+          "stage": "التصميم",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "يحتاج تعديل",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:22.711+00:00"
+      },
+      {
+        "id": "aud-1796228010085-8xzki",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "84c76b74-e1f2-433d-806b-1a897df6349a",
+        "details": "UPDATE on deliverables (84c76b74-e1f2-433d-806b-1a897df6349a)",
+        "previous_state": {
+          "id": "84c76b74-e1f2-433d-806b-1a897df6349a",
+          "item": "قاعدة البيانات والخلفية وواجهات API",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "84c76b74-e1f2-433d-806b-1a897df6349a",
+          "item": "قاعدة البيانات والخلفية وواجهات API",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:30.085+00:00"
+      },
+      {
+        "id": "aud-1796228018379-rjgha",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "0e213e6c-98a4-40a0-bd60-c9b3c35b7845",
+        "details": "UPDATE on deliverables (0e213e6c-98a4-40a0-bd60-c9b3c35b7845)",
+        "previous_state": {
+          "id": "0e213e6c-98a4-40a0-bd60-c9b3c35b7845",
+          "item": "تطبيق الأندرويد",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "0e213e6c-98a4-40a0-bd60-c9b3c35b7845",
+          "item": "تطبيق الأندرويد",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "يحتاج تعديل",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:38.38+00:00"
+      },
+      {
+        "id": "aud-1796335613113-h7euz",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "42",
+        "details": "DELETE on master_registry (42)",
+        "previous_state": {
+          "title": "إلزام إدارة آلة حالات الرحلة بالكامل من خلال الخادم المركزي وليس التطبيق لمنع التلاعب بالوصول أو الإلغاء",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:06:53.115+00:00"
+      },
+      {
+        "id": "aud-1796335914552-a59ou",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "92",
+        "details": "DELETE on master_registry (92)",
+        "previous_state": {
+          "title": "اكتشاف غياب أو ضعف الحماية المزدوجة على إشعارات الدفع الفورية من بوابات السداد مما قد يسمح بتزوير الشحن",
+          "category": "التدقيق الأمني والبرمجي"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:11:54.553+00:00"
+      },
+      {
+        "id": "aud-1796228024403-r07xs",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "84225110-c97f-4523-979f-3f1dd5fbd6f4",
+        "details": "UPDATE on deliverables (84225110-c97f-4523-979f-3f1dd5fbd6f4)",
+        "previous_state": {
+          "id": "84225110-c97f-4523-979f-3f1dd5fbd6f4",
+          "item": "لوحة تحكم الإدارة",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "84225110-c97f-4523-979f-3f1dd5fbd6f4",
+          "item": "لوحة تحكم الإدارة",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:44.404+00:00"
+      },
+      {
+        "id": "aud-1796228029295-6golm",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "ef4c57c8-825d-4d7b-8431-1885d6df0fb2",
+        "details": "UPDATE on deliverables (ef4c57c8-825d-4d7b-8431-1885d6df0fb2)",
+        "previous_state": {
+          "id": "ef4c57c8-825d-4d7b-8431-1885d6df0fb2",
+          "item": "ربط الدفع الإلكتروني",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "ef4c57c8-825d-4d7b-8431-1885d6df0fb2",
+          "item": "ربط الدفع الإلكتروني",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:49.295+00:00"
+      },
+      {
+        "id": "aud-1796228031400-tgtkv",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "22874062-b9e4-4375-a71c-b1c0024d615c",
+        "details": "UPDATE on deliverables (22874062-b9e4-4375-a71c-b1c0024d615c)",
+        "previous_state": {
+          "id": "22874062-b9e4-4375-a71c-b1c0024d615c",
+          "item": "الإشعارات والرسائل",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "22874062-b9e4-4375-a71c-b1c0024d615c",
+          "item": "الإشعارات والرسائل",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:51.4+00:00"
+      },
+      {
+        "id": "aud-1796228036479-85zll",
+        "actor_id": null,
+        "actor_name": "سامح يس",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "a767f7e2-2a11-43a9-922d-843635d35a5d",
+        "details": "UPDATE on deliverables (a767f7e2-2a11-43a9-922d-843635d35a5d)",
+        "previous_state": {
+          "id": "a767f7e2-2a11-43a9-922d-843635d35a5d",
+          "item": "الاختبار الوظيفي",
+          "notes": null,
+          "owner": null,
+          "stage": "الاختبار والجودة",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "a767f7e2-2a11-43a9-922d-843635d35a5d",
+          "item": "الاختبار الوظيفي",
+          "notes": null,
+          "owner": null,
+          "stage": "الاختبار والجودة",
+          "app_id": "6f603b5e-06de-4912-8e5a-90417a0c85c1",
+          "status": "يحتاج تعديل",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-02T16:13:56.479+00:00"
+      },
+      {
+        "id": "aud-1796254290417-dsgnm",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "5",
+        "details": "UPDATE on master_registry (5)",
+        "previous_state": {
+          "kind": "معلومة قيادية",
+          "status": "ساري ومستمر"
+        },
+        "new_state": {
+          "kind": "معلومة تخص الشركة فقط",
+          "status": "معلومة موثقة"
+        },
+        "created_at": "2026-12-02T23:31:30.418+00:00"
+      },
+      {
+        "id": "aud-1796254308995-n3piq",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "7",
+        "details": "UPDATE on master_registry (7)",
+        "previous_state": {
+          "kind": "معلومة قيادية",
+          "status": "ساري ومستمر"
+        },
+        "new_state": {
+          "kind": "معلومة تخص الشركة فقط",
+          "status": "معلومة موثقة"
+        },
+        "created_at": "2026-12-02T23:31:48.995+00:00"
+      },
+      {
+        "id": "aud-1796254318765-tt6md",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "11",
+        "details": "UPDATE on master_registry (11)",
+        "previous_state": {
+          "kind": "معلومة فريق",
+          "status": "ساري"
+        },
+        "new_state": {
+          "kind": "معلومة تخص الشركة فقط",
+          "status": "معلومة موثقة"
+        },
+        "created_at": "2026-12-02T23:31:58.765+00:00"
+      },
+      {
+        "id": "aud-1796254327528-9ixp1",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "12",
+        "details": "UPDATE on master_registry (12)",
+        "previous_state": {
+          "kind": "معلومة قانونية",
+          "status": "ساري ومستمر"
+        },
+        "new_state": {
+          "kind": "معلومة تخص الشركة فقط",
+          "status": "معلومة موثقة"
+        },
+        "created_at": "2026-12-02T23:32:07.528+00:00"
+      },
+      {
+        "id": "aud-1796254338383-o31e7",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "14",
+        "details": "UPDATE on master_registry (14)",
+        "previous_state": {
+          "kind": "معلومة فريق",
+          "status": "جاري التسكين"
+        },
+        "new_state": {
+          "kind": "معلومة تخص الشركة فقط",
+          "status": "معلومة موثقة"
+        },
+        "created_at": "2026-12-02T23:32:18.384+00:00"
+      },
+      {
+        "id": "aud-1796254350030-5xuht",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "15",
+        "details": "DELETE on master_registry (15)",
+        "previous_state": {
+          "title": "تجهيز تقارير الخرائط الحرارية ومعدلات الإكمال والقبول يومياً ضمن إدارة العمليات",
+          "category": "القيادة العليا"
+        },
+        "new_state": null,
+        "created_at": "2026-12-02T23:32:30.032+00:00"
+      },
+      {
+        "id": "aud-1796254358752-m94gr",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "17",
+        "details": "DELETE on master_registry (17)",
+        "previous_state": {
+          "title": "توثيق الإدارات والأقسام التشغيلية بالمقر",
+          "category": "القيادة العليا"
+        },
+        "new_state": null,
+        "created_at": "2026-12-02T23:32:38.753+00:00"
+      },
+      {
+        "id": "aud-1796254368067-kj7vk",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "18",
+        "details": "DELETE on master_registry (18)",
+        "previous_state": {
+          "title": "مرافقة ومراجعة القرارات الاستثمارية الكبرى والمشتريات التقنية بين المالك والإدارة التقنية والمالية",
+          "category": "القيادة العليا"
+        },
+        "new_state": null,
+        "created_at": "2026-12-02T23:32:48.068+00:00"
+      },
+      {
+        "id": "aud-1796254374485-lh81u",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "33",
+        "details": "UPDATE on master_registry (33)",
+        "previous_state": {
+          "kind": "معلومة مشروع",
+          "status": "نشط بالتشغيل"
+        },
+        "new_state": {
+          "kind": "معلومة تخص الشركة فقط",
+          "status": "معلومة موثقة"
+        },
+        "created_at": "2026-12-02T23:32:54.485+00:00"
+      },
+      {
+        "id": "aud-1796254718160-2x3bj",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "39",
+        "details": "DELETE on master_registry (39)",
+        "previous_state": {
+          "title": "نظام المزايدة الحية الذي يتيح للراكب اقتراح أجرة مبدئية واستقبال عروض مضادة من الكباتن القريبين",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-02T23:38:38.163+00:00"
+      },
+      {
+        "id": "aud-1796256333074-t1zle",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "adbf3650-96d5-4c89-9a95-dca7437b3f38",
+        "details": "UPDATE on deliverables (adbf3650-96d5-4c89-9a95-dca7437b3f38)",
+        "previous_state": {
+          "id": "adbf3650-96d5-4c89-9a95-dca7437b3f38",
+          "item": "تطبيق الأندرويد",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "a4a2f91d-2fad-4202-9ae3-37ea03bf7017",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "adbf3650-96d5-4c89-9a95-dca7437b3f38",
+          "item": "تطبيق الأندرويد",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "a4a2f91d-2fad-4202-9ae3-37ea03bf7017",
+          "status": "تم الاستلام",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": "2026-12-03"
+        },
+        "created_at": "2026-12-03T00:05:33.075+00:00"
+      },
+      {
+        "id": "aud-1796256357090-7mg9w",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "e7a32c89-e034-46a5-a491-c146e435b08f",
+        "details": "UPDATE on deliverables (e7a32c89-e034-46a5-a491-c146e435b08f)",
+        "previous_state": {
+          "id": "e7a32c89-e034-46a5-a491-c146e435b08f",
+          "item": "لوحة تحكم الإدارة",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "a4a2f91d-2fad-4202-9ae3-37ea03bf7017",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "e7a32c89-e034-46a5-a491-c146e435b08f",
+          "item": "لوحة تحكم الإدارة",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "a4a2f91d-2fad-4202-9ae3-37ea03bf7017",
+          "status": "يحتاج تعديل",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-03T00:05:57.091+00:00"
+      },
+      {
+        "id": "aud-1796256370444-o7idz",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "0f58f52b-a4b0-490d-8f67-1eaf28d4ff56",
+        "details": "UPDATE on deliverables (0f58f52b-a4b0-490d-8f67-1eaf28d4ff56)",
+        "previous_state": {
+          "id": "0f58f52b-a4b0-490d-8f67-1eaf28d4ff56",
+          "item": "الإشعارات والرسائل",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "a4a2f91d-2fad-4202-9ae3-37ea03bf7017",
+          "status": "لم يبدأ",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "new_state": {
+          "id": "0f58f52b-a4b0-490d-8f67-1eaf28d4ff56",
+          "item": "الإشعارات والرسائل",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "a4a2f91d-2fad-4202-9ae3-37ea03bf7017",
+          "status": "جاري",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": null
+        },
+        "created_at": "2026-12-03T00:06:10.445+00:00"
+      },
+      {
+        "id": "aud-1796335630662-gs9hp",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "43",
+        "details": "DELETE on master_registry (43)",
+        "previous_state": {
+          "title": "التحقق من حساب الأجرة الأساسية والكيلومترات ورسوم الانتظار والخصومات الترويجية داخل فاتورة الرحلة بدقة",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني، عمرو السيد، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:07:10.662+00:00"
+      },
+      {
+        "id": "aud-1796256437244-ttv4p",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "deliverables",
+        "target_id": "adbf3650-96d5-4c89-9a95-dca7437b3f38",
+        "details": "UPDATE on deliverables (adbf3650-96d5-4c89-9a95-dca7437b3f38)",
+        "previous_state": {
+          "id": "adbf3650-96d5-4c89-9a95-dca7437b3f38",
+          "item": "تطبيق الأندرويد",
+          "notes": null,
+          "owner": null,
+          "stage": "التطوير",
+          "app_id": "a4a2f91d-2fad-4202-9ae3-37ea03bf7017",
+          "status": "تم الاستلام",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": "2026-12-03"
+        },
+        "new_state": {
+          "id": "adbf3650-96d5-4c89-9a95-dca7437b3f38",
+          "item": "تطبيق الأندرويد",
+          "notes": null,
+          "owner": null,
+          "stage": "الاختبار والجودة",
+          "app_id": "a4a2f91d-2fad-4202-9ae3-37ea03bf7017",
+          "status": "تم الاستلام",
+          "end_date": null,
+          "acceptance": "لم يُختبر",
+          "created_at": "2026-11-25T01:16:36.008452+00:00",
+          "start_date": null,
+          "received_on": "2026-12-03"
+        },
+        "created_at": "2026-12-03T00:07:17.245+00:00"
+      },
+      {
+        "id": "aud-1796259518369-tsshk",
+        "actor_id": null,
+        "actor_name": "سامح ياسين",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "17",
+        "details": "UPDATE on master_registry (17)",
+        "previous_state": {
+          "verified": false,
+          "verified_by": ""
+        },
+        "new_state": {
+          "verified": true,
+          "verified_by": "سامح ياسين"
+        },
+        "created_at": "2026-12-03T00:58:38.372+00:00"
+      },
+      {
+        "id": "aud-1796259538324-aiseb",
+        "actor_id": null,
+        "actor_name": "سامح ياسين",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "61",
+        "details": "UPDATE on master_registry (61)",
+        "previous_state": {
+          "verified": false,
+          "verified_by": ""
+        },
+        "new_state": {
+          "verified": true,
+          "verified_by": "سامح ياسين"
+        },
+        "created_at": "2026-12-03T00:58:58.327+00:00"
+      },
+      {
+        "id": "aud-1796259557937-r4592",
+        "actor_id": null,
+        "actor_name": "سامح ياسين",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "62",
+        "details": "UPDATE on master_registry (62)",
+        "previous_state": {
+          "verified": false,
+          "verified_by": ""
+        },
+        "new_state": {
+          "verified": true,
+          "verified_by": "سامح ياسين"
+        },
+        "created_at": "2026-12-03T00:59:17.938+00:00"
+      },
+      {
+        "id": "aud-1796259608021-txmb7",
+        "actor_id": null,
+        "actor_name": "سامح ياسين",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "166",
+        "details": "UPDATE on master_registry (166)",
+        "previous_state": {
+          "verified": false,
+          "verified_by": ""
+        },
+        "new_state": {
+          "verified": true,
+          "verified_by": "سامح ياسين"
+        },
+        "created_at": "2026-12-03T01:00:08.023+00:00"
+      },
+      {
+        "id": "aud-1796259615692-1hnkx",
+        "actor_id": null,
+        "actor_name": "سامح ياسين",
+        "action_type": "UPDATE",
+        "target_table": "master_registry",
+        "target_id": "365",
+        "details": "UPDATE on master_registry (365)",
+        "previous_state": {
+          "verified": false,
+          "verified_by": ""
+        },
+        "new_state": {
+          "verified": true,
+          "verified_by": "سامح ياسين"
+        },
+        "created_at": "2026-12-03T01:00:15.693+00:00"
+      },
+      {
+        "id": "aud-1796260531088-yezia",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "INSERT",
+        "target_table": "document_extraction_batch",
+        "target_id": "2026-12-02-docs-v1",
+        "details": "INSERT on document_extraction_batch (2026-12-02-docs-v1)",
+        "previous_state": null,
+        "new_state": {
+          "files": [
+            "E6248558 - Mashawer (1).pdf",
+            "Contract - Mashawer - Acc . # E6248558.pdf",
+            "WhatsApp Image 2026-11-29 at 00.40.37.jpeg",
+            "مشاوير للمنصات الرقميه Inv.2026-668.pdf + E-Inv.2026-668.pdf",
+            "Mohanad Hisham.pdf"
+          ],
+          "migratedCount": 17
+        },
+        "created_at": "2026-12-03T01:15:31.09+00:00"
+      },
+      {
+        "id": "aud-1796334966538-bbr6o",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "1",
+        "details": "DELETE on master_registry (1)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T21:56:06.539+00:00"
+      },
+      {
+        "id": "aud-1796334972121-iegfb",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "2",
+        "details": "DELETE on master_registry (2)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T21:56:12.121+00:00"
+      },
+      {
+        "id": "aud-1796334975885-yi8zu",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "3",
+        "details": "DELETE on master_registry (3)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T21:56:15.885+00:00"
+      },
+      {
+        "id": "aud-1796334995803-h2nzv",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "4",
+        "details": "DELETE on master_registry (4)",
+        "previous_state": {
+          "title": "اتفاق الشراكة الاستشارية لتأسيس مقر المعادي وربط البنية التحتية بالجهات الحكومية والسحابية خلال خطة الثلاثة أشهر",
+          "category": "القيادة العليا"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T21:56:35.804+00:00"
+      },
+      {
+        "id": "aud-1796335015483-dt20v",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "13",
+        "details": "DELETE on master_registry (13)",
+        "previous_state": {
+          "title": "خطة توظيف مهندسين اثنين جديدين في تخصصات هندسة البرمجيات وأمن المعلومات لرفع كفاءة التشغيل الداخلي",
+          "category": "القيادة العليا"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T21:56:55.483+00:00"
+      },
+      {
+        "id": "aud-1796335490349-w6ndr",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "34",
+        "details": "DELETE on master_registry (34)",
+        "previous_state": {
+          "title": "التحقق من النسخة التجريبية رقم واحد فاصلة أربعة فاصلة اثنان بحجم أربعة وثلاثين فاصلة ثمانية ميجابايت",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:04:50.349+00:00"
+      },
+      {
+        "id": "aud-1796335510074-1vq8e",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "35",
+        "details": "DELETE on master_registry (35)",
+        "previous_state": {
+          "title": "تسجيل رقم الحزمة البرمجية الرسمي لتطبيق فور بي للركاب لضمان توافقه مع المتاجر وشهادات التوقيع",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:05:10.076+00:00"
+      },
+      {
+        "id": "aud-1796335529321-ulqtu",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "36",
+        "details": "DELETE on master_registry (36)",
+        "previous_state": {
+          "title": "مراجعة نموذج تسجيل الدخول عبر رقم الهاتف مع كود الدولة المصري الافتراضي والتحقق عبر الرسائل القصيرة",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:05:29.321+00:00"
+      },
+      {
+        "id": "aud-1796335546605-mqz06",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "37",
+        "details": "DELETE on master_registry (37)",
+        "previous_state": {
+          "title": "إلزام المطور بوضع مؤقت انتظار ستين ثانية قبل إعادة إرسال رسالة التحقق لمنع استنزاف رصيد برودنت",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:05:46.605+00:00"
+      },
+      {
+        "id": "aud-1796335565241-4p8kj",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "38",
+        "details": "DELETE on master_registry (38)",
+        "previous_state": {
+          "title": "تفعيل رادار الخريطة المركزي لعرض الكباتن المتحركين حسب الفئات من سيارات عادية وسكوتر وفئة كبار الشخصيات",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:06:05.242+00:00"
+      },
+      {
+        "id": "aud-1796335587353-f6jxj",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "40",
+        "details": "DELETE on master_registry (40)",
+        "previous_state": {
+          "title": "معالجة ثغرة انقطاع إنترنت الكابتن أثناء المزايدة بانتهاء صلاحية العرض تلقائياً خلال خمس عشرة ثانية لمنع تعليق الطلب",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:06:27.353+00:00"
+      },
+      {
+        "id": "aud-1796335598784-1zlwn",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "41",
+        "details": "DELETE on master_registry (41)",
+        "previous_state": {
+          "title": "ضبط دورة حالات الرحلة الست من البحث ثم القبول ثم في الطريق ثم الوصول ثم بدء الرحلة ثم الانتهاء والسداد",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:06:38.786+00:00"
+      },
+      {
+        "id": "aud-1796335650462-2vh4t",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "45",
+        "details": "DELETE on master_registry (45)",
+        "previous_state": {
+          "title": "مراجعة سلوك التطبيق عند تأخر خدمة تحويل الإحداثيات لعناوين وحفظ الإحداثيات الخام كبديل مؤقت دون تعطل الطلب",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر، أحمد عبيد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:07:30.462+00:00"
+      },
+      {
+        "id": "aud-1796335672848-u0rkj",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "44",
+        "details": "DELETE on master_registry (44)",
+        "previous_state": {
+          "title": "تفعيل زر الطوارئ السريع داخل التطبيق مع مشاركة مسار الرحلة المشفر حياً مع غرفة العمليات وجهات الاتصال",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، موفق صقر، أحمد عبيد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:07:52.848+00:00"
+      },
+      {
+        "id": "aud-1796335687070-m1e71",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "46",
+        "details": "DELETE on master_registry (46)",
+        "previous_state": {
+          "title": "ضبط اتجاه أرقام الهواتف ولوحات السيارات من اليسار لليمين داخل الواجهات العربية حتى لا تنعكس الأرقام",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:08:07.07+00:00"
+      },
+      {
+        "id": "aud-1796335699223-i3wo5",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "47",
+        "details": "DELETE on master_registry (47)",
+        "previous_state": {
+          "title": "مراجعة تصميمات فيجما الخاصة بتطبيق فور بي للركاب والمكتملة بنسبة خمسة وتسعين في المائة",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:08:19.224+00:00"
+      },
+      {
+        "id": "aud-1796335708352-b6glr",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "48",
+        "details": "DELETE on master_registry (48)",
+        "previous_state": {
+          "title": "ربط لوحة التحكم الإدارية لتطبيق فور بي بالعمليات اليومية في مقر المعادي لمتابعة الطلبات والكباتن",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:08:28.353+00:00"
+      },
+      {
+        "id": "aud-1796335719665-253uj",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "49",
+        "details": "DELETE on master_registry (49)",
+        "previous_state": {
+          "title": "استيراد وبناء قاعدة البيانات الجغرافية لتسريع حساب المسافات وأقرب الكباتن حول نقطة الراكب",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:08:39.666+00:00"
+      },
+      {
+        "id": "aud-1796335732262-jrggh",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "50",
+        "details": "DELETE on master_registry (50)",
+        "previous_state": {
+          "title": "اختبار سيناريوهات الرحلات الميدانية الكاملة عبر فريق التشغيل ومطابقة الحجز والقبول والخصم النقدي والإلكتروني",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر، أحمد عبيد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:08:52.262+00:00"
+      },
+      {
+        "id": "aud-1796335757066-edilu",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "51",
+        "details": "DELETE on master_registry (51)",
+        "previous_state": {
+          "title": "إدارة حوافز الكباتن ومعدلات الإلغاء والتسعير الديناميكي في ساعات الذروة داخل القاهرة والمحافظات",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:09:17.068+00:00"
+      },
+      {
+        "id": "aud-1796335761536-i6nag",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "52",
+        "details": "DELETE on master_registry (52)",
+        "previous_state": {
+          "title": "حل النزاعات الحرجة بين الركاب والكباتن ومراجعة بلاغات المفقودات والفواتير اليومية",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:09:21.537+00:00"
+      },
+      {
+        "id": "aud-1796335766882-945pc",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "53",
+        "details": "DELETE on master_registry (53)",
+        "previous_state": {
+          "title": "استخراج الخرائط الحرارية لمناطق الطلب المرتفع والعرض الضعيف وتوجيه الكباتن نحوها يومياً",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:09:26.883+00:00"
+      },
+      {
+        "id": "aud-1796335779217-h49x0",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "54",
+        "details": "DELETE on master_registry (54)",
+        "previous_state": {
+          "title": "ضبط وتيرة إرسال الموقع الجغرافي الحي من هاتف الكابتن كل ثلاث إلى خمس ثوانٍ أو ديناميكياً حسب الحركة",
+          "category": "تطبيق فور بي للركاب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:09:39.218+00:00"
+      },
+      {
+        "id": "aud-1796335784860-w8rox",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "55",
+        "details": "DELETE on master_registry (55)",
+        "previous_state": {
+          "title": "متابعة بناء وتطوير تطبيق كابتن مشاوير الخاص بالسائقين والمنفصل عن تطبيق الركاب",
+          "category": "تطبيق كابتن مشاوير"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:09:44.861+00:00"
+      },
+      {
+        "id": "aud-1796335789532-8vzzi",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "56",
+        "details": "DELETE on master_registry (56)",
+        "previous_state": {
+          "title": "معالجة مشكلات تحميل المستندات والصور الشخصية والمركبة لدى الكابتن وتوفير مسار رفع آمن ومستقر",
+          "category": "تطبيق كابتن مشاوير"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:09:49.533+00:00"
+      },
+      {
+        "id": "aud-1796335801638-aqbua",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "57",
+        "details": "DELETE on master_registry (57)",
+        "previous_state": {
+          "title": "مراجعة محفظة الكابتن ودورة سحب الأرباح إلكترونياً وتسويتها مع الإدارة المالية وبوابة فوري",
+          "category": "تطبيق كابتن مشاوير"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني، عمرو السيد، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:10:01.638+00:00"
+      },
+      {
+        "id": "aud-1796335813767-eqxfw",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "58",
+        "details": "DELETE on master_registry (58)",
+        "previous_state": {
+          "title": "إتاحة الاتصال الهاتفي أو الصوتي مع الكابتن دون كشف الأرقام الشخصية إلا في نطاق الخصوصية المعتمد",
+          "category": "تطبيق كابتن مشاوير"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر، أحمد عبيد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:10:13.767+00:00"
+      },
+      {
+        "id": "aud-1796335823859-2zqnm",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "59",
+        "details": "DELETE on master_registry (59)",
+        "previous_state": {
+          "title": "إضافة التحقق المحلي من مطابقة وجه الكابتن قبل بدء الوردية لمنع تبادل الحسابات والاحتيال",
+          "category": "تطبيق كابتن مشاوير"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:10:23.859+00:00"
+      },
+      {
+        "id": "aud-1796335907438-dgwtr",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "91",
+        "details": "DELETE on master_registry (91)",
+        "previous_state": {
+          "title": "اكتشاف ثغرة قاتلة تتعلق بتحديد الأسعار والخصومات أو تغير حالة الرحلة من جانب التطبيق دون تحقق الخادم",
+          "category": "التدقيق الأمني والبرمجي"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:11:47.44+00:00"
+      },
+      {
+        "id": "aud-1796335926136-nzdlo",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "93",
+        "details": "DELETE on master_registry (93)",
+        "previous_state": {
+          "title": "إلزام المطور بإغلاق الروابط المكشوفة لصور رخص الكباتن وبطاقات الرقم القومي واستبدالها بروابط مؤقتة مشفرة",
+          "category": "التدقيق الأمني والبرمجي"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T22:12:06.137+00:00"
+      },
+      {
+        "id": "aud-1796335943648-0qhnx",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "94",
+        "details": "DELETE on master_registry (94)",
+        "previous_state": {
+          "title": "مراجعة حماية بوابات الإدخال ومحاولات استنزاف رسائل التحقق ومنع الهجمات الآلية وتكرار الإرسال",
+          "category": "التدقيق الأمني والبرمجي"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر، عماد، أحمد عبيد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:12:23.649+00:00"
+      },
+      {
+        "id": "aud-1796335956742-1p83r",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "95",
+        "details": "DELETE on master_registry (95)",
+        "previous_state": {
+          "title": "وضع خطة اختبارات التحمل والضغط لمحاكاة آلاف الطلبات المتزامنة قبل الإطلاق الرسمي",
+          "category": "التدقيق الأمني والبرمجي"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T22:12:36.742+00:00"
+      },
+      {
+        "id": "aud-1796341866094-piq1o",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "64",
+        "details": "DELETE on master_registry (64)",
+        "previous_state": {
+          "title": "المرحلة الأولى الأسبوع الأول وتشمل فحص الشفرة المصدرية وتسليم المستودعات وهيكل قاعدة البيانات بالكامل",
+          "category": "شركة قيمة تك وخطة التنفيذ"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T23:51:06.094+00:00"
+      },
+      {
+        "id": "aud-1796341881926-ipwfy",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "63",
+        "details": "DELETE on master_registry (63)",
+        "previous_state": {
+          "title": "إعداد خطة تنفيذ صارمة مدتها سبعة أسابيع مقسمة إلى خمس مراحل لضبط استلام الأعمال من قيمة تك",
+          "category": "شركة قيمة تك وخطة التنفيذ"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T23:51:21.926+00:00"
+      },
+      {
+        "id": "aud-1796341899549-055jt",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "61",
+        "details": "DELETE on master_registry (61)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:51:39.549+00:00"
+      },
+      {
+        "id": "aud-1796341946747-wfkcy",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "109",
+        "details": "DELETE on master_registry (109)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:52:26.747+00:00"
+      },
+      {
+        "id": "aud-1796341957564-khj35",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "110",
+        "details": "DELETE on master_registry (110)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:52:37.564+00:00"
+      },
+      {
+        "id": "aud-1796341967472-3zbh8",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "111",
+        "details": "DELETE on master_registry (111)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:52:47.472+00:00"
+      },
+      {
+        "id": "aud-1796341975376-z0c76",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "112",
+        "details": "DELETE on master_registry (112)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:52:55.376+00:00"
+      },
+      {
+        "id": "aud-1796341983034-5ufup",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "113",
+        "details": "DELETE on master_registry (113)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:53:03.034+00:00"
+      },
+      {
+        "id": "aud-1796341999248-mj0jj",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "114",
+        "details": "DELETE on master_registry (114)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:53:19.248+00:00"
+      },
+      {
+        "id": "aud-1796342008389-zyc3i",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "115",
+        "details": "DELETE on master_registry (115)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:53:28.389+00:00"
+      },
+      {
+        "id": "aud-1796342063031-0ktz9",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "202",
+        "details": "DELETE on master_registry (202)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:54:23.032+00:00"
+      },
+      {
+        "id": "aud-1796342073523-bo6uz",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "203",
+        "details": "DELETE on master_registry (203)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:54:33.523+00:00"
+      },
+      {
+        "id": "aud-1796342096290-fhspw",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "204",
+        "details": "DELETE on master_registry (204)",
+        "previous_state": {
+          "title": "تجهيز خط شريحة جديد للتسجيل على بوابة تويليو العالمية كقناة مستقلة لرسائل تطبيقي وكالة وداره",
+          "category": "مزودو الخدمات الخارجية"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T23:54:56.292+00:00"
+      },
+      {
+        "id": "aud-1796342115806-1wqu4",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "205",
+        "details": "DELETE on master_registry (205)",
+        "previous_state": {
+          "title": "استكمال إجراءات التعاقد التجاري والمالي مع بوابة فوري واستلام مفاتيح بيئة الاختبار لتفعيل شحن الركاب وصرف أرباح الكباتن",
+          "category": "مزودو الخدمات الخارجية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T23:55:15.806+00:00"
+      },
+      {
+        "id": "aud-1796342121183-vg0vt",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "206",
+        "details": "DELETE on master_registry (206)",
+        "previous_state": {
+          "title": "دراسة تفعيل بوابة باي موب والربط المصرفي مع البنك الأهلي المصري كخيار داعم أو بديل مع فوري لتغطية البطاقات والمحافظ",
+          "category": "مزودو الخدمات الخارجية"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T23:55:21.184+00:00"
+      },
+      {
+        "id": "aud-1796342227206-uuygd",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "207",
+        "details": "DELETE on master_registry (207)",
+        "previous_state": {
+          "title": "ضبط حساب التخزين السحابي المشفر كلاوديناري وتسليم مفاتيحه السرية للمطور لحماية ملفات الرخص والهويات",
+          "category": "مزودو الخدمات الخارجية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T23:57:07.206+00:00"
+      },
+      {
+        "id": "aud-1796342259025-hi6iq",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "208",
+        "details": "DELETE on master_registry (208)",
+        "previous_state": {
+          "title": "تفعيل مفاتيح خرائط جوجل وتقييد صلاحياتها بالخادم وبصمات التطبيقات لمنع سرقة الرصيد أو الاستهلاك الزائد غير المصرح به",
+          "category": "مزودو الخدمات الخارجية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-03T23:57:39.025+00:00"
+      },
+      {
+        "id": "aud-1796342283126-bny18",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "209",
+        "details": "DELETE on master_registry (209)",
+        "previous_state": {
+          "title": "مراجعة عروض شركات الدعاية والتسويق لاختيار وكالة مناسبة لتصوير مقاطع الفيديو القصيرة والمنشورات الترويجية لانطلاق فور بي",
+          "category": "مزودو الخدمات الخارجية"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T23:58:03.127+00:00"
+      },
+      {
+        "id": "aud-1796342303987-y3qcr",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "197",
+        "details": "DELETE on master_registry (197)",
+        "previous_state": {
+          "title": "المسودة الأولى لنطاق البريد على استضافة هوستنجر القديمة بعشرة عناوين بريد للموظفين تحت نطاق قديم لمشاوير",
+          "category": "البريد الإلكتروني والنطاقات"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T23:58:23.989+00:00"
+      },
+      {
+        "id": "aud-1796342321489-mmijx",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "198",
+        "details": "DELETE on master_registry (198)",
+        "previous_state": {
+          "title": "المقترح الثاني للبريد الرسمي عبر زوهو بستة حسابات تشمل الإدارة والدعم والمعلومات والتشغيل والمالية والموارد البشرية",
+          "category": "البريد الإلكتروني والنطاقات"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T23:58:41.49+00:00"
+      },
+      {
+        "id": "aud-1796342370729-4kdvg",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "199",
+        "details": "DELETE on master_registry (199)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:59:30.729+00:00"
+      },
+      {
+        "id": "aud-1796342378291-3drsr",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "200",
+        "details": "DELETE on master_registry (200)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-03T23:59:38.291+00:00"
+      },
+      {
+        "id": "aud-1796342391098-crszq",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "201",
+        "details": "DELETE on master_registry (201)",
+        "previous_state": {
+          "title": "إنشاء قائمة بيانات التحقق وأرقام التواصل الخاصة بكل مزودي الاستضافة والنطاقات وعلى رأسهم محمد الحلو",
+          "category": "البريد الإلكتروني والنطاقات"
+        },
+        "new_state": null,
+        "created_at": "2026-12-03T23:59:51.099+00:00"
+      },
+      {
+        "id": "aud-1796342419973-5dqpy",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "182",
+        "details": "DELETE on master_registry (182)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T00:00:19.973+00:00"
+      },
+      {
+        "id": "aud-1796342429963-wdvwe",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "183",
+        "details": "DELETE on master_registry (183)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T00:00:29.963+00:00"
+      },
+      {
+        "id": "aud-1796342476353-ir6lq",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "185",
+        "details": "DELETE on master_registry (185)",
+        "previous_state": {
+          "title": "تفصيل فاتورة تكنو ستورز بتسعة وعشرين ألفاً ومائة لثلاثة أجهزة ديل وخمسة آلاف ومائة وستة وستين للشاشات مع لوحات مفاتيح وماوس والضريبة",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:01:16.353+00:00"
+      },
+      {
+        "id": "aud-1796342481909-ns02r",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "186",
+        "details": "DELETE on master_registry (186)",
+        "previous_state": {
+          "title": "توثيق الفاتورة الضريبية الإلكترونية من رد لاين البستان بقيمة ثمانية عشر ألفاً وخمسمائة وخمسين جنيهاً",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:01:21.909+00:00"
+      },
+      {
+        "id": "aud-1796342494810-bn0z8",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "187",
+        "details": "DELETE on master_registry (187)",
+        "previous_state": {
+          "title": "تفصيل فاتورة رد لاين لكابينة الراك بيرلا وأدوات التأريج والقرص والموصلات وشاملة ضريبة القيمة المضافة",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:01:34.81+00:00"
+      },
+      {
+        "id": "aud-1796342503253-2i1b8",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "188",
+        "details": "DELETE on master_registry (188)",
+        "previous_state": {
+          "title": "توثيق الفاتورة الضريبية الإلكترونية رقم ألف ومائة واثنين وسبعين من كيو تي إس بقيمة أحد عشر ألفاً وتسعمائة وسبعين جنيهاً لسويتش سيسكو",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:01:43.253+00:00"
+      },
+      {
+        "id": "aud-1796342513200-3psz1",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "191",
+        "details": "DELETE on master_registry (191)",
+        "previous_state": {
+          "title": "توثيق فاتورة فودافون مصر بفرع صقر قريش بقيمة ثلاثة آلاف وثلاثمائة وستة وعشرين جنيهاً وستة وأربعين قرشاً للراوتر والشريحة والباقة",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:01:53.2+00:00"
+      },
+      {
+        "id": "aud-1796342521928-55hyb",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "192",
+        "details": "DELETE on master_registry (192)",
+        "previous_state": {
+          "title": "توثيق الفاتورة الضريبية الإلكترونية من طيبة رنين الفسطاط بقيمة ألفين وتسعمائة وواحد وخمسين جنيهاً للسلم والكراسي والطاولة",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:02:01.928+00:00"
+      },
+      {
+        "id": "aud-1796342545991-c2073",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "193",
+        "details": "DELETE on master_registry (193)",
+        "previous_state": {
+          "title": "توثيق فاتورة شركة إي سي مع محمد الحلو لتجديد استضافة الموقع الرئيسي بمبلغ ألفين وخمسمائة وثمانية جنيهات حتى أغسطس ألفين وسبعة وعشرين",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني، محمد مصطفى",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:02:25.991+00:00"
+      },
+      {
+        "id": "aud-1796342568803-uu4h1",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "194",
+        "details": "DELETE on master_registry (194)",
+        "previous_state": {
+          "title": "توثيق فاتورة شركة إي سي لتجديد النطاق التجاري الرسمي بمبلغ ألف ومائتين وأربعة وخمسين جنيهاً حتى أغسطس ألفين وسبعة وعشرين",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:02:48.803+00:00"
+      },
+      {
+        "id": "aud-1796342885349-1bzkt",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "184",
+        "details": "DELETE on master_registry (184)",
+        "previous_state": {
+          "title": "توثيق الفاتورة الضريبية الإلكترونية من تكنو ستورز بالدقي بقيمة تسعة وثلاثين ألفاً وتسعمائة وواحد جنيه وأربعة عشر قرشاً",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:08:05.349+00:00"
+      },
+      {
+        "id": "aud-1796342897349-e7ql5",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "195",
+        "details": "DELETE on master_registry (195)",
+        "previous_state": {
+          "title": "مناقشة استراتيجية تجديد النطاقات الرسمية لمدة سنتين متواصلتين مقدماً لحماية استمرارية العلامة التجارية ومنع سقوطها",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:08:17.349+00:00"
+      },
+      {
+        "id": "aud-1796342911914-5n6jx",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "196",
+        "details": "DELETE on master_registry (196)",
+        "previous_state": {
+          "title": "طلب وتجهيز بطاقة فيزا ائتمانية أو بنكية مؤسسية باسم الشركة لسداد الاشتراكات السحابية والخرائط والمتاجر دون بطاقات شخصية",
+          "category": "الشؤون المالية والفواتير الضريبية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:08:31.914+00:00"
+      },
+      {
+        "id": "aud-1796342935540-6ah7g",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "248",
+        "details": "DELETE on master_registry (248)",
+        "previous_state": {
+          "title": "مراجعة جميع عقود الصيانة والتراخيص السنوية للأنظمة الشبكية بالمقر لضمان عدم التوقف المفاجئ",
+          "category": "التدقيق والتفاصيل التشغيلية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T00:08:55.54+00:00"
+      },
+      {
+        "id": "aud-1796400742024-shhom",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "UPDATE",
+        "target_table": "operations_cases",
+        "target_id": "ops-001",
+        "details": "UPDATE on operations_cases (ops-001)",
+        "previous_state": null,
+        "new_state": {
+          "domain": "operations",
+          "status": "قيد المتابعة",
+          "caseCode": "OPS-4B-101"
+        },
+        "created_at": "2026-12-04T16:12:22.026+00:00"
+      },
+      {
+        "id": "aud-1796400890478-yiyy4",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "62",
+        "details": "DELETE on master_registry (62)",
+        "previous_state": {
+          "title": "نشوب خلافات تأخير في التسليم وعدم استلام الشفرة المصدرية الكاملة في مواعيدها مما استدعى تدخل الحوكمة القانونية",
+          "category": "شركة قيمة تك وخطة التنفيذ"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:14:50.48+00:00"
+      },
+      {
+        "id": "aud-1796400961953-2an9m",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "69",
+        "details": "DELETE on master_registry (69)",
+        "previous_state": {
+          "title": "مناقشة بديل تقليص الخطة من سبعة أسابيع إلى خمسة أسابيع مع تقييم مخاطر الضغط على الجودة والأمان",
+          "category": "شركة قيمة تك وخطة التنفيذ"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:16:01.955+00:00"
+      },
+      {
+        "id": "aud-1796400976325-cnstq",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "68",
+        "details": "DELETE on master_registry (68)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:16:16.326+00:00"
+      },
+      {
+        "id": "aud-1796401014877-xhhzx",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "70",
+        "details": "DELETE on master_registry (70)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:16:54.878+00:00"
+      },
+      {
+        "id": "aud-1796401020438-4bjqk",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "71",
+        "details": "DELETE on master_registry (71)",
+        "previous_state": {
+          "title": "متابعة قائمة العشرين مهمة برمجية المفتوحة مع المطور وتقسيمها لأولويات أسبوعية ويومية واضحة",
+          "category": "شركة قيمة تك وخطة التنفيذ"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:17:00.44+00:00"
+      },
+      {
+        "id": "aud-1796401027788-upcmb",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "72",
+        "details": "DELETE on master_registry (72)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:17:07.788+00:00"
+      },
+      {
+        "id": "aud-1796401037930-pwk15",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "73",
+        "details": "DELETE on master_registry (73)",
+        "previous_state": {
+          "title": "دراسة الخيار القانوني بين توجيه إنذار رسمي على يد محضر لشركة قيمة تك أو توقيع ملحق تسوية وجدولة",
+          "category": "شركة قيمة تك وخطة التنفيذ"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:17:17.931+00:00"
+      },
+      {
+        "id": "aud-1796401084963-u4fpf",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "80",
+        "details": "DELETE on master_registry (80)",
+        "previous_state": {
+          "title": "تأمين واستلام ملفات ومفاتيح التوقيع الرقمية لتطبيق وكالة لحماية إمكانية رفع التحديثات للمتاجر مستقبلاً",
+          "category": "منظومة وكالة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:18:04.965+00:00"
+      },
+      {
+        "id": "aud-1796401097648-6cz7o",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "81",
+        "details": "DELETE on master_registry (81)",
+        "previous_state": {
+          "title": "تأسيس مسار رسائل التحقق الدولي لتطبيق وكالة عبر قناة تويليو بشكل مستقل عن بوابة تطبيق فور بي",
+          "category": "منظومة وكالة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:18:17.649+00:00"
+      },
+      {
+        "id": "aud-1796401113601-pyt87",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "83",
+        "details": "DELETE on master_registry (83)",
+        "previous_state": {
+          "title": "تطبيق داره الشامل السوبر آب الخاص بالخدمات المتعددة وتوصيل الطرود والشحن التجاري",
+          "category": "تطبيق داره والسوبر آب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:18:33.602+00:00"
+      },
+      {
+        "id": "aud-1796401137599-rd4bd",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "99",
+        "details": "DELETE on master_registry (99)",
+        "previous_state": {
+          "title": "تأسيس الربط الإلكتروني المشفر المباشر بين خوادم الشركة ومنصة جهاز تنظيم النقل البري للمراقبة والتتبع القانوني",
+          "category": "التراخيص والحوكمة الحكومية"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:18:57.601+00:00"
+      },
+      {
+        "id": "aud-1796401151471-6ueg1",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "100",
+        "details": "DELETE on master_registry (100)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:19:11.471+00:00"
+      },
+      {
+        "id": "aud-1796401161769-e3paw",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "97",
+        "details": "DELETE on master_registry (97)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:19:21.769+00:00"
+      },
+      {
+        "id": "aud-1796401174872-ib3h9",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "103",
+        "details": "DELETE on master_registry (103)",
+        "previous_state": {
+          "title": "متابعة الطعن وإعادة تقديم طلبات القبول في متجري جوجل بلاي وأبل آب ستور بعد استيفاء الهوية المؤسسية",
+          "category": "التراخيص والحوكمة الحكومية"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:19:34.873+00:00"
+      },
+      {
+        "id": "aud-1796401186282-as7ly",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "98",
+        "details": "DELETE on master_registry (98)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:19:46.282+00:00"
+      },
+      {
+        "id": "aud-1796401333425-18u79",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "85",
+        "details": "DELETE on master_registry (85)",
+        "previous_state": {
+          "title": "تغطية المسارات الثلاثة داخل داره وهي الطرود السريعة بنفس اليوم والشحن بين المحافظات وتوصيل المتاجر الإلكترونية",
+          "category": "تطبيق داره والسوبر آب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:22:13.426+00:00"
+      },
+      {
+        "id": "aud-1796401372353-ahfrj",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "87",
+        "details": "DELETE on master_registry (87)",
+        "previous_state": {
+          "title": "حسم التساؤل التقني حول الاعتماد على مسح الباركود بكاميرا الهاتف مجاناً أم شراء أجهزة مسح ليزرية لمندوبي داره",
+          "category": "تطبيق داره والسوبر آب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:22:52.354+00:00"
+      },
+      {
+        "id": "aud-1796401380330-sn8f4",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "89",
+        "details": "DELETE on master_registry (89)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:23:00.33+00:00"
+      },
+      {
+        "id": "aud-1796401397300-b99v1",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "101",
+        "details": "DELETE on master_registry (101)",
+        "previous_state": {
+          "title": "استغلال إثبات تاريخ الشهر العقاري أو توثيق العقود والأصول البرمجية ضمن الحزمة القانونية الواقية للشركة",
+          "category": "التراخيص والحوكمة الحكومية"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:23:17.302+00:00"
+      },
+      {
+        "id": "aud-1796401413760-vb71n",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "86",
+        "details": "DELETE on master_registry (86)",
+        "previous_state": {
+          "title": "تطوير منظومة البوليصة الرقمية والباركود الفريد لكل شحنة ومراحل المسح الثلاث عند الاستلام والفرز والتسليم",
+          "category": "تطبيق داره والسوبر آب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:23:33.761+00:00"
+      },
+      {
+        "id": "aud-1796401426934-61qi4",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "104",
+        "details": "DELETE on master_registry (104)",
+        "previous_state": {
+          "title": "تفعيل التوافق التنظيمي مع الجهاز القومي لتنظيم الاتصالات بشأن تسجيل النطاقات الرسمية وإثبات النشاط",
+          "category": "التراخيص والحوكمة الحكومية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:23:46.934+00:00"
+      },
+      {
+        "id": "aud-1796401453877-7j8a8",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "106",
+        "details": "DELETE on master_registry (106)",
+        "previous_state": {
+          "title": "طلب ومراجعة مسودة الاحتفاظ بالنسخ الاحتياطية لمدة مائة وثمانين يوماً ثم تعديلها ومواءمتها على ثلاثين يوماً لتخفيض التكلفة",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:24:13.877+00:00"
+      },
+      {
+        "id": "aud-1796401462221-bskby",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "88",
+        "details": "DELETE on master_registry (88)",
+        "previous_state": {
+          "title": "بناء محفظة التحصيل مقابل الاستلام النقدي داخل تطبيق داره لضمان توريد مبالغ التجار بدقة",
+          "category": "تطبيق داره والسوبر آب"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:24:22.222+00:00"
+      },
+      {
+        "id": "aud-1796401477802-0s33e",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "105",
+        "details": "DELETE on master_registry (105)",
+        "previous_state": {
+          "title": "بدء المفاوضات والتقدير المبدئي لاستضافة المصرية للاتصالات بسعر تقديري ثمانية آلاف وخمسمائة جنيه شهرياً قبل العرض التفصيلي",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:24:37.804+00:00"
+      },
+      {
+        "id": "aud-1796401503979-uz3v4",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "107",
+        "details": "DELETE on master_registry (107)",
+        "previous_state": {
+          "title": "استلام ومراجعة العرض المالي النهائي لاستضافة تطبيق فور بي السحابية وتأمينها بقيمة ثمانمائة وسبعة آلاف وأربعمائة وستة وتسعين جنيهاً سنوياً",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:25:03.979+00:00"
+      },
+      {
+        "id": "aud-1796401538560-0lvxn",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "102",
+        "details": "DELETE on master_registry (102)",
+        "previous_state": {
+          "title": "متابعة استخراج وتحديث رقم الترقيم التجاري الدولي دانس المطلوب لإطلاق حسابات الشركة على متجري أبل وجوجل",
+          "category": "التراخيص والحوكمة الحكومية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:25:38.56+00:00"
+      },
+      {
+        "id": "aud-1796401597677-t3jig",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "118",
+        "details": "DELETE on master_registry (118)",
+        "previous_state": {
+          "title": "تخصيص ستة خطوط ربط للمحافظات بسعة أربعة ميجابايت لكل فرع بتكلفة ستين ألف جنيه سنوياً للفرع الواحد",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:26:37.679+00:00"
+      },
+      {
+        "id": "aud-1796401612906-icvge",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "120",
+        "details": "DELETE on master_registry (120)",
+        "previous_state": {
+          "title": "متابعة الجدول الزمني لتنفيذ وتركيب خطوط الألياف الضوئية خلال أربعة إلى ستة أسابيع من تاريخ أمر الشراء في نهاية سبتمبر",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:26:52.908+00:00"
+      },
+      {
+        "id": "aud-1796401633062-i3lei",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "121",
+        "details": "DELETE on master_registry (121)",
+        "previous_state": {
+          "title": "التنسيق المستمر مع أحمد محرم وأحمد غريب في قطاع الأعمال بالشركة المصرية للاتصالات",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، هاني، عماد، محمد مصطفى",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:27:13.062+00:00"
+      },
+      {
+        "id": "aud-1796401640679-3167l",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "122",
+        "details": "DELETE on master_registry (122)",
+        "previous_state": {
+          "title": "إرسال بريد رسمي للمهندس عماد يوثق سياسة وأذونات تثبيت البرامج وإعدادات الأمان على خوادم وي",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:27:20.68+00:00"
+      },
+      {
+        "id": "aud-1796401656199-u4zf2",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "123",
+        "details": "DELETE on master_registry (123)",
+        "previous_state": {
+          "title": "بناء خطة التعافي من الكوارث لتحويل تشغيل فور بي من الخادم الأساسي إلى الخادم البديل تلقائياً بزمن استجابة أقل من خمسة ملي ثانية",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:27:36.199+00:00"
+      },
+      {
+        "id": "aud-1796401680404-buqna",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "117",
+        "details": "DELETE on master_registry (117)",
+        "previous_state": {
+          "title": "تفصيل شبكة الربط بقيمة تسعين ألف جنيه كل ربع سنة تشمل خطاً رئيسياً أربعة وعشرين ميجا للمقر وستة خطوط بالمحافظات",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:28:00.404+00:00"
+      },
+      {
+        "id": "aud-1796401688517-ji15n",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "108",
+        "details": "DELETE on master_registry (108)",
+        "previous_state": {
+          "title": "تفصيل سداد الاستضافة السحابية بقيمة ربع سنوية تبلغ مائتين وواحداً ألفاً وثمانمائة وأربعة وسبعين جنيهاً كل ثلاثة أشهر",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:28:08.518+00:00"
+      },
+      {
+        "id": "aud-1796401695487-szzh8",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "116",
+        "details": "DELETE on master_registry (116)",
+        "previous_state": {
+          "title": "توقيع أمر الشراء الخاص بربط شبكة الألياف الضوئية والربط الخاص للشبكة المعزولة بقيمة ثلاثمائة وستين ألف جنيه سنوياً",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:28:15.488+00:00"
+      },
+      {
+        "id": "aud-1796401711098-k8u3t",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "119",
+        "details": "DELETE on master_registry (119)",
+        "previous_state": {
+          "title": "جمع إجمالي التزامات عقود المصرية للاتصالات السنوية البالغة مليوناً ومائة وسبعة وستين ألفاً وأربعمائة وستة وتسعين جنيهاً سنوياً",
+          "category": "المصرية للاتصالات والاستضافة"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، هاني، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:28:31.098+00:00"
+      },
+      {
+        "id": "aud-1796401731105-sptf0",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "126",
+        "details": "DELETE on master_registry (126)",
+        "previous_state": {
+          "title": "تخصيص القاعة الكبرى المفتوحة بأبعاد تسعة وستين في اثني عشر متراً لاستيعاب سبعة عشر مكتباً لخدمة العملاء والتشغيل",
+          "category": "المخطط المعماري لمقر المعادي"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:28:51.105+00:00"
+      },
+      {
+        "id": "aud-1796401750311-jx9h6",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "127",
+        "details": "DELETE on master_registry (127)",
+        "previous_state": {
+          "title": "تخصيص الغرفة رقم واحد كمكتب إداري مزدوج أو غرفة قيادة تنفيذية مع توفير مخارج شبكة مزدوجة ومقاعد مريحة",
+          "category": "المخطط المعماري لمقر المعادي"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:29:10.313+00:00"
+      },
+      {
+        "id": "aud-1796401789011-0ji0q",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "128",
+        "details": "DELETE on master_registry (128)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:29:49.011+00:00"
+      },
+      {
+        "id": "aud-1796401792532-psdhk",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "129",
+        "details": "DELETE on master_registry (129)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:29:52.532+00:00"
+      },
+      {
+        "id": "aud-1796401795283-dutqi",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "130",
+        "details": "DELETE on master_registry (130)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:29:55.283+00:00"
+      },
+      {
+        "id": "aud-1796401798623-iauc2",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "131",
+        "details": "DELETE on master_registry (131)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:29:58.623+00:00"
+      },
+      {
+        "id": "aud-1796401803223-bnheb",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "134",
+        "details": "DELETE on master_registry (134)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:30:03.223+00:00"
+      },
+      {
+        "id": "aud-1796401813029-4qrxw",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "135",
+        "details": "DELETE on master_registry (135)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:30:13.029+00:00"
+      },
+      {
+        "id": "aud-1796401818895-r3zfw",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "136",
+        "details": "DELETE on master_registry (136)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:30:18.895+00:00"
+      },
+      {
+        "id": "aud-1796401830413-9fc0f",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "137",
+        "details": "DELETE on master_registry (137)",
+        "previous_state": {
+          "title": "تأمين تبريد غرفة السيرفرات بتكييف مناسب ومنظم حرارة لمنع ارتفاع حرارة الخادم والمحطات والسويتش أثناء التشغيل الدائم",
+          "category": "المخطط المعماري لمقر المعادي"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:30:30.413+00:00"
+      },
+      {
+        "id": "aud-1796401853587-3fbpl",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "138",
+        "details": "DELETE on master_registry (138)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:30:53.587+00:00"
+      },
+      {
+        "id": "aud-1796401867156-wo1e0",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "139",
+        "details": "DELETE on master_registry (139)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:31:07.156+00:00"
+      },
+      {
+        "id": "aud-1796401875682-8917l",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "140",
+        "details": "DELETE on master_registry (140)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:31:15.682+00:00"
+      },
+      {
+        "id": "aud-1796401888557-200p7",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "141",
+        "details": "DELETE on master_registry (141)",
+        "previous_state": {
+          "title": "مناقشة إضافة محطة عمل إتش بي زد أربعمائة وأربعين ثالثة أو توسيع الذاكرة لزيادة الاعتمادية عند ضغط العمل",
+          "category": "عتاد غرفة السيرفرات والمقر"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:31:28.557+00:00"
+      },
+      {
+        "id": "aud-1796402029235-ymg34",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "60",
+        "details": "DELETE on master_registry (60)",
+        "previous_state": {
+          "title": "توثيق آلية استقبال بلاغات الكباتن من خلال قسم الكول سنتر المخصص على أجهزة المكتب بالمعادي",
+          "category": "تطبيق كابتن مشاوير"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عمرو السيد، موفق صقر، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:33:49.235+00:00"
+      },
+      {
+        "id": "aud-1796402103521-2b9tp",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "125",
+        "details": "DELETE on master_registry (125)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:35:03.521+00:00"
+      },
+      {
+        "id": "aud-1796402116975-x2xsy",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "142",
+        "details": "DELETE on master_registry (142)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:35:16.975+00:00"
+      },
+      {
+        "id": "aud-1796402126846-tb9zq",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "143",
+        "details": "DELETE on master_registry (143)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:35:26.846+00:00"
+      },
+      {
+        "id": "aud-1796402135142-36lfn",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "144",
+        "details": "DELETE on master_registry (144)",
+        "previous_state": {
+          "title": "شراء منظم كهرباء غير منقطع بقدرة ألف وخمسمائة فولت أمبير لحماية الراك والسيرفرات من انقطاع أو تذبذب التيار",
+          "category": "عتاد غرفة السيرفرات والمقر"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:35:35.142+00:00"
+      },
+      {
+        "id": "aud-1796402144370-afsvn",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "145",
+        "details": "DELETE on master_registry (145)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:35:44.37+00:00"
+      },
+      {
+        "id": "aud-1796402158733-hm816",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "146",
+        "details": "DELETE on master_registry (146)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:35:58.733+00:00"
+      },
+      {
+        "id": "aud-1796402167604-it5dy",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "147",
+        "details": "DELETE on master_registry (147)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:36:07.604+00:00"
+      },
+      {
+        "id": "aud-1796402229594-gi3py",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "247",
+        "details": "DELETE on master_registry (247)",
+        "previous_state": {
+          "title": "تلبية طلب سامح ياسين المتكرر بتحويل كامل المنظومة الإدارية للوحة في ملف ويب واحد مستقل يعمل مباشرة في أي متصفح دون خوادم معقدة",
+          "category": "تطوير منصة هيباتيا والتحول"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:37:09.596+00:00"
+      },
+      {
+        "id": "aud-1796402244545-88bqy",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "249",
+        "details": "DELETE on master_registry (249)",
+        "previous_state": {
+          "title": "متابعة تسليم كروت الذاكرة وأشرطة الأمان وكابلات الطاقة للخوادم مع مراجعة جدول توصيل منافذ السويتش الثمانية والأربعين",
+          "category": "التدقيق والتفاصيل التشغيلية"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:37:24.547+00:00"
+      },
+      {
+        "id": "aud-1796402254453-5tz62",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "250",
+        "details": "DELETE on master_registry (250)",
+        "previous_state": {
+          "title": "المنفذ الأول حتى السادس بالسويتش مخصص لربط الخادم الرئيسي ومحطتي العمل والأجهزة الإدارية الأساسية بالسرعة القصوى",
+          "category": "التدقيق والتفاصيل التشغيلية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:37:34.453+00:00"
+      },
+      {
+        "id": "aud-1796402260536-wzkn9",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "251",
+        "details": "DELETE on master_registry (251)",
+        "previous_state": {
+          "title": "المنافذ من السابع حتى الرابع والعشرين بالسويتش مخصصة لتغذية أجهزة خدمة العملاء السبعة عشر بالقاعة المفتوحة وتليفوناتها",
+          "category": "التدقيق والتفاصيل التشغيلية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:37:40.536+00:00"
+      },
+      {
+        "id": "aud-1796402267901-wjrxk",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "252",
+        "details": "DELETE on master_registry (252)",
+        "previous_state": {
+          "title": "المنافذ من الخامس والعشرين حتى الأربعين مخصصة لكاميرات المراقبة الست عشرة وبثها السلكي المستقر عبر الطاقة الشبكية",
+          "category": "التدقيق والتفاصيل التشغيلية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: المشرف العام، سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:37:47.901+00:00"
+      },
+      {
+        "id": "aud-1796402292805-a1boz",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "254",
+        "details": "DELETE on master_registry (254)",
+        "previous_state": null,
+        "new_state": {
+          "note": "تم التأكيد وترحيل البند إلى ملف تعريف الشركة (Seeds)",
+          "reason": "company_info"
+        },
+        "created_at": "2026-12-04T16:38:12.805+00:00"
+      },
+      {
+        "id": "aud-1796402300820-5f10n",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "253",
+        "details": "DELETE on master_registry (253)",
+        "previous_state": {
+          "title": "المنافذ من الحادي والأربعين حتى الثامن والأربعين مخصصة للسنترال والطابعة ونقطة الواي فاي والبصمة والطوارئ والتوسعات",
+          "category": "التدقيق والتفاصيل التشغيلية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:38:20.82+00:00"
+      },
+      {
+        "id": "aud-1796402312381-ofnv6",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "255",
+        "details": "DELETE on master_registry (255)",
+        "previous_state": {
+          "title": "التأكد من تهوية كابينة الراك عبر مراوح علوية وعدم وضع أوزان ثقيلة في الرفوف العليا لحماية الهيكل المعدني",
+          "category": "التدقيق والتفاصيل التشغيلية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد، أحمد عبيد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:38:32.381+00:00"
+      },
+      {
+        "id": "aud-1796402327367-wgh4s",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "257",
+        "details": "DELETE on master_registry (257)",
+        "previous_state": {
+          "title": "تسديد وربط كافة الفواتير الضريبية الموثقة بالرقم الضريبي الإلكتروني وتقديمها للمحاسب القانوني لشركة مشاوير",
+          "category": "مراجعة متقدمة للمالية والتوريد"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، هاني، محمد مصطفى",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:38:47.367+00:00"
+      },
+      {
+        "id": "aud-1796402336974-y0y5l",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "258",
+        "details": "DELETE on master_registry (258)",
+        "previous_state": {
+          "title": "مراجعة جدوى الاعتماد على اشتراكات شهرية لخدمة النسخ الاحتياطي السحابية بالمصرية للاتصالات مقابل الاستثمار في الأقراص المحلية",
+          "category": "مراجعة متقدمة للمالية والتوريد"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:38:56.976+00:00"
+      },
+      {
+        "id": "aud-1796402360396-0vvq9",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "259",
+        "details": "DELETE on master_registry (259)",
+        "previous_state": {
+          "title": "احتساب وتغطية مصاريف تأسيس المقر من أثاث ودهانات وأدوات مكتبية منفصلة عن موازنة العتاد التقني والبرمجي",
+          "category": "مراجعة متقدمة للمالية والتوريد"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، هاني",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:39:20.396+00:00"
+      },
+      {
+        "id": "aud-1796402368085-am3hz",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "243",
+        "details": "DELETE on master_registry (243)",
+        "previous_state": {
+          "title": "إضافة وسم الشراكة بين عماد وسامح ياسين والالتزام دائماً بتقديم اسم عماد أولاً عند ذكرهما معاً",
+          "category": "تطوير منصة هيباتيا والتحول"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:39:28.086+00:00"
+      },
+      {
+        "id": "aud-1796402380700-lc5s1",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "246",
+        "details": "DELETE on master_registry (246)",
+        "previous_state": {
+          "title": "معالجة أزمة ظهور الشاشة البيضاء وصفحة التحميل المعلقة عند تشغيل النسخة المرفوعة بالخارج",
+          "category": "تطوير منصة هيباتيا والتحول"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:39:40.701+00:00"
+      },
+      {
+        "id": "aud-1796402394283-mppju",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "260",
+        "details": "DELETE on master_registry (260)",
+        "previous_state": {
+          "title": "متابعة تحصيل إيرادات الاشتراكات الاختبارية والمستقبلية وتحديد سياسة التسعير الشهرية والسنوية للوكالات",
+          "category": "مراجعة متقدمة للمالية والتوريد"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:39:54.284+00:00"
+      },
+      {
+        "id": "aud-1796402401850-22ohg",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "261",
+        "details": "DELETE on master_registry (261)",
+        "previous_state": {
+          "title": "توثيق قائمة المراجعة الكاملة بين عماد وسامح ياسين المكونة من مائة وخمسة بنود تقنية وتشغيلية",
+          "category": "مراجعة فنية لقائمة المراجعة الشاملة"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:40:01.852+00:00"
+      },
+      {
+        "id": "aud-1796402418688-pi5f6",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "245",
+        "details": "DELETE on master_registry (245)",
+        "previous_state": {
+          "title": "ربط لوحة الإدارة السحابية مع مستودع الشفرة وقاعدة البيانات السحابية لمزامنة الحالة في أي وقت",
+          "category": "تطوير منصة هيباتيا والتحول"
+        },
+        "new_state": null,
+        "created_at": "2026-12-04T16:40:18.69+00:00"
+      },
+      {
+        "id": "aud-1796402427338-1eg39",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "262",
+        "details": "DELETE on master_registry (262)",
+        "previous_state": {
+          "title": "البند الأول بالمتابعة وهو مراجعة كفاءة الكهرباء الرئيسية والأرضي بغرفة السيرفرات لتجنب احتراق مزودات الطاقة",
+          "category": "مراجعة فنية لقائمة المراجعة الشاملة"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:40:27.338+00:00"
+      },
+      {
+        "id": "aud-1796402437251-vngq1",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "263",
+        "details": "DELETE on master_registry (263)",
+        "previous_state": {
+          "title": "البند الثاني بالمتابعة وهو إغلاق كل الثغرات السلكية في الأسقف المعلقة وعزل كابلات البيانات عن كابلات الكهرباء",
+          "category": "مراجعة فنية لقائمة المراجعة الشاملة"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، عماد",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:40:37.251+00:00"
+      },
+      {
+        "id": "aud-1796402450533-gr62r",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "219",
+        "details": "DELETE on master_registry (219)",
+        "previous_state": {
+          "title": "تجهيز الملف القانوني الرابع للمحامي الخاص بتسجيل العلامات التجارية والملكية الفكرية للتطبيقات الثلاثة والكيان التابع",
+          "category": "الأجندة والاجتماعات اليومية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، محمد مصطفى، محمد محسن",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:40:50.533+00:00"
+      },
+      {
+        "id": "aud-1796402466538-bn63h",
+        "actor_id": null,
+        "actor_name": "المشرف العام",
+        "action_type": "DELETE",
+        "target_table": "master_registry",
+        "target_id": "217",
+        "details": "DELETE on master_registry (217)",
+        "previous_state": {
+          "title": "تجهيز الملف القانوني الثاني للمحامي الخاص بملفات هيئة النقل البري وتوافق التراخيص مع القوانين السارية",
+          "category": "الأجندة والاجتماعات اليومية"
+        },
+        "new_state": {
+          "note": "تحول إلى مهمة لـ: سامح، فهد، هاني، عماد، محمد مصطفى، محمد محسن",
+          "reason": "converted_to_task"
+        },
+        "created_at": "2026-12-04T16:41:06.538+00:00"
+      }
+    ],
+    "integrations": [],
+    "meshawir_team_profiles": [],
+    "meshawir_rack_devices": [],
+    "meshawir_rack_ports": [],
+    "meshawir_cctv_cameras": [],
+    "meshawir_voip_extensions": [],
+    "meshawir_quotations": [],
+    "meshawir_facility_zones": [],
+    "meshawir_legal_dossiers": []
+  },
+  "workspaceInventory": {
+    "excelWorkbook": "public/exports/NOUB_CRM_Meshawir_Latest.xlsx",
+    "sqlDump": "public/exports/meshawir_noub_crm_latest.sql",
+    "pdfAttachments": [
+      "API_GWE2S_Secure__1__3fa26fb0.pdf",
+      "All_reports_280adc81.txt",
+      "All_reports_2b5dda01.txt",
+      "Contract_-_Mashawer_-__Acc_.___E6248558_ada8bbdb.pdf",
+      "DJS8K95P056MXPZYZ61QTH7M10_4e8f72e1.pdf",
+      "E6248558_-_Mashawer__1__6a0858c0.pdf",
+      "Financial_Offer_Mashawer_For_Digital_PlatformsSMS_BULK___1__58315397.pdf",
+      "InteractiveRackView_b912f812.tsx",
+      "ItInfrastructureModule_6abda14b.tsx",
+      "Mohanad_Hisham_190ec89a.pdf",
+      "PO_Mashawer_1SSL_VPN_3cf39afe.pdf",
+      "Paste_November_25__2026_-_4_00AM_9e795645",
+      "Paste_November_25__2026_-_4_16AM_29482998",
+      "Paste_November_28__2026_-_1_48AM_bb373956",
+      "Paste_November_30__2026_-_11_00PM_9c455d68",
+      "Paste_November_30__2026_-_3_09PM_99d5776a",
+      "Rack3DView_91570e2c.tsx",
+      "Royal_Arabic_CRM_Dashboard_c7fc0f4d.png",
+      "SMS_API_be78b22a.pdf",
+      "Screenshot_20261202_222008_com.android.chrome_c0726f1d.jpg",
+      "Screenshot_20261202_222440_com.android.chrome_d0b1f36d.jpg",
+      "Uber_Reserve_B2B_Sales_Proposal_AR_EN-8_repaired_e4ba83d0.pdf",
+      "WhatsApp_Image_2026-11-08_at_13.58.27__1__ecdfb675.jpeg",
+      "WhatsApp_Image_2026-11-09_at_15.42.41_75a58170.jpeg",
+      "WhatsApp_Image_2026-11-12_at_15.52.53_2e611bc6.jpeg",
+      "WhatsApp_Image_2026-11-19_at_18.20.27_f33223ac.jpeg",
+      "WhatsApp_Image_2026-11-19_at_20.07.55_66d09d2c.jpeg",
+      "WhatsApp_Image_2026-11-22_at_14.04.23_34561738.jpeg",
+      "WhatsApp_Image_2026-11-22_at_14.46.31_3de110cb.jpeg",
+      "WhatsApp_Image_2026-11-29_at_00.40.37_eb6a39be.jpeg",
+      "_______________________E-Inv.2026-668_84bf47ea.pdf",
+      "_______________________Inv.2026-668_0de8014b.pdf",
+      "_________________________________________________3039095d.pdf",
+      "app_937873aa.js",
+      "config_df6c7b93.js",
+      "goride-services-report__1__501851d8.pdf",
+      "image_101eb48e.png",
+      "image_12637ead.png",
+      "image_998c8ebf.png",
+      "image_c6a3c31d.png",
+      "index_8523c503.html",
+      "meshawir_36_key_decisions_cc6bf7d4.json",
+      "schema_33d0b9a3.sql",
+      "seed_240395b2.pdf",
+      "style_84cabd46.css",
+      "tables_3380cfbf.js",
+      "the_original_chat_88341cd1.txt"
+    ],
+    "srcDataFiles": [
+      "documentExtractionBatch.ts",
+      "handoverData.ts",
+      "jointTasks.ts",
+      "latestUnifiedSql.ts",
+      "maadiFloorPlanData.ts",
+      "masterRegistry.ts",
+      "meshawirExtendedData.ts",
+      "meshawirMasterData.ts",
+      "qbitOperationalSeeds.ts",
+      "questions100.ts",
+      "tables.ts"
+    ]
+  }
+}

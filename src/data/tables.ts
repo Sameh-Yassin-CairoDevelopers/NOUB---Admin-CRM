@@ -4,7 +4,7 @@ export const PWD_TYPES = ['برايفت (الماستر)', 'بابليك', 'جو
 export const CYCLES = ['شهري', 'ربع سنوي', 'نصف سنوي', 'سنوي'];
 export const DELIVERABLE_STATUSES = ['تم الاستلام', 'جاري', 'لم يبدأ', 'يحتاج تعديل'];
 export const PRIORITIES = ['عالية', 'متوسطة', 'منخفضة'];
-export const SITES_LIST = ['WIKALA', 'DARO', '4B', 'عدة تطبيقات', 'أخرى'];
+export const SITES_LIST = ['المنصة الأساسية', 'تطبيق الهاتف', 'بوابة الشركاء', 'عدة تطبيقات', 'أخرى'];
 export const BILLING_TYPES = ['اشتراك ثابت', 'حسب الاستخدام', 'رصيد مسبق', 'مجاني'];
 export const STAGES = [
   'التخطيط والمتطلبات',
@@ -59,7 +59,7 @@ export const TABLES: TableDef[] = [
       f('mac_address', 'MAC Address', 'text', { hiddenInGrid: true }),
       f('location_room', 'المقر / الغرفة', 'text', { filterable: true }),
       f('assigned_to', 'الموظف المستلم للعهدة', 'text', { bold: true, filterable: true }),
-      f('assigned_email', 'بريد زوهو للمستلم', 'text', { hiddenInGrid: true }),
+      f('assigned_email', 'البريد المهني للمستلم', 'text', { hiddenInGrid: true }),
       f('custody_date', 'تاريخ تسليم العهدة', 'date', { hiddenInGrid: true }),
       f('warranty_until', 'انتهاء الضمان / الصيانة', 'date', { due: true }),
       f('purchase_cost', 'تكلفة الشراء (ج.م)', 'num'),
@@ -69,6 +69,8 @@ export const TABLES: TableDef[] = [
         bold: true,
         filterable: true,
       }),
+      f('verified_exists', 'مؤكد وجوده فعلياً', 'bool', { filterable: true }),
+      f('verification_note', 'ملاحظة الجرد والتأكيد', 'text'),
       f('notes', 'ملاحظات وتفاصيل العهدة', 'text', { hiddenInGrid: true }),
     ],
   },
@@ -221,7 +223,7 @@ export const TABLES: TableDef[] = [
     id: 'apps',
     name: 'التطبيقات',
     group: 'apps',
-    description: 'قائمة التطبيقات الرئيسية (4B، DARO، WIKALA) وحالاتها ومواعيد الإطلاق.',
+    description: 'قائمة التطبيقات والأنظمة البرمجية وحالاتها ومواعيد الإطلاق والتشغيل.',
     fields: [
       f('name', 'التطبيق', 'text', { required: true, bold: true }),
       f('description', 'الوصف'),
