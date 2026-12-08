@@ -24,6 +24,7 @@ import {
   ensurePartnerEcosystemSeeds,
   organizeAndRenumberCompanyRecords,
 } from './autoDistributor';
+import { ensureAllOperationalSeeds } from './operationalSeeds';
 import { isItemDismissedByUserAnswers } from './userAnswersIngestion';
 
 export interface StoredUser extends Omit<AppUserAccount, 'password'> {
@@ -307,9 +308,12 @@ export function getStore(): CrmRuntimeDatabase {
         parsed.tables.partner_vehicle_inspections = [];
       }
 
+      const effectiveCompanyId = parsed.companySettings?.companyId || 'default-company';
+      ensureAllOperationalSeeds(parsed, effectiveCompanyId);
+
       // If workspace already initialized, ensure 5 partners, 5 inspections & partner accounts exist
       if (Array.isArray(parsed.users) && parsed.users.length > 0) {
-        ensurePartnerEcosystemSeeds(parsed, parsed.companySettings?.companyId || 'default-company');
+        ensurePartnerEcosystemSeeds(parsed, effectiveCompanyId);
         for (const u of parsed.users) {
           if (u.mustChangePassword && !u.isSuperAdmin && u.accountType === 'internal') {
             u.mustChangePassword = false;

@@ -23,6 +23,7 @@ import {
   loadUserAnswersData,
   normalizeAnswerTitleKey,
 } from './userAnswersIngestion';
+import { ensureAllOperationalSeeds } from './operationalSeeds';
 import {
   BACKUP_JOBS_SEED,
   DECISIONS_36_SEED,
@@ -1061,7 +1062,10 @@ function seedInvoicesAndOperationalTables(db: CrmRuntimeDatabase) {
 
   db.tables.decisions_log = DECISIONS_36_SEED.map((d) => ({ ...d }));
 
-  // 5. تسجيل المواضيع التسويقية ومواضيع النقاش الـ 10 المعتمدة فقط (بدون أي بنود ملغية)
+  // 5. استكمال الجداول التشغيلية (الدومينات، مفاتيح API، المواقع، المدفوعات، الوثائق، دورة الاعتمادات، والتسليمات)
+  ensureAllOperationalSeeds(db, companyId);
+
+  // 6. تسجيل المواضيع التسويقية ومواضيع النقاش الـ 10 المعتمدة فقط (بدون أي بنود ملغية)
   const dismissedTitleKeys = getDismissedTitleKeys();
   const topics: MarketingTopicItem[] = MARKETING_PENDING_TOPICS_SEED
     .filter((t) => !dismissedTitleKeys.has(normalizeAnswerTitleKey(t.title)))

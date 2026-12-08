@@ -1,6 +1,6 @@
 -- ============================================================================
 -- NOUB-CRM — Clean Start-From-Zero Database Export (PostgreSQL / Supabase)
--- Generated: 2026-12-08T01:28:39.176Z
+-- Generated: 2026-12-08T03:01:23.122Z
 -- Active Tasks: 126 | Approved Company Records: 81 | Topics: 14
 -- Legacy/Dismissed/Duplicate Question Bank: Permanently Purged (0 clutter)
 -- ============================================================================
@@ -2393,6 +2393,345 @@ INSERT INTO public.decisions_log (id, question_num, category, question_text, sel
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
   'dec-036', 36, 'التشغيل والحوكمة', 'شروط اعتماد الاستلام البرمجي (Acceptance SLA) مع المطورين قبل صرف أي مستحقات:', 'تسليم Git Commit واضح + Clean Build + تقرير QA من علي + توقيع سامح ياسين وهاني | اختبار أمني وفحص مفاتيح API وعدم وجود Hardcoded Secrets | ربط كل مرحلة تطويرية بمحضر استلام موثق داخل جدول التسليمات | تطبيق الشروط الثلاثة معاً كقاعدة إلزامية', '', 'answered', '', 'سامح ياسين', '2026-11-29T20:13:11.284+00:00', ''
+);
+
+-- ----------------------------------------------------------------------------
+-- 16. DOMAINS & HOSTING (2)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.domains (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  kind TEXT,
+  provider TEXT,
+  start_date TEXT,
+  cycle TEXT,
+  amount NUMERIC(14,2),
+  due_date TEXT,
+  auto_renew BOOLEAN DEFAULT FALSE,
+  notes TEXT
+);
+
+INSERT INTO public.domains (id, name, kind, provider, start_date, cycle, amount, due_date, auto_renew, notes) VALUES (
+  'dom-01', 'mashawer.com.eg', 'دومين', 'المصرية EC (محمد الحلو)', '2026-08-09', 'سنوي', 1254, '2027-08-09', FALSE, 'النطاق الوطني الرسمي لشركة مشاوير للمنصات الرقمية — مسجل ومجدد لسنتين'
+);
+INSERT INTO public.domains (id, name, kind, provider, start_date, cycle, amount, due_date, auto_renew, notes) VALUES (
+  'dom-02', 'استضافة الموقع الرئيسي Host1', 'استضافة', 'المصرية EC (محمد الحلو)', '2026-08-11', 'سنوي', 2508, '2027-08-11', FALSE, 'استضافة موقع مشاوير (cPanel Host1 · IP 144.76.103.15 · مساحة 50GB LiteSpeed)'
+);
+
+-- ----------------------------------------------------------------------------
+-- 17. WANTED DOMAINS (3)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.wanted_domains (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  ext TEXT,
+  provider TEXT,
+  priority TEXT,
+  status TEXT,
+  project TEXT,
+  notes TEXT
+);
+
+INSERT INTO public.wanted_domains (id, name, ext, provider, priority, status, project, notes) VALUES (
+  'wdom-01', 'mashweer.net', '.net', 'EC / مسجل خارجي', 'عالية', 'محجوز', 'عدة تطبيقات', 'نطاق بديل محجوز لتوجيهه للبوابة الرسمية mashawer.com.eg'
+);
+INSERT INTO public.wanted_domains (id, name, ext, provider, priority, status, project, notes) VALUES (
+  'wdom-02', 'wikala.com.eg', '.com.eg', 'المصرية EC', 'عالية', 'متاح', 'WIKALA', 'النطاق المستهدف لتطبيق وسوق وكالة (WIKALA) عند الإطلاق التجاري'
+);
+INSERT INTO public.wanted_domains (id, name, ext, provider, priority, status, project, notes) VALUES (
+  'wdom-03', 'daro.eg', '.eg', 'المصرية EC', 'عالية', 'متاح', 'DARO', 'النطاق الوطني الرسمي لسوبر آب الزوار والسياح DARO'
+);
+
+-- ----------------------------------------------------------------------------
+-- 18. API KEYS & CREDENTIALS VAULT (4)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.api_keys (
+  id TEXT PRIMARY KEY,
+  provider TEXT,
+  service TEXT,
+  site TEXT,
+  env TEXT,
+  key_label TEXT,
+  secret_location TEXT,
+  billing TEXT
+);
+
+INSERT INTO public.api_keys (id, provider, service, site, env, key_label, secret_location, billing) VALUES (
+  'key-01', 'Google Maps', 'Maps / Places / Directions API', '4B', 'Production', '4B_SERVER_MAPS_KEY', 'خزنة الأسرار الإدارية / .env', 'حسب الاستخدام'
+);
+INSERT INTO public.api_keys (id, provider, service, site, env, key_label, secret_location, billing) VALUES (
+  'key-02', 'BroadNet', 'OTP & Bulk SMS Gateway (20,000 SMS)', '4B', 'Production', 'BROADNET_API_KEY', 'خزنة الأسرار الإدارية (حساب مشاوير #219197)', 'رصيد مسبق'
+);
+INSERT INTO public.api_keys (id, provider, service, site, env, key_label, secret_location, billing) VALUES (
+  'key-03', 'Cloudinary', 'Signed Media Storage', '4B', 'Production', 'CLOUDINARY_API_SECRET', 'خزنة الأسرار الإدارية (mashweer-cloud)', 'رصيد مسبق'
+);
+INSERT INTO public.api_keys (id, provider, service, site, env, key_label, secret_location, billing) VALUES (
+  'key-04', 'Fawry Enterprise', 'Payment & Wallet Webhook', '4B', 'Production / Staging', 'FAWRY_MERCHANT_CODE_MASHWEER', 'خزنة الإدارة المالية', 'حسب الاستخدام'
+);
+
+-- ----------------------------------------------------------------------------
+-- 19. SITES & SYSTEM PANELS (5)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.sites (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  url TEXT,
+  purpose TEXT,
+  providers TEXT,
+  pwd_type TEXT,
+  it_owner TEXT
+);
+
+INSERT INTO public.sites (id, name, url, purpose, providers, pwd_type, it_owner) VALUES (
+  'site-01', 'راوتر وفايروول TP-Link ER8411 (المقر الرئيسي)', 'https://192.168.10.1', 'إدارة خط WE ADSL (0227549801) + Static Public IP + Vodafone 5G + WireGuard VPN', 'مقر المعادي', 'برايفت (الماستر)', 'عماد'
+);
+INSERT INTO public.sites (id, name, url, purpose, providers, pwd_type, it_owner) VALUES (
+  'site-02', 'سنترال Grandstream UCM6304A (604A)', 'https://192.168.30.1:8089', 'نظام ترقيم القطاعات (1xx, 3xx, 4xx, 7xx) وتطبيق Wave وربط الخط الأرضي 0225177224', 'مقر المعادي', 'برايفت (الماستر)', 'عماد'
+);
+INSERT INTO public.sites (id, name, url, purpose, providers, pwd_type, it_owner) VALUES (
+  'site-03', 'بوابة WE Cloud & F5 WAF', 'https://cloud.te.eg/portal', 'إدارة خوادم 4B السحابية وجدار F5 WAF والـ SSL VPN (حساب E6248558)', 'المصرية للاتصالات WE', 'برايفت (الماستر)', 'عماد'
+);
+INSERT INTO public.sites (id, name, url, purpose, providers, pwd_type, it_owner) VALUES (
+  'site-04', 'لوحة المصرية EC للعملاء والـ DNS', 'https://clients.ec.com.eg/clientarea.php', 'إدارة DNS وتجديد نطاق mashawer.com.eg واستضافة Host1', 'EC Egypt', 'برايفت (الماستر)', 'عماد'
+);
+INSERT INTO public.sites (id, name, url, purpose, providers, pwd_type, it_owner) VALUES (
+  'site-05', 'لوحة Proxmox VE 8.x (محطة Z440 #1)', 'https://192.168.10.20:8006', 'إدارة خوادم التطوير الافتراضية والنسخ الاحتياطي المحلي', 'مقر المعادي', 'برايفت (الماستر)', 'عماد'
+);
+
+-- ----------------------------------------------------------------------------
+-- 20. RECORDED PAYMENTS (12)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.payments (
+  id TEXT PRIMARY KEY,
+  paid_on TEXT,
+  item TEXT NOT NULL,
+  amount NUMERIC(14,2),
+  method TEXT,
+  ref TEXT,
+  notes TEXT
+);
+
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-01', '2026-09-26', 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', 96295.8, 'تحويل بنكي', 'ETA #1169', 'توريد خادم R640 ومحطتي Z440 لغرفة الخوادم المصفحة'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-02', '2026-06-09', 'فاتورة تكنو ستورز الدقي (3 أجهزة Dell + 3 شاشات HP)', 39901.14, 'تحويل بنكي', 'ETA Techno', 'محطات عمل الإدارة والتشغيل بالمقر'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-03', '2026-03-29', 'فاتورة رد لاين البستان (كابينة راك بيرلا 27U وأدوات الشبكة)', 18550, 'نقدي', 'ETA RedLine', 'كابينة الراك وتجهيزات غرفة الخوادم'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-04', '2026-09-28', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850 48P)', 11970, 'تحويل بنكي', 'ETA #1172', 'السويتش الرئيسي 48 منفذ جيجابت PoE+'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-05', '2026-09-28', 'إذن المنشاوي البستان (هاردات SAS 1.2TB و 2TB)', 8510, 'نقدي', 'إذن مؤقت #001096', 'هاردات تخزين إضافية لسيرفر R640 ومحطة Z440'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-06', '2026-09-28', 'فاتورة فودافون صقر قريش (راوتر H153-381 والشريحة والباقة)', 3326.46, 'نقدي', '748994', 'راوتر 5G خط الطوارئ الاحتياطي للشبكة'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-07', '2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951, 'نقدي', 'ETA #40-0217871', 'أثاث وأدوات صيانة لغرفة السيرفرات والمقر'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-08', '2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508, 'تحويل بنكي', 'EC #1331', 'استضافة موقع مشاوير الرئيسي لمدة سنة'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-09', '2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254, 'تحويل بنكي', 'EC #1325', 'تجديد الدومين الرسمي mashawer.com.eg'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-10', '2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد لنشر تطبيق 4B والحملات'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-11', '2026-11-12', 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS)', 5399.04, 'InstaPay #901178292895', 'ETA SA/2026/668', 'شحن رصيد 20,000 رسالة OTP وإشعارات لـ 4B'
+);
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
+  'pay-12', '2026-11-16', 'فاتورة ديجيتال دريمز الضريبية SO-4-4310 (سنترال UCM6304A + راوتر ER8411)', 59625, 'تحويل / شيك', 'ETA SO-4-4310', 'توريد وتركيب السنترال الذكي والراوتر الموحد'
+);
+
+-- ----------------------------------------------------------------------------
+-- 21. APP DELIVERABLES & STAGES (18)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.deliverables (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL,
+  stage TEXT,
+  item TEXT NOT NULL,
+  owner TEXT,
+  status TEXT,
+  end_date TEXT
+);
+
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-4b-1', 'app-4b', 'التخطيط والمتطلبات', 'وثيقة متطلبات المنتج (PRD) واعتماد دورة الرحلة', 'عمرو وسامح ياسين', 'تم الاستلام', '2026-12-20'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-4b-2', 'app-4b', 'التخطيط والمتطلبات', 'دراسة السوق المصري ومقارنة تعرفة الشركات المنافسة', 'عمرو وسامح ياسين', 'تم الاستلام', '2026-12-20'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-4b-3', 'app-4b', 'التصميم والواجهات', 'نظام التصميم والهوية البصرية وشاشات العميل والكابتن', 'عمرو وسامح ياسين', 'تم الاستلام', '2026-12-20'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-4b-4', 'app-4b', 'التصميم والواجهات', 'النموذج التفاعلي Prototype واعتماد تجربة الاستخدام', 'عمرو وسامح ياسين', 'تم الاستلام', '2026-12-20'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-4b-5', 'app-4b', 'التطوير البرمجي', 'قاعدة البيانات وواجهات API وخدمة تحديد المواقع GPS', 'عمرو وسامح ياسين', 'جاري', '2026-12-20'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-4b-6', 'app-4b', 'التطوير البرمجي', 'تطبيق الأندرويد للكابتن وتطبيق الركاب', 'عمرو وسامح ياسين', 'جاري', '2026-12-20'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-4b-7', 'app-4b', 'التطوير البرمجي', 'لوحة تحكم الإدارة المركزية والربط مع بوابات الدفع فوري', 'عمرو وسامح ياسين', 'جاري', '2026-12-20'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-4b-8', 'app-4b', 'التكامل والاختبار', 'اختبارات ضغط الخوادم والربط مع بوابة الرسائل BroadNet OTP', 'عمرو وسامح ياسين', 'جاري', '2026-12-20'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-wikala-1', 'app-wikala', 'التخطيط والمتطلبات', 'وثيقة متطلبات المنتج (PRD) واعتماد دورة الرحلة (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-wikala-2', 'app-wikala', 'التخطيط والمتطلبات', 'دراسة السوق المصري ومقارنة تعرفة الشركات المنافسة (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-wikala-3', 'app-wikala', 'التصميم والواجهات', 'نظام التصميم والهوية البصرية وشاشات العميل والكابتن (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-wikala-4', 'app-wikala', 'التصميم والواجهات', 'النموذج التفاعلي Prototype واعتماد تجربة الاستخدام (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-wikala-5', 'app-wikala', 'التطوير البرمجي', 'قاعدة البيانات وواجهات API وخدمة تحديد المواقع GPS (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-daro-1', 'app-daro', 'التخطيط والمتطلبات', 'وثيقة متطلبات المنتج (PRD) واعتماد دورة الرحلة (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-daro-2', 'app-daro', 'التخطيط والمتطلبات', 'دراسة السوق المصري ومقارنة تعرفة الشركات المنافسة (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-daro-3', 'app-daro', 'التصميم والواجهات', 'نظام التصميم والهوية البصرية وشاشات العميل والكابتن (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-daro-4', 'app-daro', 'التصميم والواجهات', 'النموذج التفاعلي Prototype واعتماد تجربة الاستخدام (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
+  'dlv-daro-5', 'app-daro', 'التطوير البرمجي', 'قاعدة البيانات وواجهات API وخدمة تحديد المواقع GPS (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+);
+
+-- ----------------------------------------------------------------------------
+-- 22. DOCUMENTS ARCHIVE (6)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.documents (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  file_name TEXT,
+  doc_code TEXT,
+  category TEXT,
+  department TEXT,
+  confidentiality TEXT,
+  content_preview TEXT,
+  uploaded_by_name TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
+  'doc-001', 'عقد السحابة وخط الفايبر مع المصرية للاتصالات WE (PO 6078927 / 6078933)', 'WE_Cloud_Fiber_Contract_E6248558.pdf', 'DMS-2026-001', 'عقد', 'إدارة التكنولوجيا', 'سري إداري', 'أوامر التوريد المعتمدة: 6078927 (الفايبر والربط) و 6078933 (الخوادم السحابية لـ 4B) + رخصة SSL VPN.', 'عماد', '2026-10-15T10:00:00+00:00'
+);
+INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
+  'doc-broadnet-inv-668', 'فاتورة BroadNet الضريبية والإلكترونية ETA رقم SA/2026/668 (20,000 SMS)', 'مشاوير للمنصات الرقميه E-Inv.2026-668.pdf', 'DMS-2026-008', 'فاتورة ضريبية', 'الإدارة المالية', 'مقيد بالقسم', 'شركة برودنت تكنولوجيز · UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · تاريخ 2026-11-12 · 20,000 Bulk SMS بقيمة 5,399.04 ج.م.', 'سامح ياسين', '2026-11-12T12:00:00+00:00'
+);
+INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
+  'doc-lease-maadi', 'عقد إيجار مقر الشركة بالمعادي (2026/02 - 2026/12)', 'Maadi_HQ_Lease_Agreement_2026.pdf', 'DMS-2026-002', 'عقد إيجار', 'الإدارة المالية والشؤون القانونية', 'سري إداري', 'عقد إيجار مقر المعادي بقيمة 50,000 ج.م شهرياً (إجمالي المسدد 550,000 ج.م خلال 2026).', 'هاني', '2026-02-01T10:00:00+00:00'
+);
+INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
+  'doc-cr-tax', 'السجل التجاري والبطاقة الضريبية الرسمية لشركة مشاوير للمنصات الرقمية', 'Commercial_Register_Tax_Card_Meshawir.pdf', 'DMS-2026-003', 'سجل تجاري وترخيص', 'الشؤون القانونية', 'عام للشركة', 'سجل تجاري رقم 219197 · بطاقة ضريبية معتمدة · غرض نقل الركاب والمنصات التكنولوجية.', 'محمد مصطفى', '2026-01-10T10:00:00+00:00'
+);
+INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
+  'doc-ltra-1422', 'كتاب جهاز تنظيم النقل البري LTRA رقم 1422 بخصوص تراخيص النقل الذكي', 'LTRA_Official_Letter_1422.pdf', 'DMS-2026-004', 'مراسلة حكومية وترخيص', 'الشؤون القانونية وإدارة التكنولوجيا', 'سري إداري', 'اشتراطات الربط مع سيرفرات الوزارة ومنظومة الأمان الرقمي وشهادات SSL VPN وفق قانون 87 لسنة 2018.', 'محمد مصطفى', '2026-05-06T10:00:00+00:00'
+);
+INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
+  'doc-marketing-45k', 'عقد تسويق وحملات سنوي مع فريق الدعاية (4 أفراد)', 'Marketing_Agency_Contract_12Months.pdf', 'DMS-2026-005', 'عقد خدمات', 'التسويق والدعاية', 'مقيد بالقسم', 'عقد خدمات تسويقية بقيمة 45,000 ج.م لإطلاق تطبيق 4B وحملات جذب الكباتن والركاب.', 'محمد محسن', '2026-11-27T10:00:00+00:00'
+);
+
+-- ----------------------------------------------------------------------------
+-- 23. OPERATIONS & FLEET CASES (4)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.operations_cases (
+  id TEXT PRIMARY KEY,
+  case_code TEXT,
+  domain TEXT,
+  category TEXT,
+  title TEXT NOT NULL,
+  description TEXT,
+  priority TEXT,
+  status TEXT,
+  assignee_name TEXT,
+  reporter_or_client TEXT,
+  sla_target_hours INTEGER,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (
+  'ops-001', 'OPS-4B-101', 'operations', 'جاهزية الأسطول والكباتن', 'تشغيل مجموعة الاختبار الميداني الأولى للكباتن في المعادي والمنيل (50 كابتن)', 'التحقق من استقرار استقبال الطلبات، تتبع المسار GPS على الخوادم، وإقفال الرحلة في قاعدة البيانات.', 'حرجة', 'قيد المتابعة', 'عمرو وموفق', 'تشغيل 4B الميداني', 24, '2026-11-28T08:00:00+00:00'
+);
+INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (
+  'cs-001', 'CS-4B-201', 'customer_service', 'شكاوى وتفعيل حسابات الكباتن', 'معالجة تأخر رسائل التحقق OTP لبعض خطوط الشبكات خلال ساعات الذروة', 'مراجعة سجلات BroadNet SMS وتحويل المسار الاحتياطي ومراقبة وصول الرسائل في أقل من 10 ثوانٍ.', 'عالية', 'مصعّد', 'بسام', 'كباتن الاختبار التجريبي', 4, '2026-11-28T13:30:00+00:00'
+);
+INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (
+  'ops-002', 'OPS-4B-102', 'operations', 'تحليل بيانات الرحلات', 'مراجعة دقة احتساب المسافة والتسعير الديناميكي مقارنة بخرائط Google Routes', 'مطابقة عينات من 100 مسار تجريبي واكتشاف الفروق قبل الإطلاق التجاري لتطبيق 4B.', 'عالية', 'جديد', 'عمر', 'إدارة العمليات', 48, '2026-11-29T09:00:00+00:00'
+);
+INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (
+  'cs-002', 'CS-4B-202', 'customer_service', 'ربط السنترال وقنوات الدعم', 'إعداد نصوص الرد الصوتي IVR وتحويلات خدمة العملاء (قطاع 7xx) على سنترال 604A', 'توجيه مكالمات الركاب والكباتن الطارئة إلى خدمة العملاء ورفع تقارير وقت الاستجابة.', 'متوسطة', 'قيد المتابعة', 'بسام', 'مركز خدمة العملاء بالمقر', 24, '2026-11-27T10:00:00+00:00'
+);
+
+-- ----------------------------------------------------------------------------
+-- 24. APPROVAL REQUESTS (3)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.approval_requests (
+  id TEXT PRIMARY KEY,
+  request_code TEXT,
+  title TEXT NOT NULL,
+  category TEXT,
+  requested_by TEXT,
+  department TEXT,
+  amount_egp NUMERIC(14,2),
+  priority TEXT,
+  status TEXT,
+  approval_notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+INSERT INTO public.approval_requests (id, request_code, title, category, requested_by, department, amount_egp, priority, status, approval_notes, created_at) VALUES (
+  'appr-01', 'REQ-2026-001', 'اعتماد عقد التسويق السنوي وفريق الحملات الميدانية (45,000 ج.م)', 'تسويق وتشغيل', 'محمد محسن', 'التسويق والدعاية', 45000, 'عالية', 'معتمد', 'معتمد من فهد وهاني لمواكبة تشغيل أسطول 4B التجريبي', '2026-11-27T10:00:00+00:00'
+);
+INSERT INTO public.approval_requests (id, request_code, title, category, requested_by, department, amount_egp, priority, status, approval_notes, created_at) VALUES (
+  'appr-02', 'REQ-2026-002', 'شراء UPS 1500VA Online وتكييف إضافي لغرفة الخوادم المصفحة', 'بنية تحتية', 'عماد', 'إدارة التكنولوجيا', 35000, 'حرجة', 'قيد المراجعة', 'مطلوب لحماية خوادم R640 و Z440 وسنترال UCM6304A', '2026-11-29T14:00:00+00:00'
+);
+INSERT INTO public.approval_requests (id, request_code, title, category, requested_by, department, amount_egp, priority, status, approval_notes, created_at) VALUES (
+  'appr-03', 'REQ-2026-003', 'تجديد الدومين الرسمي mashawer.com.eg واستضافة Host1 لسنتين', 'اشتراكات وتقنية', 'سامح ياسين', 'إدارة التكنولوجيا والأنظمة', 7524, 'عالية', 'معتمد', 'معتمد ومجدد مع المصرية EC حتى أغسطس 2027', '2026-08-09T10:00:00+00:00'
+);
+
+-- ----------------------------------------------------------------------------
+-- 25. TOURISM & SERVICE SUPPLIERS (3)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.tourism_suppliers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT,
+  contact_person TEXT,
+  phone TEXT,
+  city TEXT,
+  service_scope TEXT,
+  status TEXT,
+  contract_status TEXT
+);
+
+INSERT INTO public.tourism_suppliers (id, name, category, contact_person, phone, city, service_scope, status, contract_status) VALUES (
+  'tour-01', 'شركة نايل ترافيل للسياحة والنقل', 'شركات السياحة والبرامج', 'كريم المنشاوي', '01002345678', 'القاهرة / الجيزة', 'حجوزات الفنادق والجولات السياحية وتأجير الحافلات', 'نشط ومؤهل للربط مع DARO', 'مذكرة تفاهم مبدئية'
+);
+INSERT INTO public.tourism_suppliers (id, name, category, contact_person, phone, city, service_scope, status, contract_status) VALUES (
+  'tour-02', 'مجموعة الأهرام لتأجير السيارات الفارهة', 'شركات تأجير السيارات', 'محمود الصاوي', '01223456789', 'القاهرة / مطار القاهرة الدولي', 'تأجير سيارات بسائق وبدون سائق للزوار والسياح', 'نشط ومؤهل للربط مع DARO', 'قيد الاتفاق المالي'
+);
+INSERT INTO public.tourism_suppliers (id, name, category, contact_person, phone, city, service_scope, status, contract_status) VALUES (
+  'tour-03', 'فنادق ومنتجعات البحر الأحمر الذهبية', 'الفنادق والمنتجعات', 'إبراهيم توفيق', '01112345678', 'الغردقة / شرم الشيخ', 'حزم الإقامة الفندقية والتنقلات من المطارات', 'مؤجل لحين إطلاق DARO', 'عرض أسعار مبدئي'
 );
 
 -- Restore Supabase privileges on newly created tables & sequences
