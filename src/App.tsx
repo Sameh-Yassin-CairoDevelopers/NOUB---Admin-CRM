@@ -144,13 +144,22 @@ class AppErrorBoundary extends React.Component<
           <div className="max-w-md w-full card-2027 border-red-500/40 p-6 space-y-3 text-center">
             <h2 className="text-base font-bold text-red-600 dark:text-red-400">تعذر عرض الصفحة مؤقتاً</h2>
             <p className="text-xs text-[var(--app-muted)] font-mono">{this.state.message}</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-[var(--app-accent)] text-white text-xs font-semibold rounded-lg cursor-pointer"
-            >
-              إعادة تحميل الصفحة
-            </button>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, message: '' })}
+                className="px-4 py-2 border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold rounded-lg cursor-pointer"
+              >
+                العودة للوحة الرئيسية
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 bg-[var(--app-accent)] text-white text-xs font-semibold rounded-lg cursor-pointer"
+              >
+                إعادة تحميل الصفحة
+              </button>
+            </div>
           </div>
         </div>
       );

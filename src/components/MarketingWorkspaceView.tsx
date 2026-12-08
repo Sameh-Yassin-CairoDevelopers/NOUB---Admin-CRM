@@ -141,7 +141,12 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
 
   const handleTopicChange = (
     id: string,
-    patch: Partial<Pick<MarketingTopicItem, 'status' | 'notes' | 'owner'>>
+    patch: Partial<
+      Pick<
+        MarketingTopicItem,
+        'topicNumber' | 'title' | 'targetApp' | 'rolloutMonth' | 'owner' | 'status' | 'notes'
+      >
+    >
   ) => {
     setTopics((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   };
@@ -149,7 +154,11 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
   const handleSaveTopic = async (topic: MarketingTopicItem) => {
     if (!canEdit) return;
     setSavingId(topic.id);
-    const updated = await saveMarketingTopic(topic);
+    const updated = await saveMarketingTopic({
+      ...topic,
+      topicNumber: Number(topic.topicNumber) || 1,
+      title: topic.title.trim() || 'موضوع بدون عنوان',
+    });
     setTopics(updated);
     setSavingId(null);
     setSavedId(topic.id);
@@ -340,7 +349,10 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           <p className="text-xs text-[var(--app-muted)] font-medium">مشاريع / قنوات النشر</p>
           <p className="text-2xl font-bold mt-1 tabular-nums">{companySettings.projects.length || appProgress.length}</p>
           <p className="text-[11px] text-[var(--app-muted)] mt-1 truncate">
-            {companySettings.projects.join(' · ') || 'تُدار من تعريف الشركة'}
+            {companySettings.projects
+              .map((p) => (typeof p === 'string' ? p : p.name || p.code))
+              .filter(Boolean)
+              .join(' · ') || 'تُدار من تعريف الشركة'}
           </p>
         </div>
 
@@ -717,11 +729,12 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                 <thead>
                   <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
                     <th className="text-right">#</th>
-                    <th className="text-right">الموضوع</th>
+                    <th className="text-right">عنوان الموضوع (Subject)</th>
                     <th className="text-right">المشروع</th>
                     <th className="text-right">الشهر</th>
                     <th className="text-right">المسؤول</th>
                     <th className="text-right">الحالة</th>
+                    {canEdit && <th className="text-right">حفظ</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--app-border)]">
@@ -743,11 +756,56 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                       }
                       className="hover:bg-[var(--app-surface-2)]/60 cursor-pointer"
                     >
-                      <td className="font-mono font-bold">#{topic.topicNumber}</td>
-                      <td className="font-bold max-w-[280px] truncate" title={topic.title}>{topic.title}</td>
-                      <td className="max-w-[140px] truncate" title={topic.targetApp}>{topic.targetApp}</td>
-                      <td className="max-w-[120px] truncate">{topic.rolloutMonth}</td>
-                      <td className="max-w-[140px] truncate" title={topic.owner}>{topic.owner}</td>
+                      <td className="font-mono font-bold" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="number"
+                          min={1}
+                          disabled={!canEdit}
+                          value={topic.topicNumber}
+                          onChange={(e) =>
+                            handleTopicChange(topic.id, {
+                              topicNumber: Math.max(1, Number(e.target.value) || 1),
+                            })
+                          }
+                          className="w-14 px-1.5 py-1 text-xs font-mono font-bold rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                        />
+                      </td>
+                      <td className="min-w-[220px]" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={topic.title}
+                          onChange={(e) => handleTopicChange(topic.id, { title: e.target.value })}
+                          className="w-full px-2 py-1 text-xs font-bold rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                        />
+                      </td>
+                      <td className="min-w-[120px]" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={topic.targetApp}
+                          onChange={(e) => handleTopicChange(topic.id, { targetApp: e.target.value })}
+                          className="w-full px-2 py-1 text-xs rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                        />
+                      </td>
+                      <td className="min-w-[100px]" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={topic.rolloutMonth}
+                          onChange={(e) => handleTopicChange(topic.id, { rolloutMonth: e.target.value })}
+                          className="w-full px-2 py-1 text-xs rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                        />
+                      </td>
+                      <td className="min-w-[120px]" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={topic.owner}
+                          onChange={(e) => handleTopicChange(topic.id, { owner: e.target.value })}
+                          className="w-full px-2 py-1 text-xs rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                        />
+                      </td>
                       <td onClick={(e) => e.stopPropagation()}>
                         <select
                           disabled={!canEdit}
@@ -755,7 +813,6 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                           onChange={(e) => {
                             const nextStatus = e.target.value as MarketingTopicItem['status'];
                             handleTopicChange(topic.id, { status: nextStatus });
-                            handleSaveTopic({ ...topic, status: nextStatus });
                           }}
                           className={`px-2 py-1 text-xs font-bold rounded border ${STATUS_BADGE[topic.status]} bg-[var(--app-surface)]`}
                         >
@@ -766,6 +823,19 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                           ))}
                         </select>
                       </td>
+                      {canEdit && (
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            disabled={savingId === topic.id}
+                            onClick={() => handleSaveTopic(topic)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            <Save className="w-3 h-3" />
+                            <span>{savedId === topic.id ? 'حُفظ' : 'حفظ'}</span>
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -778,40 +848,64 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                   key={topic.id}
                   className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-3"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setInspected({
-                          title: `#${topic.topicNumber} — ${topic.title}`,
-                          subtitle: `${topic.targetApp} · ${topic.rolloutMonth}`,
-                          fields: [
-                            { label: 'المشروع المستهدف', value: topic.targetApp },
-                            { label: 'توقيت النشر', value: topic.rolloutMonth },
-                            { label: 'المسؤول', value: topic.owner },
-                            { label: 'الحالة', value: topic.status },
-                            { label: 'ملاحظات التنفيذ', value: topic.notes || 'لا توجد ملاحظات', fullWidth: true },
-                          ],
-                        })
-                      }
-                      className="space-y-1 text-right cursor-pointer"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-mono font-bold text-[var(--app-accent)]">
-                          #{topic.topicNumber}
-                        </span>
-                        <h3 className="text-sm font-bold hover:text-[var(--app-accent)] transition-colors">
-                          {topic.title}
-                        </h3>
-                      </div>
-                      <p className="text-xs text-[var(--app-muted)]">
-                        المشروع: <strong className="text-[var(--app-text)]">{topic.targetApp}</strong> · التوقيت:{' '}
-                        <strong className="text-[var(--app-text)]">{topic.rolloutMonth}</strong> · المسؤول:{' '}
-                        <strong className="text-[var(--app-text)]">{topic.owner}</strong>
-                      </p>
-                    </button>
-
-                    <div className="flex items-center gap-2 shrink-0">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+                    <div className="md:col-span-1">
+                      <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                        الرقم #
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        disabled={!canEdit}
+                        value={topic.topicNumber}
+                        onChange={(e) =>
+                          handleTopicChange(topic.id, {
+                            topicNumber: Math.max(1, Number(e.target.value) || 1),
+                          })
+                        }
+                        className="w-full px-2 py-1.5 text-xs font-mono font-bold text-[var(--app-accent)] rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                    </div>
+                    <div className="md:col-span-5">
+                      <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                        عنوان الموضوع / الحملة (Subject)
+                      </label>
+                      <input
+                        type="text"
+                        disabled={!canEdit}
+                        value={topic.title}
+                        onChange={(e) => handleTopicChange(topic.id, { title: e.target.value })}
+                        className="w-full px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                        المشروع / القناة
+                      </label>
+                      <input
+                        type="text"
+                        disabled={!canEdit}
+                        value={topic.targetApp}
+                        onChange={(e) => handleTopicChange(topic.id, { targetApp: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                        المسؤول
+                      </label>
+                      <input
+                        type="text"
+                        disabled={!canEdit}
+                        value={topic.owner}
+                        onChange={(e) => handleTopicChange(topic.id, { owner: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                        الحالة والتوقيت
+                      </label>
                       <select
                         aria-label={`حالة ${topic.title}`}
                         disabled={!canEdit}
@@ -821,7 +915,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                             status: e.target.value as MarketingTopicItem['status'],
                           })
                         }
-                        className={`px-2.5 py-1.5 text-xs font-bold rounded-lg border ${STATUS_BADGE[topic.status]} bg-[var(--app-surface)]`}
+                        className={`w-full px-2.5 py-1.5 text-xs font-bold rounded-lg border ${STATUS_BADGE[topic.status]} bg-[var(--app-surface)]`}
                       >
                         {TOPIC_STATUS_OPTIONS.map((opt) => (
                           <option key={opt} value={opt}>
@@ -832,13 +926,25 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
-                    <div className="flex-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                        التوقيت / الشهر
+                      </label>
+                      <input
+                        type="text"
+                        disabled={!canEdit}
+                        value={topic.rolloutMonth}
+                        onChange={(e) => handleTopicChange(topic.id, { rolloutMonth: e.target.value })}
+                        className="w-full px-2.5 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                    </div>
+                    <div className="sm:col-span-8">
                       <label
                         htmlFor={`mkt-notes-${topic.id}`}
                         className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1"
                       >
-                        ملاحظات التنفيذ والمتابعة
+                        مضمون الموضوع وملاحظات التنفيذ والمتابعة
                       </label>
                       <textarea
                         id={`mkt-notes-${topic.id}`}
@@ -850,24 +956,26 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                       />
                     </div>
                     {canEdit && (
-                      <button
-                        type="button"
-                        disabled={savingId === topic.id}
-                        onClick={() => handleSaveTopic(topic)}
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--app-accent)] text-white hover:opacity-90 shrink-0 cursor-pointer"
-                      >
-                        {savedId === topic.id ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>تم الحفظ</span>
-                          </>
-                        ) : (
-                          <>
-                            <Save className="w-3.5 h-3.5" />
-                            <span>{savingId === topic.id ? 'حفظ...' : 'حفظ التحديث'}</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="sm:col-span-2 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={savingId === topic.id}
+                          onClick={() => handleSaveTopic(topic)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--app-accent)] text-white hover:opacity-90 cursor-pointer"
+                        >
+                          {savedId === topic.id ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>تم الحفظ</span>
+                            </>
+                          ) : (
+                            <>
+                              <Save className="w-3.5 h-3.5" />
+                              <span>{savingId === topic.id ? 'حفظ...' : 'حفظ التحديث'}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>

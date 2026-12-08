@@ -1228,7 +1228,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               <div>
                 <h2 className="text-base font-bold">مؤشر جاهزية المشاريع والتطبيقات ونسبة الاستلام</h2>
                 <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                  {companySettings.projects.join(' · ') || 'المشاريع والتسليمات المسجلة بقاعدة البيانات'}
+                  {companySettings.projects
+                    .map((p) => (typeof p === 'string' ? p : p.name || p.code))
+                    .filter(Boolean)
+                    .join(' · ') || 'المشاريع والتسليمات المسجلة بقاعدة البيانات'}
                 </p>
               </div>
             </div>

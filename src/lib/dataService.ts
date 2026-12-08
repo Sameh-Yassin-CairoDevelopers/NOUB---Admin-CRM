@@ -249,9 +249,39 @@ export async function fetchApprovedCompanyRecords(): Promise<CompanyApprovedReco
   return [...mem.approvedRecords];
 }
 
+export async function saveApprovedCompanyRecord(
+  payload: Partial<CompanyApprovedRecord> & { title: string; section: CompanyApprovedRecord['section'] }
+): Promise<CompanyApprovedRecord[]> {
+  if (payload.id) {
+    await apiJson(`/api/company/approved-records/${encodeURIComponent(payload.id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  } else {
+    await apiJson('/api/company/approved-records', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+  const next = await fetchApprovedCompanyRecords();
+  notifyLocalDataChanged('company_approved_records');
+  return next;
+}
+
+export async function renumberApprovedCompanyRecordsApi(): Promise<CompanyApprovedRecord[]> {
+  const data = await apiJson<{ records: CompanyApprovedRecord[] }>('/api/company/approved-records/renumber', {
+    method: 'POST',
+  });
+  mem.approvedRecords = data.records || [];
+  notifyLocalDataChanged('company_approved_records');
+  return [...mem.approvedRecords];
+}
+
 export async function deleteApprovedCompanyRecord(id: string): Promise<CompanyApprovedRecord[]> {
   await apiJson(`/api/company/approved-records/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  return fetchApprovedCompanyRecords();
+  const next = await fetchApprovedCompanyRecords();
+  notifyLocalDataChanged('company_approved_records');
+  return next;
 }
 
 export function getCompanyInfoRegistryLocal(): CompanyInfoEntry[] {
@@ -670,9 +700,17 @@ export async function updateTaskDetails(
     priority?: 'حرجة' | 'عالية' | 'متوسطة';
     assigneeUserIds?: string[];
     assigneeName?: string;
+    assignedToSuperadmin?: boolean;
     startDate?: string | null;
+    deferredUntil?: string | null;
     dueDate?: string | null;
     notificationNote?: string;
+    status?: UnifiedTaskStatus;
+    progressPct?: number;
+    cancellationReason?: string;
+    checklistItems?: TaskChecklistItem[];
+    assigneeResponseNote?: string;
+    newExecutionUpdate?: { message: string };
   }
 ): Promise<TaskAssignmentRecord[]> {
   await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
@@ -680,7 +718,25 @@ export async function updateTaskDetails(
     body: JSON.stringify(payload),
   });
   const next = await loadTaskAssignments();
-  notifyLocalDataChanged();
+  notifyLocalDataChanged('task_assignments');
+  return next;
+}
+
+export async function submitTaskExecutionUpdate(
+  id: string,
+  payload: {
+    status?: UnifiedTaskStatus;
+    progressPct?: number;
+    assigneeResponseNote?: string;
+    newExecutionUpdate?: { message: string };
+  }
+): Promise<TaskAssignmentRecord[]> {
+  await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+  const next = await loadTaskAssignments();
+  notifyLocalDataChanged('task_assignments');
   return next;
 }
 

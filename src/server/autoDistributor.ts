@@ -636,6 +636,176 @@ function seedCompanyStructureAndApprovedRecords(
       existingApprovedIds.add(rec.id);
     }
   }
+
+  db.companyApprovedRecords = organizeAndRenumberCompanyRecords(db.companyApprovedRecords);
+}
+
+export function cleanNarrativeTitle(raw: string): string {
+  return String(raw || '')
+    .replace(/^\[(Q\d+-\d+|q-\d+|مهمة|تحقق|قرار|بند)\]\s*/gi, '')
+    .replace(/^الموضوع\s+\d+\s*:\s*/g, '')
+    .replace(/[:\s]+$/g, '')
+    .trim();
+}
+
+const SECTION_STORY_ORDER: Record<CompanyApprovedRecord['section'], number> = {
+  identity: 1,
+  departments: 2,
+  employees: 3,
+  apps: 4,
+  infrastructure: 5,
+  partners: 6,
+  legal: 7,
+  finance: 8,
+  governance: 9,
+};
+
+const EXPLICIT_STORY_PRIORITY: Record<string, { section: CompanyApprovedRecord['section']; subOrder: number }> = {
+  'cmp-rec-identity': { section: 'identity', subOrder: 1 },
+  'cmp-reg-001': { section: 'identity', subOrder: 2 },
+  'cmp-reg-022': { section: 'identity', subOrder: 3 },
+  'cmp-reg-023': { section: 'identity', subOrder: 4 },
+  'cmp-reg-024': { section: 'identity', subOrder: 5 },
+  'cmp-reg-026': { section: 'identity', subOrder: 6 },
+  'cmp-reg-027': { section: 'identity', subOrder: 7 },
+  'cmp-reg-029': { section: 'identity', subOrder: 8 },
+  'cmp-reg-031': { section: 'identity', subOrder: 9 },
+  'cmp-reg-002': { section: 'employees', subOrder: 1 },
+  'cmp-reg-003': { section: 'employees', subOrder: 2 },
+  'cmp-reg-005': { section: 'employees', subOrder: 3 },
+  'cmp-reg-007': { section: 'employees', subOrder: 4 },
+  'cmp-reg-011': { section: 'employees', subOrder: 5 },
+  'cmp-reg-012': { section: 'employees', subOrder: 6 },
+  'cmp-reg-014': { section: 'employees', subOrder: 7 },
+  'cmp-reg-015': { section: 'employees', subOrder: 8 },
+  'cmp-reg-419': { section: 'employees', subOrder: 9 },
+  'cmp-reg-356': { section: 'employees', subOrder: 10 },
+  'cmp-reg-061': { section: 'apps', subOrder: 1 },
+  'cmp-rec-4b-unified': { section: 'apps', subOrder: 2 },
+  'cmp-reg-033': { section: 'apps', subOrder: 3 },
+  'cmp-reg-039': { section: 'apps', subOrder: 4 },
+  'cmp-reg-050': { section: 'apps', subOrder: 5 },
+  'cmp-reg-060': { section: 'apps', subOrder: 6 },
+  'cmp-rec-paused-apps': { section: 'apps', subOrder: 7 },
+  'cmp-reg-075': { section: 'apps', subOrder: 8 },
+  'cmp-reg-289': { section: 'apps', subOrder: 9 },
+  'cmp-q26-078': { section: 'apps', subOrder: 10 },
+  'cmp-reg-102': { section: 'infrastructure', subOrder: 1 }, // الترقيم الدولي DUNS / المتاجر
+  'cmp-reg-104': { section: 'infrastructure', subOrder: 2 }, // NTRA النطاقات
+  'cmp-reg-100': { section: 'infrastructure', subOrder: 3 }, // ITIDA
+  'cmp-reg-200': { section: 'infrastructure', subOrder: 4 }, // الإيميلات الرسمية الخمسة
+  'cmp-reg-121': { section: 'infrastructure', subOrder: 5 }, // تنسيق المصرية للاتصالات
+  'cmp-reg-124': { section: 'infrastructure', subOrder: 6 }, // أوامر الشراء WE
+  'cmp-jt-033': { section: 'infrastructure', subOrder: 7 },  // F5 WAF
+  'cmp-exec-07': { section: 'infrastructure', subOrder: 8 }, // استلام الخوادم الـ 3 و SSL VPN و DR
+  'cmp-reg-343': { section: 'infrastructure', subOrder: 9 },
+  'cmp-reg-344': { section: 'infrastructure', subOrder: 10 },
+  'cmp-reg-345': { section: 'infrastructure', subOrder: 11 },
+  'cmp-reg-322': { section: 'infrastructure', subOrder: 12 },
+  'cmp-rec-infra-hq': { section: 'infrastructure', subOrder: 13 }, // راك Perla 27U والمقر
+  'cmp-jt-004': { section: 'infrastructure', subOrder: 14 },
+  'cmp-jt-003': { section: 'infrastructure', subOrder: 15 },
+  'cmp-jt-009': { section: 'infrastructure', subOrder: 16 },
+  'cmp-jt-005': { section: 'infrastructure', subOrder: 17 },
+  'cmp-reg-168': { section: 'infrastructure', subOrder: 18 },
+  'cmp-reg-420': { section: 'infrastructure', subOrder: 19 },
+  'cmp-reg-142': { section: 'infrastructure', subOrder: 20 },
+  'cmp-reg-368': { section: 'infrastructure', subOrder: 21 },
+  'cmp-reg-138': { section: 'infrastructure', subOrder: 22 },
+  'cmp-reg-423': { section: 'infrastructure', subOrder: 23 },
+  'cmp-reg-424': { section: 'infrastructure', subOrder: 24 },
+  'cmp-reg-425': { section: 'infrastructure', subOrder: 25 },
+  'cmp-reg-435': { section: 'infrastructure', subOrder: 26 },
+  'cmp-rec-integrations': { section: 'partners', subOrder: 1 },
+  'cmp-reg-202': { section: 'partners', subOrder: 2 },
+  'cmp-reg-327': { section: 'partners', subOrder: 3 },
+  'cmp-reg-447': { section: 'partners', subOrder: 4 },
+  'cmp-reg-434': { section: 'partners', subOrder: 5 },
+  'cmp-reg-436': { section: 'partners', subOrder: 6 },
+  'cmp-reg-437': { section: 'partners', subOrder: 7 },
+  'cmp-reg-438': { section: 'partners', subOrder: 8 },
+  'cmp-rec-legal-ltra': { section: 'legal', subOrder: 1 },
+  'cmp-reg-098': { section: 'legal', subOrder: 2 },
+  'cmp-reg-217': { section: 'legal', subOrder: 3 },
+  'cmp-reg-073': { section: 'legal', subOrder: 4 },
+  'cmp-reg-288': { section: 'legal', subOrder: 5 },
+  'cmp-reg-292': { section: 'legal', subOrder: 6 },
+  'cmp-reg-293': { section: 'legal', subOrder: 7 },
+  'cmp-reg-295': { section: 'legal', subOrder: 8 },
+  'cmp-rec-finance-rent': { section: 'finance', subOrder: 1 },
+  'cmp-reg-107': { section: 'finance', subOrder: 2 },
+  'cmp-reg-070': { section: 'finance', subOrder: 3 },
+  'cmp-reg-397': { section: 'finance', subOrder: 4 },
+  'cmp-q26-085': { section: 'finance', subOrder: 5 },
+};
+
+function inferStorySectionAndWeight(rec: CompanyApprovedRecord): {
+  section: CompanyApprovedRecord['section'];
+  subOrder: number;
+} {
+  const mapped = EXPLICIT_STORY_PRIORITY[rec.id];
+  if (mapped) return mapped;
+
+  const text = `${rec.title} ${rec.valueSummary}`.toLowerCase();
+  if (/سويتش|راك|بيرلا|كابل|خادم|سحابية|waf|ssl vpn|dns|دومين|نطاق|دانس|duns|إيميل|شبكة|كاميرا|سيرفر|zbook|مكتب|قاعة|مقر المعادي/.test(text)) {
+    return { section: 'infrastructure', subOrder: 50 };
+  }
+  if (/قيمة تك|تطبيق|فيجما|4b|فور بي|وكالة|دارو|شفرة|سورس كود|apk/.test(text)) {
+    return { section: 'apps', subOrder: 50 };
+  }
+  if (/موظف|مدير|مهندس|محامي|مستشار|عمرو|موفق|هاني|سامح|عماد|فهد|أحمد عبيد|كول سنتر/.test(text)) {
+    return { section: 'employees', subOrder: 50 };
+  }
+  if (/قانون|ترخيص|نقل ذكي|ltra|ملكية فكرية|إنذار|نزاع/.test(text)) {
+    return { section: 'legal', subOrder: 50 };
+  }
+  if (/إيجار|فاتورة|ضريب|عرض أسعار|دفعة مالية|مالي|فوري|بنوك/.test(text)) {
+    return { section: 'finance', subOrder: 50 };
+  }
+  if (/برودنت|broadnet|شريك|مزود|دعاية|تسويق|sla/.test(text)) {
+    return { section: 'partners', subOrder: 50 };
+  }
+  return { section: rec.section || 'governance', subOrder: 60 };
+}
+
+export function organizeAndRenumberCompanyRecords(
+  records: CompanyApprovedRecord[]
+): CompanyApprovedRecord[] {
+  const enriched = records.map((rec, idx) => {
+    const inferred = inferStorySectionAndWeight(rec);
+    const cleanedTitle = cleanNarrativeTitle(rec.title);
+    const sectionRank = SECTION_STORY_ORDER[inferred.section] ?? 9;
+    return {
+      rec: {
+        ...rec,
+        section: inferred.section,
+        title: cleanedTitle || rec.title,
+      },
+      sectionRank,
+      subOrder: inferred.subOrder,
+      originalIndex: idx,
+    };
+  });
+
+  enriched.sort((a, b) => {
+    if (a.sectionRank !== b.sectionRank) return a.sectionRank - b.sectionRank;
+    if (a.subOrder !== b.subOrder) return a.subOrder - b.subOrder;
+    return a.originalIndex - b.originalIndex;
+  });
+
+  return enriched.map((entry, idx) => ({
+    ...entry.rec,
+    recordNumber: idx + 1,
+    sortOrder: idx + 1,
+  }));
+}
+
+export function cleanAndRenumberTopics(topics: MarketingTopicItem[]): MarketingTopicItem[] {
+  return topics.map((t, idx) => ({
+    ...t,
+    topicNumber: idx + 1,
+    title: cleanNarrativeTitle(t.title) || t.title,
+  }));
 }
 
 function seedInvoicesAndOperationalTables(db: CrmRuntimeDatabase) {
@@ -931,7 +1101,7 @@ function seedInvoicesAndOperationalTables(db: CrmRuntimeDatabase) {
     pushIdeaTopic(at.title, at.targetApp, at.notes);
   }
 
-  db.tables.marketing_topics = topics;
+  db.tables.marketing_topics = cleanAndRenumberTopics(topics);
 }
 
 function buildChecklist(items: Array<{ text: string; done?: boolean; refId?: string }>, prefix: string): TaskChecklistItem[] {
@@ -961,73 +1131,6 @@ function buildConsolidatedTasks(
   const masterTasks = buildMasterTasksFromAnswers(companyId, superAdmin.id, now);
   const standaloneTasks = buildStandaloneTasksFromAnswers(companyId, superAdmin.id, now);
   return [...masterTasks, ...standaloneTasks];
-}
-
-function autoResolveQuestionBank(
-  db: CrmRuntimeDatabase,
-  tasks: TaskAssignmentRecord[],
-  superAdmin: StoredUser,
-  now: string
-) {
-  const { answersData } = loadUserAnswersData();
-  const dismissedSet = getDismissedUids();
-  const dismissedTitleKeys = getDismissedTitleKeys();
-  const validTaskIds = new Set(tasks.map((t) => t.id));
-
-  // إزالة كافة الأسئلة الملغية أو المستبعدة من البدء
-  db.archiveQuestions = db.archiveQuestions.filter((q) => {
-    const cleanId = q.id.replace(/^q26-/, '');
-    if (dismissedSet.has(cleanId) || dismissedSet.has(q.id)) return false;
-    if (dismissedTitleKeys.has(normalizeAnswerTitleKey(q.questionText))) return false;
-    const ans = answersData.answers[cleanId] || answersData.answers[q.id];
-    if (ans?.action === 'dismiss_duplicate') return false;
-    return true;
-  });
-
-  for (const q of db.archiveQuestions) {
-    const cleanId = q.id.replace(/^q26-/, "");
-    const ans =
-      answersData.answers[cleanId] ||
-      answersData.answers[q.id] ||
-      (q.relatedArchiveIds && q.relatedArchiveIds.length > 0
-        ? answersData.answers[q.relatedArchiveIds[0]]
-        : null);
-
-    if (ans) {
-      q.answered = true;
-      q.selectedOptions = [ans.selectedOption || "معتمد ومحسوم"];
-      q.answerText =
-        ans.customNote ||
-        ans.checklistText ||
-        ans.customTaskTitle ||
-        "تم الحسم والاعتماد وفق بنك الأسئلة المعتمد";
-      q.chosenAction =
-        ans.action === "company_record"
-          ? "approve_company_info"
-          : ans.action === "dismiss_duplicate"
-            ? "defer_for_later"
-            : "convert_to_new_task";
-      if (ans.action === "append_to_task" && ans.targetTaskId) {
-        q.resultingTaskIds = [ans.targetTaskId];
-      } else if (ans.action === "create_task") {
-        const taskId = "tsk-" + (cleanId || q.id).toLowerCase().replace(/[^a-z0-9_-]/g, "");
-        q.resultingTaskIds = [taskId];
-      }
-      q.answeredBy = "المشرف العام (" + superAdmin.displayLabel + ")";
-      q.answeredAt = now;
-      q.updatedAt = now;
-    } else if (!q.answered) {
-      const fallbackTaskId = validTaskIds.has("TASK-M1") ? "TASK-M1" : (tasks[0]?.id || "TASK-M1");
-      q.answered = true;
-      q.selectedOptions = [q.options[0] || "معتمد وموجّه"];
-      q.answerText = "تم التوجيه والاعتماد ضمن المهام التشغيلية المعتمدة";
-      q.chosenAction = "convert_to_new_task";
-      q.resultingTaskIds = [fallbackTaskId];
-      q.answeredBy = "التوزيع المعتمد (" + superAdmin.displayLabel + ")";
-      q.answeredAt = now;
-      q.updatedAt = now;
-    }
-  }
 }
 
 export function applyAutomatedCrmDistribution(
@@ -1066,34 +1169,10 @@ export function applyAutomatedCrmDistribution(
       !dismissedTitleKeys.has(normalizeAnswerTitleKey(t.taskTitle))
   );
 
-  // 5. حسم وتحديث الأسئلة في بنك الأسئلة بناءً على إجابات بنك الأسئلة المعتمدة (مع إزالة الملغي)
-  autoResolveQuestionBank(db, db.taskAssignments, superAdmin, now);
-
-  // 6. إزالة كافة البنود الملغية والمستبعدة من البدء في سجل الأرشيف وتحديث الحالات المتبقية
-  db.historicalArchiveItems = db.historicalArchiveItems.filter((item) => {
-    if (item.itemKind === 'cancelled') return false;
-    if (item.previousStatus && /ملغ|مستبعد/.test(item.previousStatus)) return false;
-    if (dismissedSet.has(item.id) || dismissedSet.has(item.sourceReference || '')) return false;
-    if (dismissedTitleKeys.has(normalizeAnswerTitleKey(item.title))) return false;
-    return true;
-  });
-
-  for (const item of db.historicalArchiveItems) {
-    if (item.sourceType === "audit_diff") {
-      item.reviewState = "archived_later";
-      continue;
-    }
-    if (item.itemKind === "invoice") {
-      item.reviewState = "approved_company_info";
-    } else if (item.itemKind === "idea") {
-      item.reviewState = "approved_company_info";
-    } else {
-      item.reviewState = "converted_to_task";
-    }
-    item.decidedBy = "التوزيع المعتمد (" + superAdmin.displayLabel + ")";
-    item.decidedAt = now;
-    item.updatedAt = now;
-  }
+  // 5. تطهير الأسئلة القديمة والبنود الملغاة والمكررة نهائياً من قاعدة البيانات التشغيلية (بعد اكتمال التوزيع)
+  db.archiveQuestions = [];
+  db.historicalArchiveItems = [];
+  db.legacyQuestionsPurged = true;
 
   db.archiveDecisionLogs.unshift({
     id: "dl-auto-" + crypto.randomUUID().slice(0, 8),
@@ -1104,14 +1183,11 @@ export function applyAutomatedCrmDistribution(
     actorUserId: superAdmin.id,
     actorName: superAdmin.displayLabel,
     decisionNote:
-      "تنفيذ التوزيع المعتمد الكامل: استبعاد 286 بنداً ملغياً ومكرراً من البدء، بناء 12 مهمة مجمعة تضم 262 بند تدقيق، إنشاء 114 مهمة مستقلة مخصصة، واعتماد 74 بياناً رسمياً للشركة.",
+      "تنفيذ التوزيع النهائي النظيف: إزالة الأسئلة القديمة والبنود الملغاة والمكررة بالكامل، ترتيب وترقيم سجلات الشركة التسلسلي، وتوزيع المهام المجمعة والمستقلة على الفريق.",
     targetTaskIds: db.taskAssignments.map((t) => t.id),
     targetAssigneeIds: Array.from(roster.keys()),
     createdAt: now,
   });
-
-  const answeredCount = db.archiveQuestions.filter((q) => q.answered).length;
-  const remainingCount = db.archiveQuestions.length - answeredCount;
 
   return {
     tasksCount: db.taskAssignments.length,
@@ -1119,7 +1195,7 @@ export function applyAutomatedCrmDistribution(
     ledgerCount: (db.tables.ledger_entries || []).length,
     ideasTopicsCount: (db.tables.marketing_topics || []).length,
     approvedRecordsCount: db.companyApprovedRecords.length,
-    answeredQuestionsCount: answeredCount,
-    remainingQuestionsCount: remainingCount,
+    answeredQuestionsCount: 0,
+    remainingQuestionsCount: 0,
   };
 }

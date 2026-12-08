@@ -561,6 +561,16 @@ export interface TaskChecklistItem {
   resultNote?: string;
 }
 
+export interface TaskExecutionUpdate {
+  id: string;
+  actorId: string;
+  actorName: string;
+  message: string;
+  progressPct?: number;
+  statusAtTime?: UnifiedTaskStatus;
+  createdAt: string;
+}
+
 export interface TaskAssignmentRecord {
   id: string;
   companyId?: string;
@@ -575,7 +585,12 @@ export interface TaskAssignmentRecord {
   reactivatedCount?: number;
   reactivatedAt?: string | null;
   startDate?: string | null;
+  deferredUntil?: string | null;
+  autoStartedAt?: string | null;
   dueDate?: string | null;
+  progressPct?: number;
+  assigneeResponseNote?: string;
+  executionUpdates?: TaskExecutionUpdate[];
   taskTitle: string;
   category: string;
   assigneeUserId: string;
@@ -1026,6 +1041,8 @@ export interface HistoricalArchiveItem {
 export interface CompanyApprovedRecord {
   id: string;
   companyId: string;
+  recordNumber?: number;
+  sortOrder?: number;
   section:
     | 'identity'
     | 'departments'

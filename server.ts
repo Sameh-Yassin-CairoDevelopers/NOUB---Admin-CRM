@@ -21,6 +21,7 @@ import {
   executeArchiveAction,
   exportFullRuntimeBackup,
   exportQuestionBankAnswers,
+  getCairoTodayIso,
   getStore,
   getTasksForUser,
   importQuestionBankAnswers,
@@ -29,6 +30,7 @@ import {
   issueQuickSandboxLogin,
   listQuickLoginAccounts,
   needsInitialAdminSetup,
+  renumberCompanyApprovedRecords,
   resolveSessionUser,
   restoreFromRuntimeBackup,
   revokeSession,
@@ -37,7 +39,9 @@ import {
   setupInitialSuperAdmin,
   splitTaskAssignment,
   subscribeRealtime,
+  syncScheduledTaskTransitions,
   triggerAutomatedDistribution,
+  upsertCompanyApprovedRecord,
   zeroAllNonAdminWorkspaces,
   type StoredUser,
 } from './src/server/dbStore';
@@ -563,8 +567,41 @@ async function startServer() {
   app.get('/api/company/approved-records', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     const db = getStore();
     const companyId = req.authUser!.companyId || 'default-company';
-    const items = db.companyApprovedRecords.filter((r) => r.companyId === companyId);
+    const items = db.companyApprovedRecords
+      .filter((r) => r.companyId === companyId)
+      .sort((a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999));
     res.json({ records: items });
+  });
+
+  app.post('/api/company/approved-records', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const record = upsertCompanyApprovedRecord(req.authUser!, {
+      id: typeof body.id === 'string' && body.id ? body.id : undefined,
+      recordNumber: typeof body.recordNumber === 'number' ? body.recordNumber : undefined,
+      section: body.section,
+      title: typeof body.title === 'string' ? sanitizeLine(body.title, 320) : undefined,
+      valueSummary: typeof body.valueSummary === 'string' ? String(body.valueSummary).trim().slice(0, 2000) : undefined,
+      structuredData: body.structuredData && typeof body.structuredData === 'object' ? body.structuredData : undefined,
+    });
+    res.json({ ok: true, record });
+  });
+
+  app.patch('/api/company/approved-records/:id', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const record = upsertCompanyApprovedRecord(req.authUser!, {
+      id: req.params.id,
+      recordNumber: typeof body.recordNumber === 'number' ? body.recordNumber : undefined,
+      section: body.section,
+      title: typeof body.title === 'string' ? sanitizeLine(body.title, 320) : undefined,
+      valueSummary: typeof body.valueSummary === 'string' ? String(body.valueSummary).trim().slice(0, 2000) : undefined,
+      structuredData: body.structuredData && typeof body.structuredData === 'object' ? body.structuredData : undefined,
+    });
+    res.json({ ok: true, record });
+  });
+
+  app.post('/api/company/approved-records/renumber', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const records = renumberCompanyApprovedRecords(req.authUser!);
+    res.json({ ok: true, records });
   });
 
   app.delete('/api/company/approved-records/:id', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
@@ -621,6 +658,13 @@ async function startServer() {
         ? [String(body.assigneeUserId)]
         : [actor.id];
 
+    const startDateVal = body.startDate ? sanitizeLine(body.startDate, 32) : null;
+    const deferredUntilVal = body.deferredUntil ? sanitizeLine(body.deferredUntil, 32) : null;
+    const todayCairo = getCairoTodayIso();
+    const effectiveStart = (deferredUntilVal || startDateVal || '').trim();
+    const isScheduledFuture = Boolean(/^\d{4}-\d{2}-\d{2}$/.test(effectiveStart) && effectiveStart > todayCairo);
+    const autoStartsToday = Boolean(/^\d{4}-\d{2}-\d{2}$/.test(effectiveStart) && effectiveStart <= todayCairo);
+
     const task: TaskAssignmentRecord = {
       id: `tsk-${crypto.randomUUID().slice(0, 8)}`,
       companyId,
@@ -636,7 +680,8 @@ async function startServer() {
       taskTitle: sanitizeLine(body.taskTitle, 320) || 'مهمة جديدة',
       category: sanitizeLine(body.category || 'عام', 120),
       priority: body.priority === 'حرجة' || body.priority === 'متوسطة' ? body.priority : 'عالية',
-      status: (body.status as UnifiedTaskStatus) || 'لم يبدأ',
+      status: isScheduledFuture && body.status !== 'ملغي' ? 'لم يبدأ' : autoStartsToday ? 'جاري' : ((body.status as UnifiedTaskStatus) || 'لم يبدأ'),
+      progressPct: typeof body.progressPct === 'number' ? Math.max(0, Math.min(100, Math.round(body.progressPct))) : 0,
       notificationNote: sanitizeLine(body.notificationNote || '', 500),
       checklistItems: Array.isArray(body.checklistItems)
         ? body.checklistItems
@@ -651,8 +696,11 @@ async function startServer() {
               ...(typeof c.resultNote === 'string' && c.resultNote ? { resultNote: sanitizeLine(c.resultNote, 500) } : {}),
             }))
         : undefined,
-      startDate: body.startDate ? sanitizeLine(body.startDate, 32) : null,
+      startDate: startDateVal,
+      deferredUntil: deferredUntilVal,
+      autoStartedAt: autoStartsToday ? now : null,
       dueDate: body.dueDate ? sanitizeLine(body.dueDate, 32) : null,
+      executionUpdates: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -671,38 +719,125 @@ async function startServer() {
       res.status(404).json({ error: 'المهمة غير موجودة.' });
       return;
     }
+    const isAdminActor = isSuperAdminUser(actor) || actor.roleCategory === 'admin';
     const isOwnerOrAssignee =
-      isSuperAdminUser(actor) ||
-      actor.roleCategory === 'admin' ||
+      isAdminActor ||
       task.assigneeUserId === actor.id ||
       (Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.includes(actor.id));
     if (!isOwnerOrAssignee) {
       res.status(403).json({ error: 'غير مصرح بتعديل هذه المهمة.' });
       return;
     }
+
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
     const now = new Date().toISOString();
-    if (body.status) {
+    const todayCairo = getCairoTodayIso();
+
+    // Non-admin assignees cannot modify admin-managed structural/scheduling fields nor manually start scheduled tasks early
+    const currentEffectiveStart = (task.deferredUntil || task.startDate || '').trim();
+    const isScheduledForFuture = Boolean(
+      task.status !== 'ملغي' &&
+      task.status !== 'مكتمل' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(currentEffectiveStart) &&
+      currentEffectiveStart > todayCairo
+    );
+
+    if (!isAdminActor) {
+      const adminOnlyKeys = ['taskTitle', 'category', 'notificationNote', 'priority', 'startDate', 'deferredUntil', 'dueDate', 'assigneeUserIds', 'assignedToSuperadmin'];
+      if (adminOnlyKeys.some((k) => body[k] !== undefined)) {
+        res.status(403).json({
+          error: 'تعديل عنوان المهمة أو تواريخ البدء والتأجيل أو إعادة التوجيه متاح للإدارة فقط.',
+        });
+        return;
+      }
+      if (isScheduledForFuture && body.status && (body.status === 'جاري' || body.status === 'مكتمل')) {
+        res.status(403).json({
+          error: `هذه المهمة مجدولة وتبدأ تلقائياً بتاريخ ${currentEffectiveStart} ولا يمكن تفعيلها قبل موعدها.`,
+        });
+        return;
+      }
+      if (isScheduledForFuture && (typeof body.progressPct === 'number' && body.progressPct > 0)) {
+        res.status(403).json({
+          error: `هذه المهمة مجدولة وتبدأ تلقائياً بتاريخ ${currentEffectiveStart}.`,
+        });
+        return;
+      }
+    }
+
+    // Admin-only structural, subject, scheduling & reassignment edits
+    let forcedFutureHold = false;
+    if (isAdminActor) {
+      if (body.taskTitle !== undefined) task.taskTitle = sanitizeLine(body.taskTitle, 320);
+      if (body.category !== undefined) task.category = sanitizeLine(body.category, 120);
+      if (body.notificationNote !== undefined) task.notificationNote = sanitizeLine(body.notificationNote, 500);
+      if (body.priority) task.priority = body.priority;
+      if (body.startDate !== undefined) task.startDate = body.startDate ? sanitizeLine(body.startDate, 32) : null;
+      if (body.deferredUntil !== undefined) task.deferredUntil = body.deferredUntil ? sanitizeLine(body.deferredUntil, 32) : null;
+      if (body.dueDate !== undefined) task.dueDate = body.dueDate ? sanitizeLine(body.dueDate, 32) : null;
+      if (body.assignedToSuperadmin !== undefined) task.assignedToSuperadmin = Boolean(body.assignedToSuperadmin);
+      if (Array.isArray(body.assigneeUserIds)) {
+        task.assigneeUserIds = body.assigneeUserIds;
+        task.assigneeUserId = body.assigneeUserIds[0] || task.assigneeUserId;
+      }
+      if (body.assigneeName) {
+        task.assigneeName = sanitizeLine(body.assigneeName, 200);
+      }
+
+      // If rescheduled/postponed into the future, revert/hold in 'لم يبدأ' until that start date arrives (unless cancelled)
+      const nextEffectiveStart = (task.deferredUntil || task.startDate || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(nextEffectiveStart) && nextEffectiveStart > todayCairo && body.status !== 'ملغي') {
+        task.status = 'لم يبدأ';
+        task.autoStartedAt = null;
+        forcedFutureHold = true;
+      }
+    }
+
+    if (body.status && !forcedFutureHold) {
+      if (!isAdminActor && body.status === 'جاري' && task.status === 'لم يبدأ') {
+        res.status(403).json({
+          error: 'بداية المهمة تُفتح تلقائياً وفق تاريخ البداية المحدد من الإدارة.',
+        });
+        return;
+      }
       if (task.status === 'ملغي' && body.status !== 'ملغي') {
         task.reactivatedCount = (task.reactivatedCount || 0) + 1;
         task.reactivatedAt = now;
       }
       task.status = body.status as UnifiedTaskStatus;
+      if (body.status === 'مكتمل' && body.progressPct === undefined) {
+        task.progressPct = 100;
+      }
     }
-    if (body.taskTitle !== undefined) task.taskTitle = sanitizeLine(body.taskTitle, 320);
-    if (body.category !== undefined) task.category = sanitizeLine(body.category, 120);
-    if (body.notificationNote !== undefined) task.notificationNote = sanitizeLine(body.notificationNote, 500);
-    if (body.priority) task.priority = body.priority;
-    if (body.startDate !== undefined) task.startDate = body.startDate ? sanitizeLine(body.startDate, 32) : null;
-    if (body.dueDate !== undefined) task.dueDate = body.dueDate ? sanitizeLine(body.dueDate, 32) : null;
+
+    if (typeof body.progressPct === 'number' && Number.isFinite(body.progressPct)) {
+      task.progressPct = Math.max(0, Math.min(100, Math.round(body.progressPct)));
+      if (task.progressPct === 100 && body.status === undefined && task.status !== 'ملغي' && !forcedFutureHold) {
+        task.status = 'مكتمل';
+      }
+    }
+
     if (body.cancellationReason !== undefined) task.cancellationReason = sanitizeLine(body.cancellationReason, 240);
-    if (Array.isArray(body.assigneeUserIds) && (isSuperAdminUser(actor) || actor.roleCategory === 'admin')) {
-      task.assigneeUserIds = body.assigneeUserIds;
-      task.assigneeUserId = body.assigneeUserIds[0] || task.assigneeUserId;
+    if (body.assigneeResponseNote !== undefined) {
+      task.assigneeResponseNote = sanitizeLine(body.assigneeResponseNote, 800);
     }
-    if (body.assigneeName && (isSuperAdminUser(actor) || actor.roleCategory === 'admin')) {
-      task.assigneeName = sanitizeLine(body.assigneeName, 200);
+
+    if (body.newExecutionUpdate && typeof body.newExecutionUpdate === 'object') {
+      const msgText = sanitizeLine(body.newExecutionUpdate.message ?? body.newExecutionUpdate.note, 800);
+      if (msgText) {
+        const list = Array.isArray(task.executionUpdates) ? task.executionUpdates : [];
+        list.unshift({
+          id: `upd-${crypto.randomUUID().slice(0, 8)}`,
+          actorId: actor.id,
+          actorName: actor.displayLabel,
+          message: msgText,
+          progressPct: typeof task.progressPct === 'number' ? task.progressPct : undefined,
+          statusAtTime: task.status,
+          createdAt: now,
+        });
+        task.executionUpdates = list.slice(0, 50);
+      }
     }
+
     if (Array.isArray(body.checklistItems)) {
       const prevMap = new Map((task.checklistItems || []).map((c) => [c.id, c]));
       task.checklistItems = body.checklistItems
@@ -720,9 +855,10 @@ async function startServer() {
           const resultNote = typeof c.resultNote === 'string'
             ? sanitizeLine(c.resultNote, 500)
             : prev?.resultNote || '';
+          const nextText = isAdminActor ? sanitizeLine(c.text, 300) : (prev?.text || sanitizeLine(c.text, 300));
           return {
             id: itemId,
-            text: sanitizeLine(c.text, 300),
+            text: nextText,
             done: isDone,
             ...(typeof c.refId === 'string' ? { refId: sanitizeLine(c.refId, 60) } : {}),
             ...(completedBy ? { completedBy } : {}),
@@ -730,7 +866,13 @@ async function startServer() {
             ...(resultNote ? { resultNote } : {}),
           };
         });
+      if (task.checklistItems.length > 0 && typeof body.progressPct !== 'number') {
+        const doneCount = task.checklistItems.filter((c) => c.done).length;
+        task.progressPct = Math.round((doneCount / task.checklistItems.length) * 100);
+      }
     }
+
+    syncScheduledTaskTransitions(db);
     task.updatedAt = now;
     saveStore();
     emitRealtimeEvent('update', 'task_assignments', task.companyId || 'default-company');
@@ -1435,6 +1577,19 @@ async function startServer() {
     }
   }, 60_000);
   schedulerInterval.unref?.();
+
+  const taskAutoStartInterval = setInterval(() => {
+    try {
+      const db = getStore();
+      if (syncScheduledTaskTransitions(db)) {
+        saveStore();
+        emitRealtimeEvent('auto_start', 'task_assignments', db.companySettings.companyId || 'default-company');
+      }
+    } catch {
+      // ignore cycle error
+    }
+  }, 60_000);
+  taskAutoStartInterval.unref?.();
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

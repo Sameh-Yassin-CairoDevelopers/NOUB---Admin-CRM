@@ -642,21 +642,40 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {(companySettings.projects.length > 0
-                    ? companySettings.projects.map((name, idx) => ({ id: `proj-${idx}`, name, status: 'نشط' }))
-                    : apps.map((a) => ({ id: a.id, name: a.name, status: a.status || 'نشط' }))
+                    ? companySettings.projects.map((p, idx) => ({
+                        id: typeof p === 'string' ? `proj-${idx}` : p.id || `proj-${idx}`,
+                        code: typeof p === 'string' ? '' : p.code || '',
+                        name: typeof p === 'string' ? p : p.name || p.code || `مشروع #${idx + 1}`,
+                        description: typeof p === 'string' ? '' : p.description || '',
+                        status: 'نشط',
+                      }))
+                    : apps.map((a) => ({
+                        id: a.id,
+                        code: '',
+                        name: a.name,
+                        description: a.description || '',
+                        status: a.status || 'نشط',
+                      }))
                   ).map((proj) => (
                     <div
                       key={proj.id}
                       className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-bold">{proj.name}</h3>
-                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                        <div className="min-w-0">
+                          {proj.code && (
+                            <span className="text-[10px] font-mono font-bold text-[var(--app-accent)] block">
+                              {proj.code}
+                            </span>
+                          )}
+                          <h3 className="text-sm font-bold truncate">{proj.name}</h3>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
                           {proj.status}
                         </span>
                       </div>
                       <p className="text-xs text-[var(--app-muted)]">
-                        مشروع مسجل ضمن بيانات الشركة التشغيلية.
+                        {proj.description || 'مشروع مسجل ضمن بيانات الشركة التشغيلية.'}
                       </p>
                     </div>
                   ))}

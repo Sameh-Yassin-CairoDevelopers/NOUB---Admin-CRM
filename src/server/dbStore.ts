@@ -18,7 +18,12 @@ import type {
 } from '../types/crm';
 import { hashPassword, verifyPassword, generateSessionToken, type SessionRecord } from './cryptoAuth';
 import { extractAllHistoricalArchive } from './archiveExtractor';
-import { applyAutomatedCrmDistribution, ensurePartnerEcosystemSeeds } from './autoDistributor';
+import {
+  applyAutomatedCrmDistribution,
+  cleanAndRenumberTopics,
+  ensurePartnerEcosystemSeeds,
+  organizeAndRenumberCompanyRecords,
+} from './autoDistributor';
 import { isItemDismissedByUserAnswers } from './userAnswersIngestion';
 
 export interface StoredUser extends Omit<AppUserAccount, 'password'> {
@@ -28,6 +33,7 @@ export interface StoredUser extends Omit<AppUserAccount, 'password'> {
 
 export interface CrmRuntimeDatabase {
   schemaVersion: number;
+  legacyQuestionsPurged?: boolean;
   companySettings: CompanySettings;
   users: StoredUser[];
   sessions: Record<string, SessionRecord>;
@@ -40,6 +46,47 @@ export interface CrmRuntimeDatabase {
   auditLogs: AuditLogRecord[];
   tables: Record<string, Array<Record<string, any>>>;
   archiveExtractedAt: string | null;
+}
+
+export function getCairoTodayIso(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+export function syncScheduledTaskTransitions(db: CrmRuntimeDatabase): boolean {
+  const todayIso = getCairoTodayIso();
+  const now = new Date().toISOString();
+  let changed = false;
+
+  for (const t of db.taskAssignments || []) {
+    const effectiveStart = (t.deferredUntil || t.startDate || '').trim();
+    if (
+      t.status === 'لم يبدأ' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(effectiveStart) &&
+      effectiveStart <= todayIso
+    ) {
+      t.status = 'جاري';
+      t.autoStartedAt = t.autoStartedAt || now;
+      t.updatedAt = now;
+      changed = true;
+    }
+    if (typeof t.progressPct !== 'number') {
+      const checklist = Array.isArray(t.checklistItems) ? t.checklistItems : [];
+      if (t.status === 'مكتمل') {
+        t.progressPct = 100;
+      } else if (checklist.length > 0) {
+        const done = checklist.filter((c) => c.done).length;
+        t.progressPct = Math.round((done / checklist.length) * 100);
+      } else {
+        t.progressPct = 0;
+      }
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 const RUNTIME_DIR = path.resolve(process.cwd(), 'database/runtime');
@@ -203,12 +250,22 @@ export function getStore(): CrmRuntimeDatabase {
   if (fs.existsSync(STORE_FILE)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8')) as CrmRuntimeDatabase;
-      if (!Array.isArray(parsed.historicalArchiveItems) || parsed.historicalArchiveItems.length === 0) {
+      const alreadyDistributed =
+        Array.isArray(parsed.users) &&
+        parsed.users.length > 0 &&
+        ((parsed.taskAssignments || []).length > 0 || (parsed.companyApprovedRecords || []).length > 0);
+
+      if (alreadyDistributed || parsed.legacyQuestionsPurged) {
+        parsed.legacyQuestionsPurged = true;
+        parsed.archiveQuestions = [];
+        parsed.historicalArchiveItems = [];
+      } else if (!Array.isArray(parsed.historicalArchiveItems) || parsed.historicalArchiveItems.length === 0) {
         const extracted = extractAllHistoricalArchive(parsed.companySettings?.companyId || 'default-company');
         parsed.historicalArchiveItems = extracted.items;
         parsed.archiveQuestions = extracted.questions;
         parsed.archiveExtractedAt = new Date().toISOString();
       }
+
       // Ensure newly added infrastructure tables exist on loaded runtime DB
       parsed.tables = parsed.tables || {};
       if (!Array.isArray(parsed.tables.floor_plan)) parsed.tables.floor_plan = [];
@@ -216,24 +273,6 @@ export function getStore(): CrmRuntimeDatabase {
       if (!Array.isArray(parsed.tables.meshawir_rack_ports)) parsed.tables.meshawir_rack_ports = [];
 
       // Zero-trace enforcement on runtime DB load: strip any dismissed/duplicate/cancelled item
-      parsed.historicalArchiveItems = parsed.historicalArchiveItems.filter(
-        (item) =>
-          !isItemDismissedByUserAnswers({
-            id: item.id,
-            sourceReference: item.sourceReference,
-            title: item.title,
-            prevStatus: item.previousStatus,
-            itemKind: item.itemKind,
-          })
-      );
-      parsed.archiveQuestions = (parsed.archiveQuestions || []).filter(
-        (q) =>
-          !isItemDismissedByUserAnswers({
-            id: q.id,
-            title: q.questionText,
-            itemKind: q.chosenAction === 'cancel_task' ? 'cancelled' : undefined,
-          })
-      );
       parsed.taskAssignments = (parsed.taskAssignments || []).filter(
         (t) =>
           !isItemDismissedByUserAnswers({
@@ -250,10 +289,18 @@ export function getStore(): CrmRuntimeDatabase {
             title: r.title,
           })
       );
+      // Organize & sequentially number company records if unnumbered yet
+      if (parsed.companyApprovedRecords.some((r) => !r.recordNumber)) {
+        parsed.companyApprovedRecords = organizeAndRenumberCompanyRecords(parsed.companyApprovedRecords);
+      }
+
       if (Array.isArray(parsed.tables.marketing_topics)) {
         parsed.tables.marketing_topics = parsed.tables.marketing_topics.filter(
           (mt) => !isItemDismissedByUserAnswers({ id: mt.id, title: mt.title })
         );
+        if (parsed.tables.marketing_topics.some((mt) => /^\[(Q\d+|q-|تحقق)|^الموضوع\s+\d+:/.test(String(mt.title || '')))) {
+          parsed.tables.marketing_topics = cleanAndRenumberTopics(parsed.tables.marketing_topics as any);
+        }
       }
       if (!Array.isArray(parsed.tables.partners_4b)) parsed.tables.partners_4b = [];
       if (!Array.isArray(parsed.tables.partner_vehicle_inspections)) {
@@ -270,6 +317,7 @@ export function getStore(): CrmRuntimeDatabase {
         }
       }
 
+      syncScheduledTaskTransitions(parsed);
       memoryStore = parsed;
       persistStore(memoryStore);
       return memoryStore;
@@ -763,11 +811,104 @@ export function zeroAllNonAdminWorkspaces(actor: StoredUser): { resetsCount: num
   return { resetsCount, clearedTasks };
 }
 
+export function upsertCompanyApprovedRecord(
+  actor: StoredUser,
+  input: Partial<CompanyApprovedRecord> & { id?: string }
+): CompanyApprovedRecord {
+  const db = getStore();
+  const now = new Date().toISOString();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  const validSections = new Set([
+    'identity',
+    'departments',
+    'employees',
+    'apps',
+    'partners',
+    'finance',
+    'legal',
+    'infrastructure',
+    'governance',
+  ]);
+  const section = validSections.has(String(input.section))
+    ? (input.section as CompanyApprovedRecord['section'])
+    : 'governance';
+
+  if (input.id) {
+    const idx = db.companyApprovedRecords.findIndex((r) => r.id === input.id);
+    if (idx >= 0) {
+      const prev = db.companyApprovedRecords[idx];
+      const nextNum =
+        typeof input.recordNumber === 'number' && Number.isFinite(input.recordNumber)
+          ? Math.max(1, Math.round(input.recordNumber))
+          : prev.recordNumber;
+      const updated: CompanyApprovedRecord = {
+        ...prev,
+        section: input.section ? section : prev.section,
+        title: typeof input.title === 'string' && input.title.trim() ? input.title.trim() : prev.title,
+        valueSummary: typeof input.valueSummary === 'string' ? input.valueSummary.trim() : prev.valueSummary,
+        recordNumber: nextNum,
+        sortOrder: nextNum ?? prev.sortOrder,
+        structuredData:
+          input.structuredData && typeof input.structuredData === 'object'
+            ? input.structuredData
+            : prev.structuredData,
+        updatedAt: now,
+      };
+      db.companyApprovedRecords[idx] = updated;
+      db.companyApprovedRecords.sort((a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999));
+      appendAudit(db, 'company_approved_records', updated.id, 'UPDATE', prev, updated, actor.displayLabel);
+      persistStore(db);
+      emitRealtimeEvent('update', 'company_approved_records', companyId);
+      return updated;
+    }
+  }
+
+  const maxNum = db.companyApprovedRecords.reduce((m, r) => Math.max(m, Number(r.recordNumber || 0)), 0);
+  const assignedNum =
+    typeof input.recordNumber === 'number' && Number.isFinite(input.recordNumber)
+      ? Math.max(1, Math.round(input.recordNumber))
+      : maxNum + 1;
+  const created: CompanyApprovedRecord = {
+    id: input.id || `cmp-rec-${crypto.randomUUID().slice(0, 8)}`,
+    companyId,
+    recordNumber: assignedNum,
+    sortOrder: assignedNum,
+    section,
+    title: String(input.title || 'بيان شركة جديد').trim(),
+    valueSummary: String(input.valueSummary || '').trim(),
+    structuredData:
+      input.structuredData && typeof input.structuredData === 'object' ? input.structuredData : {},
+    sourceArchiveId: null,
+    sourceQuestionId: null,
+    approvedBy: actor.displayLabel,
+    approvedAt: now,
+    updatedAt: now,
+  };
+  db.companyApprovedRecords.push(created);
+  db.companyApprovedRecords.sort((a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999));
+  appendAudit(db, 'company_approved_records', created.id, 'INSERT', null, created, actor.displayLabel);
+  persistStore(db);
+  emitRealtimeEvent('insert', 'company_approved_records', companyId);
+  return created;
+}
+
+export function renumberCompanyApprovedRecords(actor: StoredUser): CompanyApprovedRecord[] {
+  const db = getStore();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  db.companyApprovedRecords = organizeAndRenumberCompanyRecords(db.companyApprovedRecords);
+  persistStore(db);
+  emitRealtimeEvent('update', 'company_approved_records', companyId);
+  return db.companyApprovedRecords;
+}
+
 export function getTasksForUser(user: StoredUser): TaskAssignmentRecord[] {
   const db = getStore();
+  if (syncScheduledTaskTransitions(db)) {
+    persistStore(db);
+  }
   const companyId = user.companyId || db.companySettings.companyId || 'default-company';
   const scoped = db.taskAssignments.filter((t) => (t.companyId || 'default-company') === companyId);
-  if (isSuperAdminUser(user)) {
+  if (isSuperAdminUser(user) || user.roleCategory === 'admin') {
     return scoped;
   }
   // Regular users, sales managers, and team leads ONLY see tasks explicitly assigned to them

@@ -20,6 +20,12 @@ import {
   Edit3,
   Save,
   X,
+  MessageSquare,
+  PauseCircle,
+  Sliders,
+  Trash2,
+  CalendarClock,
+  Sparkles,
 } from 'lucide-react';
 import {
   getAppUsers,
@@ -34,6 +40,7 @@ import {
   getTaskAssignmentsLocal,
   loadTaskAssignments,
   saveTaskAssignmentsBatch,
+  submitTaskExecutionUpdate,
   subscribeLocalDataChanged,
   updateTaskAssignmentStatus,
   updateTaskChecklistItems,
@@ -49,6 +56,26 @@ import type {
   TaskAssignmentRecord,
   TaskChecklistItem,
 } from '../types/crm';
+
+function getCairoTodayIsoClient(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Cairo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function addDaysToIsoClient(baseIso: string, days: number): string {
+  const clean = /^\d{4}-\d{2}-\d{2}$/.test(baseIso) ? baseIso : getCairoTodayIsoClient();
+  const d = new Date(`${clean}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
 interface TaskRoutingViewProps {
   currentUser: AppUserAccount;
@@ -106,13 +133,28 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [itemNoteDrafts, setItemNoteDrafts] = useState<Record<string, string>>({});
   const [savedItemNoteKey, setSavedItemNoteKey] = useState<string | null>(null);
 
-  // Inline Task Details Editor (dates, priority, assignees)
+  // Full Inline Task Details Editor (Subject, category, note, dates, postpone, priority, assignees, checklist)
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editNote, setEditNote] = useState('');
   const [editStartDate, setEditStartDate] = useState('');
+  const [editDeferredUntil, setEditDeferredUntil] = useState('');
   const [editDueDate, setEditDueDate] = useState('');
   const [editPriority, setEditPriority] = useState<TaskAssignmentRecord['priority']>('عالية');
   const [editAssigneeIds, setEditAssigneeIds] = useState<string[]>([]);
+  const [editChecklistItems, setEditChecklistItems] = useState<TaskChecklistItem[]>([]);
+  const [newEditChecklistText, setNewEditChecklistText] = useState('');
   const [savingTaskEdit, setSavingTaskEdit] = useState(false);
+
+  // Employee Execution Tools state (% slider, structured replies, blockers)
+  const [executionOpenIds, setExecutionOpenIds] = useState<Record<string, boolean>>({});
+  const [progressDrafts, setProgressDrafts] = useState<Record<string, number>>({});
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [blockerTaskId, setBlockerTaskId] = useState<string | null>(null);
+  const [blockerReason, setBlockerReason] = useState('');
+  const [savingExecTaskId, setSavingExecTaskId] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // Split Task Modal state
   const [splitSourceTask, setSplitSourceTask] = useState<TaskAssignmentRecord | null>(null);
@@ -254,12 +296,18 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           (Array.isArray(target.assigneeUserIds) && target.assigneeUserIds.includes(currentUser.id)));
       if (!isMine) return;
     }
-    const next = await updateTaskAssignmentStatus(id, status);
-    setAssignments(next);
-    onAssignmentsChanged?.(next);
-    if (status === 'ملغي') {
-      setSentBanner('تم وسم المهمة كملغاة مع الاحتفاظ بسجلها لإمكانية إعادة التفعيل لاحقاً.');
-      setTimeout(() => setSentBanner(null), 4000);
+    setErrorBanner(null);
+    try {
+      const next = await updateTaskAssignmentStatus(id, status);
+      setAssignments(next);
+      onAssignmentsChanged?.(next);
+      if (status === 'ملغي') {
+        setSentBanner('تم وسم المهمة كملغاة مع الاحتفاظ بسجلها لإمكانية إعادة التفعيل لاحقاً.');
+        setTimeout(() => setSentBanner(null), 4000);
+      }
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : 'تعذر تغيير حالة المهمة.');
+      setTimeout(() => setErrorBanner(null), 5000);
     }
   };
 
@@ -337,7 +385,11 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
 
   const openInlineTaskEditor = (task: TaskAssignmentRecord) => {
     setEditingTaskId(task.id);
+    setEditTitle(task.taskTitle || '');
+    setEditCategory(task.category || '');
+    setEditNote(task.notificationNote || '');
     setEditStartDate(task.startDate || '');
+    setEditDeferredUntil(task.deferredUntil || '');
     setEditDueDate(task.dueDate || '');
     setEditPriority(task.priority);
     const ids =
@@ -345,31 +397,114 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         ? task.assigneeUserIds
         : [task.assigneeUserId];
     setEditAssigneeIds(ids);
+    setEditChecklistItems(
+      Array.isArray(task.checklistItems)
+        ? task.checklistItems.map((it) => ({ ...it }))
+        : []
+    );
+    setNewEditChecklistText('');
   };
 
   const handleSaveInlineTaskEdit = async (taskId: string) => {
     if (!canEdit && !canViewAllUsersTasks) return;
-    if (editAssigneeIds.length === 0) return;
+    if (editAssigneeIds.length === 0 || !editTitle.trim()) return;
     setSavingTaskEdit(true);
+    setErrorBanner(null);
     try {
       const targetNames = users
         .filter((u) => editAssigneeIds.includes(u.id))
         .map((u) => stripJobTitleSuffix(u.displayLabel))
         .join('، ');
       const updated = await updateTaskDetails(taskId, {
+        taskTitle: editTitle.trim(),
+        category: editCategory.trim() || 'متابعة تنفيذية',
+        notificationNote: editNote.trim(),
         startDate: editStartDate || null,
+        deferredUntil: editDeferredUntil || null,
         dueDate: editDueDate || null,
         priority: editPriority,
         assigneeUserIds: editAssigneeIds,
         assigneeName: targetNames || undefined,
+        checklistItems: editChecklistItems.filter((c) => c.text.trim().length > 0),
       });
       setAssignments(updated);
       onAssignmentsChanged?.(updated);
       setEditingTaskId(null);
-      setSentBanner('تم تحديث تواريخ المهمة والمسؤولين بنجاح.');
-      setTimeout(() => setSentBanner(null), 3500);
+      setSentBanner('تم حفظ جميع تعديلات المهمة (العنوان، المحتوى، الجدولة، التعيينات، والبنود) بنجاح.');
+      setTimeout(() => setSentBanner(null), 4000);
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : 'تعذر حفظ تعديلات المهمة.');
+      setTimeout(() => setErrorBanner(null), 5000);
     } finally {
       setSavingTaskEdit(false);
+    }
+  };
+
+  const handleSaveProgressUpdate = async (task: TaskAssignmentRecord, explicitPct?: number) => {
+    const pct = explicitPct !== undefined ? explicitPct : (progressDrafts[task.id] ?? task.progressPct ?? 0);
+    setSavingExecTaskId(task.id);
+    setErrorBanner(null);
+    try {
+      const next = await submitTaskExecutionUpdate(task.id, {
+        progressPct: pct,
+        ...(pct === 100 ? { status: 'مكتمل' } : {}),
+      });
+      setAssignments(next);
+      onAssignmentsChanged?.(next);
+      setSentBanner(pct === 100 ? 'تم إنجاز المهمة بنسبة 100%.' : `تم تحديث نسبة الإنجاز إلى ${pct}%.`);
+      setTimeout(() => setSentBanner(null), 3000);
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : 'تعذر تحديث نسبة الإنجاز.');
+      setTimeout(() => setErrorBanner(null), 5000);
+    } finally {
+      setSavingExecTaskId(null);
+    }
+  };
+
+  const handlePostExecutionReply = async (task: TaskAssignmentRecord) => {
+    const msg = (replyDrafts[task.id] || '').trim();
+    if (!msg) return;
+    setSavingExecTaskId(task.id);
+    setErrorBanner(null);
+    try {
+      const next = await submitTaskExecutionUpdate(task.id, {
+        assigneeResponseNote: msg,
+        newExecutionUpdate: { message: msg },
+      });
+      setAssignments(next);
+      onAssignmentsChanged?.(next);
+      setReplyDrafts((prev) => ({ ...prev, [task.id]: '' }));
+      setSentBanner('تم تسجيل ردك وتحديث التنفيذ في سجل المهمة بنجاح.');
+      setTimeout(() => setSentBanner(null), 3500);
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : 'تعذر إرسال تحديث التنفيذ.');
+      setTimeout(() => setErrorBanner(null), 5000);
+    } finally {
+      setSavingExecTaskId(null);
+    }
+  };
+
+  const handleSubmitBlocker = async (task: TaskAssignmentRecord) => {
+    const reason = blockerReason.trim() || 'يوجد عائق يحتاج مراجعة الإدارة';
+    setSavingExecTaskId(task.id);
+    setErrorBanner(null);
+    try {
+      const next = await submitTaskExecutionUpdate(task.id, {
+        status: 'متوقف',
+        assigneeResponseNote: `عائق: ${reason}`,
+        newExecutionUpdate: { message: `تم تسجيل عائق وإيقاف مؤقت: ${reason}` },
+      });
+      setAssignments(next);
+      onAssignmentsChanged?.(next);
+      setBlockerTaskId(null);
+      setBlockerReason('');
+      setSentBanner('تم توثيق العائق وتغيير حالة المهمة إلى متوقف.');
+      setTimeout(() => setSentBanner(null), 4000);
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : 'تعذر تسجيل العائق.');
+      setTimeout(() => setErrorBanner(null), 5000);
+    } finally {
+      setSavingExecTaskId(null);
     }
   };
 
@@ -607,46 +742,12 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         </div>
       </div>
 
-      {/* Standalone 753 Offline Question Bank Banner */}
-      <div className="card-2027 border-blue-500/40 bg-blue-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
-            753
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-[var(--app-text)]">
-              بنك الأسئلة والمهام الشامل (753 بنداً أصلياً) — أداة العمل والفرز المستقلة
-            </h3>
-            <p className="text-xs text-[var(--app-muted)]">
-              ملف HTML مستقل كامل يعمل مباشرة على لابتوبك بدون سيرفر أو إنترنت، لحسم وتوزيع كل البنود الـ 753 وتجميع المهام الكبرى وقوائم الـ Checklists بحرية، مع حفظ تلقائي وتصدير JSON/SQL.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <a
-            href="/offline_question_bank_master.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer hover:opacity-90"
-          >
-            <span>فتح الأداة في صفحة مستقلة</span>
-          </a>
-          <a
-            href="/offline_question_bank_master.html"
-            download="offline_question_bank_master_753.html"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-semibold cursor-pointer hover:bg-[var(--app-surface-2)]"
-          >
-            <span>تحميل الملف للعمل أوفلاين</span>
-          </a>
-        </div>
-      </div>
-
       {/* Header Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-[var(--app-muted)]">
           {isSuperAdmin
-            ? 'المهام المجمعة موزعة حسب الأدوار وبداخل كل مهمة بنود المراجعة التفصيلية؛ ويمكنك إنشاء مهام إضافية في أي وقت.'
-            : 'تظهر هنا المهام وبنود التنفيذ المجمعة المسندة لحسابك.'}
+            ? 'المهام موزعة حسب الأدوار وتفتح المهام المجدولة تلقائياً عند وصول تاريخ البداية، مع تحرير كامل للبيانات والبنود والتأجيل.'
+            : 'تظهر هنا المهام المسندة لحسابك مع أدوات التنفيذ، تحديث النسب، وتسجيل الردود والعوائق.'}
         </div>
         {canAdd && (
           <button
@@ -663,6 +764,12 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       {sentBanner && (
         <div className="px-3.5 py-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
           {sentBanner}
+        </div>
+      )}
+
+      {errorBanner && (
+        <div className="px-3.5 py-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+          {errorBanner}
         </div>
       )}
 
@@ -1080,22 +1187,38 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           </div>
         ) : (
           visibleInboxTasks.map((a) => {
+            const todayCairo = getCairoTodayIsoClient();
             const currentStatus = normalizeUnifiedTaskStatus(a.status);
             const isCancelled = currentStatus === 'ملغي';
+            const effectiveStartDate = (a.deferredUntil || a.startDate || '').trim();
+            const isScheduledFuture = Boolean(
+              currentStatus === 'لم يبدأ' &&
+              /^\d{4}-\d{2}-\d{2}$/.test(effectiveStartDate) &&
+              effectiveStartDate > todayCairo
+            );
             const checklist = Array.isArray(a.checklistItems) ? a.checklistItems : [];
             const checklistDone = checklist.filter((c) => c.done).length;
+            const checklistPct =
+              checklist.length > 0 ? Math.round((checklistDone / checklist.length) * 100) : 0;
             const progressPct =
               checklist.length > 0
-                ? Math.round((checklistDone / checklist.length) * 100)
-                : currentStatus === 'مكتمل'
-                  ? 100
-                  : 0;
+                ? checklistPct
+                : typeof a.progressPct === 'number'
+                  ? a.progressPct
+                  : currentStatus === 'مكتمل'
+                    ? 100
+                    : currentStatus === 'جاري'
+                      ? 15
+                      : 0;
+            const currentProgressDraft = progressDrafts[a.id] ?? progressPct;
             const isExpanded = Boolean(expandedTaskIds[a.id]);
+            const isExecutionOpen = Boolean(executionOpenIds[a.id]);
             const isEditingThis = editingTaskId === a.id;
             const canToggleChecklist =
               canEdit ||
               canViewAllUsersTasks ||
               matchesAssignee(a, currentUser.id);
+            const executionUpdates = Array.isArray(a.executionUpdates) ? a.executionUpdates : [];
 
             return (
               <div
@@ -1120,6 +1243,24 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-[10px]">
                           <Calendar className="w-3 h-3" />
                           <span>البداية: {a.startDate}</span>
+                        </span>
+                      )}
+                      {a.deferredUntil && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-[10px]">
+                          <CalendarClock className="w-3 h-3" />
+                          <span>مؤجلة إلى: {a.deferredUntil}</span>
+                        </span>
+                      )}
+                      {isScheduledFuture && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-semibold text-[10px]">
+                          <CalendarClock className="w-3 h-3" />
+                          <span>مجدولة — تُفتح تلقائياً {effectiveStartDate}</span>
+                        </span>
+                      )}
+                      {a.autoStartedAt && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
+                          <Sparkles className="w-3 h-3" />
+                          <span>فُتحت تلقائياً</span>
                         </span>
                       )}
                       {a.dueDate && (
@@ -1154,21 +1295,27 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                       {a.taskTitle}
                     </p>
                     {a.notificationNote && (
-                      <p className="text-xs text-[var(--app-muted)]">{a.notificationNote}</p>
+                      <p className="text-xs text-[var(--app-muted)] whitespace-pre-line">{a.notificationNote}</p>
                     )}
-                    {checklist.length > 0 && (
-                      <div className="flex items-center gap-2.5 max-w-md pt-0.5">
-                        <div className="flex-1 h-1.5 rounded-full bg-[var(--app-border)] overflow-hidden">
-                          <div
-                            className={`h-full transition-all ${
-                              progressPct === 100 ? 'bg-emerald-500' : 'bg-[var(--app-accent)]'
-                            }`}
-                            style={{ width: `${progressPct}%` }}
-                          />
-                        </div>
-                        <span className="font-mono tabular-nums text-[11px] font-bold text-[var(--app-text)]">
-                          {progressPct}% ({checklistDone}/{checklist.length})
-                        </span>
+                    <div className="flex items-center gap-2.5 max-w-md pt-0.5">
+                      <div className="flex-1 h-1.5 rounded-full bg-[var(--app-border)] overflow-hidden">
+                        <div
+                          className={`h-full transition-all ${
+                            progressPct === 100 ? 'bg-emerald-500' : 'bg-[var(--app-accent)]'
+                          }`}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-[var(--app-text)]">
+                        {progressPct}%
+                        {checklist.length > 0 ? ` (${checklistDone}/${checklist.length})` : ''}
+                      </span>
+                    </div>
+                    {a.assigneeResponseNote && (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px]">
+                        <MessageSquare className="w-3 h-3 text-[var(--app-accent)] shrink-0" />
+                        <span className="font-semibold">آخر رد تنفيذي:</span>
+                        <span className="text-[var(--app-muted)]">{a.assigneeResponseNote}</span>
                       </div>
                     )}
                     {isCancelled && a.cancellationReason && (
@@ -1179,6 +1326,28 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    {canToggleChecklist && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExecutionOpenIds((prev) => ({
+                            ...prev,
+                            [a.id]: !prev[a.id],
+                          }))
+                        }
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                          isExecutionOpen
+                            ? 'border-[var(--app-accent)] bg-[var(--app-accent)]/15 text-[var(--app-accent)]'
+                            : 'border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)]'
+                        }`}
+                      >
+                        <Sliders className="w-3.5 h-3.5" />
+                        <span>
+                          أدوات التنفيذ{executionUpdates.length > 0 ? ` (${executionUpdates.length})` : ''}
+                        </span>
+                      </button>
+                    )}
+
                     {checklist.length > 0 && (
                       <button
                         type="button"
@@ -1220,26 +1389,43 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                         onClick={() =>
                           isEditingThis ? setEditingTaskId(null) : openInlineTaskEditor(a)
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
-                        title="تعديل التواريخ والمسؤولين"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                          isEditingThis
+                            ? 'border-[var(--app-accent)] bg-[var(--app-accent)] text-white'
+                            : 'border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)]'
+                        }`}
+                        title="تعديل عنوان ومحتوى المهمة والتواريخ والتأجيل والمسؤولين والبنود"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
-                        <span>التواريخ</span>
+                        <span>تعديل / تأجيل</span>
                       </button>
                     )}
 
                     <select
                       value={currentStatus}
+                      disabled={isScheduledFuture && !canViewAllUsersTasks}
                       onChange={(e) =>
                         handleStatusChange(a.id, e.target.value as TaskAssignmentRecord['status'])
                       }
-                      className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs font-semibold bg-[var(--app-surface)]"
+                      title={
+                        isScheduledFuture && !canViewAllUsersTasks
+                          ? `تُفتح تلقائياً بتاريخ ${effectiveStartDate}`
+                          : undefined
+                      }
+                      className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs font-semibold bg-[var(--app-surface)] disabled:opacity-60"
                     >
-                      {UNIFIED_TASK_STATUSES.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
+                      {UNIFIED_TASK_STATUSES.map((st) => {
+                        const blockedEarly =
+                          !canViewAllUsersTasks &&
+                          currentStatus === 'لم يبدأ' &&
+                          (st === 'جاري' || st === 'مكتمل') &&
+                          isScheduledFuture;
+                        return (
+                          <option key={st} value={st} disabled={blockedEarly}>
+                            {st}
+                          </option>
+                        );
+                      })}
                     </select>
 
                     {isCancelled && (canEdit || isSuperAdmin) && (
@@ -1263,11 +1449,186 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                   </div>
                 </div>
 
+                {/* Employee Execution Tools Panel */}
+                {isExecutionOpen && canToggleChecklist && (
+                  <div className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2">
+                      <span className="font-bold flex items-center gap-1.5 text-[var(--app-accent)]">
+                        <Sliders className="w-3.5 h-3.5" />
+                        <span>أدوات التنفيذ ومتابعة التقدم والردود</span>
+                      </span>
+                      {!isScheduledFuture || canViewAllUsersTasks ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={savingExecTaskId === a.id}
+                            onClick={() => handleSaveProgressUpdate(a, 100)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>إتمام المهمة 100%</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingExecTaskId === a.id}
+                            onClick={() => {
+                              setBlockerTaskId(blockerTaskId === a.id ? null : a.id);
+                              setBlockerReason('');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-semibold cursor-pointer"
+                          >
+                            <PauseCircle className="w-3.5 h-3.5" />
+                            <span>تسجيل عائق وإيقاف مؤقت</span>
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {isScheduledFuture && !canViewAllUsersTasks ? (
+                      <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
+                        هذه المهمة مجدولة وتُفتح للتنفيذ تلقائياً بتاريخ <strong>{effectiveStartDate}</strong> بتوقيت القاهرة، ولا يمكن بدء تنفيذها قبل الموعد المحدد من الإدارة.
+                      </div>
+                    ) : (
+                      <>
+                        {blockerTaskId === a.id && (
+                          <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/5 flex flex-wrap items-center gap-2">
+                            <input
+                              type="text"
+                              value={blockerReason}
+                              onChange={(e) => setBlockerReason(e.target.value)}
+                              placeholder="اذكر سبب الإيقاف أو العائق ليظهر للإدارة..."
+                              className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingExecTaskId === a.id}
+                              onClick={() => handleSubmitBlocker(a)}
+                              className="px-3 py-1.5 rounded bg-amber-600 text-white font-bold cursor-pointer"
+                            >
+                              تأكيد الإيقاف وتوثيق العائق
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)]/40 border border-[var(--app-border)] space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold">تحديث نسبة التنفيذ</span>
+                              <span className="font-mono font-bold text-[var(--app-accent)]">
+                                {currentProgressDraft}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              step={5}
+                              value={currentProgressDraft}
+                              onChange={(e) =>
+                                setProgressDrafts((prev) => ({
+                                  ...prev,
+                                  [a.id]: Number(e.target.value),
+                                }))
+                              }
+                              className="w-full accent-[var(--app-accent)] cursor-pointer"
+                            />
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="flex items-center gap-1">
+                                {[0, 25, 50, 75, 100].map((pct) => (
+                                  <button
+                                    key={pct}
+                                    type="button"
+                                    onClick={() =>
+                                      setProgressDrafts((prev) => ({ ...prev, [a.id]: pct }))
+                                    }
+                                    className="px-2 py-0.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-[10px] font-mono cursor-pointer"
+                                  >
+                                    {pct}%
+                                  </button>
+                                ))}
+                              </div>
+                              <button
+                                type="button"
+                                disabled={savingExecTaskId === a.id}
+                                onClick={() => handleSaveProgressUpdate(a, currentProgressDraft)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--app-accent)] text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                <Save className="w-3 h-3" />
+                                <span>حفظ النسبة</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)]/40 border border-[var(--app-border)] space-y-2">
+                            <label className="block font-semibold">
+                              رد المسؤول وتوثيق مستجدات التنفيذ
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={replyDrafts[a.id] || ''}
+                                onChange={(e) =>
+                                  setReplyDrafts((prev) => ({ ...prev, [a.id]: e.target.value }))
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handlePostExecutionReply(a);
+                                  }
+                                }}
+                                placeholder="اكتب ملخص ما تم تنفيذه أو استفسارك..."
+                                className="flex-1 px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                              />
+                              <button
+                                type="button"
+                                disabled={savingExecTaskId === a.id || !(replyDrafts[a.id] || '').trim()}
+                                onClick={() => handlePostExecutionReply(a)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[var(--app-accent)] disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>إرسال الرد</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {executionUpdates.length > 0 && (
+                          <div className="space-y-1.5 pt-1 border-t border-[var(--app-border)]">
+                            <span className="block text-[11px] font-bold text-[var(--app-muted)]">
+                              سجل ردود ومتابعة التنفيذ ({executionUpdates.length})
+                            </span>
+                            <div className="space-y-1 max-h-40 overflow-y-auto">
+                              {executionUpdates.map((upd) => (
+                                <div
+                                  key={upd.id}
+                                  className="px-2.5 py-1.5 rounded bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                                >
+                                  <span>
+                                    <strong className="text-[var(--app-accent)]">
+                                      {stripJobTitleSuffix(upd.actorName)}:
+                                    </strong>{' '}
+                                    {upd.message}
+                                  </span>
+                                  <span className="font-mono text-[10px] text-[var(--app-muted)]">
+                                    {upd.progressPct !== undefined ? `${upd.progressPct}% · ` : ''}
+                                    {upd.createdAt.slice(0, 16).replace('T', ' ')}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Full Admin Task & Checklist Editor */}
                 {isEditingThis && (
-                  <div className="p-3 rounded-xl border border-[var(--app-accent)]/40 bg-[var(--app-surface)] space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[var(--app-text)]">
-                        تعديل تواريخ التنفيذ والأولوية والمسؤولين
+                  <div className="p-3.5 rounded-xl border border-[var(--app-accent)]/40 bg-[var(--app-surface)] space-y-3 text-xs">
+                    <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-2">
+                      <span className="font-bold text-[var(--app-text)]">
+                        تحرير المهمة بالكامل (العنوان، المحتوى، الجدولة والتأجيل، المسؤولين، وبنود المراجعة)
                       </span>
                       <button
                         type="button"
@@ -1277,27 +1638,28 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                         إغلاق
                       </button>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+                      <div className="md:col-span-2">
                         <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
-                          تاريخ البدء
+                          عنوان المهمة (Subject)
                         </label>
                         <input
-                          type="date"
-                          value={editStartDate}
-                          onChange={(e) => setEditStartDate(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface-2)]"
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] font-bold"
                         />
                       </div>
                       <div>
                         <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
-                          موعد التسليم (Due Date)
+                          القسم / التصنيف
                         </label>
                         <input
-                          type="date"
-                          value={editDueDate}
-                          onChange={(e) => setEditDueDate(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface-2)]"
+                          type="text"
+                          value={editCategory}
+                          onChange={(e) => setEditCategory(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
                         />
                       </div>
                       <div>
@@ -1309,18 +1671,93 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                           onChange={(e) =>
                             setEditPriority(e.target.value as TaskAssignmentRecord['priority'])
                           }
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface-2)]"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
                         >
                           <option value="حرجة">حرجة</option>
                           <option value="عالية">عالية</option>
                           <option value="متوسطة">متوسطة</option>
                         </select>
                       </div>
+                      <div className="md:col-span-4">
+                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                          تفاصيل ومضمون المهمة
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={editNote}
+                          onChange={(e) => setEditNote(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
                     </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                          تاريخ البدء التلقائي (تُفتح تلقائياً)
+                        </label>
+                        <input
+                          type="date"
+                          value={editStartDate}
+                          onChange={(e) => setEditStartDate(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-[10px] font-semibold text-[var(--app-muted)]">
+                            تأجيل المهمة حتى تاريخ
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditDeferredUntil(addDaysToIsoClient(editDeferredUntil, 3))}
+                              className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[9px] cursor-pointer"
+                            >
+                              +3 أيام
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditDeferredUntil(addDaysToIsoClient(editDeferredUntil, 7))}
+                              className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[9px] cursor-pointer"
+                            >
+                              +7 أيام
+                            </button>
+                            {editDeferredUntil && (
+                              <button
+                                type="button"
+                                onClick={() => setEditDeferredUntil('')}
+                                className="px-1.5 py-0.5 rounded text-rose-500 text-[9px] cursor-pointer"
+                              >
+                                مسح
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <input
+                          type="date"
+                          value={editDeferredUntil}
+                          onChange={(e) => setEditDeferredUntil(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
+                          موعد التسليم (Due Date)
+                        </label>
+                        <input
+                          type="date"
+                          value={editDueDate}
+                          onChange={(e) => setEditDueDate(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                    </div>
+
                     {canViewAllUsersTasks && (
                       <div className="space-y-1">
                         <span className="block text-[10px] font-semibold text-[var(--app-muted)]">
-                          المسؤولون عن المهمة ({editAssigneeIds.length})
+                          إعادة التعيين والمسؤولون عن المهمة ({editAssigneeIds.length})
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {users.map((u) => {
@@ -1349,15 +1786,103 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                         </div>
                       </div>
                     )}
-                    <div className="flex justify-end">
+
+                    {/* Checklist Editor */}
+                    <div className="space-y-2 pt-2 border-t border-[var(--app-border)]">
+                      <span className="block text-[10px] font-semibold text-[var(--app-muted)]">
+                        بنود المراجعة والتنفيذ داخل المهمة ({editChecklistItems.length})
+                      </span>
+                      <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                        {editChecklistItems.map((chk, idx) => (
+                          <div key={chk.id} className="flex items-center gap-2">
+                            <span className="font-mono text-[10px] text-[var(--app-muted)] w-6">
+                              #{idx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              value={chk.text}
+                              onChange={(e) =>
+                                setEditChecklistItems((prev) =>
+                                  prev.map((x) =>
+                                    x.id === chk.id ? { ...x, text: e.target.value } : x
+                                  )
+                                )
+                              }
+                              className="flex-1 px-2.5 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditChecklistItems((prev) => prev.filter((x) => x.id !== chk.id))
+                              }
+                              className="p-1 rounded text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                              title="حذف البند"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={newEditChecklistText}
+                          onChange={(e) => setNewEditChecklistText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && newEditChecklistText.trim()) {
+                              e.preventDefault();
+                              setEditChecklistItems((prev) => [
+                                ...prev,
+                                {
+                                  id: `chk-${Date.now()}-${prev.length}`,
+                                  text: newEditChecklistText.trim(),
+                                  done: false,
+                                },
+                              ]);
+                              setNewEditChecklistText('');
+                            }
+                          }}
+                          placeholder="أضف بند مراجعة جديد داخل المهمة..."
+                          className="flex-1 px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newEditChecklistText.trim()) return;
+                            setEditChecklistItems((prev) => [
+                              ...prev,
+                              {
+                                id: `chk-${Date.now()}-${prev.length}`,
+                                text: newEditChecklistText.trim(),
+                                done: false,
+                              },
+                            ]);
+                            setNewEditChecklistText('');
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>إضافة بند</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-1">
                       <button
                         type="button"
-                        disabled={savingTaskEdit || editAssigneeIds.length === 0}
+                        onClick={() => setEditingTaskId(null)}
+                        className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] cursor-pointer"
+                      >
+                        إلغاء
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingTaskEdit || editAssigneeIds.length === 0 || !editTitle.trim()}
                         onClick={() => handleSaveInlineTaskEdit(a.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white font-bold cursor-pointer"
                       >
                         <Save className="w-3.5 h-3.5" />
-                        <span>{savingTaskEdit ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
+                        <span>{savingTaskEdit ? 'جاري الحفظ...' : 'حفظ جميع التعديلات'}</span>
                       </button>
                     </div>
                   </div>

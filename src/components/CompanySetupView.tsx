@@ -6,12 +6,16 @@ import {
   Copy,
   Database,
   Download,
+  Edit3,
+  ListOrdered,
   Plus,
   RotateCcw,
   Save,
+  Search,
   ShieldAlert,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { isSuperAdminAccount } from '../lib/authPermissions';
 import {
@@ -21,7 +25,9 @@ import {
   fetchCompanySettings,
   fetchFullBackupExport,
   fetchWorkspaceResets,
+  renumberApprovedCompanyRecordsApi,
   restoreFullBackupApi,
+  saveApprovedCompanyRecord,
   saveCompanySettings,
   subscribeLocalDataChanged,
   triggerZeroWorkspaces,
@@ -38,11 +44,24 @@ interface CompanySetupViewProps {
   onSettingsUpdated?: (settings: CompanySettings) => void;
 }
 
+const APPROVED_SECTION_LABELS: Record<CompanyApprovedRecord['section'], string> = {
+  identity: 'هوية الشركة والتأسيس',
+  departments: 'الأقسام والهيكل التنظيمي',
+  employees: 'القيادة وفريق العمل',
+  apps: 'التطبيقات والمنصات',
+  partners: 'الشركاء والجهات المتعاقدة',
+  finance: 'المالية والموردون والبنوك',
+  legal: 'الشؤون القانونية والتراخيص',
+  infrastructure: 'البنية التحتية والخوادم والشبكة',
+  governance: 'الحوكمة وسجل القرارات',
+};
+
 export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
   currentUser,
   onSettingsUpdated,
 }) => {
   const isSuperAdmin = isSuperAdminAccount(currentUser);
+  const canManageApprovedRecords = isSuperAdmin || currentUser.roleCategory === 'admin';
   const [settings, setSettings] = useState<CompanySettings | null>(null);
   const [approvedRecords, setApprovedRecords] = useState<CompanyApprovedRecord[]>([]);
   const [resets, setResets] = useState<UserWorkspaceResetItem[]>([]);
@@ -55,6 +74,24 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
   const [showGuideSql, setShowGuideSql] = useState(false);
   const [cleanSqlText, setCleanSqlText] = useState('');
   const [sqlCopied, setSqlCopied] = useState(false);
+
+  // Approved Company Records filtering, inline editing, adding & auto-renumber
+  const [recSearch, setRecSearch] = useState('');
+  const [recSectionFilter, setRecSectionFilter] = useState<string>('all');
+  const [editingRecId, setEditingRecId] = useState<string | null>(null);
+  const [editRecDraft, setEditRecDraft] = useState<{
+    recordNumber: number;
+    section: CompanyApprovedRecord['section'];
+    title: string;
+    valueSummary: string;
+  }>({ recordNumber: 1, section: 'identity', title: '', valueSummary: '' });
+  const [savingRecId, setSavingRecId] = useState<string | null>(null);
+  const [renumberingRecs, setRenumberingRecs] = useState(false);
+  const [showAddRecForm, setShowAddRecForm] = useState(false);
+  const [newRecSection, setNewRecSection] = useState<CompanyApprovedRecord['section']>('identity');
+  const [newRecTitle, setNewRecTitle] = useState('');
+  const [newRecSummary, setNewRecSummary] = useState('');
+  const [newRecNumber, setNewRecNumber] = useState<string>('');
 
   const loadAll = useCallback(async () => {
     try {
@@ -180,6 +217,88 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
     }
   };
 
+  const handleStartEditRec = (rec: CompanyApprovedRecord, fallbackIdx: number) => {
+    setEditingRecId(rec.id);
+    setEditRecDraft({
+      recordNumber: rec.recordNumber || fallbackIdx + 1,
+      section: rec.section,
+      title: rec.title,
+      valueSummary: rec.valueSummary,
+    });
+  };
+
+  const handleSaveEditRec = async (recId: string) => {
+    if (!canManageApprovedRecords || !editRecDraft.title.trim()) return;
+    setSavingRecId(recId);
+    setMsg(null);
+    try {
+      const next = await saveApprovedCompanyRecord({
+        id: recId,
+        recordNumber: Number(editRecDraft.recordNumber) || undefined,
+        section: editRecDraft.section,
+        title: editRecDraft.title.trim(),
+        valueSummary: editRecDraft.valueSummary.trim(),
+      });
+      setApprovedRecords(next);
+      setEditingRecId(null);
+      setMsg({ tone: 'ok', text: 'تم حفظ تعديلات بند الشركة الرسمي بنجاح.' });
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر حفظ التعديل.' });
+    } finally {
+      setSavingRecId(null);
+    }
+  };
+
+  const handleAddApprovedRecord = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManageApprovedRecords || !newRecTitle.trim()) return;
+    setMsg(null);
+    try {
+      const next = await saveApprovedCompanyRecord({
+        section: newRecSection,
+        title: newRecTitle.trim(),
+        valueSummary: newRecSummary.trim(),
+        recordNumber: newRecNumber.trim() ? Number(newRecNumber) : undefined,
+      });
+      setApprovedRecords(next);
+      setNewRecTitle('');
+      setNewRecSummary('');
+      setNewRecNumber('');
+      setShowAddRecForm(false);
+      setMsg({ tone: 'ok', text: 'تمت إضافة المعلومة الرسمية الجديدة وترقيمها في سجل الشركة.' });
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر إضافة المعلومة.' });
+    }
+  };
+
+  const handleRenumberRecords = async () => {
+    if (!canManageApprovedRecords) return;
+    setRenumberingRecs(true);
+    setMsg(null);
+    try {
+      const next = await renumberApprovedCompanyRecordsApi();
+      setApprovedRecords(next);
+      setMsg({ tone: 'ok', text: `تم إعادة ترتيب وترقيم (${next.length}) معلومة زمنياً وموضوعياً.` });
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر إعادة الترقيم.' });
+    } finally {
+      setRenumberingRecs(false);
+    }
+  };
+
+  const filteredApprovedRecords = [...approvedRecords]
+    .sort((a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999))
+    .filter((rec) => {
+      if (recSectionFilter !== 'all' && rec.section !== recSectionFilter) return false;
+      const q = recSearch.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        rec.title.toLowerCase().includes(q) ||
+        rec.valueSummary.toLowerCase().includes(q) ||
+        String(rec.recordNumber || '').includes(q)
+      );
+    });
+
   if (!settings) {
     return (
       <div className="card-2027 p-8 text-center text-xs text-[var(--app-muted)]">
@@ -231,7 +350,7 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                 </h3>
               </div>
               <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                جميع بياناتك القديمة محفوظة بالكامل داخل أرشيف المشرف العام وبنك الأسئلة. اتبع الخطوات الأربع بالترتيب لتجهيز النظام وقاعدة البيانات بشكل نظيف:
+                إرشادات النسخ الاحتياطي وتأسيس قاعدة بيانات Supabase النظيفة من الصفر (بدون أي بقايا من بنك الأسئلة القديم):
               </p>
             </div>
             <button
@@ -260,27 +379,27 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
             <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-              <p className="font-bold text-[var(--app-accent)]">1. تجهيز Supabase النظيف</p>
+              <p className="font-bold text-[var(--app-accent)]">1. حفظ نسخة أمان (JSON)</p>
               <p className="text-[var(--app-muted)] mt-1">
-                انسخ أو نزّل ملف <strong>clean_noub_crm_supabase.sql</strong> ونفّذه في Supabase SQL Editor لتأسيس الجداول الموحدة بدون تكرار أو أخطاء ترحيل.
+                زر <strong>نسخة احتياطية كاملة (JSON)</strong> بالأعلى يحفظ نسخة أمان لاستعادتها داخل البرنامج فقط (وليس لرفعه في Supabase SQL Editor).
               </p>
             </div>
             <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-              <p className="font-bold text-[var(--app-accent)]">2. تأسيس هوية الشركة هنا</p>
+              <p className="font-bold text-[var(--app-accent)]">2. تجهيز Supabase من الصفر</p>
               <p className="text-[var(--app-muted)] mt-1">
-                املأ اسم الشركة والأقسام والمشاريع في النموذج أدناه واحفظه؛ ستبقى مساحات باقي الموظفين فارغة تماماً حتى تبدأ بالتوزيع.
+                ملف <strong>clean_noub_crm_supabase.sql</strong> يتضمن تلقائياً تصفير المخطط (<span className="font-mono" dir="ltr">DROP SCHEMA public CASCADE</span>) وإعادة بناء الجداول والبيانات النظيفة بالكامل.
               </p>
             </div>
             <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-              <p className="font-bold text-[var(--app-accent)]">3. الإجابة في بنك الأسئلة</p>
+              <p className="font-bold text-[var(--app-accent)]">3. تعديل وترتيب سجل الشركة</p>
               <p className="text-[var(--app-muted)] mt-1">
-                افتح تبويب <strong>بنك أسئلة المراجعة</strong> لإكمال الأسئلة الأصلية ومراجعة القرارات الـ36 وبنود السجل بنداً ببند.
+                عدّل هوية الشركة وبنود السجل الـ 81 وموضوعات التسويق مباشرة من الجداول المرقمة أدناه قبل التصدير أو التشغيل.
               </p>
             </div>
             <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-              <p className="font-bold text-[var(--app-accent)]">4. الاعتماد والتوزيع من الأرشيف</p>
+              <p className="font-bold text-[var(--app-accent)]">4. تشغيل ومتابعة المهام</p>
               <p className="text-[var(--app-muted)] mt-1">
-                من تبويب <strong>البيانات الأصلية (Class C)</strong> راجع البنود الأساسية والتعارضات وحوّل الصحيح منها لتعريف الشركة أو لمهام جديدة.
+                من لوحة المهام يمكنك تحديد تواريخ البدء والتأجيل تلقائياً، ومتابعة نسب التنفيذ وردود الموظفين دون الحاجة لأي خطوة إضافية.
               </p>
             </div>
           </div>
@@ -559,42 +678,283 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
         </div>
       </form>
 
-      {/* Approved Company Records promoted from Class C Archive */}
-      <div className="card-2027 p-5 space-y-3">
-        <h3 className="text-sm font-bold">
-          2. بيانات الشركة الرسمية المعتمدة من الأرشيف ({approvedRecords.length})
-        </h3>
-        {approvedRecords.length === 0 ? (
+      {/* Approved Company Records — Chronologically Ordered & Inline Editable */}
+      <div className="card-2027 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold">
+              2. بيانات الشركة الرسمية المعتمدة ({approvedRecords.length})
+            </h3>
+            <p className="text-xs text-[var(--app-muted)] mt-0.5">
+              مرتبة ومرقمة بالتسلسل الصحيح من الهوية والقيادة حتى البنية التحتية والمالية، مع قابلية تعديل العنوان والقسم والمحتوى بالكامل قبل الحفظ.
+            </p>
+          </div>
+          {canManageApprovedRecords && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={renumberingRecs}
+                onClick={handleRenumberRecords}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-semibold cursor-pointer"
+              >
+                <ListOrdered className="w-3.5 h-3.5 text-[var(--app-accent)]" />
+                <span>{renumberingRecs ? 'جاري الترتيب...' : 'إعادة الترتيب والترقيم (1..N)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddRecForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>إضافة معلومة شركة جديدة</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {showAddRecForm && canManageApprovedRecords && (
+          <form
+            onSubmit={handleAddApprovedRecord}
+            className="p-4 rounded-xl border border-[var(--app-accent)]/40 bg-[var(--app-surface-2)]/40 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold">إضافة بند جديد إلى معلومات الشركة الرسمية</span>
+              <button
+                type="button"
+                onClick={() => setShowAddRecForm(false)}
+                className="text-[var(--app-muted)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">القسم</label>
+                <select
+                  value={newRecSection}
+                  onChange={(e) => setNewRecSection(e.target.value as CompanyApprovedRecord['section'])}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                >
+                  {Object.entries(APPROVED_SECTION_LABELS).map(([k, lbl]) => (
+                    <option key={k} value={k}>
+                      {lbl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">رقم التسلسل (اختياري)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={newRecNumber}
+                  onChange={(e) => setNewRecNumber(e.target.value)}
+                  placeholder="تلقائي"
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block font-semibold mb-1">عنوان البند (Subject)</label>
+                <input
+                  type="text"
+                  required
+                  value={newRecTitle}
+                  onChange={(e) => setNewRecTitle(e.target.value)}
+                  placeholder="مثال: رقم DUNS / حساب بنكي / ترخيص تشغيل..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <label className="block font-semibold mb-1">المحتوى والتفاصيل المعتمدة</label>
+                <textarea
+                  rows={2}
+                  value={newRecSummary}
+                  onChange={(e) => setNewRecSummary(e.target.value)}
+                  placeholder="أدخل النص الكامل للمعلومة..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddRecForm(false)}
+                className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+              >
+                حفظ وإضافة البند
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-3.5 h-3.5 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={recSearch}
+              onChange={(e) => setRecSearch(e.target.value)}
+              placeholder="بحث برقم التسلسل أو العنوان أو المحتوى..."
+              className="w-full pr-9 pl-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+            />
+          </div>
+          <select
+            value={recSectionFilter}
+            onChange={(e) => setRecSectionFilter(e.target.value)}
+            className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+          >
+            <option value="all">كل الأقسام ({approvedRecords.length})</option>
+            {Object.entries(APPROVED_SECTION_LABELS).map(([k, lbl]) => (
+              <option key={k} value={k}>
+                {lbl} ({approvedRecords.filter((x) => x.section === k).length})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {filteredApprovedRecords.length === 0 ? (
           <p className="text-xs text-[var(--app-muted)] py-4">
-            لم يتم اعتماد سجلات تاريخية بعد. يمكن للمشرف العام مراجعة الأرشيف (Class C) واعتماد البنود الصحيحة لتظهر هنا رسمياً.
+            لا توجد سجلات مطابقة في معلومات الشركة المعتمدة.
           </p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {approvedRecords.map((rec) => (
-              <div
-                key={rec.id}
-                className="p-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 text-xs space-y-1"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[var(--app-accent)]">{rec.section}</span>
-                  {isSuperAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => deleteApprovedCompanyRecord(rec.id)}
-                      className="text-rose-500 hover:opacity-75 cursor-pointer"
-                      title="إزالة من السجل المعتمد"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+            {filteredApprovedRecords.map((rec, idx) => {
+              const isEditingThis = editingRecId === rec.id;
+              return (
+                <div
+                  key={rec.id}
+                  className="p-3.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 text-xs space-y-2"
+                >
+                  {isEditingThis ? (
+                    <div className="space-y-2.5">
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold mb-1">الرقم</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={editRecDraft.recordNumber}
+                            onChange={(e) =>
+                              setEditRecDraft({
+                                ...editRecDraft,
+                                recordNumber: Math.max(1, Number(e.target.value) || 1),
+                              })
+                            }
+                            className="w-full px-2 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
+                          />
+                        </div>
+                        <div className="col-span-2">
+                          <label className="block text-[10px] font-semibold mb-1">القسم</label>
+                          <select
+                            value={editRecDraft.section}
+                            onChange={(e) =>
+                              setEditRecDraft({
+                                ...editRecDraft,
+                                section: e.target.value as CompanyApprovedRecord['section'],
+                              })
+                            }
+                            className="w-full px-2 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                          >
+                            {Object.entries(APPROVED_SECTION_LABELS).map(([k, lbl]) => (
+                              <option key={k} value={k}>
+                                {lbl}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold mb-1">العنوان (Subject)</label>
+                        <input
+                          type="text"
+                          value={editRecDraft.title}
+                          onChange={(e) =>
+                            setEditRecDraft({ ...editRecDraft, title: e.target.value })
+                          }
+                          className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold mb-1">المحتوى والتفاصيل</label>
+                        <textarea
+                          rows={3}
+                          value={editRecDraft.valueSummary}
+                          onChange={(e) =>
+                            setEditRecDraft({ ...editRecDraft, valueSummary: e.target.value })
+                          }
+                          className="w-full px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)]"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingRecId(null)}
+                          className="px-2.5 py-1 rounded border border-[var(--app-border)] cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingRecId === rec.id}
+                          onClick={() => handleSaveEditRec(rec.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+                        >
+                          <Save className="w-3 h-3" />
+                          <span>{savingRecId === rec.id ? 'جاري الحفظ...' : 'حفظ التعديل'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--app-accent)] text-white font-mono font-bold text-[10px] shrink-0">
+                            #{rec.recordNumber || idx + 1}
+                          </span>
+                          <span className="font-bold text-[var(--app-accent)] truncate">
+                            {APPROVED_SECTION_LABELS[rec.section] || rec.section}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {canManageApprovedRecords && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditRec(rec, idx)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-[11px] font-semibold cursor-pointer"
+                              title="تعديل العنوان والمحتوى والقسم"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>تعديل</span>
+                            </button>
+                          )}
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => deleteApprovedCompanyRecord(rec.id)}
+                              className="text-rose-500 hover:opacity-75 cursor-pointer"
+                              title="إزالة من السجل المعتمد"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <p className="font-bold text-[var(--app-text)]">{rec.title}</p>
+                      <p className="text-[var(--app-muted)] whitespace-pre-line">{rec.valueSummary}</p>
+                      <p className="text-[10px] text-[var(--app-muted)]">
+                        اعتماد: {rec.approvedBy} · {rec.approvedAt.slice(0, 10)}
+                      </p>
+                    </>
                   )}
                 </div>
-                <p className="font-bold">{rec.title}</p>
-                <p className="text-[var(--app-muted)]">{rec.valueSummary}</p>
-                <p className="text-[10px] text-[var(--app-muted)]">
-                  اعتماد: {rec.approvedBy} · {rec.approvedAt.slice(0, 10)}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -1,16 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getStore } from '../src/server/dbStore';
-import { applyAutomatedCrmDistribution } from '../src/server/autoDistributor';
+import {
+  applyAutomatedCrmDistribution,
+  cleanAndRenumberTopics,
+  organizeAndRenumberCompanyRecords,
+} from '../src/server/autoDistributor';
 
-function sqlEscape(val: any): string {
+function sqlEscape(val: unknown): string {
   if (val === null || val === undefined) return 'NULL';
   if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
-  if (typeof val === 'number') return String(val);
+  if (typeof val === 'number') return Number.isFinite(val) ? String(val) : '0';
   if (typeof val === 'object') {
-    return `'${JSON.stringify(val).replace(/'/g, "''")}'::jsonb`;
+    return `'${JSON.stringify(val).replace(/\0/g, '').replace(/'/g, "''")}'::jsonb`;
   }
-  return `'${String(val).replace(/'/g, "''")}'`;
+  return `'${String(val).replace(/\0/g, '').replace(/'/g, "''")}'`;
+}
+
+function sqlNum(val: unknown, fallback = 0): string {
+  const n = Number(val);
+  return Number.isFinite(n) ? String(n) : String(fallback);
 }
 
 function run() {
@@ -24,9 +33,9 @@ function run() {
     roleCategory: 'super_admin' as const,
     rolePreset: 'owner_exec' as const,
     isSuperAdmin: true,
-    companyId: 'default-company',
-    passwordHash: '$2b$10$abcdefghijklmnopqrstuvwxyz0123456789',
-    passwordSalt: 'salt123',
+    companyId: db.companySettings.companyId || 'default-company',
+    passwordHash: '',
+    passwordSalt: '',
     active: true,
     jobTitle: 'المشرف العام للنظام',
     department: 'الإدارة العليا',
@@ -43,17 +52,46 @@ function run() {
     updated_at: new Date().toISOString(),
   };
 
-  const summary = applyAutomatedCrmDistribution(db, superAdmin);
-  console.log('Automated CRM Distribution summary:', summary);
+  if (db.taskAssignments.length === 0) {
+    const summary = applyAutomatedCrmDistribution(db, superAdmin);
+    console.log('Bootstrapped clean CRM distribution:', summary);
+  } else {
+    db.companyApprovedRecords = organizeAndRenumberCompanyRecords(db.companyApprovedRecords);
+    if (Array.isArray(db.tables.marketing_topics)) {
+      db.tables.marketing_topics = cleanAndRenumberTopics(db.tables.marketing_topics as any);
+    }
+    db.archiveQuestions = [];
+    db.historicalArchiveItems = [];
+    db.legacyQuestionsPurged = true;
+  }
 
+  const cs = db.companySettings;
   const lines: string[] = [];
 
   lines.push(`-- ============================================================================`);
-  lines.push(`-- NOUB-CRM — Clean Master Database Export (PostgreSQL / Supabase)`);
+  lines.push(`-- NOUB-CRM — Clean Start-From-Zero Database Export (PostgreSQL / Supabase)`);
   lines.push(`-- Generated: ${new Date().toISOString()}`);
-  lines.push(`-- Status: Complete Question Bank Integration (12 Master Tasks + 114 Standalone Tasks)`);
-  lines.push(`-- Dismissed items (286): Completely excluded from active operations`);
+  lines.push(`-- Active Tasks: ${db.taskAssignments.length} | Approved Company Records: ${db.companyApprovedRecords.length} | Topics: ${(db.tables.marketing_topics || []).length}`);
+  lines.push(`-- Legacy/Dismissed/Duplicate Question Bank: Permanently Purged (0 clutter)`);
   lines.push(`-- ============================================================================`);
+  lines.push(``);
+  lines.push(`-- WARNING: This permanently deletes everything inside public schema.`);
+  lines.push(`-- The Supabase project URL and project itself remain unchanged.`);
+  lines.push(``);
+  lines.push(`BEGIN;`);
+  lines.push(``);
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`-- 0. CLEAN SLATE RESET (DROP & RECREATE PUBLIC SCHEMA FOR FRESH START)`);
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`DROP SCHEMA IF EXISTS public CASCADE;`);
+  lines.push(``);
+  lines.push(`CREATE SCHEMA public;`);
+  lines.push(``);
+  lines.push(`ALTER SCHEMA public OWNER TO postgres;`);
+  lines.push(``);
+  lines.push(`-- Restore basic Supabase schema permissions`);
+  lines.push(`GRANT ALL ON SCHEMA public TO postgres, service_role;`);
+  lines.push(`GRANT USAGE ON SCHEMA public TO anon, authenticated;`);
   lines.push(``);
   lines.push(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp";`);
   lines.push(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
@@ -63,11 +101,11 @@ function run() {
   lines.push(`-- ----------------------------------------------------------------------------`);
   lines.push(`-- 1. COMPANY SETTINGS`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.company_settings (`);
+  lines.push(`CREATE TABLE public.company_settings (`);
   lines.push(`  id TEXT PRIMARY KEY DEFAULT 'default',`);
   lines.push(`  company_id TEXT NOT NULL UNIQUE DEFAULT 'default-company',`);
   lines.push(`  company_name TEXT NOT NULL DEFAULT 'NOUB-CRM',`);
-  lines.push(`  company_tagline TEXT NOT NULL DEFAULT 'Open-Source Modular CRM',`);
+  lines.push(`  company_tagline TEXT NOT NULL DEFAULT '',`);
   lines.push(`  legal_name TEXT DEFAULT '',`);
   lines.push(`  tax_id TEXT DEFAULT '',`);
   lines.push(`  commercial_register TEXT DEFAULT '',`);
@@ -79,7 +117,7 @@ function run() {
   lines.push(`  departments JSONB NOT NULL DEFAULT '[]'::jsonb,`);
   lines.push(`  branches JSONB NOT NULL DEFAULT '[]'::jsonb,`);
   lines.push(`  projects JSONB NOT NULL DEFAULT '[]'::jsonb,`);
-  lines.push(`  initialized BOOLEAN NOT NULL DEFAULT FALSE,`);
+  lines.push(`  initialized BOOLEAN NOT NULL DEFAULT TRUE,`);
   lines.push(`  legacy_zeroed_at TIMESTAMPTZ,`);
   lines.push(`  updated_by TEXT DEFAULT '',`);
   lines.push(`  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),`);
@@ -87,23 +125,19 @@ function run() {
   lines.push(`);`);
   lines.push(``);
   lines.push(`INSERT INTO public.company_settings (`);
-  lines.push(`  id, company_id, company_name, company_tagline, legal_name, tax_id, commercial_register, initialized`);
+  lines.push(`  id, company_id, company_name, company_tagline, legal_name, tax_id, commercial_register, primary_domain, hq_label, currency_code, timezone, logo_url, departments, branches, projects, initialized, updated_by`);
   lines.push(`) VALUES (`);
-  lines.push(`  'default', 'default-company', 'شركة مشاوير للنظم الرقمية والتقنية', 'المنصة الموحدة لإدارة العمليات والنقل الذكي',`);
-  lines.push(`  'شركة مشاوير لتطبيقات النقل الذكي والتجارة الإلكترونية', '757-315-518', '662709268', TRUE`);
-  lines.push(`) ON CONFLICT (id) DO UPDATE SET`);
-  lines.push(`  company_name = EXCLUDED.company_name,`);
-  lines.push(`  legal_name = EXCLUDED.legal_name,`);
-  lines.push(`  tax_id = EXCLUDED.tax_id,`);
-  lines.push(`  commercial_register = EXCLUDED.commercial_register,`);
-  lines.push(`  updated_at = NOW();`);
+  lines.push(
+    `  ${sqlEscape(cs.id || 'default')}, ${sqlEscape(cs.companyId || 'default-company')}, ${sqlEscape(cs.companyName || 'شركة مشاوير للنظم الرقمية والتقنية')}, ${sqlEscape(cs.companyTagline || '')}, ${sqlEscape(cs.legalName || '')}, ${sqlEscape(cs.taxId || '')}, ${sqlEscape(cs.commercialRegister || '')}, ${sqlEscape(cs.primaryDomain || '')}, ${sqlEscape(cs.hqLabel || '')}, ${sqlEscape(cs.currencyCode || 'EGP')}, ${sqlEscape(cs.timezone || 'Africa/Cairo')}, ${sqlEscape(cs.logoUrl || '')}, ${sqlEscape(cs.departments || [])}, ${sqlEscape(cs.branches || [])}, ${sqlEscape(cs.projects || [])}, ${sqlEscape(Boolean(cs.initialized))}, ${sqlEscape(cs.updatedBy || '')}`
+  );
+  lines.push(`);`);
   lines.push(``);
 
   // 2. App Users
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 2. APP USERS (RBAC ROSTER)`);
+  lines.push(`-- 2. APP USERS (RBAC ROSTER — ${db.users.length} ACCOUNTS)`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.app_users (`);
+  lines.push(`CREATE TABLE public.app_users (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  username TEXT NOT NULL,`);
@@ -132,25 +166,18 @@ function run() {
     lines.push(`INSERT INTO public.app_users (`);
     lines.push(`  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials`);
     lines.push(`) VALUES (`);
-    lines.push(`  ${sqlEscape(u.id)}, ${sqlEscape(u.companyId || 'default-company')}, ${sqlEscape(u.username)}, ${sqlEscape(u.displayLabel)}, ${sqlEscape(u.jobTitle)}, ${sqlEscape(u.department)}, ${sqlEscape(u.roleCategory)}, ${sqlEscape(u.rolePreset)}, ${sqlEscape(u.accountType || 'internal')}, ${sqlEscape(u.linkedPartnerId || '')}, ${sqlEscape(u.linkedPartnerCode || '')}, ${sqlEscape(u.voipExt || '')}, ${sqlEscape(u.active)}, ${sqlEscape(u.canAdd)}, ${sqlEscape(u.canEdit)}, ${sqlEscape(u.canExport)}, ${sqlEscape(u.canViewCosts)}, ${sqlEscape(u.canViewAdminDetails)}, ${sqlEscape(u.canApproveFinancials)}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET`);
-    lines.push(`  display_label = EXCLUDED.display_label,`);
-    lines.push(`  job_title = EXCLUDED.job_title,`);
-    lines.push(`  department = EXCLUDED.department,`);
-    lines.push(`  role_category = EXCLUDED.role_category,`);
-    lines.push(`  role_preset = EXCLUDED.role_preset,`);
-    lines.push(`  account_type = EXCLUDED.account_type,`);
-    lines.push(`  linked_partner_id = EXCLUDED.linked_partner_id,`);
-    lines.push(`  linked_partner_code = EXCLUDED.linked_partner_code,`);
-    lines.push(`  active = EXCLUDED.active;`);
+    lines.push(
+      `  ${sqlEscape(u.id)}, ${sqlEscape(u.companyId || 'default-company')}, ${sqlEscape(u.username)}, ${sqlEscape(u.displayLabel)}, ${sqlEscape(u.jobTitle || '')}, ${sqlEscape(u.department || '')}, ${sqlEscape(u.roleCategory)}, ${sqlEscape(u.rolePreset)}, ${sqlEscape(u.accountType || 'internal')}, ${sqlEscape(u.linkedPartnerId || '')}, ${sqlEscape(u.linkedPartnerCode || '')}, ${sqlEscape(u.voipExt || '')}, ${sqlEscape(Boolean(u.active))}, ${sqlEscape(Boolean(u.canAdd))}, ${sqlEscape(Boolean(u.canEdit))}, ${sqlEscape(Boolean(u.canExport))}, ${sqlEscape(Boolean(u.canViewCosts))}, ${sqlEscape(Boolean(u.canViewAdminDetails))}, ${sqlEscape(Boolean(u.canApproveFinancials))}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 3. Task Assignments
+  // 3. Task Assignments (with scheduling, postpone, auto-start, progress %, and execution updates)
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 3. TASK ASSIGNMENTS (12 MASTER TASKS + 114 STANDALONE TASKS)`);
+  lines.push(`-- 3. TASK ASSIGNMENTS (${db.taskAssignments.length} CLEAN TASKS)`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.task_assignments (`);
+  lines.push(`CREATE TABLE public.task_assignments (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  source_archive_id TEXT DEFAULT NULL,`);
@@ -159,15 +186,22 @@ function run() {
   lines.push(`  category TEXT DEFAULT '',`);
   lines.push(`  priority TEXT NOT NULL DEFAULT 'متوسطة',`);
   lines.push(`  status TEXT NOT NULL DEFAULT 'جاري',`);
+  lines.push(`  progress_pct INTEGER NOT NULL DEFAULT 0,`);
   lines.push(`  assignee_user_id TEXT NOT NULL,`);
   lines.push(`  assignee_name TEXT NOT NULL DEFAULT '',`);
   lines.push(`  assignee_user_ids JSONB NOT NULL DEFAULT '[]'::jsonb,`);
   lines.push(`  assigned_by TEXT NOT NULL DEFAULT '',`);
   lines.push(`  assigned_to_superadmin BOOLEAN NOT NULL DEFAULT FALSE,`);
   lines.push(`  notification_note TEXT DEFAULT '',`);
+  lines.push(`  assignee_response_note TEXT DEFAULT '',`);
+  lines.push(`  execution_updates JSONB NOT NULL DEFAULT '[]'::jsonb,`);
   lines.push(`  checklist_items JSONB NOT NULL DEFAULT '[]'::jsonb,`);
   lines.push(`  start_date TEXT DEFAULT NULL,`);
+  lines.push(`  deferred_until TEXT DEFAULT NULL,`);
+  lines.push(`  auto_started_at TEXT DEFAULT NULL,`);
   lines.push(`  due_date TEXT DEFAULT NULL,`);
+  lines.push(`  cancellation_reason TEXT DEFAULT '',`);
+  lines.push(`  reactivated_count INTEGER NOT NULL DEFAULT 0,`);
   lines.push(`  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),`);
   lines.push(`  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
   lines.push(`);`);
@@ -175,32 +209,24 @@ function run() {
 
   for (const t of db.taskAssignments) {
     lines.push(`INSERT INTO public.task_assignments (`);
-    lines.push(`  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, checklist_items, start_date, due_date`);
+    lines.push(`  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count`);
     lines.push(`) VALUES (`);
-    lines.push(`  ${sqlEscape(t.id)}, ${sqlEscape(t.companyId || 'default-company')}, ${sqlEscape(t.sourceArchiveId)}, ${sqlEscape(t.sourceQuestionId)}, ${sqlEscape(t.taskTitle)}, ${sqlEscape(t.category)}, ${sqlEscape(t.priority)}, ${sqlEscape(t.status)}, ${sqlEscape(t.assigneeUserId)}, ${sqlEscape(t.assigneeName)}, ${sqlEscape(t.assigneeUserIds || [])}, ${sqlEscape(t.assignedBy)}, ${sqlEscape(Boolean(t.assignedToSuperadmin))}, ${sqlEscape(t.notificationNote)}, ${sqlEscape(t.checklistItems || [])}, ${sqlEscape(t.startDate || null)}, ${sqlEscape(t.dueDate || null)}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET`);
-    lines.push(`  task_title = EXCLUDED.task_title,`);
-    lines.push(`  category = EXCLUDED.category,`);
-    lines.push(`  priority = EXCLUDED.priority,`);
-    lines.push(`  status = EXCLUDED.status,`);
-    lines.push(`  assignee_user_id = EXCLUDED.assignee_user_id,`);
-    lines.push(`  assignee_name = EXCLUDED.assignee_name,`);
-    lines.push(`  assignee_user_ids = EXCLUDED.assignee_user_ids,`);
-    lines.push(`  notification_note = EXCLUDED.notification_note,`);
-    lines.push(`  checklist_items = EXCLUDED.checklist_items,`);
-    lines.push(`  start_date = EXCLUDED.start_date,`);
-    lines.push(`  due_date = EXCLUDED.due_date,`);
-    lines.push(`  updated_at = NOW();`);
+    lines.push(
+      `  ${sqlEscape(t.id)}, ${sqlEscape(t.companyId || 'default-company')}, ${sqlEscape(t.sourceArchiveId ?? null)}, ${sqlEscape(t.sourceQuestionId ?? null)}, ${sqlEscape(t.taskTitle)}, ${sqlEscape(t.category || '')}, ${sqlEscape(t.priority)}, ${sqlEscape(t.status)}, ${sqlNum(t.progressPct, t.status === 'مكتمل' ? 100 : 0)}, ${sqlEscape(t.assigneeUserId)}, ${sqlEscape(t.assigneeName || '')}, ${sqlEscape(t.assigneeUserIds || [])}, ${sqlEscape(t.assignedBy || '')}, ${sqlEscape(Boolean(t.assignedToSuperadmin))}, ${sqlEscape(t.notificationNote || '')}, ${sqlEscape(t.assigneeResponseNote || '')}, ${sqlEscape(t.executionUpdates || [])}, ${sqlEscape(t.checklistItems || [])}, ${sqlEscape(t.startDate || null)}, ${sqlEscape(t.deferredUntil || null)}, ${sqlEscape(t.autoStartedAt || null)}, ${sqlEscape(t.dueDate || null)}, ${sqlEscape(t.cancellationReason || '')}, ${sqlNum(t.reactivatedCount, 0)}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 4. Company Approved Records
+  // 4. Company Approved Records (Chronologically & Thematically Ordered & Sequentially Numbered)
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 4. COMPANY APPROVED RECORDS (${db.companyApprovedRecords.length} VERIFIED FACTS)`);
+  lines.push(`-- 4. COMPANY APPROVED RECORDS (${db.companyApprovedRecords.length} ORDERED FACTS)`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.company_approved_records (`);
+  lines.push(`CREATE TABLE public.company_approved_records (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
+  lines.push(`  record_number INTEGER NOT NULL DEFAULT 1,`);
+  lines.push(`  sort_order INTEGER NOT NULL DEFAULT 10,`);
   lines.push(`  section TEXT NOT NULL,`);
   lines.push(`  title TEXT NOT NULL,`);
   lines.push(`  value_summary TEXT NOT NULL DEFAULT '',`);
@@ -213,24 +239,49 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const r of db.companyApprovedRecords) {
+  db.companyApprovedRecords.forEach((r, idx) => {
     lines.push(`INSERT INTO public.company_approved_records (`);
-    lines.push(`  id, company_id, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by`);
+    lines.push(`  id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by`);
     lines.push(`) VALUES (`);
-    lines.push(`  ${sqlEscape(r.id)}, ${sqlEscape(r.companyId || 'default-company')}, ${sqlEscape(r.section)}, ${sqlEscape(r.title)}, ${sqlEscape(r.valueSummary)}, ${sqlEscape(r.structuredData || {})}, ${sqlEscape(r.sourceArchiveId)}, ${sqlEscape(r.sourceQuestionId)}, ${sqlEscape(r.approvedBy)}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET`);
-    lines.push(`  title = EXCLUDED.title,`);
-    lines.push(`  value_summary = EXCLUDED.value_summary,`);
-    lines.push(`  structured_data = EXCLUDED.structured_data,`);
-    lines.push(`  updated_at = NOW();`);
+    lines.push(
+      `  ${sqlEscape(r.id)}, ${sqlEscape(r.companyId || 'default-company')}, ${sqlNum(r.recordNumber, idx + 1)}, ${sqlNum(r.sortOrder, (idx + 1) * 10)}, ${sqlEscape(r.section)}, ${sqlEscape(r.title)}, ${sqlEscape(r.valueSummary || '')}, ${sqlEscape(r.structuredData || {})}, ${sqlEscape(r.sourceArchiveId ?? null)}, ${sqlEscape(r.sourceQuestionId ?? null)}, ${sqlEscape(r.approvedBy || '')}`
+    );
+    lines.push(`);`);
+  });
+  lines.push(``);
+
+  // 5. Apps
+  const apps = (db.tables.apps || []) as any[];
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`-- 5. APPS & PLATFORMS (${apps.length})`);
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`CREATE TABLE public.apps (`);
+  lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  name TEXT NOT NULL,`);
+  lines.push(`  description TEXT DEFAULT '',`);
+  lines.push(`  platforms TEXT DEFAULT '',`);
+  lines.push(`  start_date TEXT DEFAULT '',`);
+  lines.push(`  launch_date TEXT DEFAULT '',`);
+  lines.push(`  status TEXT DEFAULT '',`);
+  lines.push(`  design_pct INTEGER NOT NULL DEFAULT 0,`);
+  lines.push(`  build_pct INTEGER NOT NULL DEFAULT 0`);
+  lines.push(`);`);
+  lines.push(``);
+  for (const a of apps) {
+    lines.push(`INSERT INTO public.apps (id, name, description, platforms, start_date, launch_date, status, design_pct, build_pct) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(a.id)}, ${sqlEscape(a.name)}, ${sqlEscape(a.description || '')}, ${sqlEscape(a.platforms || '')}, ${sqlEscape(a.start_date || '')}, ${sqlEscape(a.launch_date || '')}, ${sqlEscape(a.status || '')}, ${sqlNum(a.design_pct, 0)}, ${sqlNum(a.build_pct, 0)}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 5. Invoices
+  // 6. Invoices
+  const invoices = (db.tables.invoices || []) as any[];
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 5. TAX & OPERATIONAL INVOICES (27 INVOICES PRESERVED)`);
+  lines.push(`-- 6. TAX & OPERATIONAL INVOICES (${invoices.length})`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.invoices (`);
+  lines.push(`CREATE TABLE public.invoices (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  invoice_no TEXT NOT NULL,`);
@@ -248,23 +299,23 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const inv of (db.tables.invoices || [])) {
+  for (const inv of invoices) {
     lines.push(`INSERT INTO public.invoices (`);
     lines.push(`  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes`);
     lines.push(`) VALUES (`);
-    lines.push(`  ${sqlEscape(inv.id)}, ${sqlEscape(inv.company_id || 'default-company')}, ${sqlEscape(inv.invoice_no)}, ${sqlEscape(inv.title)}, ${sqlEscape(inv.supplier_id)}, ${sqlEscape(inv.issue_date)}, ${sqlEscape(inv.subtotal || 0)}, ${sqlEscape(inv.vat || 0)}, ${sqlEscape(inv.total || 0)}, ${sqlEscape(inv.is_tax_invoice)}, ${sqlEscape(inv.eta_uuid || '')}, ${sqlEscape(inv.delivery_status || 'قيد المراجعة')}, ${sqlEscape(inv.notes || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET`);
-    lines.push(`  title = EXCLUDED.title,`);
-    lines.push(`  total = EXCLUDED.total,`);
-    lines.push(`  delivery_status = EXCLUDED.delivery_status;`);
+    lines.push(
+      `  ${sqlEscape(inv.id)}, ${sqlEscape(inv.company_id || 'default-company')}, ${sqlEscape(inv.invoice_no || '')}, ${sqlEscape(inv.title || '')}, ${sqlEscape(inv.supplier_id ?? null)}, ${sqlEscape(inv.issue_date || '')}, ${sqlNum(inv.subtotal, 0)}, ${sqlNum(inv.vat, 0)}, ${sqlNum(inv.total, 0)}, ${sqlEscape(Boolean(inv.is_tax_invoice))}, ${sqlEscape(inv.eta_uuid || '')}, ${sqlEscape(inv.delivery_status || 'قيد المراجعة')}, ${sqlEscape(inv.notes || '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 6. Ledger Entries
+  // 7. Ledger Entries
+  const ledgerEntries = (db.tables.ledger_entries || []) as any[];
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 6. GENERAL LEDGER (18 ENTRIES INCL. 550,000 EGP MAADI HQ RENT)`);
+  lines.push(`-- 7. GENERAL LEDGER (${ledgerEntries.length})`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.ledger_entries (`);
+  lines.push(`CREATE TABLE public.ledger_entries (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  entry_no TEXT NOT NULL,`);
@@ -282,24 +333,23 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const e of (db.tables.ledger_entries || [])) {
+  for (const e of ledgerEntries) {
     lines.push(`INSERT INTO public.ledger_entries (`);
     lines.push(`  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by`);
     lines.push(`) VALUES (`);
-    lines.push(`  ${sqlEscape(e.id)}, ${sqlEscape(e.company_id || 'default-company')}, ${sqlEscape(e.entry_no)}, ${sqlEscape(e.entry_date)}, ${sqlEscape(e.entry_type)}, ${sqlEscape(e.account_name)}, ${sqlEscape(e.app_scope || 'عام')}, ${sqlEscape(e.description || '')}, ${sqlEscape(e.debit_egp || 0)}, ${sqlEscape(e.credit_egp || 0)}, ${sqlEscape(e.invoice_ref || '')}, ${sqlEscape(e.status || 'معتمد')}, ${sqlEscape(e.recorded_by || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET`);
-    lines.push(`  account_name = EXCLUDED.account_name,`);
-    lines.push(`  debit_egp = EXCLUDED.debit_egp,`);
-    lines.push(`  credit_egp = EXCLUDED.credit_egp,`);
-    lines.push(`  status = EXCLUDED.status;`);
+    lines.push(
+      `  ${sqlEscape(e.id)}, ${sqlEscape(e.company_id || 'default-company')}, ${sqlEscape(e.entryNo ?? e.entry_no ?? '')}, ${sqlEscape(e.entryDate ?? e.entry_date ?? '')}, ${sqlEscape(e.entryType ?? e.entry_type ?? '')}, ${sqlEscape(e.accountName ?? e.account_name ?? '')}, ${sqlEscape(e.appScope ?? e.app_scope ?? 'عام')}, ${sqlEscape(e.description || '')}, ${sqlNum(e.debitEgp ?? e.debit_egp, 0)}, ${sqlNum(e.creditEgp ?? e.credit_egp, 0)}, ${sqlEscape(e.invoiceRef ?? e.invoice_ref ?? '')}, ${sqlEscape(e.status || 'معتمد')}, ${sqlEscape(e.recordedBy ?? e.recorded_by ?? '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 7. Suppliers
+  // 8. Suppliers
+  const suppliers = (db.tables.suppliers || []) as any[];
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 7. SUPPLIERS & SERVICE PROVIDERS`);
+  lines.push(`-- 8. SUPPLIERS (${suppliers.length})`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.suppliers (`);
+  lines.push(`CREATE TABLE public.suppliers (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  name TEXT NOT NULL,`);
@@ -307,27 +357,32 @@ function run() {
   lines.push(`  category TEXT DEFAULT '',`);
   lines.push(`  contact_name TEXT DEFAULT '',`);
   lines.push(`  phone TEXT DEFAULT '',`);
+  lines.push(`  email TEXT DEFAULT '',`);
   lines.push(`  notes TEXT DEFAULT '',`);
   lines.push(`  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
   lines.push(`);`);
   lines.push(``);
 
-  for (const s of (db.tables.suppliers || [])) {
-    lines.push(`INSERT INTO public.suppliers (id, company_id, name, tax_id, category, contact_name, phone, notes) VALUES (`);
-    lines.push(`  ${sqlEscape(s.id)}, ${sqlEscape(s.company_id || 'default-company')}, ${sqlEscape(s.name)}, ${sqlEscape(s.tax_id || '')}, ${sqlEscape(s.category || '')}, ${sqlEscape(s.contact_name || '')}, ${sqlEscape(s.phone || '')}, ${sqlEscape(s.notes || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;`);
+  for (const s of suppliers) {
+    lines.push(`INSERT INTO public.suppliers (id, company_id, name, tax_id, category, contact_name, phone, email, notes) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(s.id)}, ${sqlEscape(s.company_id || 'default-company')}, ${sqlEscape(s.name || '')}, ${sqlEscape(s.tax_id || '')}, ${sqlEscape(s.category || '')}, ${sqlEscape(s.contact_name || '')}, ${sqlEscape(s.phone || '')}, ${sqlEscape(s.email || '')}, ${sqlEscape(s.notes || '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 8. Payment Schedule
+  // 9. Payment Schedule
+  const paySchedule = (db.tables.payment_schedule || []) as any[];
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 8. PAYMENT SCHEDULE & CONTRACTS`);
+  lines.push(`-- 9. PAYMENT SCHEDULE & CONTRACTS (${paySchedule.length})`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.payment_schedule (`);
+  lines.push(`CREATE TABLE public.payment_schedule (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  title TEXT NOT NULL,`);
   lines.push(`  vendor TEXT DEFAULT '',`);
+  lines.push(`  reference TEXT DEFAULT '',`);
   lines.push(`  installment_amount NUMERIC(14,2) NOT NULL DEFAULT 0,`);
   lines.push(`  due_date TEXT DEFAULT '',`);
   lines.push(`  cycle TEXT DEFAULT 'شهري',`);
@@ -336,18 +391,111 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const p of (db.tables.payment_schedule || [])) {
-    lines.push(`INSERT INTO public.payment_schedule (id, company_id, title, vendor, installment_amount, due_date, cycle, status, notes) VALUES (`);
-    lines.push(`  ${sqlEscape(p.id)}, ${sqlEscape(p.company_id || 'default-company')}, ${sqlEscape(p.title)}, ${sqlEscape(p.vendor || '')}, ${sqlEscape(p.installment_amount || 0)}, ${sqlEscape(p.due_date || '')}, ${sqlEscape(p.cycle || 'شهري')}, ${sqlEscape(p.status || 'مجدول')}, ${sqlEscape(p.notes || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title;`);
+  for (const p of paySchedule) {
+    lines.push(`INSERT INTO public.payment_schedule (id, company_id, title, vendor, reference, installment_amount, due_date, cycle, status, notes) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(p.id)}, ${sqlEscape(p.company_id || 'default-company')}, ${sqlEscape(p.title || '')}, ${sqlEscape(p.vendor || '')}, ${sqlEscape(p.reference || '')}, ${sqlNum(p.installment_amount, 0)}, ${sqlEscape(p.due_date || '')}, ${sqlEscape(p.cycle || 'شهري')}, ${sqlEscape(p.status || 'مجدول')}, ${sqlEscape(p.notes || '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 9. Hardware & Telecom Assets
+  // 10. Providers, SLA Agreements, Backup Jobs & Legal Records
+  const providers = (db.tables.providers || []) as any[];
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 9. HARDWARE ASSETS & TELECOM LINES`);
+  lines.push(`-- 10. PROVIDERS, SLA AGREEMENTS, BACKUPS & LEGAL RECORDS`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.hardware_assets (`);
+  lines.push(`CREATE TABLE public.providers (`);
+  lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  name TEXT NOT NULL,`);
+  lines.push(`  category TEXT DEFAULT '',`);
+  lines.push(`  url TEXT DEFAULT '',`);
+  lines.push(`  username TEXT DEFAULT '',`);
+  lines.push(`  owner TEXT DEFAULT '',`);
+  lines.push(`  status TEXT DEFAULT '',`);
+  lines.push(`  cost NUMERIC(14,2) DEFAULT 0,`);
+  lines.push(`  notes TEXT DEFAULT ''`);
+  lines.push(`);`);
+  lines.push(``);
+  for (const pr of providers) {
+    lines.push(`INSERT INTO public.providers (id, name, category, url, username, owner, status, cost, notes) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(pr.id)}, ${sqlEscape(pr.name || '')}, ${sqlEscape(pr.category || '')}, ${sqlEscape(pr.url || '')}, ${sqlEscape(pr.username || '')}, ${sqlEscape(pr.owner || '')}, ${sqlEscape(pr.status || '')}, ${sqlNum(pr.cost, 0)}, ${sqlEscape(pr.notes || '')}`
+    );
+    lines.push(`);`);
+  }
+  lines.push(``);
+
+  const slas = (db.tables.sla_agreements || []) as any[];
+  lines.push(`CREATE TABLE public.sla_agreements (`);
+  lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  provider_name TEXT NOT NULL,`);
+  lines.push(`  service_name TEXT NOT NULL,`);
+  lines.push(`  uptime_target_pct NUMERIC(6,2) DEFAULT 99.9,`);
+  lines.push(`  response_target_minutes INTEGER DEFAULT 60,`);
+  lines.push(`  penalty_clause TEXT DEFAULT '',`);
+  lines.push(`  contract_ref TEXT DEFAULT '',`);
+  lines.push(`  notes TEXT DEFAULT ''`);
+  lines.push(`);`);
+  lines.push(``);
+  for (const s of slas) {
+    lines.push(`INSERT INTO public.sla_agreements (id, provider_name, service_name, uptime_target_pct, response_target_minutes, penalty_clause, contract_ref, notes) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(s.id)}, ${sqlEscape(s.provider_name || '')}, ${sqlEscape(s.service_name || '')}, ${sqlNum(s.uptime_target_pct, 99.9)}, ${sqlNum(s.response_target_minutes, 60)}, ${sqlEscape(s.penalty_clause || '')}, ${sqlEscape(s.contract_ref || '')}, ${sqlEscape(s.notes || '')}`
+    );
+    lines.push(`);`);
+  }
+  lines.push(``);
+
+  const backups = (db.tables.backup_jobs || []) as any[];
+  lines.push(`CREATE TABLE public.backup_jobs (`);
+  lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  job_name TEXT NOT NULL,`);
+  lines.push(`  target_system TEXT DEFAULT '',`);
+  lines.push(`  schedule_cron TEXT DEFAULT '',`);
+  lines.push(`  retention_days INTEGER DEFAULT 30,`);
+  lines.push(`  last_run_at TEXT DEFAULT '',`);
+  lines.push(`  last_status TEXT DEFAULT '',`);
+  lines.push(`  storage_location TEXT DEFAULT '',`);
+  lines.push(`  notes TEXT DEFAULT ''`);
+  lines.push(`);`);
+  lines.push(``);
+  for (const b of backups) {
+    lines.push(`INSERT INTO public.backup_jobs (id, job_name, target_system, schedule_cron, retention_days, last_run_at, last_status, storage_location, notes) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(b.id)}, ${sqlEscape(b.job_name || '')}, ${sqlEscape(b.target_system || '')}, ${sqlEscape(b.schedule_cron || '')}, ${sqlNum(b.retention_days, 30)}, ${sqlEscape(b.last_run_at || '')}, ${sqlEscape(b.last_status || '')}, ${sqlEscape(b.storage_location || '')}, ${sqlEscape(b.notes || '')}`
+    );
+    lines.push(`);`);
+  }
+  lines.push(``);
+
+  const legals = (db.tables.legal_records || []) as any[];
+  lines.push(`CREATE TABLE public.legal_records (`);
+  lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  title TEXT NOT NULL,`);
+  lines.push(`  authority TEXT DEFAULT '',`);
+  lines.push(`  reference TEXT DEFAULT '',`);
+  lines.push(`  owner TEXT DEFAULT '',`);
+  lines.push(`  status TEXT DEFAULT '',`);
+  lines.push(`  notes TEXT DEFAULT ''`);
+  lines.push(`);`);
+  lines.push(``);
+  for (const lg of legals) {
+    lines.push(`INSERT INTO public.legal_records (id, title, authority, reference, owner, status, notes) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(lg.id)}, ${sqlEscape(lg.title || '')}, ${sqlEscape(lg.authority || '')}, ${sqlEscape(lg.reference || '')}, ${sqlEscape(lg.owner || '')}, ${sqlEscape(lg.status || '')}, ${sqlEscape(lg.notes || '')}`
+    );
+    lines.push(`);`);
+  }
+  lines.push(``);
+
+  // 11. Hardware & Telecom Assets
+  const hardware = (db.tables.hardware_assets || []) as any[];
+  const telecom = (db.tables.telecom_lines || []) as any[];
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`-- 11. HARDWARE ASSETS (${hardware.length}) & TELECOM LINES (${telecom.length})`);
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`CREATE TABLE public.hardware_assets (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  asset_code TEXT,`);
   lines.push(`  name TEXT NOT NULL,`);
@@ -362,14 +510,16 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const h of (db.tables.hardware_assets || [])) {
+  for (const h of hardware) {
     lines.push(`INSERT INTO public.hardware_assets (id, asset_code, name, category, specs, location, invoice_ref, vendor, status, verified_exists, verification_note) VALUES (`);
-    lines.push(`  ${sqlEscape(h.id)}, ${sqlEscape(h.asset_code || '')}, ${sqlEscape(h.name)}, ${sqlEscape(h.category || '')}, ${sqlEscape(h.specs || '')}, ${sqlEscape(h.location || '')}, ${sqlEscape(h.invoice_ref || '')}, ${sqlEscape(h.vendor || '')}, ${sqlEscape(h.status || '')}, ${sqlEscape(h.verified_exists !== false)}, ${sqlEscape(h.verification_note || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, verified_exists = EXCLUDED.verified_exists, verification_note = EXCLUDED.verification_note;`);
+    lines.push(
+      `  ${sqlEscape(h.id)}, ${sqlEscape(h.asset_code || '')}, ${sqlEscape(h.name || '')}, ${sqlEscape(h.category || '')}, ${sqlEscape(h.specs || '')}, ${sqlEscape(h.location || '')}, ${sqlEscape(h.invoice_ref || '')}, ${sqlEscape(h.vendor || '')}, ${sqlEscape(h.status || '')}, ${sqlEscape(h.verified_exists !== false)}, ${sqlEscape(h.verification_note || '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  lines.push(`CREATE TABLE IF NOT EXISTS public.telecom_lines (`);
+  lines.push(`CREATE TABLE public.telecom_lines (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  name TEXT NOT NULL,`);
   lines.push(`  kind TEXT,`);
@@ -377,26 +527,30 @@ function run() {
   lines.push(`  service TEXT,`);
   lines.push(`  provider TEXT,`);
   lines.push(`  plan TEXT,`);
+  lines.push(`  cycle TEXT,`);
   lines.push(`  amount NUMERIC(14,2),`);
   lines.push(`  status TEXT,`);
   lines.push(`  notes TEXT`);
   lines.push(`);`);
   lines.push(``);
 
-  for (const tl of (db.tables.telecom_lines || [])) {
-    lines.push(`INSERT INTO public.telecom_lines (id, name, kind, number, service, provider, plan, amount, status, notes) VALUES (`);
-    lines.push(`  ${sqlEscape(tl.id)}, ${sqlEscape(tl.name)}, ${sqlEscape(tl.kind || '')}, ${sqlEscape(tl.number || '')}, ${sqlEscape(tl.service || '')}, ${sqlEscape(tl.provider || '')}, ${sqlEscape(tl.plan || '')}, ${sqlEscape(tl.amount || 0)}, ${sqlEscape(tl.status || '')}, ${sqlEscape(tl.notes || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;`);
+  for (const tl of telecom) {
+    lines.push(`INSERT INTO public.telecom_lines (id, name, kind, number, service, provider, plan, cycle, amount, status, notes) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(tl.id)}, ${sqlEscape(tl.name || '')}, ${sqlEscape(tl.kind || '')}, ${sqlEscape(tl.number || '')}, ${sqlEscape(tl.service || '')}, ${sqlEscape(tl.provider || '')}, ${sqlEscape(tl.plan || '')}, ${sqlEscape(tl.cycle || '')}, ${sqlNum(tl.amount, 0)}, ${sqlEscape(tl.status || '')}, ${sqlEscape(tl.notes || '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 10. Marketing & Discussion Topics
+  // 12. Marketing & Strategic Topics
+  const topics = (db.tables.marketing_topics || []) as any[];
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 10. MARKETING & STRATEGIC DISCUSSION TOPICS`);
+  lines.push(`-- 12. MARKETING & STRATEGIC TOPICS (${topics.length})`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.marketing_topics (`);
+  lines.push(`CREATE TABLE public.marketing_topics (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
-  lines.push(`  topic_number INTEGER,`);
+  lines.push(`  topic_number INTEGER NOT NULL DEFAULT 1,`);
   lines.push(`  title TEXT NOT NULL,`);
   lines.push(`  target_app TEXT DEFAULT '',`);
   lines.push(`  rollout_month TEXT DEFAULT '',`);
@@ -407,18 +561,23 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const mt of (db.tables.marketing_topics || [])) {
+  topics.forEach((mt, idx) => {
     lines.push(`INSERT INTO public.marketing_topics (id, topic_number, title, target_app, rollout_month, owner, status, notes) VALUES (`);
-    lines.push(`  ${sqlEscape(mt.id)}, ${sqlEscape(mt.topicNumber || 0)}, ${sqlEscape(mt.title)}, ${sqlEscape(mt.targetApp || '')}, ${sqlEscape(mt.rolloutMonth || '')}, ${sqlEscape(mt.owner || '')}, ${sqlEscape(mt.status || '')}, ${sqlEscape(mt.notes || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title;`);
-  }
+    lines.push(
+      `  ${sqlEscape(mt.id)}, ${sqlNum(mt.topicNumber, idx + 1)}, ${sqlEscape(mt.title || '')}, ${sqlEscape(mt.targetApp || '')}, ${sqlEscape(mt.rolloutMonth || '')}, ${sqlEscape(mt.owner || '')}, ${sqlEscape(mt.status || 'معلق')}, ${sqlEscape(mt.notes || '')}`
+    );
+    lines.push(`);`);
+  });
   lines.push(``);
 
-  // 11. Maadi HQ Floor Plan Blueprint & 27U Rack Infrastructure
+  // 13. Maadi HQ Floor Plan Blueprint & 27U Rack Infrastructure
+  const floorPlans = (db.tables.floor_plan || []) as any[];
+  const rackDevices = (db.tables.meshawir_rack_devices || []) as any[];
+  const rackPorts = (db.tables.meshawir_rack_ports || []) as any[];
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 11. MAADI HQ 7-ROOM BLUEPRINT & 27U SERVER RACK INFRASTRUCTURE`);
+  lines.push(`-- 13. MAADI HQ 7-ROOM BLUEPRINT & 27U SERVER RACK INFRASTRUCTURE`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.floor_plan (`);
+  lines.push(`CREATE TABLE public.floor_plan (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  version INTEGER NOT NULL DEFAULT 1,`);
@@ -431,20 +590,25 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const fp of (db.tables.floor_plan || [])) {
+  for (const fp of floorPlans) {
     lines.push(`INSERT INTO public.floor_plan (id, company_id, version, rooms, devices, cameras, voip_points, open_hall_workstations) VALUES (`);
-    lines.push(`  ${sqlEscape(fp.id)}, ${sqlEscape(fp.company_id || 'default-company')}, ${sqlEscape(fp.version || 1)}, ${sqlEscape(fp.rooms || [])}, ${sqlEscape(fp.devices || [])}, ${sqlEscape(fp.cameras || [])}, ${sqlEscape(fp.voipPoints || [])}, ${sqlEscape(fp.openHallWorkstations || [])}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET rooms = EXCLUDED.rooms, cameras = EXCLUDED.cameras, devices = EXCLUDED.devices, updated_at = NOW();`);
+    lines.push(
+      `  ${sqlEscape(fp.id)}, ${sqlEscape(fp.company_id || 'default-company')}, ${sqlNum(fp.version, 1)}, ${sqlEscape(fp.rooms || [])}, ${sqlEscape(fp.devices || [])}, ${sqlEscape(fp.cameras || [])}, ${sqlEscape(fp.voipPoints || [])}, ${sqlEscape(fp.openHallWorkstations || [])}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  lines.push(`CREATE TABLE IF NOT EXISTS public.meshawir_rack_devices (`);
+  lines.push(`CREATE TABLE public.meshawir_rack_devices (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
+  lines.push(`  rack_id TEXT DEFAULT 'rack-maadi-27u',`);
   lines.push(`  u_position INTEGER NOT NULL DEFAULT 1,`);
   lines.push(`  u_height INTEGER NOT NULL DEFAULT 1,`);
   lines.push(`  name TEXT NOT NULL,`);
+  lines.push(`  arabic_name TEXT DEFAULT '',`);
   lines.push(`  model TEXT DEFAULT '',`);
+  lines.push(`  manufacturer TEXT DEFAULT '',`);
   lines.push(`  device_category TEXT DEFAULT '',`);
   lines.push(`  serial_number TEXT DEFAULT '',`);
   lines.push(`  ip_management TEXT DEFAULT '',`);
@@ -456,14 +620,16 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const rd of (db.tables.meshawir_rack_devices || [])) {
-    lines.push(`INSERT INTO public.meshawir_rack_devices (id, company_id, u_position, u_height, name, model, device_category, serial_number, ip_management, mac_address, power_watts, operating_temp_c, status, notes) VALUES (`);
-    lines.push(`  ${sqlEscape(rd.id)}, ${sqlEscape(rd.company_id || 'default-company')}, ${sqlEscape(rd.u_position || 1)}, ${sqlEscape(rd.u_height || 1)}, ${sqlEscape(rd.name)}, ${sqlEscape(rd.model || '')}, ${sqlEscape(rd.device_category || '')}, ${sqlEscape(rd.serial_number || '')}, ${sqlEscape(rd.ip_management || '')}, ${sqlEscape(rd.mac_address || '')}, ${sqlEscape(rd.power_watts || 0)}, ${sqlEscape(rd.operating_temp_c || 0)}, ${sqlEscape(rd.status || 'online')}, ${sqlEscape(rd.notes || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, status = EXCLUDED.status;`);
+  for (const rd of rackDevices) {
+    lines.push(`INSERT INTO public.meshawir_rack_devices (id, company_id, rack_id, u_position, u_height, name, arabic_name, model, manufacturer, device_category, serial_number, ip_management, mac_address, power_watts, operating_temp_c, status, notes) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(rd.id)}, ${sqlEscape(rd.company_id || 'default-company')}, ${sqlEscape(rd.rack_id || 'rack-maadi-27u')}, ${sqlNum(rd.u_position_start ?? rd.u_position, 1)}, ${sqlNum(rd.u_height, 1)}, ${sqlEscape(rd.name || '')}, ${sqlEscape(rd.arabic_name || '')}, ${sqlEscape(rd.model || '')}, ${sqlEscape(rd.manufacturer || '')}, ${sqlEscape(rd.device_category || '')}, ${sqlEscape(rd.serial_number || '')}, ${sqlEscape(rd.ip_management || '')}, ${sqlEscape(rd.mac_address || '')}, ${sqlNum(rd.power_watts, 0)}, ${sqlNum(rd.operating_temp_c, 0)}, ${sqlEscape(rd.status || 'online')}, ${sqlEscape(rd.notes || '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  lines.push(`CREATE TABLE IF NOT EXISTS public.meshawir_rack_ports (`);
+  lines.push(`CREATE TABLE public.meshawir_rack_ports (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  device_id TEXT NOT NULL,`);
@@ -485,18 +651,22 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const rp of (db.tables.meshawir_rack_ports || [])) {
+  for (const rp of rackPorts) {
     lines.push(`INSERT INTO public.meshawir_rack_ports (id, company_id, device_id, port_number, label, status, connected_device, device_type, user_endpoint, ip_address, mac_address, vlan_name, vlan_id, speed_duplex, poe_watts, cable_color, patch_panel_cross_port, notes) VALUES (`);
-    lines.push(`  ${sqlEscape(rp.id)}, ${sqlEscape(rp.company_id || 'default-company')}, ${sqlEscape(rp.device_id)}, ${sqlEscape(rp.port_number)}, ${sqlEscape(rp.label || '')}, ${sqlEscape(rp.status || 'active')}, ${sqlEscape(rp.connected_device || '')}, ${sqlEscape(rp.device_type || '')}, ${sqlEscape(rp.user_endpoint || '')}, ${sqlEscape(rp.ip_address || '')}, ${sqlEscape(rp.mac_address || '')}, ${sqlEscape(rp.vlan_name || '')}, ${sqlEscape(rp.vlan_id || 10)}, ${sqlEscape(rp.speed_duplex || '')}, ${sqlEscape(rp.poe_watts || 0)}, ${sqlEscape(rp.cable_color || '')}, ${sqlEscape(rp.patch_panel_cross_port ?? null)}, ${sqlEscape(rp.notes || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, user_endpoint = EXCLUDED.user_endpoint;`);
+    lines.push(
+      `  ${sqlEscape(rp.id)}, ${sqlEscape(rp.company_id || 'default-company')}, ${sqlEscape(rp.device_id)}, ${sqlNum(rp.port_number, 1)}, ${sqlEscape(rp.label || '')}, ${sqlEscape(rp.status || 'active')}, ${sqlEscape(rp.connected_device || '')}, ${sqlEscape(rp.device_type || '')}, ${sqlEscape(rp.user_endpoint || '')}, ${sqlEscape(rp.ip_address || '')}, ${sqlEscape(rp.mac_address || '')}, ${sqlEscape(rp.vlan_name || '')}, ${sqlNum(rp.vlan_id, 10)}, ${sqlEscape(rp.speed_duplex || '')}, ${sqlNum(rp.poe_watts, 0)}, ${sqlEscape(rp.cable_color || '')}, ${rp.patch_panel_cross_port === null || rp.patch_panel_cross_port === undefined ? 'NULL' : sqlNum(rp.patch_panel_cross_port)}, ${sqlEscape(rp.notes || '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  // 12. Partners & Field Inspections
+  // 14. Field Partners Directory & Vehicle Inspections
+  const partners = (db.tables.partners_4b || []) as any[];
+  const inspections = (db.tables.partner_vehicle_inspections || []) as any[];
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`-- 12. FIELD PARTNERS DIRECTORY & VEHICLE INSPECTIONS`);
+  lines.push(`-- 14. FIELD PARTNERS DIRECTORY (${partners.length}) & VEHICLE INSPECTIONS (${inspections.length})`);
   lines.push(`-- ----------------------------------------------------------------------------`);
-  lines.push(`CREATE TABLE IF NOT EXISTS public.partners_4b (`);
+  lines.push(`CREATE TABLE public.partners_4b (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  partner_code TEXT NOT NULL,`);
@@ -520,14 +690,16 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const pr of (db.tables.partners_4b || [])) {
+  for (const pr of partners) {
     lines.push(`INSERT INTO public.partners_4b (id, company_id, partner_code, name_ar, name_en, category_id, tier_id, status, contact_person, phone, email, governorate, address, account_manager_name, branches, partner_staff, linked_user_id, linked_username, inspections_count, created_at) VALUES (`);
-    lines.push(`  ${sqlEscape(pr.id)}, ${sqlEscape(pr.company_id || 'default-company')}, ${sqlEscape(pr.partnerCode)}, ${sqlEscape(pr.nameAr)}, ${sqlEscape(pr.nameEn || '')}, ${sqlEscape(pr.categoryId)}, ${sqlEscape(pr.tierId)}, ${sqlEscape(pr.status)}, ${sqlEscape(pr.contactPerson)}, ${sqlEscape(pr.phone)}, ${sqlEscape(pr.email)}, ${sqlEscape(pr.governorate)}, ${sqlEscape(pr.address)}, ${sqlEscape(pr.accountManagerName || '')}, ${sqlEscape(pr.branches || [])}, ${sqlEscape(pr.partnerStaff || [])}, ${sqlEscape(pr.linkedUserId || '')}, ${sqlEscape(pr.linkedUsername || '')}, ${sqlEscape(pr.inspectionsCount || 0)}, ${sqlEscape(pr.createdAt || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET name_ar = EXCLUDED.name_ar, branches = EXCLUDED.branches, inspections_count = EXCLUDED.inspections_count;`);
+    lines.push(
+      `  ${sqlEscape(pr.id)}, ${sqlEscape(pr.company_id || 'default-company')}, ${sqlEscape(pr.partnerCode || '')}, ${sqlEscape(pr.nameAr || '')}, ${sqlEscape(pr.nameEn || '')}, ${sqlEscape(pr.categoryId || 'automotive')}, ${sqlEscape(pr.tierId || 'standard')}, ${sqlEscape(pr.status || 'active')}, ${sqlEscape(pr.contactPerson || '')}, ${sqlEscape(pr.phone || '')}, ${sqlEscape(pr.email || '')}, ${sqlEscape(pr.governorate || '')}, ${sqlEscape(pr.address || '')}, ${sqlEscape(pr.accountManagerName || '')}, ${sqlEscape(pr.branches || [])}, ${sqlEscape(pr.partnerStaff || [])}, ${sqlEscape(pr.linkedUserId || '')}, ${sqlEscape(pr.linkedUsername || '')}, ${sqlNum(pr.inspectionsCount, 0)}, ${sqlEscape(pr.createdAt || '')}`
+    );
+    lines.push(`);`);
   }
   lines.push(``);
 
-  lines.push(`CREATE TABLE IF NOT EXISTS public.partner_vehicle_inspections (`);
+  lines.push(`CREATE TABLE public.partner_vehicle_inspections (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  company_id TEXT NOT NULL DEFAULT 'default-company',`);
   lines.push(`  inspection_code TEXT NOT NULL,`);
@@ -553,11 +725,52 @@ function run() {
   lines.push(`);`);
   lines.push(``);
 
-  for (const ins of (db.tables.partner_vehicle_inspections || [])) {
+  for (const ins of inspections) {
     lines.push(`INSERT INTO public.partner_vehicle_inspections (id, company_id, inspection_code, partner_id, partner_code, partner_name, branch_name, captain_name, captain_phone, plate_number, vehicle_make, vehicle_model, vehicle_year, vehicle_class, checks, verdict, photos, technician_notes, admin_review_status, admin_review_note, reviewed_by, created_at) VALUES (`);
-    lines.push(`  ${sqlEscape(ins.id)}, ${sqlEscape(ins.company_id || 'default-company')}, ${sqlEscape(ins.inspectionCode)}, ${sqlEscape(ins.partnerId)}, ${sqlEscape(ins.partnerCode)}, ${sqlEscape(ins.partnerName)}, ${sqlEscape(ins.branchName || '')}, ${sqlEscape(ins.captainName)}, ${sqlEscape(ins.captainPhone)}, ${sqlEscape(ins.plateNumber)}, ${sqlEscape(ins.vehicleMake)}, ${sqlEscape(ins.vehicleModel)}, ${sqlEscape(ins.vehicleYear || '')}, ${sqlEscape(ins.vehicleClass || '')}, ${sqlEscape(ins.checks || {})}, ${sqlEscape(ins.verdict)}, ${sqlEscape(ins.photos || [])}, ${sqlEscape(ins.technicianNotes || '')}, ${sqlEscape(ins.adminReviewStatus)}, ${sqlEscape(ins.adminReviewNote || '')}, ${sqlEscape(ins.reviewedBy || '')}, ${sqlEscape(ins.createdAt || '')}`);
-    lines.push(`) ON CONFLICT (id) DO UPDATE SET admin_review_status = EXCLUDED.admin_review_status, admin_review_note = EXCLUDED.admin_review_note;`);
+    lines.push(
+      `  ${sqlEscape(ins.id)}, ${sqlEscape(ins.company_id || 'default-company')}, ${sqlEscape(ins.inspectionCode || '')}, ${sqlEscape(ins.partnerId || '')}, ${sqlEscape(ins.partnerCode || '')}, ${sqlEscape(ins.partnerName || '')}, ${sqlEscape(ins.branchName || '')}, ${sqlEscape(ins.captainName || '')}, ${sqlEscape(ins.captainPhone || '')}, ${sqlEscape(ins.plateNumber || '')}, ${sqlEscape(ins.vehicleMake || '')}, ${sqlEscape(ins.vehicleModel || '')}, ${sqlEscape(ins.vehicleYear || '')}, ${sqlEscape(ins.vehicleClass || '')}, ${sqlEscape(ins.checks || {})}, ${sqlEscape(ins.verdict || 'fit')}, ${sqlEscape(ins.photos || [])}, ${sqlEscape(ins.technicianNotes || '')}, ${sqlEscape(ins.adminReviewStatus || 'pending_review')}, ${sqlEscape(ins.adminReviewNote || '')}, ${sqlEscape(ins.reviewedBy || '')}, ${sqlEscape(ins.createdAt || '')}`
+    );
+    lines.push(`);`);
   }
+  lines.push(``);
+
+  // 15. Approved Decisions Log
+  const decisions = (db.tables.decisions_log || []) as any[];
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`-- 15. EXECUTIVE DECISIONS LOG (${decisions.length})`);
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`CREATE TABLE public.decisions_log (`);
+  lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  question_num INTEGER,`);
+  lines.push(`  category TEXT DEFAULT '',`);
+  lines.push(`  question_text TEXT NOT NULL,`);
+  lines.push(`  selected_option TEXT DEFAULT '',`);
+  lines.push(`  custom_answer TEXT DEFAULT '',`);
+  lines.push(`  resolution_status TEXT DEFAULT '',`);
+  lines.push(`  assigned_to TEXT DEFAULT '',`);
+  lines.push(`  decided_by TEXT DEFAULT '',`);
+  lines.push(`  decided_at TEXT DEFAULT '',`);
+  lines.push(`  review_note TEXT DEFAULT ''`);
+  lines.push(`);`);
+  lines.push(``);
+
+  for (const dl of decisions) {
+    lines.push(`INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (`);
+    lines.push(
+      `  ${sqlEscape(dl.id)}, ${sqlNum(dl.question_num, 0)}, ${sqlEscape(dl.category || '')}, ${sqlEscape(dl.question_text || '')}, ${sqlEscape(dl.selected_option || '')}, ${sqlEscape(dl.custom_answer || '')}, ${sqlEscape(dl.resolution_status || '')}, ${sqlEscape(dl.assigned_to || '')}, ${sqlEscape(dl.decided_by || '')}, ${sqlEscape(dl.decided_at || '')}, ${sqlEscape(dl.review_note || '')}`
+    );
+    lines.push(`);`);
+  }
+  lines.push(``);
+
+  lines.push(`-- Restore Supabase privileges on newly created tables & sequences`);
+  lines.push(`GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, service_role;`);
+  lines.push(`GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role;`);
+  lines.push(`GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO postgres, service_role;`);
+  lines.push(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO postgres, service_role;`);
+  lines.push(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, service_role;`);
+  lines.push(``);
+  lines.push(`COMMIT;`);
   lines.push(``);
 
   const fullSql = lines.join('\n');
@@ -566,11 +779,13 @@ function run() {
   const targetPath2 = path.resolve(process.cwd(), 'public/exports/clean_noub_crm_answers.sql');
   const targetPath3 = path.resolve(process.cwd(), 'public/exports/meshawir_noub_crm_latest.sql');
 
+  fs.mkdirSync(path.dirname(targetPath1), { recursive: true });
+  fs.mkdirSync(path.dirname(targetPath2), { recursive: true });
   fs.writeFileSync(targetPath1, fullSql, 'utf8');
   fs.writeFileSync(targetPath2, fullSql, 'utf8');
   fs.writeFileSync(targetPath3, fullSql, 'utf8');
 
-  console.log(`Generated SQL files written to:`);
+  console.log('Generated clean Start-From-Zero SQL files:');
   console.log(`- ${targetPath1} (${(fullSql.length / 1024).toFixed(1)} KB)`);
   console.log(`- ${targetPath2} (${(fullSql.length / 1024).toFixed(1)} KB)`);
   console.log(`- ${targetPath3} (${(fullSql.length / 1024).toFixed(1)} KB)`);
