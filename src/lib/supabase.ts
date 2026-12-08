@@ -10,6 +10,15 @@ let inMemoryLeadDays = 7;
 
 export function getSupabaseConfig(): SupabaseConfig {
   if (inMemoryConfigOverride) return inMemoryConfigOverride;
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const storedUrl = localStorage.getItem('noub_supabase_url');
+      const storedKey = localStorage.getItem('noub_supabase_anon_key');
+      if (storedUrl && storedKey) {
+        return { url: storedUrl.trim(), anonKey: storedKey.trim() };
+      }
+    } catch {}
+  }
   const env = typeof import.meta !== 'undefined' ? (import.meta as any).env : undefined;
   const envUrl = (env?.VITE_SUPABASE_URL as string | undefined) || '';
   const envKey = (env?.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
@@ -21,11 +30,23 @@ export function getSupabaseConfig(): SupabaseConfig {
 
 export function saveSupabaseConfig(url: string, anonKey: string) {
   inMemoryConfigOverride = { url: url.trim(), anonKey: anonKey.trim() };
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem('noub_supabase_url', url.trim());
+      localStorage.setItem('noub_supabase_anon_key', anonKey.trim());
+    } catch {}
+  }
   cachedClient = null;
 }
 
 export function resetSupabaseConfig() {
   inMemoryConfigOverride = null;
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.removeItem('noub_supabase_url');
+      localStorage.removeItem('noub_supabase_anon_key');
+    } catch {}
+  }
   cachedClient = null;
 }
 

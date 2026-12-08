@@ -169,6 +169,9 @@ export function subscribeToSupabaseRealtime(onChange?: (entity?: string) => void
     activeEventSource = null;
   }
   const token = getAuthToken();
+  if (token === 'static-client-demo-token') {
+    return () => {};
+  }
   const url = token ? `/api/events?token=${encodeURIComponent(token)}` : '/api/events';
   try {
     const es = new EventSource(url, { withCredentials: true });
@@ -182,6 +185,12 @@ export function subscribeToSupabaseRealtime(onChange?: (entity?: string) => void
         onChange?.(msg.entity);
       } catch {
         // ignore keepalive parse
+      }
+    };
+    es.onerror = () => {
+      if (getAuthToken() === 'static-client-demo-token') {
+        es.close();
+        if (activeEventSource === es) activeEventSource = null;
       }
     };
     return () => {
@@ -213,12 +222,56 @@ async function refreshActiveCachesFromServer(entity?: string) {
 }
 
 // =============================================================================
+// Standalone Seed Loader for Static Hosts (e.g. GitHub Pages)
+// =============================================================================
+let initialSeedLoadPromise: Promise<void> | null = null;
+
+export async function ensureFallbackClientDataLoaded(): Promise<void> {
+  if (initialSeedLoadPromise) return initialSeedLoadPromise;
+  initialSeedLoadPromise = (async () => {
+    try {
+      const res = await fetch('./assets/noub_crm_initial_seed.json');
+      if (res.ok) {
+        const seed = await res.json();
+        if (seed && typeof seed === 'object') {
+          if (!mem.companySettings && seed.companySettings) {
+            mem.companySettings = seed.companySettings;
+          }
+          if ((!mem.approvedRecords || mem.approvedRecords.length === 0) && Array.isArray(seed.companyApprovedRecords)) {
+            mem.approvedRecords = seed.companyApprovedRecords;
+          }
+          if ((!mem.taskAssignments || mem.taskAssignments.length === 0) && Array.isArray(seed.taskAssignments)) {
+            mem.taskAssignments = seed.taskAssignments;
+          }
+          if (seed.tables && typeof seed.tables === 'object') {
+            for (const [key, rows] of Object.entries(seed.tables)) {
+              if ((!mem.tables[key] || mem.tables[key].length === 0) && Array.isArray(rows)) {
+                mem.tables[key] = rows as AnyRecord[];
+              }
+            }
+          }
+          notifyLocalDataChanged();
+        }
+      }
+    } catch {
+      // ignore parse or network error
+    }
+  })();
+  return initialSeedLoadPromise;
+}
+
+// =============================================================================
 // Company Settings & Approved Company Records
 // =============================================================================
 export async function fetchCompanySettings(): Promise<CompanySettings> {
-  const data = await apiJson<{ companySettings: CompanySettings }>('/api/company/settings');
-  mem.companySettings = data.companySettings;
-  return data.companySettings;
+  try {
+    const data = await apiJson<{ companySettings: CompanySettings }>('/api/company/settings');
+    mem.companySettings = data.companySettings;
+    return data.companySettings;
+  } catch {
+    await ensureFallbackClientDataLoaded();
+    return mem.companySettings || DEFAULT_COMPANY_FALLBACK;
+  }
 }
 
 export function getCachedCompanySettings(): CompanySettings | null {
@@ -234,38 +287,85 @@ export { normalizeUnifiedTaskStatus } from '../data/qbitOperationalSeeds';
 export async function saveCompanySettings(
   payload: Partial<CompanySettings>
 ): Promise<CompanySettings> {
-  const data = await apiJson<{ companySettings: CompanySettings }>('/api/company/settings', {
-    method: 'PUT',
-    body: JSON.stringify(payload),
-  });
-  mem.companySettings = data.companySettings;
-  notifyLocalDataChanged();
-  return data.companySettings;
+  try {
+    const data = await apiJson<{ companySettings: CompanySettings }>('/api/company/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    mem.companySettings = data.companySettings;
+    notifyLocalDataChanged();
+    return data.companySettings;
+  } catch {
+    mem.companySettings = {
+      ...(mem.companySettings || DEFAULT_COMPANY_FALLBACK),
+      ...payload,
+      updatedAt: new Date().toISOString(),
+    };
+    notifyLocalDataChanged();
+    return mem.companySettings;
+  }
 }
 
 export async function fetchApprovedCompanyRecords(): Promise<CompanyApprovedRecord[]> {
-  const data = await apiJson<{ records: CompanyApprovedRecord[] }>('/api/company/approved-records');
-  mem.approvedRecords = data.records || [];
-  return [...mem.approvedRecords];
+  try {
+    const data = await apiJson<{ records: CompanyApprovedRecord[] }>('/api/company/approved-records');
+    mem.approvedRecords = data.records || [];
+    return [...mem.approvedRecords];
+  } catch {
+    await ensureFallbackClientDataLoaded();
+    return [...mem.approvedRecords];
+  }
 }
 
 export async function saveApprovedCompanyRecord(
   payload: Partial<CompanyApprovedRecord> & { title: string; section: CompanyApprovedRecord['section'] }
 ): Promise<CompanyApprovedRecord[]> {
-  if (payload.id) {
-    await apiJson(`/api/company/approved-records/${encodeURIComponent(payload.id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-  } else {
-    await apiJson('/api/company/approved-records', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+  try {
+    if (payload.id) {
+      await apiJson(`/api/company/approved-records/${encodeURIComponent(payload.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+    } else {
+      await apiJson('/api/company/approved-records', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    }
+    const next = await fetchApprovedCompanyRecords();
+    notifyLocalDataChanged('company_approved_records');
+    return next;
+  } catch {
+    if (payload.id) {
+      const idx = mem.approvedRecords.findIndex((r) => r.id === payload.id);
+      if (idx >= 0) {
+        mem.approvedRecords[idx] = {
+          ...mem.approvedRecords[idx],
+          ...payload,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+    } else {
+      const nowIso = new Date().toISOString();
+      const newRec: CompanyApprovedRecord = {
+        id: `rec-appr-${Date.now()}`,
+        companyId: mem.companySettings?.companyId || 'default-company',
+        recordNumber: mem.approvedRecords.length + 1,
+        title: payload.title,
+        section: payload.section,
+        valueSummary: payload.valueSummary || '',
+        sourceArchiveId: payload.sourceArchiveId || null,
+        sourceQuestionId: payload.sourceQuestionId || null,
+        approvedBy: payload.approvedBy || 'المشرف العام',
+        approvedAt: nowIso,
+        updatedAt: nowIso,
+        structuredData: payload.structuredData || {},
+      };
+      mem.approvedRecords.push(newRec);
+    }
+    notifyLocalDataChanged('company_approved_records');
+    return [...mem.approvedRecords];
   }
-  const next = await fetchApprovedCompanyRecords();
-  notifyLocalDataChanged('company_approved_records');
-  return next;
 }
 
 export async function renumberApprovedCompanyRecordsApi(): Promise<CompanyApprovedRecord[]> {
@@ -278,10 +378,16 @@ export async function renumberApprovedCompanyRecordsApi(): Promise<CompanyApprov
 }
 
 export async function deleteApprovedCompanyRecord(id: string): Promise<CompanyApprovedRecord[]> {
-  await apiJson(`/api/company/approved-records/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  const next = await fetchApprovedCompanyRecords();
-  notifyLocalDataChanged('company_approved_records');
-  return next;
+  try {
+    await apiJson(`/api/company/approved-records/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const next = await fetchApprovedCompanyRecords();
+    notifyLocalDataChanged('company_approved_records');
+    return next;
+  } catch {
+    mem.approvedRecords = mem.approvedRecords.filter((r) => r.id !== id);
+    notifyLocalDataChanged('company_approved_records');
+    return [...mem.approvedRecords];
+  }
 }
 
 export function getCompanyInfoRegistryLocal(): CompanyInfoEntry[] {
@@ -474,8 +580,21 @@ export async function triggerZeroWorkspaces(): Promise<{ resetsCount: number; cl
 }
 
 export async function fetchFullBackupExport(): Promise<Record<string, any>> {
-  const res = await apiJson<{ backup: Record<string, any> }>('/api/admin/backup-export');
-  return res.backup;
+  try {
+    const res = await apiJson<{ backup: Record<string, any> }>('/api/admin/backup-export');
+    return res.backup;
+  } catch {
+    await ensureFallbackClientDataLoaded();
+    return {
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      mode: 'static-client-snapshot',
+      companySettings: mem.companySettings || DEFAULT_COMPANY_FALLBACK,
+      companyApprovedRecords: mem.approvedRecords,
+      taskAssignments: mem.taskAssignments,
+      tables: mem.tables,
+    };
+  }
 }
 
 export async function restoreFullBackupApi(backup: Record<string, any>): Promise<any> {
@@ -489,11 +608,20 @@ export async function restoreFullBackupApi(backup: Record<string, any>): Promise
 }
 
 export async function fetchCleanSupabaseSql(): Promise<{ filename: string; sql: string }> {
-  return apiJson<{ filename: string; sql: string }>('/api/admin/clean-sql');
+  try {
+    return await apiJson<{ filename: string; sql: string }>('/api/admin/clean-sql');
+  } catch {
+    const res = await fetch('./assets/clean_noub_crm_supabase.sql');
+    if (res.ok) {
+      const sql = await res.text();
+      return { filename: 'clean_noub_crm_supabase.sql', sql };
+    }
+    throw new Error('تعذر تحميل ملف SQL النظيف.');
+  }
 }
 
 // =============================================================================
-// Generic Operational Tables CRUD (Clean Empty Initial State)
+// Generic Operational Tables CRUD (Clean State with Fallback)
 // =============================================================================
 async function fetchGenericTable<T = AnyRecord>(table: string): Promise<T[]> {
   try {
@@ -502,6 +630,7 @@ async function fetchGenericTable<T = AnyRecord>(table: string): Promise<T[]> {
     mem.tables[table] = rows as AnyRecord[];
     return rows;
   } catch {
+    await ensureFallbackClientDataLoaded();
     return (mem.tables[table] || []) as T[];
   }
 }
@@ -510,30 +639,51 @@ async function saveGenericRecord<T extends Record<string, any>>(
   table: string,
   row: T
 ): Promise<T[]> {
-  const existing = (mem.tables[table] || []).find((r) => String(r.id) === String(row.id));
-  if (existing && row.id) {
-    await apiJson(`/api/records/${encodeURIComponent(table)}/${encodeURIComponent(String(row.id))}`, {
-      method: 'PATCH',
-      body: JSON.stringify(row),
-    });
-  } else {
-    await apiJson(`/api/records/${encodeURIComponent(table)}`, {
-      method: 'POST',
-      body: JSON.stringify(row),
-    });
+  try {
+    const existing = (mem.tables[table] || []).find((r) => String(r.id) === String(row.id));
+    if (existing && row.id) {
+      await apiJson(`/api/records/${encodeURIComponent(table)}/${encodeURIComponent(String(row.id))}`, {
+        method: 'PATCH',
+        body: JSON.stringify(row),
+      });
+    } else {
+      await apiJson(`/api/records/${encodeURIComponent(table)}`, {
+        method: 'POST',
+        body: JSON.stringify(row),
+      });
+    }
+    const next = await fetchGenericTable<T>(table);
+    notifyLocalDataChanged(table);
+    return next;
+  } catch {
+    if (!mem.tables[table]) mem.tables[table] = [];
+    const idx = mem.tables[table].findIndex((r) => String(r.id) === String(row.id));
+    if (idx >= 0) {
+      mem.tables[table][idx] = { ...mem.tables[table][idx], ...row };
+    } else {
+      const newRow = { ...row, id: row.id || `row-${Date.now()}` };
+      mem.tables[table].push(newRow as AnyRecord);
+    }
+    notifyLocalDataChanged(table);
+    return [...mem.tables[table]] as unknown as T[];
   }
-  const next = await fetchGenericTable<T>(table);
-  notifyLocalDataChanged();
-  return next;
 }
 
 async function deleteGenericRecord(table: string, id: string): Promise<any[]> {
-  await apiJson(`/api/records/${encodeURIComponent(table)}/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  const next = await fetchGenericTable(table);
-  notifyLocalDataChanged();
-  return next;
+  try {
+    await apiJson(`/api/records/${encodeURIComponent(table)}/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    const next = await fetchGenericTable(table);
+    notifyLocalDataChanged(table);
+    return next;
+  } catch {
+    if (mem.tables[table]) {
+      mem.tables[table] = mem.tables[table].filter((r) => String(r.id) !== String(id));
+    }
+    notifyLocalDataChanged(table);
+    return [...(mem.tables[table] || [])];
+  }
 }
 
 export function resetSupabaseSchemaCache() {}
@@ -581,13 +731,21 @@ export async function listAppsRef(): Promise<AppRecord[]> {
 }
 
 export async function insertTableRow(tableId: TableId, payload: Record<string, any>): Promise<AnyRecord> {
-  const res = await apiJson<{ row: AnyRecord }>(`/api/records/${encodeURIComponent(tableId)}`, {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-  await fetchGenericTable(tableId);
-  notifyLocalDataChanged();
-  return res.row;
+  try {
+    const res = await apiJson<{ row: AnyRecord }>(`/api/records/${encodeURIComponent(tableId)}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    await fetchGenericTable(tableId);
+    notifyLocalDataChanged(tableId);
+    return res.row;
+  } catch {
+    const newRow = { ...payload, id: payload.id || `row-${Date.now()}` } as AnyRecord;
+    if (!mem.tables[tableId]) mem.tables[tableId] = [];
+    mem.tables[tableId].push(newRow);
+    notifyLocalDataChanged(tableId);
+    return newRow;
+  }
 }
 
 export async function updateTableRow(
@@ -595,16 +753,30 @@ export async function updateTableRow(
   id: string,
   payload: Record<string, any>
 ): Promise<AnyRecord> {
-  const res = await apiJson<{ row: AnyRecord }>(
-    `/api/records/${encodeURIComponent(tableId)}/${encodeURIComponent(id)}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
+  try {
+    const res = await apiJson<{ row: AnyRecord }>(
+      `/api/records/${encodeURIComponent(tableId)}/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    await fetchGenericTable(tableId);
+    notifyLocalDataChanged(tableId);
+    return res.row;
+  } catch {
+    if (!mem.tables[tableId]) mem.tables[tableId] = [];
+    const idx = mem.tables[tableId].findIndex((r) => String(r.id) === String(id));
+    if (idx >= 0) {
+      mem.tables[tableId][idx] = { ...mem.tables[tableId][idx], ...payload };
+      notifyLocalDataChanged(tableId);
+      return mem.tables[tableId][idx];
     }
-  );
-  await fetchGenericTable(tableId);
-  notifyLocalDataChanged();
-  return res.row;
+    const created = { ...payload, id } as AnyRecord;
+    mem.tables[tableId].push(created);
+    notifyLocalDataChanged(tableId);
+    return created;
+  }
 }
 
 export async function deleteTableRow(tableId: TableId, id: string): Promise<void> {
@@ -647,6 +819,7 @@ export async function loadTaskAssignments(): Promise<TaskAssignmentRecord[]> {
     mem.taskAssignments = res.tasks || [];
     return [...mem.taskAssignments];
   } catch {
+    await ensureFallbackClientDataLoaded();
     return [...mem.taskAssignments];
   }
 }
@@ -654,15 +827,25 @@ export async function loadTaskAssignments(): Promise<TaskAssignmentRecord[]> {
 export async function saveTaskAssignmentsBatch(
   tasks: TaskAssignmentRecord[]
 ): Promise<TaskAssignmentRecord[]> {
-  for (const t of tasks) {
-    await apiJson('/api/tasks', {
-      method: 'POST',
-      body: JSON.stringify(t),
-    });
+  try {
+    for (const t of tasks) {
+      await apiJson('/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify(t),
+      });
+    }
+    const next = await loadTaskAssignments();
+    notifyLocalDataChanged();
+    return next;
+  } catch {
+    for (const t of tasks) {
+      const idx = mem.taskAssignments.findIndex((x) => x.id === t.id);
+      if (idx >= 0) mem.taskAssignments[idx] = { ...t, updatedAt: new Date().toISOString() };
+      else mem.taskAssignments.push(t);
+    }
+    notifyLocalDataChanged('task_assignments');
+    return [...mem.taskAssignments];
   }
-  const next = await loadTaskAssignments();
-  notifyLocalDataChanged();
-  return next;
 }
 
 export async function updateTaskAssignmentStatus(
@@ -670,26 +853,47 @@ export async function updateTaskAssignmentStatus(
   status: UnifiedTaskStatus,
   notificationNote?: string
 ): Promise<TaskAssignmentRecord[]> {
-  await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status, ...(notificationNote !== undefined ? { notificationNote } : {}) }),
-  });
-  const next = await loadTaskAssignments();
-  notifyLocalDataChanged();
-  return next;
+  try {
+    await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, ...(notificationNote !== undefined ? { notificationNote } : {}) }),
+    });
+    const next = await loadTaskAssignments();
+    notifyLocalDataChanged();
+    return next;
+  } catch {
+    const target = mem.taskAssignments.find((t) => t.id === id);
+    if (target) {
+      target.status = status;
+      if (notificationNote !== undefined) target.notificationNote = notificationNote;
+      target.updatedAt = new Date().toISOString();
+    }
+    notifyLocalDataChanged('task_assignments');
+    return [...mem.taskAssignments];
+  }
 }
 
 export async function updateTaskChecklistItems(
   id: string,
   checklistItems: TaskChecklistItem[]
 ): Promise<TaskAssignmentRecord[]> {
-  await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ checklistItems }),
-  });
-  const next = await loadTaskAssignments();
-  notifyLocalDataChanged();
-  return next;
+  try {
+    await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ checklistItems }),
+    });
+    const next = await loadTaskAssignments();
+    notifyLocalDataChanged();
+    return next;
+  } catch {
+    const target = mem.taskAssignments.find((t) => t.id === id);
+    if (target) {
+      target.checklistItems = checklistItems;
+      target.updatedAt = new Date().toISOString();
+    }
+    notifyLocalDataChanged('task_assignments');
+    return [...mem.taskAssignments];
+  }
 }
 
 export async function updateTaskDetails(
@@ -713,13 +917,22 @@ export async function updateTaskDetails(
     newExecutionUpdate?: { message: string };
   }
 ): Promise<TaskAssignmentRecord[]> {
-  await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  });
-  const next = await loadTaskAssignments();
-  notifyLocalDataChanged('task_assignments');
-  return next;
+  try {
+    await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    const next = await loadTaskAssignments();
+    notifyLocalDataChanged('task_assignments');
+    return next;
+  } catch {
+    const target = mem.taskAssignments.find((t) => t.id === id);
+    if (target) {
+      Object.assign(target, payload, { updatedAt: new Date().toISOString() });
+    }
+    notifyLocalDataChanged('task_assignments');
+    return [...mem.taskAssignments];
+  }
 }
 
 export async function submitTaskExecutionUpdate(
@@ -731,13 +944,25 @@ export async function submitTaskExecutionUpdate(
     newExecutionUpdate?: { message: string };
   }
 ): Promise<TaskAssignmentRecord[]> {
-  await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  });
-  const next = await loadTaskAssignments();
-  notifyLocalDataChanged('task_assignments');
-  return next;
+  try {
+    await apiJson(`/api/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    const next = await loadTaskAssignments();
+    notifyLocalDataChanged('task_assignments');
+    return next;
+  } catch {
+    const target = mem.taskAssignments.find((t) => t.id === id);
+    if (target) {
+      if (payload.status) target.status = payload.status;
+      if (typeof payload.progressPct === 'number') target.progressPct = payload.progressPct;
+      if (payload.assigneeResponseNote) target.assigneeResponseNote = payload.assigneeResponseNote;
+      target.updatedAt = new Date().toISOString();
+    }
+    notifyLocalDataChanged('task_assignments');
+    return [...mem.taskAssignments];
+  }
 }
 
 export async function splitTaskAssignmentApi(

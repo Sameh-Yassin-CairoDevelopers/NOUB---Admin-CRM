@@ -14,6 +14,8 @@ import {
   KeyRound,
   History,
   Users,
+  Cloud,
+  AlertCircle,
 } from 'lucide-react';
 import { changeOwnPassword, isSuperAdminAccount } from '../lib/authPermissions';
 import { PermissionsView } from './PermissionsView';
@@ -67,6 +69,10 @@ import {
   daysLeft,
   getAlertLeadDays,
   saveAlertLeadDays,
+  getSupabaseConfig,
+  saveSupabaseConfig,
+  resetSupabaseConfig,
+  getSupabaseClient,
 } from '../lib/supabase';
 import {
   appendEmailDigestLog,
@@ -143,6 +149,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [syncedMsg, setSyncedMsg] = useState(false);
   const [dbTestResult, setDbTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [testingDb, setTestingDb] = useState(false);
+
+  const [supabaseUrlInput, setSupabaseUrlInput] = useState(() => getSupabaseConfig().url);
+  const [supabaseAnonKeyInput, setSupabaseAnonKeyInput] = useState(() => getSupabaseConfig().anonKey);
+  const [supabaseConfigSaved, setSupabaseConfigSaved] = useState<string | null>(null);
+  const [testingDirectSupabase, setTestingDirectSupabase] = useState(false);
+  const [directSupabaseStatus, setDirectSupabaseStatus] = useState<{ ok: boolean; message: string } | null>(null);
 
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
@@ -272,6 +284,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         : res.errorMessage || 'تعذر الاتصال بالخادم.',
     });
     setTestingDb(false);
+  };
+
+  const handleSaveSupabaseConfig = () => {
+    if (!supabaseUrlInput.trim() || !supabaseAnonKeyInput.trim()) {
+      setSupabaseConfigSaved('يرجى إدخال رابط المشروع والمفتاح العام.');
+      return;
+    }
+    saveSupabaseConfig(supabaseUrlInput, supabaseAnonKeyInput);
+    setSupabaseConfigSaved('تم حفظ بيانات الاتصال بسوبابيز بنجاح في المتصفح!');
+    setTimeout(() => setSupabaseConfigSaved(null), 3000);
+  };
+
+  const handleResetSupabaseConfig = () => {
+    resetSupabaseConfig();
+    setSupabaseUrlInput('');
+    setSupabaseAnonKeyInput('');
+    setDirectSupabaseStatus(null);
+    setSupabaseConfigSaved('تم إعادة ضبط الاتصال للوضع المحلي.');
+    setTimeout(() => setSupabaseConfigSaved(null), 3000);
+  };
+
+  const handleTestDirectSupabase = async () => {
+    if (!supabaseUrlInput.trim() || !supabaseAnonKeyInput.trim()) {
+      setDirectSupabaseStatus({ ok: false, message: 'يرجى إدخال رابط المشروع ومفتاح Anon أولاً.' });
+      return;
+    }
+    setTestingDirectSupabase(true);
+    try {
+      saveSupabaseConfig(supabaseUrlInput, supabaseAnonKeyInput);
+      const client = getSupabaseClient();
+      const { error } = await client.from('app_users').select('id').limit(1);
+      if (error) {
+        setDirectSupabaseStatus({ ok: false, message: `تعذر الاتصال بقاعدة Supabase: ${error.message}` });
+      } else {
+        setDirectSupabaseStatus({ ok: true, message: 'الاتصال المباشر بقاعدة Supabase سليم 100% وجداول النظام متاحة!' });
+      }
+    } catch (err: unknown) {
+      setDirectSupabaseStatus({
+        ok: false,
+        message: err instanceof Error ? err.message : 'خطأ في الاتصال بسوبابيز.',
+      });
+    } finally {
+      setTestingDirectSupabase(false);
+    }
   };
 
   const handleSaveAlertSettings = async () => {
@@ -517,6 +573,106 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {activeTab === 'sync' && canViewSyncTab && (
         <div className="space-y-4">
+          {/* كارت الربط المباشر مع Supabase Cloud للمتصفح واستضافة GitHub Pages */}
+          <div className="card-2027 p-5 space-y-4 border-2 border-[var(--app-accent)]/20 bg-gradient-to-br from-[var(--app-surface)] to-[var(--app-surface-2)]">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <Cloud className="w-5 h-5 text-[var(--app-accent)]" />
+                <div>
+                  <h4 className="text-sm font-bold flex items-center gap-2">
+                    <span>الاتصال المباشر بقاعدة بيانات Supabase الحية</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono font-bold">
+                      Direct Browser Sync
+                    </span>
+                  </h4>
+                  <p className="text-xs text-[var(--app-muted)] mt-0.5">
+                    يمكّن موقعك على GitHub Pages من الاتصال بقاعدة بيانات Supabase الخاصة بك وحفظ البيانات حياً من المتصفح بدون وسيط.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  رابط المشروع في Supabase (Project URL)
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={supabaseUrlInput}
+                  onChange={(e) => setSupabaseUrlInput(e.target.value)}
+                  placeholder="https://xxxxxxxxxxxxxxxxxxxx.supabase.co"
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  المفتاح العام (anon / public API key)
+                </label>
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={supabaseAnonKeyInput}
+                  onChange={(e) => setSupabaseAnonKeyInput(e.target.value)}
+                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-[var(--app-border)]">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleTestDirectSupabase}
+                  disabled={testingDirectSupabase}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer hover:opacity-95"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{testingDirectSupabase ? 'جاري اختبار الاتصال...' : 'فحص الاتصال بسوبابيز'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveSupabaseConfig}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] text-xs font-bold cursor-pointer hover:bg-[var(--app-surface-2)]"
+                >
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>حفظ البيانات بالمتصفح</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetSupabaseConfig}
+                  className="px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs font-medium text-[var(--app-muted)] cursor-pointer hover:text-red-500"
+                >
+                  إعادة الضبط
+                </button>
+              </div>
+              {supabaseConfigSaved && (
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                  {supabaseConfigSaved}
+                </span>
+              )}
+            </div>
+
+            {directSupabaseStatus && (
+              <div
+                className={`p-3 rounded-lg text-xs font-semibold flex items-center gap-2 ${
+                  directSupabaseStatus.ok
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20'
+                    : 'bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/20'
+                }`}
+              >
+                {directSupabaseStatus.ok ? (
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                )}
+                <span>{directSupabaseStatus.message}</span>
+              </div>
+            )}
+          </div>
+
           <div className="card-2027 p-5 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">

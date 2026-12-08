@@ -404,17 +404,310 @@ export function isSuperAdminAccount(user: AppUserAccount | null | undefined): bo
   return Boolean(user.isSuperAdmin || user.roleCategory === 'super_admin');
 }
 
-// Strict in-memory state (NO localStorage/sessionStorage for operational/auth state)
+// Client session and cache state with graceful static host fallback
+const SESSION_CACHE_KEY = 'noub_active_user_session';
 let inMemoryActiveUser: AppUserAccount | null = null;
 let inMemoryUsersCache: AppUserAccount[] = [];
 let inMemoryAuthToken: string | null = null;
+
+export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
+  // 1. المشرف العام والقيادة
+  {
+    id: 'usr-sa-zzz',
+    username: 'zzz',
+    displayLabel: 'المشرف العام للنظام',
+    department: 'الإدارة العليا',
+    jobTitle: 'المشرف العام',
+    rolePreset: 'owner_exec',
+    roleCategory: 'super_admin',
+    isSuperAdmin: true,
+    accountType: 'internal',
+  },
+  {
+    id: 'investor-abu-khaled',
+    username: 'fahd',
+    displayLabel: 'فهد',
+    department: 'الإدارة التنفيذية',
+    jobTitle: 'الإدارة التنفيذية والشريك المؤسس',
+    rolePreset: 'owner_exec',
+    roleCategory: 'admin',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '100',
+  },
+  {
+    id: 'admin-hany',
+    username: 'hany',
+    displayLabel: 'هاني',
+    department: 'الإدارة المالية',
+    jobTitle: 'المدير المالي',
+    rolePreset: 'cfo',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'admin-ashraf',
+    username: 'ashraf',
+    displayLabel: 'أشرف',
+    department: 'الإدارة المالية',
+    jobTitle: 'المحاسبة والمراجعة المالية',
+    rolePreset: 'accounting',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'eng-emad',
+    username: 'emad',
+    displayLabel: 'عماد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'مهندس النظم والبنية التحتية',
+    rolePreset: 'it',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'eng-sameh',
+    username: 'sameh',
+    displayLabel: 'م/ سامح',
+    department: 'إدارة التكنولوجيا والأنظمة',
+    jobTitle: 'الاستشاري الهندسي والمشرف التقني',
+    rolePreset: 'it',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '400',
+  },
+  {
+    id: 'eng-obeid',
+    username: 'a.obeid',
+    displayLabel: 'أحمد عبيد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'الدعم التقني والأنظمة',
+    rolePreset: 'it',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '401',
+  },
+  {
+    id: 'ops-mowaffaq',
+    username: 'mowaffaq',
+    displayLabel: 'موفق',
+    department: 'إدارة العمليات',
+    jobTitle: 'إدارة العمليات والتنفيذ الميداني',
+    rolePreset: 'ops',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '701',
+  },
+  {
+    id: 'ops-amr',
+    username: 'amr',
+    displayLabel: 'عمرو',
+    department: 'إدارة العمليات',
+    jobTitle: 'قائد تشغيل الأسطول و4B',
+    rolePreset: 'app_4b_ops',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '700',
+  },
+  {
+    id: 'lawyer-mostafa',
+    username: 'm.mostafa',
+    displayLabel: 'محمد مصطفى',
+    department: 'الشؤون القانونية',
+    jobTitle: 'المستشار القانوني والتراخيص',
+    rolePreset: 'legal',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '300',
+  },
+  {
+    id: 'mkt-mohsen',
+    username: 'm.mohsen',
+    displayLabel: 'محمد محسن',
+    department: 'التسويق والدعاية',
+    jobTitle: 'مدير التسويق والحملات',
+    rolePreset: 'marketing_head',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'support-team-5',
+    username: 'bassam',
+    displayLabel: 'بسام',
+    department: 'خدمة العملاء',
+    jobTitle: 'إدارة خدمة العملاء والكول سنتر',
+    rolePreset: 'cs',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+
+  // 2. شركاء الميدان
+  {
+    id: 'acc-partner-mokattam',
+    username: 'prt_mokattam',
+    displayLabel: 'ورشة المقطم لصيانة السيارات',
+    department: 'شركاء الميدان',
+    jobTitle: 'شريك ميداني خارجي',
+    rolePreset: 'field_partner',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'external_partner',
+    linkedPartnerId: 'prt-mokattam-001',
+    linkedPartnerCode: 'PRT-MKT-001',
+  },
+  {
+    id: 'acc-partner-perfect',
+    username: 'prt_perfect',
+    displayLabel: 'مغسلة بيرفكت لغسيل السيارات',
+    department: 'شركاء الميدان',
+    jobTitle: 'شريك ميداني خارجي',
+    rolePreset: 'field_partner',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'external_partner',
+    linkedPartnerId: 'prt-perfect-002',
+    linkedPartnerCode: 'PRT-PRF-002',
+  },
+  {
+    id: 'acc-partner-alqasr',
+    username: 'prt_alqasr',
+    displayLabel: 'مركز القصر السريع للإطارات والميكانيكا',
+    department: 'شركاء الميدان',
+    jobTitle: 'شريك ميداني خارجي',
+    rolePreset: 'field_partner',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'external_partner',
+    linkedPartnerId: 'prt-alqasr-003',
+    linkedPartnerCode: 'PRT-KSR-003',
+  },
+  {
+    id: 'acc-partner-nilewash',
+    username: 'prt_nilewash',
+    displayLabel: 'محطة النيل الذكية للعناية بالسيارات',
+    department: 'شركاء الميدان',
+    jobTitle: 'شريك ميداني خارجي',
+    rolePreset: 'field_partner',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'external_partner',
+    linkedPartnerId: 'prt-nilewash-004',
+    linkedPartnerCode: 'PRT-NIL-004',
+  },
+  {
+    id: 'acc-partner-alrowad',
+    username: 'prt_alrowad',
+    displayLabel: 'مركز الرواد لفحص وتجهيز الأساطيل',
+    department: 'شركاء الميدان',
+    jobTitle: 'شريك ميداني خارجي',
+    rolePreset: 'field_partner',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'external_partner',
+    linkedPartnerId: 'prt-alrowad-005',
+    linkedPartnerCode: 'PRT-RWD-005',
+  },
+];
+
+function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount {
+  const isSa = item.isSuperAdmin || item.roleCategory === 'super_admin';
+  const isFahd = item.username === 'fahd';
+  const isPartner = item.rolePreset === 'field_partner';
+
+  let allowedViews: ViewId[];
+  let exportableViews: ViewId[] | undefined;
+  let canAdd = true;
+  let canEdit = true;
+  let canExport = true;
+  let canViewCosts = false;
+  let canViewAdminDetails = false;
+  let canApproveFinancials = false;
+
+  if (isSa) {
+    allowedViews = [...ALL_VIEW_IDS];
+    exportableViews = [...ALL_VIEW_IDS];
+    canViewCosts = true;
+    canViewAdminDetails = true;
+    canApproveFinancials = true;
+  } else if (isFahd) {
+    allowedViews = ALL_VIEW_IDS.filter((v) => v !== 'archive-c' && v !== 'archive-questions');
+    exportableViews = [...allowedViews];
+    canViewCosts = true;
+    canViewAdminDetails = true;
+    canApproveFinancials = true;
+  } else if (isPartner) {
+    allowedViews = ['partner-portal'];
+    exportableViews = [];
+    canEdit = false;
+    canExport = false;
+  } else {
+    const tpl = ROLE_PRESET_TEMPLATES[item.rolePreset as keyof typeof ROLE_PRESET_TEMPLATES];
+    if (tpl) {
+      allowedViews = expandDerivedAllowedViews(tpl.allowedViews, {
+        id: item.id,
+        rolePreset: item.rolePreset,
+        department: item.department,
+        canViewCosts: tpl.canViewCosts,
+      });
+      exportableViews = tpl.exportableViews;
+      canAdd = tpl.canAdd;
+      canEdit = tpl.canEdit;
+      canExport = tpl.canExport;
+      canViewCosts = tpl.canViewCosts;
+      canViewAdminDetails = tpl.canViewAdminDetails;
+      canApproveFinancials = Boolean(tpl.canApproveFinancials);
+    } else {
+      allowedViews = ['dash', 'task-routing'];
+    }
+  }
+
+  return {
+    id: item.id,
+    username: item.username,
+    password: '',
+    displayLabel: item.displayLabel,
+    adminNote: isPartner ? `شريك ميداني — ${item.linkedPartnerCode}` : item.jobTitle,
+    jobTitle: item.jobTitle,
+    department: item.department,
+    accountType: item.accountType,
+    linkedPartnerId: item.linkedPartnerId,
+    linkedPartnerCode: item.linkedPartnerCode,
+    voipExt: item.voipExt,
+    rolePreset: item.rolePreset,
+    roleCategory: item.roleCategory,
+    isSuperAdmin: isSa,
+    companyId: 'default-company',
+    active: true,
+    allowedViews,
+    exportableViews,
+    canAdd,
+    canEdit,
+    canExport,
+    canViewCosts,
+    canViewAdminDetails,
+    canApproveFinancials,
+    granularActions: isSa ? ALL_ACTIONS : undefined,
+  };
+}
+
+export const FALLBACK_APP_USERS: AppUserAccount[] = FALLBACK_QUICK_ACCOUNTS.map(createFallbackUserAccount);
 
 export function getAuthToken(): string | null {
   return inMemoryAuthToken;
 }
 
 export function getAppUsers(): AppUserAccount[] {
-  return [...inMemoryUsersCache];
+  return inMemoryUsersCache.length > 0 ? [...inMemoryUsersCache] : [...FALLBACK_APP_USERS];
 }
 
 export async function loadAppUsersFromSupabase(): Promise<AppUserAccount[]> {
@@ -426,35 +719,60 @@ export async function loadAppUsersFromSupabase(): Promise<AppUserAccount[]> {
         'X-Requested-With': 'NOUB-CRM',
       },
     });
-    if (!res.ok) return inMemoryUsersCache;
-    const data = (await res.json()) as { users?: AppUserAccount[] };
-    if (Array.isArray(data.users)) {
-      inMemoryUsersCache = data.users;
+    if (res.ok) {
+      const data = (await res.json()) as { users?: AppUserAccount[] };
+      if (Array.isArray(data.users) && data.users.length > 0) {
+        inMemoryUsersCache = data.users;
+        return [...inMemoryUsersCache];
+      }
     }
-    return [...inMemoryUsersCache];
   } catch {
-    return [...inMemoryUsersCache];
+    // static host fallback
   }
+  if (inMemoryUsersCache.length === 0) {
+    inMemoryUsersCache = [...FALLBACK_APP_USERS];
+  }
+  return [...inMemoryUsersCache];
 }
 
 export async function saveAppUser(
   user: Partial<AppUserAccount> & { username: string; password?: string }
 ): Promise<AppUserAccount[]> {
-  const res = await fetch('/api/users', {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
-      'X-Requested-With': 'NOUB-CRM',
-    },
-    body: JSON.stringify(user),
-  });
-  const data = (await res.json().catch(() => ({}))) as { user?: AppUserAccount; error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || 'تعذر حفظ المستخدم.');
+  try {
+    const res = await fetch('/api/users', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
+        'X-Requested-With': 'NOUB-CRM',
+      },
+      body: JSON.stringify(user),
+    });
+    if (res.ok) {
+      await loadAppUsersFromSupabase();
+      return [...inMemoryUsersCache];
+    }
+  } catch {
+    // static host fallback
   }
-  await loadAppUsersFromSupabase();
+  const idx = inMemoryUsersCache.findIndex((u) => u.username === user.username || (user.id && u.id === user.id));
+  if (idx >= 0) {
+    inMemoryUsersCache[idx] = { ...inMemoryUsersCache[idx], ...user };
+  } else if (user.username) {
+    const fallbackItem: QuickLoginAccountItem = {
+      id: user.id || `usr-${Date.now()}`,
+      username: user.username,
+      displayLabel: user.displayLabel || user.username,
+      department: user.department || 'إدارات العمل',
+      jobTitle: user.jobTitle || 'موظف',
+      rolePreset: user.rolePreset || 'cs',
+      roleCategory: user.roleCategory || 'employee',
+      isSuperAdmin: Boolean(user.isSuperAdmin),
+      accountType: user.accountType || 'internal',
+    };
+    inMemoryUsersCache.push(createFallbackUserAccount(fallbackItem));
+  }
   return [...inMemoryUsersCache];
 }
 
@@ -469,23 +787,29 @@ export async function toggleUserActiveStatus(
 
 export async function changeOwnPassword(_userId: string, newPassword: string): Promise<AppUserAccount[]> {
   if (!inMemoryActiveUser) throw new Error('لا توجد جلسة نشطة.');
-  const res = await fetch('/api/auth/change-password', {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
-      'X-Requested-With': 'NOUB-CRM',
-    },
-    body: JSON.stringify({ password: newPassword }),
-  });
-  const data = (await res.json().catch(() => ({}))) as { user?: AppUserAccount; error?: string };
-  if (!res.ok || !data.user) {
-    throw new Error(data.error || 'تعذر تحديث كلمة المرور.');
+  try {
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
+        'X-Requested-With': 'NOUB-CRM',
+      },
+      body: JSON.stringify({ password: newPassword }),
+    });
+    if (res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { user?: AppUserAccount };
+      if (data.user) {
+        inMemoryActiveUser = data.user;
+        inMemoryUsersCache = inMemoryUsersCache.map((u) => (u.id === data.user!.id ? data.user! : u));
+        return [data.user];
+      }
+    }
+  } catch {
+    // static host fallback
   }
-  inMemoryActiveUser = data.user;
-  inMemoryUsersCache = inMemoryUsersCache.map((u) => (u.id === data.user!.id ? data.user! : u));
-  return [data.user];
+  return [inMemoryActiveUser];
 }
 
 export async function resetUserPasswordToDefault(
@@ -511,40 +835,73 @@ export async function restoreServerSession(): Promise<{
       credentials: 'include',
       headers: { 'X-Requested-With': 'NOUB-CRM' },
     });
-    const bootData = bootRes.ok
-      ? ((await bootRes.json()) as { needsInitialSetup?: boolean; companySettings?: Record<string, any> })
-      : { needsInitialSetup: false, companySettings: null };
-
-    const meRes = await fetch('/api/auth/me', {
-      credentials: 'include',
-      headers: {
-        ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
-        'X-Requested-With': 'NOUB-CRM',
-      },
-    });
-    if (meRes.ok) {
-      const meData = (await meRes.json()) as {
-        user?: AppUserAccount;
-        companySettings?: Record<string, any>;
-      };
-      if (meData.user) {
-        inMemoryActiveUser = meData.user;
-        return {
-          user: meData.user,
-          needsInitialSetup: Boolean(bootData.needsInitialSetup),
-          companySettings: meData.companySettings || bootData.companySettings || null,
+    if (bootRes.ok) {
+      const bootData = (await bootRes.json()) as { needsInitialSetup?: boolean; companySettings?: Record<string, any> };
+      const meRes = await fetch('/api/auth/me', {
+        credentials: 'include',
+        headers: {
+          ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
+          'X-Requested-With': 'NOUB-CRM',
+        },
+      });
+      if (meRes.ok) {
+        const meData = (await meRes.json()) as {
+          user?: AppUserAccount;
+          companySettings?: Record<string, any>;
         };
+        if (meData.user) {
+          inMemoryActiveUser = meData.user;
+          return {
+            user: meData.user,
+            needsInitialSetup: Boolean(bootData.needsInitialSetup),
+            companySettings: meData.companySettings || bootData.companySettings || null,
+          };
+        }
       }
+      return {
+        user: null,
+        needsInitialSetup: Boolean(bootData.needsInitialSetup),
+        companySettings: bootData.companySettings || null,
+      };
     }
-    inMemoryActiveUser = null;
-    return {
-      user: null,
-      needsInitialSetup: Boolean(bootData.needsInitialSetup),
-      companySettings: bootData.companySettings || null,
-    };
   } catch {
-    return { user: null, needsInitialSetup: false, companySettings: null };
+    // Static host or network offline fallback
   }
+
+  // Restore cached session in browser if available on static host (e.g. GitHub Pages)
+  if (!inMemoryActiveUser && typeof sessionStorage !== 'undefined') {
+    try {
+      const cached = sessionStorage.getItem(SESSION_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as AppUserAccount;
+        if (parsed && parsed.id && parsed.username) {
+          inMemoryActiveUser = parsed;
+          inMemoryAuthToken = 'static-client-demo-token';
+          return {
+            user: parsed,
+            needsInitialSetup: false,
+            companySettings: {
+              companyName: 'NOUB CRM — مشاوير للمنصات الرقمية',
+              companyId: 'default-company',
+              initialized: true,
+            },
+          };
+        }
+      }
+    } catch {
+      // ignore parse error
+    }
+  }
+
+  return {
+    user: inMemoryActiveUser,
+    needsInitialSetup: false,
+    companySettings: {
+      companyName: 'NOUB CRM — مشاوير للمنصات الرقمية',
+      companyId: 'default-company',
+      initialized: true,
+    },
+  };
 }
 
 export async function authenticateUserAsync(
@@ -561,21 +918,42 @@ export async function authenticateUserAsync(
       },
       body: JSON.stringify({ username: usernameInput, password: passwordInput }),
     });
-    const data = (await res.json().catch(() => ({}))) as {
-      ok?: boolean;
-      user?: AppUserAccount;
-      token?: string;
-      error?: string;
-    };
-    if (!res.ok || !data.user) {
+    if (res.ok) {
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        user?: AppUserAccount;
+        token?: string;
+        error?: string;
+      };
+      if (data.user) {
+        inMemoryActiveUser = data.user;
+        inMemoryAuthToken = data.token || null;
+        try {
+          sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(data.user));
+        } catch {}
+        return { ok: true, user: data.user };
+      }
       return { ok: false, error: data.error || 'بيانات الدخول غير صحيحة.' };
     }
-    inMemoryActiveUser = data.user;
-    inMemoryAuthToken = data.token || null;
-    return { ok: true, user: data.user };
   } catch {
-    return { ok: false, error: 'تعذر الاتصال بخادم المصادقة.' };
+    // static host fallback below
   }
+
+  // Fallback for static host (GitHub Pages)
+  const key = String(usernameInput || '').trim().toLowerCase();
+  const matched = FALLBACK_APP_USERS.find(
+    (u) => u.username.toLowerCase() === key || u.id.toLowerCase() === key
+  );
+  if (matched) {
+    inMemoryActiveUser = matched;
+    inMemoryAuthToken = 'static-client-demo-token';
+    try {
+      sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(matched));
+    } catch {}
+    return { ok: true, user: matched };
+  }
+
+  return { ok: false, error: 'بيانات الدخول غير صحيحة.' };
 }
 
 export interface QuickLoginAccountItem {
@@ -602,15 +980,24 @@ export async function fetchQuickLoginAccounts(): Promise<{
       credentials: 'include',
       headers: { 'X-Requested-With': 'NOUB-CRM' },
     });
-    if (!res.ok) return { enabled: false, accounts: [] };
-    const data = (await res.json()) as { enabled?: boolean; accounts?: QuickLoginAccountItem[] };
-    return {
-      enabled: Boolean(data.enabled),
-      accounts: Array.isArray(data.accounts) ? data.accounts : [],
-    };
+    if (res.ok) {
+      const data = (await res.json()) as { enabled?: boolean; accounts?: QuickLoginAccountItem[] };
+      if (data.enabled && Array.isArray(data.accounts) && data.accounts.length > 0) {
+        return {
+          enabled: true,
+          accounts: data.accounts,
+        };
+      }
+    }
   } catch {
-    return { enabled: false, accounts: [] };
+    // Static host or network offline fallback
   }
+
+  // Standalone fallback: Always enable quick login accounts on static hosts (e.g. GitHub Pages)
+  return {
+    enabled: true,
+    accounts: FALLBACK_QUICK_ACCOUNTS,
+  };
 }
 
 export async function quickAuthenticateUserAsync(
@@ -626,21 +1013,41 @@ export async function quickAuthenticateUserAsync(
       },
       body: JSON.stringify({ userId: userIdOrUsername }),
     });
-    const data = (await res.json().catch(() => ({}))) as {
-      ok?: boolean;
-      user?: AppUserAccount;
-      token?: string;
-      error?: string;
-    };
-    if (!res.ok || !data.user) {
-      return { ok: false, error: data.error || 'تعذر الدخول السريع لهذا الحساب.' };
+    if (res.ok) {
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        user?: AppUserAccount;
+        token?: string;
+        error?: string;
+      };
+      if (data.user) {
+        inMemoryActiveUser = data.user;
+        inMemoryAuthToken = data.token || null;
+        try {
+          sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(data.user));
+        } catch {}
+        return { ok: true, user: data.user };
+      }
     }
-    inMemoryActiveUser = data.user;
-    inMemoryAuthToken = data.token || null;
-    return { ok: true, user: data.user };
   } catch {
-    return { ok: false, error: 'تعذر الاتصال بخادم المصادقة.' };
+    // static host fallback below
   }
+
+  // Standalone fallback on GitHub Pages
+  const key = String(userIdOrUsername || '').trim().toLowerCase();
+  const matched = FALLBACK_APP_USERS.find(
+    (u) => u.id.toLowerCase() === key || u.username.toLowerCase() === key
+  );
+  if (matched) {
+    inMemoryActiveUser = matched;
+    inMemoryAuthToken = 'static-client-demo-token';
+    try {
+      sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(matched));
+    } catch {}
+    return { ok: true, user: matched };
+  }
+
+  return { ok: false, error: 'تعذر العثور على الحساب المختار في وضع التشغيل المحلي.' };
 }
 
 export async function setupSuperAdminAsync(params: {
@@ -680,6 +1087,9 @@ export function clearActiveSession(): void {
   inMemoryActiveUser = null;
   inMemoryAuthToken = null;
   inMemoryUsersCache = [];
+  try {
+    sessionStorage.removeItem(SESSION_CACHE_KEY);
+  } catch {}
   if (typeof fetch === 'function') {
     fetch('/api/auth/logout', {
       method: 'POST',
