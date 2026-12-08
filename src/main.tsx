@@ -46,9 +46,12 @@ if (typeof window !== 'undefined') {
     }
   });
   window.addEventListener('unhandledrejection', (ev) => {
+    const msg = ev?.reason instanceof Error ? ev.reason.message : String(ev?.reason || '');
+    if (msg.includes('WebSocket') || msg.includes('websocket')) {
+      return; // Benign Vite HMR proxy disconnection in Cloud Run
+    }
     const rootEl = document.getElementById('root');
     if (rootEl && rootEl.childElementCount === 0) {
-      const msg = ev?.reason instanceof Error ? ev.reason.message : String(ev?.reason || '');
       renderBootFallback(msg || 'خطأ غير معالج أثناء التحميل');
     }
   });
