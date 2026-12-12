@@ -17,7 +17,10 @@ import type {
   DocumentItem,
   DueRow,
   FloorPlanState,
+  FutureProjectGroup,
+  FutureProjectRecord,
   HistoricalArchiveItem,
+  InfraHandoverStep,
   InvoiceRecord,
   LedgerEntryItem,
   LegalRecordItem,
@@ -375,6 +378,42 @@ export async function renumberApprovedCompanyRecordsApi(): Promise<CompanyApprov
   mem.approvedRecords = data.records || [];
   notifyLocalDataChanged('company_approved_records');
   return [...mem.approvedRecords];
+}
+
+export async function reorderApprovedCompanyRecordsApi(payload: {
+  recordId?: string;
+  direction?: 'up' | 'down';
+  targetNumber?: number;
+  orderedIds?: string[];
+}): Promise<CompanyApprovedRecord[]> {
+  try {
+    const data = await apiJson<{ records: CompanyApprovedRecord[] }>('/api/company/approved-records/reorder', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    mem.approvedRecords = data.records || [];
+    notifyLocalDataChanged('company_approved_records');
+    return [...mem.approvedRecords];
+  } catch (err) {
+    // Offline fallback for local array ordering only if server isn't reachable
+    const sorted = [...mem.approvedRecords].sort(
+      (a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999)
+    );
+    if (payload.recordId && (payload.direction === 'up' || payload.direction === 'down')) {
+      const idx = sorted.findIndex((r) => r.id === payload.recordId);
+      if (idx >= 0) {
+        const swapIdx = payload.direction === 'up' ? idx - 1 : idx + 1;
+        if (swapIdx >= 0 && swapIdx < sorted.length) {
+          const [moved] = sorted.splice(idx, 1);
+          sorted.splice(swapIdx, 0, moved);
+          mem.approvedRecords = sorted.map((r, i) => ({ ...r, recordNumber: i + 1 }));
+          notifyLocalDataChanged('company_approved_records');
+          return [...mem.approvedRecords];
+        }
+      }
+    }
+    throw err;
+  }
 }
 
 export async function deleteApprovedCompanyRecord(id: string): Promise<CompanyApprovedRecord[]> {
@@ -993,6 +1032,26 @@ export async function splitTaskAssignmentApi(
   return { ...res, tasks };
 }
 
+export async function bulkAssignTasksApi(payload: {
+  taskIds: string[];
+  assigneeUserIds?: string[];
+  assigneeName?: string;
+  priority?: 'حرجة' | 'عالية' | 'متوسطة';
+  startDate?: string | null;
+  dueDate?: string | null;
+}): Promise<{ updatedCount: number; tasks: TaskAssignmentRecord[] }> {
+  const res = await apiJson<{ ok: boolean; updatedCount: number; tasks: TaskAssignmentRecord[] }>(
+    '/api/tasks/bulk-assign',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+  mem.taskAssignments = Array.isArray(res.tasks) ? res.tasks : await loadTaskAssignments();
+  notifyLocalDataChanged('task_assignments');
+  return { updatedCount: res.updatedCount || 0, tasks: [...mem.taskAssignments] };
+}
+
 export async function triggerAutomatedDistributionApi(): Promise<{
   ok: boolean;
   stats: Record<string, number>;
@@ -1104,6 +1163,10 @@ export async function toggleDocumentArchive(
   return saveDocument({ ...target, archived, accessLog: nextLog });
 }
 
+export async function deleteDocument(id: string): Promise<DocumentItem[]> {
+  return deleteGenericRecord('documents', id);
+}
+
 export function getLegalRecordsLocal(): LegalRecordItem[] {
   return (mem.tables.legal_records || []) as LegalRecordItem[];
 }
@@ -1112,6 +1175,9 @@ export async function loadLegalRecords(): Promise<LegalRecordItem[]> {
 }
 export async function saveLegalRecord(item: LegalRecordItem): Promise<LegalRecordItem[]> {
   return saveGenericRecord('legal_records', item);
+}
+export async function deleteLegalRecord(id: string): Promise<LegalRecordItem[]> {
+  return deleteGenericRecord('legal_records', id);
 }
 
 export function getOperationsCasesLocal(): OperationsCaseItem[] {
@@ -1122,6 +1188,9 @@ export async function loadOperationsCases(): Promise<OperationsCaseItem[]> {
 }
 export async function saveOperationsCase(item: OperationsCaseItem): Promise<OperationsCaseItem[]> {
   return saveGenericRecord('operations_cases', item);
+}
+export async function deleteOperationsCase(id: string): Promise<OperationsCaseItem[]> {
+  return deleteGenericRecord('operations_cases', id);
 }
 
 export function getLedgerEntriesLocal(): LedgerEntryItem[] {
@@ -1145,6 +1214,9 @@ export async function loadApprovalRequests(): Promise<ApprovalRequestRecord[]> {
 }
 export async function saveApprovalRequest(req: ApprovalRequestRecord): Promise<ApprovalRequestRecord[]> {
   return saveGenericRecord('approval_requests', req);
+}
+export async function deleteApprovalRequest(id: string): Promise<ApprovalRequestRecord[]> {
+  return deleteGenericRecord('approval_requests', id);
 }
 export async function updateApprovalDecision(
   id: string,
@@ -1211,6 +1283,9 @@ export async function loadSlaAgreements(): Promise<SlaAgreementRecord[]> {
 export async function saveSlaAgreement(item: SlaAgreementRecord): Promise<SlaAgreementRecord[]> {
   return saveGenericRecord('sla_agreements', item);
 }
+export async function deleteSlaAgreement(id: string): Promise<SlaAgreementRecord[]> {
+  return deleteGenericRecord('sla_agreements', id);
+}
 
 export function getBackupJobsLocal(): BackupJobRecord[] {
   return (mem.tables.backup_jobs || []) as BackupJobRecord[];
@@ -1220,6 +1295,19 @@ export async function loadBackupJobs(): Promise<BackupJobRecord[]> {
 }
 export async function saveBackupJob(item: BackupJobRecord): Promise<BackupJobRecord[]> {
   return saveGenericRecord('backup_jobs', item);
+}
+export async function deleteBackupJob(id: string): Promise<BackupJobRecord[]> {
+  return deleteGenericRecord('backup_jobs', id);
+}
+
+export async function loadInfraHandoverTimeline(): Promise<InfraHandoverStep[]> {
+  return fetchGenericTable<InfraHandoverStep>('infra_handover_timeline');
+}
+export async function saveInfraHandoverStep(item: InfraHandoverStep): Promise<InfraHandoverStep[]> {
+  return saveGenericRecord('infra_handover_timeline', item);
+}
+export async function deleteInfraHandoverStep(id: string): Promise<InfraHandoverStep[]> {
+  return deleteGenericRecord('infra_handover_timeline', id);
 }
 
 export function getPartnersRegistryLocal(): PartnerRecord[] {
@@ -1268,11 +1356,163 @@ export async function saveTourismSupplier(item: TourismSupplierRecord): Promise<
   return saveGenericRecord('tourism_suppliers', item);
 }
 
+export async function loadFutureProjects(): Promise<FutureProjectRecord[]> {
+  return fetchGenericTable<FutureProjectRecord>('future_projects');
+}
+export async function saveFutureProjectItem(item: FutureProjectRecord): Promise<FutureProjectRecord[]> {
+  return saveGenericRecord('future_projects', item);
+}
+export async function deleteFutureProjectItem(id: string): Promise<FutureProjectRecord[]> {
+  return deleteGenericRecord('future_projects', id);
+}
+export async function runFutureProjectsIsolationScanApi(): Promise<{
+  ok: boolean;
+  isolatedCount: number;
+  cleanedCount: number;
+  futureProjects: FutureProjectRecord[];
+}> {
+  const data = await apiJson<{
+    ok: boolean;
+    isolatedCount: number;
+    cleanedCount: number;
+    futureProjects: FutureProjectRecord[];
+  }>('/api/future-projects/isolate-scan', {
+    method: 'POST',
+  });
+  await Promise.all([
+    fetchCompanySettings(),
+    loadTaskAssignments(),
+    fetchApprovedCompanyRecords(),
+    fetchGenericTable<FutureProjectRecord>('future_projects'),
+  ]);
+  notifyLocalDataChanged('future_projects');
+  notifyLocalDataChanged('task_assignments');
+  notifyLocalDataChanged('company_approved_records');
+  notifyLocalDataChanged('company_settings');
+  return data;
+}
+
+export async function moveApprovedCompanyRecordsToFutureApi(
+  recordIds: string[],
+  projectGroup: FutureProjectGroup
+): Promise<{
+  movedCount: number;
+  records: CompanyApprovedRecord[];
+  futureProjects: FutureProjectRecord[];
+}> {
+  try {
+    const data = await apiJson<{
+      ok: boolean;
+      movedCount: number;
+      records: CompanyApprovedRecord[];
+      futureProjects: FutureProjectRecord[];
+    }>('/api/company/approved-records/move-to-future', {
+      method: 'POST',
+      body: JSON.stringify({ recordIds, projectGroup }),
+    });
+    mem.approvedRecords = data.records || [];
+    mem.tables.future_projects = data.futureProjects || [];
+    notifyLocalDataChanged('company_approved_records');
+    notifyLocalDataChanged('future_projects');
+    return {
+      movedCount: data.movedCount,
+      records: [...mem.approvedRecords],
+      futureProjects: [...(mem.tables.future_projects as FutureProjectRecord[])],
+    };
+  } catch (err) {
+    // Offline fallback
+    const idSet = new Set(recordIds);
+    const futureList = ((mem.tables.future_projects || []) as FutureProjectRecord[]).slice();
+    const now = new Date().toISOString();
+    const kept: CompanyApprovedRecord[] = [];
+    let movedCount = 0;
+    for (const rec of mem.approvedRecords) {
+      if (idSet.has(rec.id)) {
+        if (!futureList.some((f) => f.sourceSection === 'approved_record' && f.sourceId === rec.id)) {
+          futureList.unshift({
+            id: `fp-apr-${rec.id}`,
+            company_id: rec.companyId || 'default-company',
+            projectGroup,
+            sourceSection: 'approved_record',
+            sourceId: rec.id,
+            title: rec.title,
+            details: rec.valueSummary || '',
+            owner: rec.approvedBy || 'المشرف العام',
+            status: 'منقول من بيانات الشركة المعتمدة',
+            isolatedAt: now,
+            originalPayload: rec,
+          });
+        }
+        movedCount += 1;
+      } else {
+        kept.push(rec);
+      }
+    }
+    if (movedCount === 0) throw err;
+    mem.approvedRecords = kept.map((r, i) => ({ ...r, recordNumber: i + 1, sortOrder: i + 1 }));
+    mem.tables.future_projects = futureList;
+    notifyLocalDataChanged('company_approved_records');
+    notifyLocalDataChanged('future_projects');
+    return {
+      movedCount,
+      records: [...mem.approvedRecords],
+      futureProjects: [...futureList],
+    };
+  }
+}
+
+export async function restoreFutureProjectToApprovedRecordApi(futureId: string): Promise<{
+  records: CompanyApprovedRecord[];
+  futureProjects: FutureProjectRecord[];
+}> {
+  const data = await apiJson<{
+    ok: boolean;
+    records: CompanyApprovedRecord[];
+    futureProjects: FutureProjectRecord[];
+  }>(`/api/future-projects/${encodeURIComponent(futureId)}/restore-to-approved`, {
+    method: 'POST',
+  });
+  mem.approvedRecords = data.records || [];
+  mem.tables.future_projects = data.futureProjects || [];
+  notifyLocalDataChanged('company_approved_records');
+  notifyLocalDataChanged('future_projects');
+  return {
+    records: [...mem.approvedRecords],
+    futureProjects: [...(mem.tables.future_projects as FutureProjectRecord[])],
+  };
+}
+
 export async function loadMarketingTopics(): Promise<MarketingTopicItem[]> {
   return fetchGenericTable<MarketingTopicItem>('marketing_topics');
 }
 export async function saveMarketingTopic(item: MarketingTopicItem): Promise<MarketingTopicItem[]> {
   return saveGenericRecord('marketing_topics', item);
+}
+export async function deleteMarketingTopic(id: string): Promise<MarketingTopicItem[]> {
+  return deleteGenericRecord('marketing_topics', id);
+}
+export async function moveMarketingTopicsToFutureApi(
+  items: MarketingTopicItem[],
+  projectGroup: FutureProjectGroup
+): Promise<MarketingTopicItem[]> {
+  const now = new Date().toISOString();
+  for (const item of items) {
+    await saveFutureProjectItem({
+      id: `fp-mkt-${item.id}`,
+      company_id: 'default-company',
+      projectGroup,
+      sourceSection: 'marketing_topic',
+      sourceId: item.id,
+      title: item.title,
+      details: `${item.targetApp ? `المشروع: ${item.targetApp} · ` : ''}${item.rolloutMonth ? `الشهر: ${item.rolloutMonth} · ` : ''}${item.notes || ''}`,
+      owner: item.owner || 'التسويق والدعاية',
+      status: item.status || 'معلق',
+      isolatedAt: now,
+      originalPayload: item,
+    });
+    await deleteGenericRecord('marketing_topics', item.id);
+  }
+  return loadMarketingTopics();
 }
 
 export function getMarketingAppProgressLocal(): MarketingAppProgressRecord[] {
@@ -1285,6 +1525,80 @@ export async function saveMarketingAppProgress(
   item: MarketingAppProgressRecord
 ): Promise<MarketingAppProgressRecord[]> {
   return saveGenericRecord('marketing_app_progress', item);
+}
+export async function deleteMarketingAppProgress(id: string): Promise<MarketingAppProgressRecord[]> {
+  return deleteGenericRecord('marketing_app_progress', id);
+}
+
+export interface SopStageItem {
+  id: string;
+  stepOrder: number;
+  title: string;
+  owner: string;
+  detail: string;
+  status: 'مكتمل' | 'جاري' | 'لم يبدأ';
+  targetRoute?: string;
+}
+
+export async function loadSopStages(): Promise<SopStageItem[]> {
+  return fetchGenericTable<SopStageItem>('sop_stages');
+}
+export async function saveSopStage(item: SopStageItem): Promise<SopStageItem[]> {
+  return saveGenericRecord('sop_stages', item);
+}
+export async function deleteSopStage(id: string): Promise<SopStageItem[]> {
+  return deleteGenericRecord('sop_stages', id);
+}
+
+export async function deleteTaskAssignmentApi(id: string, hard = false): Promise<TaskAssignmentRecord[]> {
+  await apiJson(`/api/tasks/${encodeURIComponent(id)}${hard ? '?hard=true' : ''}`, {
+    method: 'DELETE',
+  });
+  const next = await loadTaskAssignments();
+  notifyLocalDataChanged('task_assignments');
+  return next;
+}
+
+export async function moveGenericItemToFuture(params: {
+  sourceTable?: string;
+  sourceSection: FutureProjectRecord['sourceSection'];
+  sourceId: string;
+  title: string;
+  details: string;
+  owner: string;
+  status: string;
+  projectGroup: FutureProjectGroup;
+  originalPayload?: Record<string, any>;
+}): Promise<void> {
+  await saveFutureProjectItem({
+    id: `fp-${params.sourceSection}-${params.sourceId}`,
+    company_id: mem.companySettings?.companyId || 'default-company',
+    projectGroup: params.projectGroup,
+    sourceSection: params.sourceSection,
+    sourceId: params.sourceId,
+    title: params.title,
+    details: params.details,
+    owner: params.owner,
+    status: params.status,
+    isolatedAt: new Date().toISOString(),
+    originalPayload: params.originalPayload,
+  });
+  if (params.sourceTable) {
+    await deleteGenericRecord(params.sourceTable, params.sourceId);
+  }
+}
+
+export async function transferUserDepartmentApi(payload: {
+  id: string;
+  username: string;
+  department: string;
+  jobTitle?: string;
+}): Promise<void> {
+  await apiJson('/api/users', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  notifyLocalDataChanged('app_users');
 }
 
 export async function loadFloorPlanState(): Promise<FloorPlanState> {
@@ -1425,3 +1739,64 @@ export function isDocumentBatchMigrated(): boolean { return true; }
 export function isDocumentMigrationDismissed(): boolean { return true; }
 export function dismissDocumentMigrationPanel(): void {}
 export async function migrateExtractedDocumentData(): Promise<{ ok: boolean }> { return { ok: true }; }
+
+export async function convertTaskToDeliverablesApi(payload: {
+  taskId: string;
+  appId: string;
+  stage: string;
+  checklistItemIds?: string[];
+  owner?: string;
+  status?: string;
+  progressPct?: number;
+  removeFromTask?: boolean;
+}): Promise<{
+  ok: boolean;
+  createdDeliverables: Array<Record<string, any>>;
+  removedTask: boolean;
+  updatedTask: TaskAssignmentRecord | null;
+}> {
+  const data = await apiJson<{
+    ok: boolean;
+    createdDeliverables: Array<Record<string, any>>;
+    removedTask: boolean;
+    updatedTask: TaskAssignmentRecord | null;
+  }>('/api/deliverables/from-task', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  await Promise.all([fetchGenericTable('deliverables'), loadTaskAssignments()]);
+  notifyLocalDataChanged('deliverables');
+  notifyLocalDataChanged('task_assignments');
+  return data;
+}
+
+export async function convertDeliverableToTaskApi(
+  deliverableId: string,
+  payload: {
+    taskTitle?: string;
+    category?: string;
+    priority?: 'حرجة' | 'عالية' | 'متوسطة';
+    assigneeUserIds?: string[];
+    dueDate?: string | null;
+    notificationNote?: string;
+    removeDeliverable?: boolean;
+  }
+): Promise<{
+  ok: boolean;
+  task: TaskAssignmentRecord;
+  removedDeliverableId: string | null;
+}> {
+  const data = await apiJson<{
+    ok: boolean;
+    task: TaskAssignmentRecord;
+    removedDeliverableId: string | null;
+  }>(`/api/deliverables/${encodeURIComponent(deliverableId)}/to-task`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  await Promise.all([fetchGenericTable('deliverables'), loadTaskAssignments()]);
+  notifyLocalDataChanged('deliverables');
+  notifyLocalDataChanged('task_assignments');
+  return data;
+}
+

@@ -1,7 +1,7 @@
 -- ============================================================================
 -- NOUB-CRM — Clean Start-From-Zero Database Export (PostgreSQL / Supabase)
--- Generated: 2026-12-08T03:01:23.122Z
--- Active Tasks: 126 | Approved Company Records: 81 | Topics: 14
+-- Generated: 2026-12-09T08:55:06.217Z
+-- Active Tasks: 108 | Approved Company Records: 81 | Topics: 14
 -- Legacy/Dismissed/Duplicate Question Bank: Permanently Purged (0 clutter)
 -- ============================================================================
 
@@ -55,11 +55,11 @@ CREATE TABLE public.company_settings (
 INSERT INTO public.company_settings (
   id, company_id, company_name, company_tagline, legal_name, tax_id, commercial_register, primary_domain, hq_label, currency_code, timezone, logo_url, departments, branches, projects, initialized, updated_by
 ) VALUES (
-  'default', 'default-company', 'مشاوير للمنصات الرقمية', 'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي', 'شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م', '757315518', '662709268 (يحتاج مطابقة أصل السجل التجاري مقابل البطاقة الضريبية 757315518)', 'mashawer.com.eg', '1، 6056 مدينة المعراج - بجوار كارفور زهراء المعادي - البساتين - القاهرة (المساحة التشغيلية 25.91م × 20.94م)', 'EGP', 'Africa/Cairo', '', '[{"id":"dept-exec","name":"الإدارة التنفيذية"},{"id":"dept-tech","name":"إدارة التكنولوجيا"},{"id":"dept-fin","name":"الإدارة المالية"},{"id":"dept-legal","name":"الشؤون القانونية"},{"id":"dept-ops","name":"إدارة العمليات"},{"id":"dept-mkt","name":"التسويق والدعاية"},{"id":"dept-cs","name":"خدمة العملاء"}]'::jsonb, '[]'::jsonb, '[{"id":"proj-4b-unified","code":"4B","name":"تطبيق 4B الموحد (منصة واحدة شاملة للعملاء والكباتن ولوحة العمليات)"},{"id":"proj-daro","code":"DARO","name":"منصة دارو للزوار والسياح (مؤجلة — ملف متابعة خاص بالمشرف العام)"},{"id":"proj-wikala","code":"WIKALA","name":"منصة وكالة للسوق الذكي (مؤجلة — ملف متابعة خاص بالمشرف العام)"},{"id":"proj-maadi-hq","code":"MAADI-HQ","name":"البنية التحتية وغرفة سيرفرات مقر المعادي"}]'::jsonb, TRUE, 'المشرف العام للنظام'
+  'default', 'default-company', 'مشاوير للمنصات الرقمية', 'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي', 'شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م', '757315518', '662709268 (يحتاج مطابقة أصل السجل التجاري مقابل البطاقة الضر', 'mashawer.com.eg', '1، 6056 مدينة المعراج - بجوار كارفور زهراء المعادي - البساتين - القاهرة (المساحة التشغيلية 25.91م × 20.94م)', 'EGP', 'Africa/Cairo', '', '[{"id":"dept-exec","name":"الإدارة التنفيذية"},{"id":"dept-tech","name":"إدارة التكنولوجيا"},{"id":"dept-fin","name":"الإدارة المالية"},{"id":"dept-legal","name":"الشؤون القانونية"},{"id":"dept-ops","name":"إدارة العمليات"},{"id":"dept-mkt","name":"التسويق والدعاية"},{"id":"dept-cs","name":"خدمة العملاء"}]'::jsonb, '[]'::jsonb, '[{"id":"proj-4b-unified","code":"4B","name":"تطبيق 4B الموحد (منصة واحدة شاملة للعملاء والكباتن ولوحة العمليات)"},{"id":"proj-daro","code":"DARO","name":"منصة دارو للزوار والسياح (مؤجلة — ملف متابعة خاص بالمشرف العام)"},{"id":"proj-wikala","code":"WIKALA","name":"منصة وكالة للسوق الذكي (مؤجلة — ملف متابعة خاص بالمشرف العام)"},{"id":"proj-maadi-hq","code":"MAADI-HQ","name":"البنية التحتية وغرفة سيرفرات مقر المعادي"}]'::jsonb, TRUE, 'المشرف العام للنظام'
 );
 
 -- ----------------------------------------------------------------------------
--- 2. APP USERS (RBAC ROSTER — 17 ACCOUNTS)
+-- 2. APP USERS (RBAC ROSTER — 19 ACCOUNTS)
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.app_users (
   id TEXT PRIMARY KEY,
@@ -93,22 +93,22 @@ INSERT INTO public.app_users (
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
 ) VALUES (
-  'investor-abu-khaled', 'default-company', 'fahd', 'فهد', 'الإدارة التنفيذية والشريك المؤسس', 'الإدارة التنفيذية', 'admin', 'owner_exec', 'internal', '', '', '100', TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+  'investor-abu-khaled', 'default-company', 'fahd', 'فهد', 'الإدارة التنفيذية والشريك المؤسس', 'الإدارة التنفيذية', 'admin', 'admin', 'internal', '', '', '100', TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
 );
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
 ) VALUES (
-  'eng-emad', 'default-company', 'emad', 'عماد', 'مهندس النظم والبنية التحتية', 'إدارة التكنولوجيا', 'team_lead', 'it', 'internal', '', '', '', TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE
+  'eng-emad', 'default-company', 'emad', 'عماد', 'مهندس النظم والبنية التحتية', 'إدارة التكنولوجيا', 'team_lead', 'it', 'internal', '', '', '', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
 );
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
 ) VALUES (
-  'ops-mowaffaq', 'default-company', 'mowaffaq', 'موفق', 'إدارة العمليات والتنفيذ الميداني', 'إدارة العمليات', 'team_lead', 'ops', 'internal', '', '', '701', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+  'ops-mowaffaq', 'default-company', 'mowaffaq', 'موفق', 'إدارة العمليات والتنفيذ الميداني', 'إدارة العمليات', 'team_lead', 'ops', 'internal', '', '', '701', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
 );
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
 ) VALUES (
-  'admin-hany', 'default-company', 'hany', 'هاني', 'المدير المالي', 'الإدارة المالية', 'team_lead', 'cfo', 'internal', '', '', '', TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+  'admin-hany', 'default-company', 'hany', 'هاني', 'المدير المالي', 'الإدارة المالية', 'team_lead', 'cfo', 'internal', '', '', '', TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, TRUE
 );
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
@@ -123,12 +123,12 @@ INSERT INTO public.app_users (
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
 ) VALUES (
-  'ops-amr', 'default-company', 'amr', 'عمرو', 'قائد تشغيل الأسطول و4B', 'إدارة العمليات', 'team_lead', 'app_4b_ops', 'internal', '', '', '700', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+  'ops-amr', 'default-company', 'amr', 'عمرو', 'قائد تشغيل الأسطول و4B', 'إدارة العمليات', 'team_lead', 'app_4b_ops', 'internal', '', '', '700', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
 );
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
 ) VALUES (
-  'mkt-mohsen', 'default-company', 'm.mohsen', 'محمد محسن', 'مدير التسويق والحملات', 'التسويق والدعاية', 'team_lead', 'marketing_head', 'internal', '', '', '', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+  'mkt-mohsen', 'default-company', 'm.mohsen', 'محمد محسن', 'مدير التسويق والحملات', 'التسويق والدعاية', 'team_lead', 'marketing_head', 'internal', '', '', '', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
 );
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
@@ -143,7 +143,7 @@ INSERT INTO public.app_users (
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
 ) VALUES (
-  'eng-sameh', 'default-company', 'sameh', 'م/ سامح', 'الاستشاري الهندسي والمشرف التقني', 'إدارة التكنولوجيا والأنظمة', 'team_lead', 'it', 'internal', '', '', '400', TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE
+  'eng-sameh', 'default-company', 'sameh', 'م/ سامح', 'الاستشاري الهندسي والمشرف التقني', 'إدارة التكنولوجيا والأنظمة', 'team_lead', 'it', 'internal', '', '', '400', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
 );
 INSERT INTO public.app_users (
   id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
@@ -170,9 +170,19 @@ INSERT INTO public.app_users (
 ) VALUES (
   'acc-partner-alrowad', 'default-company', 'prt_alrowad', 'مركز الرواد لفحص وتجهيز الأساطيل', 'شريك ميداني خارجي', 'شركاء الميدان', 'employee', 'field_partner', 'external_partner', 'prt-alrowad-005', 'PRT-RWD-005', '', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
 );
+INSERT INTO public.app_users (
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+) VALUES (
+  'eng-mohanad', 'default-company', 'mohanad', 'مهند هشام رشاد', 'مهندس برمجيات React / Next.js وتكنولوجيا المعلومات', 'إدارة التكنولوجيا والأنظمة', 'employee', 'it', 'internal', '', '', '', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+);
+INSERT INTO public.app_users (
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+) VALUES (
+  'tourism-karim', 'default-company', 'karim', 'كريم', 'مسؤول السياحة والفنادق وتأجير السيارات — منصة دارو', 'السياحة والفنادق وتأجير السيارات (دارو)', 'team_lead', 'app_daro_lead', 'internal', '', '', '', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+);
 
 -- ----------------------------------------------------------------------------
--- 3. TASK ASSIGNMENTS (126 CLEAN TASKS)
+-- 3. TASK ASSIGNMENTS (108 CLEAN TASKS)
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.task_assignments (
   id TEXT PRIMARY KEY,
@@ -203,16 +213,6 @@ CREATE TABLE public.task_assignments (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'TASK-M1', 'default-company', NULL, NULL, 'المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان)', 'تكنولوجيا وبرمجيات', 'حرجة', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq"]'::jsonb, 'المشرف العام (التوزيع المعتمد في بنك الأسئلة)', TRUE, 'مهمة مجمعة رئيسية رقم TASK-M1 تضم 26 بند تدقيق ومتابعة تنفيذية.', '', '[]'::jsonb, '[{"id":"chk-reg-035","text":"تسجيل رقم الحزمة البرمجية الرسمي لتطبيق فور بي للركاب لضمان توافقه مع المتاجر وشهادات التوقيع","done":false,"refId":"REG-035"},{"id":"chk-reg-045","text":"مراجعة سلوك التطبيق عند تأخر خدمة تحويل الإحداثيات لعناوين وحفظ الإحداثيات الخام كبديل مؤقت دون تعطل الطلب","done":false,"refId":"REG-045"},{"id":"chk-reg-047","text":"مراجعة تصميمات فيجما الخاصة بتطبيق فور بي للركاب والمكتملة بنسبة خمسة وتسعين في المائة","done":false,"refId":"REG-047"},{"id":"chk-reg-053","text":"استخراج الخرائط الحرارية لمناطق الطلب المرتفع والعرض الضعيف وتوجيه الكباتن نحوها يومياً","done":false,"refId":"REG-053"},{"id":"chk-reg-058","text":"إتاحة الاتصال الهاتفي أو الصوتي مع الكابتن دون كشف الأرقام الشخصية إلا في نطاق الخصوصية المعتمد","done":false,"refId":"REG-058"},{"id":"chk-reg-059","text":"إضافة التحقق المحلي من مطابقة وجه الكابتن قبل بدء الوردية لمنع تبادل الحسابات والاحتيال","done":false,"refId":"REG-059"},{"id":"chk-reg-095","text":"وضع خطة اختبارات التحمل والضغط لمحاكاة آلاف الطلبات المتزامنة قبل الإطلاق الرسمي","done":false,"refId":"REG-095"},{"id":"chk-reg-208","text":"تفعيل مفاتيح خرائط جوجل وتقييد صلاحياتها بالخادم وبصمات التطبيقات لمنع سرقة الرصيد أو الاستهلاك الزائد غير المصرح به","done":false,"refId":"REG-208"},{"id":"chk-reg-268","text":"البند السابع بالمتابعة وهو إنشاء حسابات مستخدمين بصلاحيات محدودة لموظفي التشغيل دون صلاحيات المدير على الأجهزة","done":false,"refId":"REG-268"},{"id":"chk-jt-031","text":"طلب واعتماد عرض خادم 4B السحابي بمركز بيانات القرية الذكية","done":false,"refId":"JT-031"},{"id":"chk-jt-032","text":"توقيع أمر الشراء النهائي لخادم 4B بقيمة 8,500 ج.م/شهرياً","done":false,"refId":"JT-032"},{"id":"chk-jt-048","text":"استلام وفحص شاشات تصاميم Figma الرسمية لـ 4B","done":false,"refId":"JT-048"},{"id":"chk-jt-049","text":"فحص واجهات الـ UI وتدفق طلب الرحلات داخلياً (UI Bug Bash)","done":false,"refId":"JT-049"},{"id":"chk-jt-050","text":"اعتماد بوابة الدفع الإلكتروني (Paymob / Fawry)","done":false,"refId":"JT-050"},{"id":"chk-jt-051","text":"تحديد معدل بث إحداثيات GPS للكباتن (3 ثوانٍ أم 5 ثوانٍ أم ديناميكي)","done":false,"refId":"JT-051"},{"id":"chk-jt-053","text":"اختبار حزمة الـ APK على هواتف كباتن تجريبية ميدانياً","done":false,"refId":"JT-053"},{"id":"chk-q26-002","text":"[Q26-002] حسم تعارض القرار (q-004): هل يعتمد إطلاق 4B على BroadNet SMS فقط أم BroadNet + WhatsApp Cloud API معاً؟","done":false,"refId":"Q26-002"},{"id":"chk-q26-004","text":"[Q26-004] نموذج احتساب نسبة الشركة من الكباتن (عمولة على كل رحلة vs باقات اشتراك أسبوعية/شهرية كما طلب المدير المالي):","done":false,"refId":"Q26-004"},{"id":"chk-q26-006","text":"[Q26-006] ما هي سياسة رسوم إلغاء الرحلة (على الراكب والكابتن) وزمن السماح المجاني بعد قبول الطلب؟","done":false,"refId":"Q26-006"},{"id":"chk-q26-015","text":"[Q26-015] حسم حدود الباقة المجانية/المدفوعة لـ Agora مركز ألمانيا + ربط زر الطوارئ SOS في التطبيق بغرفة العمليات (NOC):","done":false,"refId":"Q26-015"},{"id":"chk-q26-016","text":"[Q26-016] تحديد سقف الإنفاق الشهري الدقيق لـ Google Maps API (قرار q-014 المحال لهاني) وخطة إيقاف الفائض:","done":false,"refId":"Q26-016"},{"id":"chk-q26-082","text":"[Q26-082] أهم مؤشرات الأداء اليومية (KPIs) الواجب متابعتها من اليوم الأول للبيتا لـ 4B في اجتماع الإدارة الأسبوعي:","done":false,"refId":"Q26-082"},{"id":"chk-dec-dec-003","text":"[q-003] بوابة الدفع الإلكتروني الأساسية عند إطلاق 4B الموحد:","done":false,"refId":"DEC-dec-003"},{"id":"chk-dec-dec-004","text":"[q-004] مزود رسائل OTP وإشعارات الواتساب الرسمي لـ 4B:","done":false,"refId":"DEC-dec-004"},{"id":"chk-dec-dec-005","text":"[q-005] سياسة الخرائط والتوجيه في لوحة تحكم 4B وتطبيقَي العملاء والكباتن:","done":false,"refId":"DEC-dec-005"},{"id":"chk-dec-dec-008","text":"[q-008] موقف استلام السورس كود النهائي وملفات APK/AAB من شركة قيمة تك على GitHub الشركة:","done":false,"refId":"DEC-dec-008"}]'::jsonb, NULL, NULL, NULL, '2026-12-15', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'TASK-M2', 'default-company', NULL, NULL, 'خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد', 'العمليات والتشغيل', 'حرجة', 'جاري', 0, 'ops-mowaffaq', 'موفق، عماد، عمرو', '["ops-mowaffaq","eng-emad","ops-amr"]'::jsonb, 'المشرف العام (التوزيع المعتمد في بنك الأسئلة)', FALSE, 'مهمة مجمعة رئيسية رقم TASK-M2 تضم 39 بند تدقيق ومتابعة تنفيذية.', '', '[]'::jsonb, '[{"id":"chk-reg-034","text":"التحقق من النسخة التجريبية رقم واحد فاصلة أربعة فاصلة اثنان بحجم أربعة وثلاثين فاصلة ثمانية ميجابايت","done":false,"refId":"REG-034"},{"id":"chk-reg-038","text":"تفعيل رادار الخريطة المركزي لعرض الكباتن المتحركين حسب الفئات من سيارات عادية وسكوتر وفئة كبار الشخصيات","done":false,"refId":"REG-038"},{"id":"chk-reg-040","text":"معالجة ثغرة انقطاع إنترنت الكابتن أثناء المزايدة بانتهاء صلاحية العرض تلقائياً خلال خمس عشرة ثانية لمنع تعليق الطلب","done":false,"refId":"REG-040"},{"id":"chk-reg-041","text":"ضبط دورة حالات الرحلة الست من البحث ثم القبول ثم في الطريق ثم الوصول ثم بدء الرحلة ثم الانتهاء والسداد","done":false,"refId":"REG-041"},{"id":"chk-reg-042","text":"إلزام إدارة آلة حالات الرحلة بالكامل من خلال الخادم المركزي وليس التطبيق لمنع التلاعب بالوصول أو الإلغاء","done":false,"refId":"REG-042"},{"id":"chk-reg-046","text":"ضبط اتجاه أرقام الهواتف ولوحات السيارات من اليسار لليمين داخل الواجهات العربية حتى لا تنعكس الأرقام","done":false,"refId":"REG-046"},{"id":"chk-reg-057","text":"مراجعة محفظة الكابتن ودورة سحب الأرباح إلكترونياً وتسويتها مع الإدارة المالية وبوابة فوري","done":false,"refId":"REG-057"},{"id":"chk-reg-063","text":"إعداد خطة تنفيذ صارمة مدتها سبعة أسابيع مقسمة إلى خمس مراحل لضبط استلام الأعمال من قيمة تك","done":false,"refId":"REG-063"},{"id":"chk-reg-148","text":"تخصيص جهازين من أجهزة ديل الحالية لعمرو وموفق وجهاز لمحلل البيانات في غرفة العمليات كبداية","done":false,"refId":"REG-148"},{"id":"chk-reg-272","text":"التحقق من توافق نموذج التسجيل السريع للكابتن ورفع المستندات الأربعة وهي البطاقة والرخصة ورخصة السيارة والفيش الجنائي","done":false,"refId":"REG-272"},{"id":"chk-reg-278","text":"التحقق من دقة احتساب غرامة الإلغاء على الراكب أو الكابتن بعد تجاوز المهلة المسموحة لتفادي الغبن","done":false,"refId":"REG-278"},{"id":"chk-reg-280","text":"إتاحة تقييم متبادل بالنجوم والتعليقات بين الراكب والكابتن في نهاية كل رحلة ومراجعة التقييمات المتدنية أسبوعياً","done":false,"refId":"REG-280"},{"id":"chk-reg-281","text":"فحص وتجربة استهلاك البطارية وحزمة البيانات في تطبيق الكابتن أثناء التشغيل المستمر لعشر ساعات متصلة","done":false,"refId":"REG-281"},{"id":"chk-reg-282","text":"اختبار ثبات تطبيق الراكب وتطبيق الكابتن في مناطق ضعف تغطية المحمول وفي الأنفاق والجراجات","done":false,"refId":"REG-282"},{"id":"chk-reg-283","text":"التأكد من حفظ حالة الرحلة على الهاتف محلياً مؤقتاً لحين عودة الشبكة دون فقدان المسار أو الأجرة المسجلة","done":false,"refId":"REG-283"},{"id":"chk-reg-342","text":"التأكد من فصل بيئة الإنتاج الحية عن بيئة التجربة والاختبار لمنع تعطل الركاب عند تجربة أي تحديث جديد","done":false,"refId":"REG-342"},{"id":"chk-reg-394","text":"التحقق من توافق بوابة فوري مع التحصيل الإلكتروني عبر البطاقات البنكية وأكواد الدفع في المنافذ التجارية لشحن رصيد الكابتن","done":false,"refId":"REG-394"},{"id":"chk-reg-395","text":"التأكد من عمل إشعارات الدفع الفورية والتحقق من التوقيع المشفر لضمان وصول الرصيد فورياً لمحفظة المستخدم دون تأخير","done":false,"refId":"REG-395"},{"id":"chk-reg-396","text":"مراجعة ضوابط تسوية مستحقات الكباتن أسبوعياً أو يومياً وتحديد الحد الأدنى للسحب والرسوم البنكية","done":false,"refId":"REG-396"},{"id":"chk-reg-400","text":"إلزام المطور بإغلاق الثغرة الخاصة بتدفق الماليات وضمان عدم إمكانية تصفير أو تزوير رصيد المحفظة من جهة التطبيق","done":false,"refId":"REG-400"},{"id":"chk-reg-401","text":"تسليم مسار تكامل بوابة برودنت للرسائل في تطبيق فور بي واجتياز تجربة إرسال الرسائل الحقيقية لكل شبكات المحمول المصرية","done":false,"refId":"REG-401"},{"id":"chk-reg-402","text":"مراجعة وإغلاق الثغرة الخاصة بمشاركة الموقع الجغرافي لمنع تزييف الإحداثيات أو انتحال مواقع الكباتن بالبرامج الوهمية","done":false,"refId":"REG-402"},{"id":"chk-reg-404","text":"مراجعة أداء تطبيق وكالة على الأندرويد والآيفون والتأكد من جاهزيته الكاملة للتوزيع على المكاتب الإقليمية","done":false,"refId":"REG-404"},{"id":"chk-reg-418","text":"متابعة عمرو وموفق لاختبارات الكباتن والركاب الميدانية وبناء نصوص الرد والسياسات التشغيلية قبل التوظيف الكامل للكول سنتر","done":false,"refId":"REG-418"},{"id":"chk-q26-003","text":"[Q26-003] ما هيكل التعريفة الافتراضية لرحلات 4B (فتح العداد، سعر الكيلومتر، دقيقة الانتظار، معامل الذروة) عند البيتا؟","done":false,"refId":"Q26-003"},{"id":"chk-q26-007","text":"[Q26-007] دورة تحصيل وتسوية مستحقات الكباتن (التحويل الأسبوعي / إنستاباي / المحافظ الإلكترونية) وسقف المديونية المسموح للنقدي:","done":false,"refId":"Q26-007"},{"id":"chk-q26-010","text":"[Q26-010] ما الحد الأدنى لموديل السيارة والمستندات المطلوبة لتفعيل حساب الكابتن (الفيش الجنائي، فحص المركبة، التأمين)؟","done":false,"refId":"Q26-010"},{"id":"chk-q26-040","text":"[Q26-040] إعادة تخصيص المكاتب الشاغرة حالياً في مقر المعادي (الغرف المعدة للتطوير والاختبار والموارد البشرية) لاستيعاب فرق 4B والعمليات:","done":false,"refId":"Q26-040"},{"id":"chk-q26-041","text":"[Q26-041] أوقات تشغيل شاشة المراقبة الرئيسية بغرفة الـ NOC والمناوبات المطلوبة عند بدء البيتا المغلقة لـ 4B:","done":false,"refId":"Q26-041"},{"id":"chk-q26-069","text":"[Q26-069] قنوات وخطة ضم أول 50–100 كابتن قبل البيتا المغلقة بمنتصف ديسمبر وتوزيع المسؤوليات بين التشغيل والدعاية:","done":false,"refId":"Q26-069"},{"id":"chk-dec-dec-032","text":"[q-032] حوافز الكباتن الأوائل والعدد المستهدف في التشغيل التجريبي لـ 4B بالقاهرة:","done":false,"refId":"DEC-dec-032"},{"id":"chk-ver-02","text":"[تحقق] استلام ومراجعة كود 4B العملاء الفعلي كاملاً ومقارنته مع Figma","done":false,"refId":"VER-02"},{"id":"chk-ver-03","text":"[تحقق] استلام ومراجعة كود تطبيق كابتن مشاوير الفعلي وفحص فجواته","done":false,"refId":"VER-03"},{"id":"chk-ver-06","text":"[تحقق] نتائج اختبار GPS Integrity Test رقم 01 على هاتف Android حقيقي بعيداً عن المحاكي","done":false,"refId":"VER-06"},{"id":"chk-ver-07","text":"[تحقق] تجربة رحلة حقيقية كاملة End-to-End بين كابتن وعميل ولوحة تحكم على أجهزة حقيقية","done":false,"refId":"VER-07"},{"id":"chk-ver-10","text":"[تحقق] حسم فروق التسعير بين الملاكي العادي و VIP والحد الأدنى لسنة صنع 7 راكب (2022/2023+)","done":false,"refId":"VER-10"},{"id":"chk-ver-11","text":"[تحقق] اعتماد باقات اشتراكات 4B الرسمية (الشرائح والأسعار والحدود)","done":false,"refId":"VER-11"},{"id":"chk-exec-08","text":"[مهمة] إلزام قيمة تك بإدارة حالة الرحلة والسعر من السيرفر، مؤقت 60ث للـ OTP، انتهاء المزايدة 15ث، وتأمين Webhook فوري","done":false,"refId":"EXEC-08"},{"id":"chk-inq-02","text":"[استفسار] كيف نغلق فجوات 4B قبل الإطلاق التجاري وتنفيذ GPS Integrity Test رقم 01؟","done":false,"refId":"INQ-02"}]'::jsonb, NULL, NULL, NULL, '2026-12-15', '', 0
-);
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
@@ -286,11 +286,6 @@ INSERT INTO public.task_assignments (
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'tsk-reg-051', 'default-company', 'REG-051', 'REG-051', 'إدارة حوافز الكباتن ومعدلات الإلغاء والتسعير الديناميكي في ساعات الذروة داخل القاهرة والمحافظات', 'تطبيق 4B الموحد — تشغيل', 'عالية', 'جاري', 0, 'ops-mowaffaq', 'موفق، عماد، عمرو، المشرف العام، فهد، م/ سامح', '["ops-mowaffaq","eng-emad","ops-amr","usr-sa-5b9ee041","investor-abu-khaled","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-051', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
   'tsk-reg-052', 'default-company', 'REG-052', 'REG-052', 'حل النزاعات الحرجة بين الركاب والكباتن ومراجعة بلاغات المفقودات والفواتير اليومية', 'الشؤون القانونية والتراخيص', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، محمد مصطفى، موفق، عمرو، بسام، م/ سامح، فهد', '["usr-sa-5b9ee041","lawyer-mostafa","ops-mowaffaq","ops-amr","support-team-5","eng-sameh","investor-abu-khaled"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-052', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
@@ -322,11 +317,6 @@ INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
   'tsk-reg-092', 'default-company', 'REG-092', 'REG-092', 'اكتشاف غياب أو ضعف الحماية المزدوجة على إشعارات الدفع الفورية من بوابات السداد مما قد يسمح بتزوير الشحن', 'الإدارة المالية والفواتير', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، هاني، أشرف، م/ سامح، فهد، عمرو، موفق، عماد', '["usr-sa-5b9ee041","admin-hany","admin-ashraf","eng-sameh","investor-abu-khaled","ops-amr","ops-mowaffaq","eng-emad"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-092', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-reg-094', 'default-company', 'REG-094', 'REG-094', 'مراجعة حماية بوابات الإدخال ومحاولات استنزاف رسائل التحقق ومنع الهجمات الآلية وتكرار الإرسال', 'تطبيق 4B الموحد — تشغيل', 'عالية', 'جاري', 0, 'ops-mowaffaq', 'موفق، عماد، عمرو، م/ سامح، فهد', '["ops-mowaffaq","eng-emad","ops-amr","eng-sameh","investor-abu-khaled"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', FALSE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-094', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
@@ -541,11 +531,6 @@ INSERT INTO public.task_assignments (
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'tsk-reg-373', 'default-company', 'REG-373', 'REG-373', 'فحص شاشة تأكيد المسار ورسم الخط بين نقطة الانطلاق والوصول على الخريطة في تطبيق فور بي', 'تطبيق 4B الموحد — تشغيل', 'عالية', 'جاري', 0, 'ops-mowaffaq', 'موفق، عماد، عمرو، م/ سامح', '["ops-mowaffaq","eng-emad","ops-amr","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', FALSE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-373', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
   'tsk-reg-374', 'default-company', 'REG-374', 'REG-374', 'مراجعة شاشة مقارنة عروض الكباتن مع عرض المسافة والزمن المتوقع والتقييم ونوع السيارة والسعر بوضوح', 'حوكمة وتعريف الشركة', 'عالية', 'جاري', 0, 'ops-amr', 'عمرو، م/ سامح، موفق', '["ops-amr","eng-sameh","ops-mowaffaq"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', FALSE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-374', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
@@ -562,11 +547,6 @@ INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
   'tsk-reg-398', 'default-company', 'REG-398', 'REG-398', 'فحص تكامل الحسابات المالية للمشروع داخل دفتر الأستاذ الإلكتروني ومطابقته التامة مع تقارير كشف الحساب البنكي', 'تطبيق 4B الموحد — تشغيل', 'عالية', 'جاري', 0, 'ops-mowaffaq', 'موفق، عماد، عمرو، م/ سامح', '["ops-mowaffaq","eng-emad","ops-amr","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', FALSE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-398', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-reg-399', 'default-company', 'REG-399', 'REG-399', 'تحديد متطلبات تسليم المرحلة الأولى بفحص قواعد البيانات وبيئة التشغيل المحلية دون الاعتماد على خوادم المطور الخاصة', 'تطبيق 4B الموحد — تشغيل', 'عالية', 'جاري', 0, 'ops-mowaffaq', 'موفق، عماد، عمرو، م/ سامح، فهد', '["ops-mowaffaq","eng-emad","ops-amr","eng-sameh","investor-abu-khaled"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', FALSE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-399', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
@@ -591,11 +571,6 @@ INSERT INTO public.task_assignments (
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'tsk-jt-052', 'default-company', 'JT-052', 'JT-052', 'مراجعة خوارزمية التسعير الديناميكي (Surge Pricing) والمسافات', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح، فهد، أحمد عبيد، عمرو', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh","investor-abu-khaled","eng-obeid","ops-amr"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: JT-052', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
   'tsk-jt-098', 'default-company', 'JT-098', 'JT-098', 'إنشاء مشروع سوبابيز الجديد المخصص لمنظومة مشاوير', 'المشاريع والخطط — الإدارة التنفيذية', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، فهد، م/ سامح', '["usr-sa-5b9ee041","investor-abu-khaled","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: JT-098', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
@@ -606,37 +581,17 @@ INSERT INTO public.task_assignments (
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'tsk-jt-104', 'default-company', 'JT-104', 'JT-104', 'فحص خط الفايبر المباشر لبرنامج 4B والتأكد من زمن التأخير < 5ms', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: JT-104', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-q26-009', 'default-company', 'Q26-009', 'Q26-009', '[Q26-009] هل يلتزم المطورون بفصل ثلاث بيئات مستقلة تماماً (Staging / Beta / Production) على سحابة WE قبل منتصف ديسمبر؟', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-009', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
   'tsk-q26-011', 'default-company', 'Q26-011', 'Q26-011', '[Q26-011] آلية إرسال بيانات الرحلات الحية والسائقين لبوابة LTRA حال طلب الربط الفوري أثناء التفتيش القانوني:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-011', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'tsk-q26-022', 'default-company', 'Q26-022', 'Q26-022', '[Q26-022] آلية التعاقد المبدئي مع شركات السياحة والفنادق (أولوية متابعة سامح ياسين مع كريم — قرار q-035) وحصر ملاحظات Figma الـ 8:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح، فهد', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh","investor-abu-khaled"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-022', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
+  'tsk-q26-022', 'default-company', 'Q26-022', 'Q26-022', '[Q26-022] آلية التعاقد المبدئي مع شركات السياحة والفنادق (أولوية متابعة سامح ياسين مع كريم — قرار q-035) وحصر ملاحظات Figma الـ 8:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح، فهد، كريم', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh","investor-abu-khaled","tourism-karim"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-022', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
   'tsk-q26-023', 'default-company', 'Q26-023', 'Q26-023', '[Q26-023] مزود الربط البرمجي لحجوزات الطيران الداخلي (GDS / API مثل Amadeus أو بديل محلي) ضمن نطاق DARO المعتمد:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح، فهد', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh","investor-abu-khaled"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-023', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-q26-024', 'default-company', 'Q26-024', 'Q26-024', '[Q26-024] إلزام المطورين بفصل قواعد البيانات ولوحات الإدارة ومستودعات Git بين التطبيقات الثلاثة (4B، WIKALA، DARO) مع وحدة هيكلة داخلية موحدة لتطبيق 4B:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-024', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-q26-034', 'default-company', 'Q26-034', 'Q26-034', '[Q26-034] توثيق شرائح الموبايل الـ 3 وشريحة الـ OTP داخل جدول الاتصالات (المالك، المزود، الباقة، تاريخ التجديد) لمنع انقطاع التحقق الثنائي:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-034', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
@@ -661,22 +616,12 @@ INSERT INTO public.task_assignments (
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'tsk-q26-062', 'default-company', 'Q26-062', 'Q26-062', '[Q26-062] تحديد الباقة الابتدائية لرسائل الـ OTP مع BroadNet وآلية الشحن المسبق (Prepaid Credit) حتى لا يتوقف تسجيل العملاء:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح، عمرو', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh","ops-amr"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-062', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
   'tsk-q26-064', 'default-company', 'Q26-064', 'Q26-064', '[Q26-064] تحديد سقف الإنفاق الشهري لكوبونات الركاب ومكافآت الترحيب بالكباتن الأوائل (قرار q-032) وتوزيع تكلفتها:', 'الإدارة المالية والفواتير', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، هاني، أشرف، فهد، عمرو، م/ سامح، موفق', '["usr-sa-5b9ee041","admin-hany","admin-ashraf","investor-abu-khaled","ops-amr","eng-sameh","ops-mowaffaq"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-064', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
   'tsk-q26-066', 'default-company', 'Q26-066', 'Q26-066', '[Q26-066] تصنيف مستندات المدير المالي (ملفات Word/Excel/PDF المرفوعة) وربطها بمشاريع 4B وWIKALA وDARO في مكتبة المستندات:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-066', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-q26-074', 'default-company', 'Q26-074', 'Q26-074', '[Q26-074] نظراً لعدم وجود موظف QA مخصص حالياً في المقر، من يتولى اختبار النسخ المسلمة من قيمة تك وتوقيع محاضر القبول (قرار q-036)؟', 'تطبيق 4B الموحد — تشغيل', 'عالية', 'جاري', 0, 'ops-mowaffaq', 'موفق، عماد، عمرو، م/ سامح', '["ops-mowaffaq","eng-emad","ops-amr","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', FALSE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-074', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
@@ -716,21 +661,6 @@ INSERT INTO public.task_assignments (
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'tsk-dec-dec-009', 'default-company', 'DEC-dec-009', 'DEC-dec-009', '[q-009] حالة حسابات المتاجر (Apple Developer / Google Play) واستخراج رقم D-U-N-S:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: DEC-dec-009', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-dec-dec-010', 'default-company', 'DEC-dec-010', 'DEC-dec-010', '[q-010] الموافقات التنظيمية والربط التقني مع بوابة LTRA للنقل البري الذكي:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: DEC-dec-010', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-dec-dec-013', 'default-company', 'DEC-dec-013', 'DEC-dec-013', '[q-013] اختبار الضغط (Load Testing) والنسخ الاحتياطي لقاعدة PostgreSQL + PostGIS لتطبيق 4B:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، فهد، م/ سامح، عمرو', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","investor-abu-khaled","eng-sameh","ops-amr"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: DEC-dec-013', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
   'tsk-dec-dec-014', 'default-company', 'DEC-dec-014', 'DEC-dec-014', '[q-014] سقف الميزانية الشهري لخرائط Google Maps Platform في التجارب والإطلاق:', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، عمرو، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","ops-amr","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: DEC-dec-014', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
@@ -757,11 +687,6 @@ INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
   'tsk-dec-dec-035', 'default-company', 'DEC-dec-035', 'DEC-dec-035', '[q-035] نطاق الحسم المستقبلي لتطبيق DARO (دارو — سوبر آب الزوار والسياح المؤجل):', 'أفكار ومواضيع نقاش', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، فهد، م/ سامح', '["usr-sa-5b9ee041","investor-abu-khaled","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: DEC-dec-035', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-ver-04', 'default-company', 'VER-04', 'VER-04', '[تحقق] الجرد الفعلي للأصول الرقمية الـ 12 (GitHub، السيرفرات، النطاقات، المتاجر، Keystore)', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: VER-04', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
@@ -822,11 +747,6 @@ INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
   'tsk-inq-08', 'default-company', 'INQ-08', 'INQ-08', '[استفسار] حسم خطة WhatsApp Business API وعدد خطوط الموبايل وبطاقة فيزا الاشتراكات (12–15 موقعاً)؟', 'البنية التحتية ومقر المعادي', 'عالية', 'جاري', 0, 'ops-mowaffaq', 'موفق، عماد، م/ سامح', '["ops-mowaffaq","eng-emad","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', FALSE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: INQ-08', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
-);
-INSERT INTO public.task_assignments (
-  id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
-) VALUES (
-  'tsk-inq-09', 'default-company', 'INQ-09', 'INQ-09', '[استفسار] اعتماد فحص اختراق APK بأداة MobSF قبل التجارب الحية وتحديد خط السنترال والطاقة؟', 'تطبيق 4B الموحد — تقني', 'عالية', 'جاري', 0, 'usr-sa-5b9ee041', 'المشرف العام، عماد، موفق، م/ سامح', '["usr-sa-5b9ee041","eng-emad","ops-mowaffaq","eng-sameh"]'::jsonb, 'المشرف العام (وفق إجابات بنك الأسئلة المعتمدة)', TRUE, 'مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: INQ-09', '', '[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, '2026-12-22', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
@@ -1278,10 +1198,10 @@ INSERT INTO public.apps (id, name, description, platforms, start_date, launch_da
   'app-4b-unified', 'تطبيق 4B الموحد', 'تطبيق واحد موحد يجمع واجهات العملاء والكباتن، فئات المركبات الأربع، Add Stop، 4B Prepaid Trips B2B، ولوحة العمليات على PostgreSQL 16 + PostGIS + NestJS.', 'Android + iOS + Web Admin (تطبيق واحد موحد)', '2026-06-01', '2026-12-20', 'في الفترة التجريبية', 95, 80
 );
 INSERT INTO public.apps (id, name, description, platforms, start_date, launch_date, status, design_pct, build_pct) VALUES (
-  'app-daro', 'تطبيق دارو (DARO)', 'منصة خدمات للزوار والسياح (طيران داخلي بمصر فقط Amadeus/EgyptAir + إقامة + مطاعم + خدمات طبية) — تم استلام الداش بورد فقط ومؤجل لبعد استقرار 4B.', 'Android + iOS + Web Admin', '2026-08-01', '2027-02-01', 'متوقف', 70, 35
+  'app-daro', 'تطبيق دارو (DARO)', 'منصة خدمات للزوار والسياح (طيران داخلي بمصر فقط Amadeus/EgyptAir + إقامة + مطاعم + خدمات طبية + تأجير سيارات) — تم استلام لوحة التحكم التجريبية (Dashboard) وتصاميم Figma مكتملة بنسبة 80%–90%، وباقي البنود مؤجلة لما بعد استقرار 4B.', 'Android + iOS + Web Admin', '2026-08-01', '2027-02-01', 'متوقف', 85, 20
 );
 INSERT INTO public.apps (id, name, description, platforms, start_date, launch_date, status, design_pct, build_pct) VALUES (
-  'app-wikala', 'منصة وكالة (WIKALA)', 'سوق النخبة الذكي Marketplace (بيع، مزاد، مقايضة) على MongoDB 7 + Redis 7 — تم استلام الداش بورد فقط ومؤجل لبعد استقرار 4B.', 'Android + iOS + Web Admin', '2026-08-01', '2027-01-15', 'متوقف', 80, 40
+  'app-wikala', 'منصة وكالة (WIKALA)', 'سوق النخبة الذكي Marketplace (بيع، مزاد، مقايضة) — تم استلام لوحة التحكم التجريبية (Dashboard) وتصاميم Figma مكتملة بنسبة 80%–90%، وباقي البنود مؤجلة لما بعد استقرار 4B.', 'Android + iOS + Web Admin', '2026-08-01', '2027-01-15', 'متوقف', 85, 20
 );
 
 -- ----------------------------------------------------------------------------
@@ -1748,25 +1668,39 @@ INSERT INTO public.backup_jobs (id, job_name, target_system, schedule_cron, rete
 
 CREATE TABLE public.legal_records (
   id TEXT PRIMARY KEY,
+  ref_code TEXT DEFAULT '',
+  kind TEXT DEFAULT '',
   title TEXT NOT NULL,
-  authority TEXT DEFAULT '',
-  reference TEXT DEFAULT '',
-  owner TEXT DEFAULT '',
+  counterparty TEXT DEFAULT '',
+  department_scope TEXT DEFAULT '',
+  issue_date TEXT DEFAULT '',
+  expiry_date TEXT DEFAULT '',
   status TEXT DEFAULT '',
-  notes TEXT DEFAULT ''
+  counsel_name TEXT DEFAULT '',
+  summary TEXT DEFAULT '',
+  body_text TEXT DEFAULT '',
+  updated_at TEXT DEFAULT ''
 );
 
-INSERT INTO public.legal_records (id, title, authority, reference, owner, status, notes) VALUES (
-  'leg-1-valuetech', 'ملف تسوية/إنذار شركة قيمة تك وحماية السورس كود وKeystore', 'القضاء المدني / تسوية تعاقدية', 'خطة 7 أسابيع أو إنذار على يد محضر', 'محمد مصطفى — الشؤون القانونية', 'عاجل وقيد الحسم', 'ربط كل دفعة بتسليم السورس كود الفعلي ومفاتيح التوقيع'
+INSERT INTO public.legal_records (id, ref_code, kind, title, counterparty, department_scope, issue_date, expiry_date, status, counsel_name, summary, body_text, updated_at) VALUES (
+  'leg-1-valuetech', 'LGL-2026-01', 'قضية / استشارة', 'ملف تسوية/إنذار شركة قيمة تك وحماية السورس كود وKeystore', 'القضاء المدني / تسوية تعاقدية', 'الشؤون القانونية والعمليات', '2026-05-06', '', 'قيد المراجعة', 'محمد مصطفى — الشؤون القانونية', 'خطة 7 أسابيع أو إنذار على يد محضر', 'القضاء المدني / تسوية تعاقدية
+خطة 7 أسابيع أو إنذار على يد محضر
+ربط كل دفعة بتسليم السورس كود الفعلي ومفاتيح التوقيع', '2026-11-29T10:00:00+00:00'
 );
-INSERT INTO public.legal_records (id, title, authority, reference, owner, status, notes) VALUES (
-  'leg-2-ltra', 'ملف ترخيص النقل الذكي والربط المباشر + تسليم 7 شهادات SSL VPN (قانون 87/2018 وقرار 2180/2019)', 'جهاز تنظيم النقل البري (LTRA) — العاصمة الإدارية، مبنى وزارة النقل (+20224672610 / فاكس 24672611 / ltra@lhps.gov.eg)', 'طلب 12/12/2023 · كتاب #1422 (6/5/2026) · مواد 1009(9-10) و33-34 · توقيع ضياء الدين مصطفى يوسف', 'محمد مصطفى (الشؤون القانونية) وسامح ياسين (إدارة التكنولوجيا)', 'نشط ومستمر', 'استكمال الربط الإلكتروني عبر WE (أحمد محرم 01555053555)، وتحديد مواصفات «سيرفر التقارير» غير المذكور نصاً بالخطاب، وتسليم خطابات SSL VPN المرقمة باليد (IP السيرفر فقط في ظرف مغلق داخل A4)'
+INSERT INTO public.legal_records (id, ref_code, kind, title, counterparty, department_scope, issue_date, expiry_date, status, counsel_name, summary, body_text, updated_at) VALUES (
+  'leg-2-ltra', 'LGL-2026-02', 'ترخيص LTRA', 'ملف ترخيص النقل الذكي والربط المباشر + تسليم 7 شهادات SSL VPN (قانون 87/2018 وقرار 2180/2019)', 'جهاز تنظيم النقل البري (LTRA) — العاصمة الإدارية، مبنى وزارة النقل (+20224672610 / فاكس 24672611 / ltra@lhps.gov.eg)', 'الشؤون القانونية والعمليات', '2026-05-06', '', 'ساري', 'محمد مصطفى (الشؤون القانونية) وسامح ياسين (إدارة التكنولوجيا)', 'طلب 12/12/2023 · كتاب #1422 (6/5/2026) · مواد 1009(9-10) و33-34 · توقيع ضياء الدين مصطفى يوسف', 'جهاز تنظيم النقل البري (LTRA) — العاصمة الإدارية، مبنى وزارة النقل (+20224672610 / فاكس 24672611 / ltra@lhps.gov.eg)
+طلب 12/12/2023 · كتاب #1422 (6/5/2026) · مواد 1009(9-10) و33-34 · توقيع ضياء الدين مصطفى يوسف
+استكمال الربط الإلكتروني عبر WE (أحمد محرم 01555053555)، وتحديد مواصفات «سيرفر التقارير» غير المذكور نصاً بالخطاب، وتسليم خطابات SSL VPN المرقمة باليد (IP السيرفر فقط في ظرف مغلق داخل A4)', '2026-11-29T10:00:00+00:00'
 );
-INSERT INTO public.legal_records (id, title, authority, reference, owner, status, notes) VALUES (
-  'leg-3-ip-itida', 'حماية الملكية الفكرية وإيداع البرمجيات والعلامات التجارية', 'هيئة ITIDA والسجل التجاري والشهر العقاري', 'حماية تطبيقات 4B ووكالة ودارو', 'محمد مصطفى — الشؤون القانونية', 'قيد التجهيز', 'استخراج شهادات الإيداع وإثبات التاريخ وإتمام رقم DUNS للمتاجر'
+INSERT INTO public.legal_records (id, ref_code, kind, title, counterparty, department_scope, issue_date, expiry_date, status, counsel_name, summary, body_text, updated_at) VALUES (
+  'leg-3-ip-itida', 'LGL-2026-03', 'مذكرة قانونية', 'حماية الملكية الفكرية وإيداع البرمجيات والعلامات التجارية', 'هيئة ITIDA والسجل التجاري والشهر العقاري', 'الشؤون القانونية والعمليات', '2026-05-06', '', 'قيد المراجعة', 'محمد مصطفى — الشؤون القانونية', 'حماية تطبيقات 4B ووكالة ودارو', 'هيئة ITIDA والسجل التجاري والشهر العقاري
+حماية تطبيقات 4B ووكالة ودارو
+استخراج شهادات الإيداع وإثبات التاريخ وإتمام رقم DUNS للمتاجر', '2026-11-29T10:00:00+00:00'
 );
-INSERT INTO public.legal_records (id, title, authority, reference, owner, status, notes) VALUES (
-  'leg-4-hr-contracts', 'عقود الموظفين وإقرارات السرية NDA وعهدة الأجهزة والخطوط الرسمية', 'الشؤون القانونية والاتصالات', 'خطوط المحمول والأرضي للمقر', 'محمد مصطفى وعبد الحليم — الشؤون القانونية', 'جاري', 'توثيق عقود الكول سنتر وعهدة الأجهزة واستكمال ملفات المحمول والأرضي'
+INSERT INTO public.legal_records (id, ref_code, kind, title, counterparty, department_scope, issue_date, expiry_date, status, counsel_name, summary, body_text, updated_at) VALUES (
+  'leg-4-hr-contracts', 'LGL-2026-04', 'عقد', 'عقود الموظفين وإقرارات السرية NDA وعهدة الأجهزة والخطوط الرسمية', 'الشؤون القانونية والاتصالات', 'الشؤون القانونية والعمليات', '2026-05-06', '', 'قيد المراجعة', 'محمد مصطفى وعبد الحليم — الشؤون القانونية', 'خطوط المحمول والأرضي للمقر', 'الشؤون القانونية والاتصالات
+خطوط المحمول والأرضي للمقر
+توثيق عقود الكول سنتر وعهدة الأجهزة واستكمال ملفات المحمول والأرضي', '2026-11-29T10:00:00+00:00'
 );
 
 -- ----------------------------------------------------------------------------
@@ -2549,7 +2483,7 @@ INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALU
 );
 
 -- ----------------------------------------------------------------------------
--- 21. APP DELIVERABLES & STAGES (18)
+-- 21. APP DELIVERABLES & STAGES (98)
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.deliverables (
   id TEXT PRIMARY KEY,
@@ -2558,62 +2492,306 @@ CREATE TABLE public.deliverables (
   item TEXT NOT NULL,
   owner TEXT,
   status TEXT,
-  end_date TEXT
+  progress_pct INTEGER NOT NULL DEFAULT 0,
+  acceptance TEXT DEFAULT '',
+  received_on TEXT DEFAULT '',
+  end_date TEXT,
+  notes TEXT DEFAULT ''
 );
 
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-4b-1', 'app-4b', 'التخطيط والمتطلبات', 'وثيقة متطلبات المنتج (PRD) واعتماد دورة الرحلة', 'عمرو وسامح ياسين', 'تم الاستلام', '2026-12-20'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-1', 'app-4b-unified', 'التخطيط والمتطلبات', 'وثيقة متطلبات المنتج (PRD) واعتماد دورة الرحلة', 'عمرو وسامح ياسين', 'تم الاستلام', 100, '', '', '2026-12-20', ''
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-4b-2', 'app-4b', 'التخطيط والمتطلبات', 'دراسة السوق المصري ومقارنة تعرفة الشركات المنافسة', 'عمرو وسامح ياسين', 'تم الاستلام', '2026-12-20'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-2', 'app-4b-unified', 'التخطيط والمتطلبات', 'دراسة السوق المصري ومقارنة تعرفة الشركات المنافسة', 'عمرو وسامح ياسين', 'تم الاستلام', 100, '', '', '2026-12-20', ''
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-4b-3', 'app-4b', 'التصميم والواجهات', 'نظام التصميم والهوية البصرية وشاشات العميل والكابتن', 'عمرو وسامح ياسين', 'تم الاستلام', '2026-12-20'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-3', 'app-4b-unified', 'التصميم', 'نظام التصميم والهوية البصرية وشاشات العميل والكابتن', 'عمرو وسامح ياسين', 'تم الاستلام', 100, '', '', '2026-12-20', ''
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-4b-4', 'app-4b', 'التصميم والواجهات', 'النموذج التفاعلي Prototype واعتماد تجربة الاستخدام', 'عمرو وسامح ياسين', 'تم الاستلام', '2026-12-20'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-4', 'app-4b-unified', 'التصميم', 'النموذج التفاعلي Prototype واعتماد تجربة الاستخدام', 'عمرو وسامح ياسين', 'تم الاستلام', 100, '', '', '2026-12-20', ''
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-4b-5', 'app-4b', 'التطوير البرمجي', 'قاعدة البيانات وواجهات API وخدمة تحديد المواقع GPS', 'عمرو وسامح ياسين', 'جاري', '2026-12-20'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-5', 'app-4b-unified', 'التطوير', 'قاعدة البيانات وواجهات API وخدمة تحديد المواقع GPS', 'عمرو وسامح ياسين', 'جاري', 50, '', '', '2026-12-20', ''
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-4b-6', 'app-4b', 'التطوير البرمجي', 'تطبيق الأندرويد للكابتن وتطبيق الركاب', 'عمرو وسامح ياسين', 'جاري', '2026-12-20'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-6', 'app-4b-unified', 'التطوير', 'تطبيق الأندرويد للكابتن وتطبيق الركاب', 'عمرو وسامح ياسين', 'جاري', 50, '', '', '2026-12-20', ''
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-4b-7', 'app-4b', 'التطوير البرمجي', 'لوحة تحكم الإدارة المركزية والربط مع بوابات الدفع فوري', 'عمرو وسامح ياسين', 'جاري', '2026-12-20'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-7', 'app-4b-unified', 'التطوير', 'لوحة تحكم الإدارة المركزية والربط مع بوابات الدفع فوري', 'عمرو وسامح ياسين', 'جاري', 50, '', '', '2026-12-20', ''
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-4b-8', 'app-4b', 'التكامل والاختبار', 'اختبارات ضغط الخوادم والربط مع بوابة الرسائل BroadNet OTP', 'عمرو وسامح ياسين', 'جاري', '2026-12-20'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-8', 'app-4b-unified', 'الاختبار والجودة', 'اختبارات ضغط الخوادم والربط مع بوابة الرسائل BroadNet OTP', 'عمرو وسامح ياسين', 'جاري', 50, '', '', '2026-12-20', ''
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-wikala-1', 'app-wikala', 'التخطيط والمتطلبات', 'وثيقة متطلبات المنتج (PRD) واعتماد دورة الرحلة (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-wikala-1', 'app-wikala', 'التخطيط والمتطلبات', 'الربط البرمجي وقاعدة البيانات وواجهات API (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-02-15', 'مؤجل لما بعد استقرار تطبيق 4B.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-wikala-2', 'app-wikala', 'التخطيط والمتطلبات', 'دراسة السوق المصري ومقارنة تعرفة الشركات المنافسة (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-wikala-2', 'app-wikala', 'التصميم', 'تصاميم الواجهات وتجربة المستخدم Figma (مكتملة بنسبة 80%–90%) — سوق وكالة', 'سامح ياسين', 'جاري', 85, 'لم يُختبر', '', '2027-02-15', 'الفيجما مكتمل بنسبة 80% إلى 90% وجاري استكمال المراجعات.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-wikala-3', 'app-wikala', 'التصميم والواجهات', 'نظام التصميم والهوية البصرية وشاشات العميل والكابتن (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-wikala-3', 'app-wikala', 'التطوير', 'لوحة التحكم الإدارية التجريبية (Trial Admin Dashboard) — سوق وكالة', 'سامح ياسين وفهد', 'تم الاستلام', 100, 'اجتاز', '2026-11-29', '2027-02-15', 'تم استلام الداشبورد التجريبية للتجربة الفعلية.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-wikala-4', 'app-wikala', 'التصميم والواجهات', 'النموذج التفاعلي Prototype واعتماد تجربة الاستخدام (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-wikala-4', 'app-wikala', 'التطوير', 'تطبيقات الهواتف (Android / iOS) ومنظومة المزاد والضمان — سوق وكالة', 'فريق التطوير وسامح ياسين', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-02-15', 'مؤجل لما بعد استقرار تطبيق 4B.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-wikala-5', 'app-wikala', 'التطوير البرمجي', 'قاعدة البيانات وواجهات API وخدمة تحديد المواقع GPS (سوق وكالة)', 'فريق التطوير وسامح ياسين', 'لم يبدأ', '2027-02-15'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-wikala-5', 'app-wikala', 'الاختبار والجودة', 'الاختبار الشامل واستلام السورس كود وKeystore وإطلاق سوق وكالة', 'سامح ياسين', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-02-15', 'مؤجل لما بعد استقرار تطبيق 4B.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-daro-1', 'app-daro', 'التخطيط والمتطلبات', 'وثيقة متطلبات المنتج (PRD) واعتماد دورة الرحلة (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-daro-1', 'app-daro', 'التخطيط والمتطلبات', 'الربط البرمجي وتعاقدات السياحة والفنادق وتأجير السيارات (سوبر آب دارو)', 'فهد وكريم وسامح ياسين', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-03-01', 'تم تكليف كريم بملف السياحة والفنادق وتأجير السيارات على أن يبدأ التنفيذ بعد 4B.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-daro-2', 'app-daro', 'التخطيط والمتطلبات', 'دراسة السوق المصري ومقارنة تعرفة الشركات المنافسة (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-daro-2', 'app-daro', 'التصميم', 'تصاميم الواجهات وتجربة المستخدم Figma (مكتملة بنسبة 80%–90%) — سوبر آب دارو', 'سامح ياسين', 'جاري', 85, 'لم يُختبر', '', '2027-03-01', 'الفيجما مكتمل بنسبة 80% إلى 90% فقط حتى الآن.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-daro-3', 'app-daro', 'التصميم والواجهات', 'نظام التصميم والهوية البصرية وشاشات العميل والكابتن (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-daro-3', 'app-daro', 'التطوير', 'لوحة التحكم الإدارية التجريبية (Trial Admin Dashboard) — سوبر آب دارو', 'سامح ياسين وفهد', 'تم الاستلام', 100, 'اجتاز', '2026-11-29', '2027-03-01', 'تم استلام الداشبورد التجريبية للتجربة الفعلية.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-daro-4', 'app-daro', 'التصميم والواجهات', 'النموذج التفاعلي Prototype واعتماد تجربة الاستخدام (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-daro-4', 'app-daro', 'التطوير', 'تطبيقات الهواتف (Android / iOS) وربط الطيران الداخلي (GDS/API) — سوبر آب دارو', 'فهد وسامح ياسين', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-03-01', 'مؤجل لما بعد استقرار تطبيق 4B.'
 );
-INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (
-  'dlv-daro-5', 'app-daro', 'التطوير البرمجي', 'قاعدة البيانات وواجهات API وخدمة تحديد المواقع GPS (سوبر آب دارو)', 'فهد وسامح ياسين', 'لم يبدأ', '2027-03-01'
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-daro-5', 'app-daro', 'الاختبار والجودة', 'الاختبار الشامل وإطلاق سوبر آب دارو واستلام السورس كود', 'كريم وسامح ياسين', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-03-01', 'مؤجل لما بعد استقرار تطبيق 4B.'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-1', 'app-4b-unified', 'الإطلاق والتشغيل', 'تسجيل رقم الحزمة البرمجية الرسمي لتطبيق فور بي للركاب لضمان توافقه مع المتاجر وشهادات التوقيع', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-2', 'app-4b-unified', 'التطوير', 'مراجعة سلوك التطبيق عند تأخر خدمة تحويل الإحداثيات لعناوين وحفظ الإحداثيات الخام كبديل مؤقت دون تعطل الطلب', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-3', 'app-4b-unified', 'التصميم', 'مراجعة تصميمات فيجما الخاصة بتطبيق فور بي للركاب والمكتملة بنسبة خمسة وتسعين في المائة', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 95, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-4', 'app-4b-unified', 'الإطلاق والتشغيل', 'استخراج الخرائط الحرارية لمناطق الطلب المرتفع والعرض الضعيف وتوجيه الكباتن نحوها يومياً', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-5', 'app-4b-unified', 'التطوير', 'إتاحة الاتصال الهاتفي أو الصوتي مع الكابتن دون كشف الأرقام الشخصية إلا في نطاق الخصوصية المعتمد', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-6', 'app-4b-unified', 'التطوير', 'إضافة التحقق المحلي من مطابقة وجه الكابتن قبل بدء الوردية لمنع تبادل الحسابات والاحتيال', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-7', 'app-4b-unified', 'الاختبار والجودة', 'وضع خطة اختبارات التحمل والضغط لمحاكاة آلاف الطلبات المتزامنة قبل الإطلاق الرسمي', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-8', 'app-4b-unified', 'التطوير', 'تفعيل مفاتيح خرائط جوجل وتقييد صلاحياتها بالخادم وبصمات التطبيقات لمنع سرقة الرصيد أو الاستهلاك الزائد غير المصرح به', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-9', 'app-4b-unified', 'التطوير', 'البند السابع بالمتابعة وهو إنشاء حسابات مستخدمين بصلاحيات محدودة لموظفي التشغيل دون صلاحيات المدير على الأجهزة', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-10', 'app-4b-unified', 'التخطيط والمتطلبات', 'طلب واعتماد عرض خادم 4B السحابي بمركز بيانات القرية الذكية', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-11', 'app-4b-unified', 'التخطيط والمتطلبات', 'توقيع أمر الشراء النهائي لخادم 4B بقيمة 8,500 ج.م/شهرياً', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-12', 'app-4b-unified', 'التصميم', 'استلام وفحص شاشات تصاميم Figma الرسمية لـ 4B', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 85, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-13', 'app-4b-unified', 'التصميم', 'فحص واجهات الـ UI وتدفق طلب الرحلات داخلياً (UI Bug Bash)', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 85, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-14', 'app-4b-unified', 'التخطيط والمتطلبات', 'اعتماد بوابة الدفع الإلكتروني (Paymob / Fawry)', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-15', 'app-4b-unified', 'الإطلاق والتشغيل', 'تحديد معدل بث إحداثيات GPS للكباتن (3 ثوانٍ أم 5 ثوانٍ أم ديناميكي)', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-16', 'app-4b-unified', 'الاختبار والجودة', 'اختبار حزمة الـ APK على هواتف كباتن تجريبية ميدانياً', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-17', 'app-4b-unified', 'الإطلاق والتشغيل', '[Q26-002] حسم تعارض القرار (q-004): هل يعتمد إطلاق 4B على BroadNet SMS فقط أم BroadNet + WhatsApp Cloud API معاً؟', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-18', 'app-4b-unified', 'الإطلاق والتشغيل', '[Q26-004] نموذج احتساب نسبة الشركة من الكباتن (عمولة على كل رحلة vs باقات اشتراك أسبوعية/شهرية كما طلب المدير المالي):', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-19', 'app-4b-unified', 'التخطيط والمتطلبات', '[Q26-006] ما هي سياسة رسوم إلغاء الرحلة (على الراكب والكابتن) وزمن السماح المجاني بعد قبول الطلب؟', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-20', 'app-4b-unified', 'الإطلاق والتشغيل', '[Q26-015] حسم حدود الباقة المجانية/المدفوعة لـ Agora مركز ألمانيا + ربط زر الطوارئ SOS في التطبيق بغرفة العمليات (NOC):', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-21', 'app-4b-unified', 'التخطيط والمتطلبات', '[Q26-016] تحديد سقف الإنفاق الشهري الدقيق لـ Google Maps API (قرار q-014 المحال لهاني) وخطة إيقاف الفائض:', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-22', 'app-4b-unified', 'التخطيط والمتطلبات', '[Q26-082] أهم مؤشرات الأداء اليومية (KPIs) الواجب متابعتها من اليوم الأول للبيتا لـ 4B في اجتماع الإدارة الأسبوعي:', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-23', 'app-4b-unified', 'الإطلاق والتشغيل', '[q-003] بوابة الدفع الإلكتروني الأساسية عند إطلاق 4B الموحد:', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-24', 'app-4b-unified', 'التطوير', '[q-004] مزود رسائل OTP وإشعارات الواتساب الرسمي لـ 4B:', 'عماد وم/ سامح ومهند وعمرو', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-25', 'app-4b-unified', 'الإطلاق والتشغيل', '[q-005] سياسة الخرائط والتوجيه في لوحة تحكم 4B وتطبيقَي العملاء والكباتن:', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m1-26', 'app-4b-unified', 'الاختبار والجودة', '[q-008] موقف استلام السورس كود النهائي وملفات APK/AAB من شركة قيمة تك على GitHub الشركة:', 'عماد وم/ سامح ومهند وعمرو', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (المراجعة التقنية والأمنية الشاملة لتطبيق 4B الموحد (خرائط + APK + سيرفرات + أمان))'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-1', 'app-4b-unified', 'التطوير', 'التحقق من النسخة التجريبية رقم واحد فاصلة أربعة فاصلة اثنان بحجم أربعة وثلاثين فاصلة ثمانية ميجابايت', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-2', 'app-4b-unified', 'الإطلاق والتشغيل', 'تفعيل رادار الخريطة المركزي لعرض الكباتن المتحركين حسب الفئات من سيارات عادية وسكوتر وفئة كبار الشخصيات', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-3', 'app-4b-unified', 'التطوير', 'معالجة ثغرة انقطاع إنترنت الكابتن أثناء المزايدة بانتهاء صلاحية العرض تلقائياً خلال خمس عشرة ثانية لمنع تعليق الطلب', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-4', 'app-4b-unified', 'التطوير', 'ضبط دورة حالات الرحلة الست من البحث ثم القبول ثم في الطريق ثم الوصول ثم بدء الرحلة ثم الانتهاء والسداد', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-5', 'app-4b-unified', 'التطوير', 'إلزام إدارة آلة حالات الرحلة بالكامل من خلال الخادم المركزي وليس التطبيق لمنع التلاعب بالوصول أو الإلغاء', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-6', 'app-4b-unified', 'التطوير', 'ضبط اتجاه أرقام الهواتف ولوحات السيارات من اليسار لليمين داخل الواجهات العربية حتى لا تنعكس الأرقام', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-7', 'app-4b-unified', 'التطوير', 'مراجعة محفظة الكابتن ودورة سحب الأرباح إلكترونياً وتسويتها مع الإدارة المالية وبوابة فوري', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-8', 'app-4b-unified', 'التخطيط والمتطلبات', 'إعداد خطة تنفيذ صارمة مدتها سبعة أسابيع مقسمة إلى خمس مراحل لضبط استلام الأعمال من قيمة تك', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-9', 'app-4b-unified', 'الإطلاق والتشغيل', 'تخصيص جهازين من أجهزة ديل الحالية لعمرو وموفق وجهاز لمحلل البيانات في غرفة العمليات كبداية', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-10', 'app-4b-unified', 'التخطيط والمتطلبات', 'التحقق من توافق نموذج التسجيل السريع للكابتن ورفع المستندات الأربعة وهي البطاقة والرخصة ورخصة السيارة والفيش الجنائي', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-11', 'app-4b-unified', 'التطوير', 'التحقق من دقة احتساب غرامة الإلغاء على الراكب أو الكابتن بعد تجاوز المهلة المسموحة لتفادي الغبن', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-12', 'app-4b-unified', 'التطوير', 'إتاحة تقييم متبادل بالنجوم والتعليقات بين الراكب والكابتن في نهاية كل رحلة ومراجعة التقييمات المتدنية أسبوعياً', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-13', 'app-4b-unified', 'الاختبار والجودة', 'فحص وتجربة استهلاك البطارية وحزمة البيانات في تطبيق الكابتن أثناء التشغيل المستمر لعشر ساعات متصلة', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-14', 'app-4b-unified', 'الاختبار والجودة', 'اختبار ثبات تطبيق الراكب وتطبيق الكابتن في مناطق ضعف تغطية المحمول وفي الأنفاق والجراجات', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-15', 'app-4b-unified', 'التطوير', 'التأكد من حفظ حالة الرحلة على الهاتف محلياً مؤقتاً لحين عودة الشبكة دون فقدان المسار أو الأجرة المسجلة', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-16', 'app-4b-unified', 'الاختبار والجودة', 'التأكد من فصل بيئة الإنتاج الحية عن بيئة التجربة والاختبار لمنع تعطل الركاب عند تجربة أي تحديث جديد', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-17', 'app-4b-unified', 'التطوير', 'التحقق من توافق بوابة فوري مع التحصيل الإلكتروني عبر البطاقات البنكية وأكواد الدفع في المنافذ التجارية لشحن رصيد الكابتن', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-18', 'app-4b-unified', 'التطوير', 'التأكد من عمل إشعارات الدفع الفورية والتحقق من التوقيع المشفر لضمان وصول الرصيد فورياً لمحفظة المستخدم دون تأخير', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-19', 'app-4b-unified', 'الإطلاق والتشغيل', 'مراجعة ضوابط تسوية مستحقات الكباتن أسبوعياً أو يومياً وتحديد الحد الأدنى للسحب والرسوم البنكية', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-20', 'app-4b-unified', 'التطوير', 'إلزام المطور بإغلاق الثغرة الخاصة بتدفق الماليات وضمان عدم إمكانية تصفير أو تزوير رصيد المحفظة من جهة التطبيق', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-21', 'app-4b-unified', 'التطوير', 'تسليم مسار تكامل بوابة برودنت للرسائل في تطبيق فور بي واجتياز تجربة إرسال الرسائل الحقيقية لكل شبكات المحمول المصرية', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-22', 'app-4b-unified', 'الإطلاق والتشغيل', 'مراجعة وإغلاق الثغرة الخاصة بمشاركة الموقع الجغرافي لمنع تزييف الإحداثيات أو انتحال مواقع الكباتن بالبرامج الوهمية', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-24', 'app-4b-unified', 'الاختبار والجودة', 'متابعة عمرو وموفق لاختبارات الكباتن والركاب الميدانية وبناء نصوص الرد والسياسات التشغيلية قبل التوظيف الكامل للكول سنتر', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-25', 'app-4b-unified', 'الإطلاق والتشغيل', '[Q26-003] ما هيكل التعريفة الافتراضية لرحلات 4B (فتح العداد، سعر الكيلومتر، دقيقة الانتظار، معامل الذروة) عند البيتا؟', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-26', 'app-4b-unified', 'الإطلاق والتشغيل', '[Q26-007] دورة تحصيل وتسوية مستحقات الكباتن (التحويل الأسبوعي / إنستاباي / المحافظ الإلكترونية) وسقف المديونية المسموح للنقدي:', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-27', 'app-4b-unified', 'الاختبار والجودة', '[Q26-010] ما الحد الأدنى لموديل السيارة والمستندات المطلوبة لتفعيل حساب الكابتن (الفيش الجنائي، فحص المركبة، التأمين)؟', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-28', 'app-4b-unified', 'الاختبار والجودة', '[Q26-040] إعادة تخصيص المكاتب الشاغرة حالياً في مقر المعادي (الغرف المعدة للتطوير والاختبار والموارد البشرية) لاستيعاب فرق 4B والعمليات:', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-29', 'app-4b-unified', 'التصميم', '[Q26-041] أوقات تشغيل شاشة المراقبة الرئيسية بغرفة الـ NOC والمناوبات المطلوبة عند بدء البيتا المغلقة لـ 4B:', 'موفق وعمرو وم/ سامح', 'جاري', 85, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-30', 'app-4b-unified', 'الإطلاق والتشغيل', '[Q26-069] قنوات وخطة ضم أول 50–100 كابتن قبل البيتا المغلقة بمنتصف ديسمبر وتوزيع المسؤوليات بين التشغيل والدعاية:', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-31', 'app-4b-unified', 'الإطلاق والتشغيل', '[q-032] حوافز الكباتن الأوائل والعدد المستهدف في التشغيل التجريبي لـ 4B بالقاهرة:', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-32', 'app-4b-unified', 'التصميم', '[تحقق] استلام ومراجعة كود 4B العملاء الفعلي كاملاً ومقارنته مع Figma', 'موفق وعمرو وم/ سامح', 'جاري', 85, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-33', 'app-4b-unified', 'الاختبار والجودة', '[تحقق] استلام ومراجعة كود تطبيق كابتن مشاوير الفعلي وفحص فجواته', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-34', 'app-4b-unified', 'الاختبار والجودة', '[تحقق] نتائج اختبار GPS Integrity Test رقم 01 على هاتف Android حقيقي بعيداً عن المحاكي', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-35', 'app-4b-unified', 'التطوير', '[تحقق] تجربة رحلة حقيقية كاملة End-to-End بين كابتن وعميل ولوحة تحكم على أجهزة حقيقية', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-36', 'app-4b-unified', 'التخطيط والمتطلبات', '[تحقق] حسم فروق التسعير بين الملاكي العادي و VIP والحد الأدنى لسنة صنع 7 راكب (2022/2023+)', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-37', 'app-4b-unified', 'الإطلاق والتشغيل', '[تحقق] اعتماد باقات اشتراكات 4B الرسمية (الشرائح والأسعار والحدود)', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-38', 'app-4b-unified', 'التطوير', '[مهمة] إلزام قيمة تك بإدارة حالة الرحلة والسعر من السيرفر، مؤقت 60ث للـ OTP، انتهاء المزايدة 15ث، وتأمين Webhook فوري', 'موفق وعمرو وم/ سامح', 'جاري', 40, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-task-m2-39', 'app-4b-unified', 'الاختبار والجودة', '[استفسار] كيف نغلق فجوات 4B قبل الإطلاق التجاري وتنفيذ GPS Integrity Test رقم 01؟', 'موفق وعمرو وم/ سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2026-12-15', 'مستخلص من (خطة التشغيل الميداني والتسعير وضبط الكباتن لتطبيق 4B الموحد)'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-reg-051', 'app-4b-unified', 'الإطلاق والتشغيل', 'إدارة حوافز الكباتن ومعدلات الإلغاء والتسعير الديناميكي في ساعات الذروة داخل القاهرة والمحافظات', 'موفق، عماد، عمرو، المشرف العام، فهد، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-051'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-reg-094', 'app-4b-unified', 'التطوير', 'مراجعة حماية بوابات الإدخال ومحاولات استنزاف رسائل التحقق ومنع الهجمات الآلية وتكرار الإرسال', 'موفق، عماد، عمرو، م/ سامح، فهد', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-094'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-reg-373', 'app-4b-unified', 'التصميم', 'فحص شاشة تأكيد المسار ورسم الخط بين نقطة الانطلاق والوصول على الخريطة في تطبيق فور بي', 'موفق، عماد، عمرو، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-373'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-reg-399', 'app-4b-unified', 'الاختبار والجودة', 'تحديد متطلبات تسليم المرحلة الأولى بفحص قواعد البيانات وبيئة التشغيل المحلية دون الاعتماد على خوادم المطور الخاصة', 'موفق، عماد، عمرو، م/ سامح، فهد', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: REG-399'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-jt-052', 'app-4b-unified', 'التطوير', 'مراجعة خوارزمية التسعير الديناميكي (Surge Pricing) والمسافات', 'المشرف العام، عماد، موفق، م/ سامح، فهد، أحمد عبيد، عمرو', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: JT-052'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-jt-104', 'app-4b-unified', 'الاختبار والجودة', 'فحص خط الفايبر المباشر لبرنامج 4B والتأكد من زمن التأخير < 5ms', 'المشرف العام، عماد، موفق، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: JT-104'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-q26-009', 'app-4b-unified', 'التطوير', '[Q26-009] هل يلتزم المطورون بفصل ثلاث بيئات مستقلة تماماً (Staging / Beta / Production) على سحابة WE قبل منتصف ديسمبر؟', 'المشرف العام، عماد، موفق، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-009'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-q26-024', 'app-4b-unified', 'التخطيط والمتطلبات', '[Q26-024] إلزام المطورين بفصل قواعد البيانات ولوحات الإدارة ومستودعات Git بين التطبيقات الثلاثة (4B، WIKALA، DARO) مع وحدة هيكلة داخلية موحدة لتطبيق 4B:', 'المشرف العام، عماد، موفق، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-024'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-q26-034', 'app-4b-unified', 'الإطلاق والتشغيل', '[Q26-034] توثيق شرائح الموبايل الـ 3 وشريحة الـ OTP داخل جدول الاتصالات (المالك، المزود، الباقة، تاريخ التجديد) لمنع انقطاع التحقق الثنائي:', 'المشرف العام، عماد، موفق، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-034'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-q26-062', 'app-4b-unified', 'الإطلاق والتشغيل', '[Q26-062] تحديد الباقة الابتدائية لرسائل الـ OTP مع BroadNet وآلية الشحن المسبق (Prepaid Credit) حتى لا يتوقف تسجيل العملاء:', 'المشرف العام، عماد، موفق، م/ سامح، عمرو', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-062'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-q26-074', 'app-4b-unified', 'الاختبار والجودة', '[Q26-074] نظراً لعدم وجود موظف QA مخصص حالياً في المقر، من يتولى اختبار النسخ المسلمة من قيمة تك وتوقيع محاضر القبول (قرار q-036)؟', 'موفق، عماد، عمرو، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: Q26-074'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-dec-dec-009', 'app-4b-unified', 'الإطلاق والتشغيل', '[q-009] حالة حسابات المتاجر (Apple Developer / Google Play) واستخراج رقم D-U-N-S:', 'المشرف العام، عماد، موفق، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: DEC-dec-009'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-dec-dec-010', 'app-4b-unified', 'التطوير', '[q-010] الموافقات التنظيمية والربط التقني مع بوابة LTRA للنقل البري الذكي:', 'المشرف العام، عماد، موفق، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: DEC-dec-010'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-dec-dec-013', 'app-4b-unified', 'الاختبار والجودة', '[q-013] اختبار الضغط (Load Testing) والنسخ الاحتياطي لقاعدة PostgreSQL + PostGIS لتطبيق 4B:', 'المشرف العام، عماد، موفق، فهد، م/ سامح، عمرو', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: DEC-dec-013'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-ver-04', 'app-4b-unified', 'الإطلاق والتشغيل', '[تحقق] الجرد الفعلي للأصول الرقمية الـ 12 (GitHub، السيرفرات، النطاقات، المتاجر، Keystore)', 'المشرف العام، عماد، موفق، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: VER-04'
+);
+INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
+  'dlv-4b-tsk-inq-09', 'app-4b-unified', 'الاختبار والجودة', '[استفسار] اعتماد فحص اختراق APK بأداة MobSF قبل التجارب الحية وتحديد خط السنترال والطاقة؟', 'المشرف العام، عماد، موفق، م/ سامح', 'جاري', 25, 'لم يُختبر', '', '2026-12-22', 'منبثق من مسار 4B: مهمة مستقلة معتمدة بقرار المشرف العام في بنك الأسئلة | المرجع: INQ-09'
 );
 
 -- ----------------------------------------------------------------------------
@@ -2621,34 +2799,42 @@ INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_dat
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.documents (
   id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  file_name TEXT,
   doc_code TEXT,
+  title TEXT NOT NULL,
   category TEXT,
   department TEXT,
+  linked_entity_type TEXT DEFAULT 'none',
+  linked_entity_ref TEXT DEFAULT '',
   confidentiality TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  file_name TEXT,
+  mime_type TEXT DEFAULT 'application/pdf',
+  file_size_label TEXT DEFAULT '',
   content_preview TEXT,
-  uploaded_by_name TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  uploaded_by TEXT,
+  uploaded_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  archived BOOLEAN NOT NULL DEFAULT FALSE,
+  access_log JSONB NOT NULL DEFAULT '[]'::jsonb
 );
 
-INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
-  'doc-001', 'عقد السحابة وخط الفايبر مع المصرية للاتصالات WE (PO 6078927 / 6078933)', 'WE_Cloud_Fiber_Contract_E6248558.pdf', 'DMS-2026-001', 'عقد', 'إدارة التكنولوجيا', 'سري إداري', 'أوامر التوريد المعتمدة: 6078927 (الفايبر والربط) و 6078933 (الخوادم السحابية لـ 4B) + رخصة SSL VPN.', 'عماد', '2026-10-15T10:00:00+00:00'
+INSERT INTO public.documents (id, doc_code, title, category, department, linked_entity_type, linked_entity_ref, confidentiality, version, file_name, mime_type, file_size_label, content_preview, uploaded_by, uploaded_at, updated_at, archived, access_log) VALUES (
+  'doc-001', 'DMS-2026-001', 'عقد السحابة وخط الفايبر مع المصرية للاتصالات WE (PO 6078927 / 6078933)', 'عقد', 'إدارة التكنولوجيا', 'none', '', 'سري إداري', 1, 'WE_Cloud_Fiber_Contract_E6248558.pdf', 'application/pdf', '1.0 MB', 'أوامر التوريد المعتمدة: 6078927 (الفايبر والربط) و 6078933 (الخوادم السحابية لـ 4B) + رخصة SSL VPN.', 'عماد', '2026-10-15T10:00:00+00:00', '2026-10-15T10:00:00+00:00', FALSE, '[{"id":"dlog-doc-001","actorName":"عماد","action":"رفع","at":"2026-10-15T10:00:00+00:00"}]'::jsonb
 );
-INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
-  'doc-broadnet-inv-668', 'فاتورة BroadNet الضريبية والإلكترونية ETA رقم SA/2026/668 (20,000 SMS)', 'مشاوير للمنصات الرقميه E-Inv.2026-668.pdf', 'DMS-2026-008', 'فاتورة ضريبية', 'الإدارة المالية', 'مقيد بالقسم', 'شركة برودنت تكنولوجيز · UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · تاريخ 2026-11-12 · 20,000 Bulk SMS بقيمة 5,399.04 ج.م.', 'سامح ياسين', '2026-11-12T12:00:00+00:00'
+INSERT INTO public.documents (id, doc_code, title, category, department, linked_entity_type, linked_entity_ref, confidentiality, version, file_name, mime_type, file_size_label, content_preview, uploaded_by, uploaded_at, updated_at, archived, access_log) VALUES (
+  'doc-broadnet-inv-668', 'DMS-2026-008', 'فاتورة BroadNet الضريبية والإلكترونية ETA رقم SA/2026/668 (20,000 SMS)', 'فاتورة', 'الإدارة المالية', 'none', '', 'مقيد بالقسم', 1, 'مشاوير للمنصات الرقميه E-Inv.2026-668.pdf', 'application/pdf', '1.0 MB', 'شركة برودنت تكنولوجيز · UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · تاريخ 2026-11-12 · 20,000 Bulk SMS بقيمة 5,399.04 ج.م.', 'سامح ياسين', '2026-11-12T12:00:00+00:00', '2026-11-12T12:00:00+00:00', FALSE, '[{"id":"dlog-doc-broadnet-inv-668","actorName":"سامح ياسين","action":"رفع","at":"2026-11-12T12:00:00+00:00"}]'::jsonb
 );
-INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
-  'doc-lease-maadi', 'عقد إيجار مقر الشركة بالمعادي (2026/02 - 2026/12)', 'Maadi_HQ_Lease_Agreement_2026.pdf', 'DMS-2026-002', 'عقد إيجار', 'الإدارة المالية والشؤون القانونية', 'سري إداري', 'عقد إيجار مقر المعادي بقيمة 50,000 ج.م شهرياً (إجمالي المسدد 550,000 ج.م خلال 2026).', 'هاني', '2026-02-01T10:00:00+00:00'
+INSERT INTO public.documents (id, doc_code, title, category, department, linked_entity_type, linked_entity_ref, confidentiality, version, file_name, mime_type, file_size_label, content_preview, uploaded_by, uploaded_at, updated_at, archived, access_log) VALUES (
+  'doc-lease-maadi', 'DMS-2026-002', 'عقد إيجار مقر الشركة بالمعادي (2026/02 - 2026/12)', 'عقد', 'الإدارة المالية والشؤون القانونية', 'none', '', 'سري إداري', 1, 'Maadi_HQ_Lease_Agreement_2026.pdf', 'application/pdf', '1.0 MB', 'عقد إيجار مقر المعادي بقيمة 50,000 ج.م شهرياً (إجمالي المسدد 550,000 ج.م خلال 2026).', 'هاني', '2026-02-01T10:00:00+00:00', '2026-02-01T10:00:00+00:00', FALSE, '[{"id":"dlog-doc-lease-maadi","actorName":"هاني","action":"رفع","at":"2026-02-01T10:00:00+00:00"}]'::jsonb
 );
-INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
-  'doc-cr-tax', 'السجل التجاري والبطاقة الضريبية الرسمية لشركة مشاوير للمنصات الرقمية', 'Commercial_Register_Tax_Card_Meshawir.pdf', 'DMS-2026-003', 'سجل تجاري وترخيص', 'الشؤون القانونية', 'عام للشركة', 'سجل تجاري رقم 219197 · بطاقة ضريبية معتمدة · غرض نقل الركاب والمنصات التكنولوجية.', 'محمد مصطفى', '2026-01-10T10:00:00+00:00'
+INSERT INTO public.documents (id, doc_code, title, category, department, linked_entity_type, linked_entity_ref, confidentiality, version, file_name, mime_type, file_size_label, content_preview, uploaded_by, uploaded_at, updated_at, archived, access_log) VALUES (
+  'doc-cr-tax', 'DMS-2026-003', 'السجل التجاري والبطاقة الضريبية الرسمية لشركة مشاوير للمنصات الرقمية', 'ترخيص', 'الشؤون القانونية', 'none', '', 'عام داخلي', 1, 'Commercial_Register_Tax_Card_Meshawir.pdf', 'application/pdf', '1.0 MB', 'سجل تجاري رقم 219197 · بطاقة ضريبية معتمدة · غرض نقل الركاب والمنصات التكنولوجية.', 'محمد مصطفى', '2026-01-10T10:00:00+00:00', '2026-01-10T10:00:00+00:00', FALSE, '[{"id":"dlog-doc-cr-tax","actorName":"محمد مصطفى","action":"رفع","at":"2026-01-10T10:00:00+00:00"}]'::jsonb
 );
-INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
-  'doc-ltra-1422', 'كتاب جهاز تنظيم النقل البري LTRA رقم 1422 بخصوص تراخيص النقل الذكي', 'LTRA_Official_Letter_1422.pdf', 'DMS-2026-004', 'مراسلة حكومية وترخيص', 'الشؤون القانونية وإدارة التكنولوجيا', 'سري إداري', 'اشتراطات الربط مع سيرفرات الوزارة ومنظومة الأمان الرقمي وشهادات SSL VPN وفق قانون 87 لسنة 2018.', 'محمد مصطفى', '2026-05-06T10:00:00+00:00'
+INSERT INTO public.documents (id, doc_code, title, category, department, linked_entity_type, linked_entity_ref, confidentiality, version, file_name, mime_type, file_size_label, content_preview, uploaded_by, uploaded_at, updated_at, archived, access_log) VALUES (
+  'doc-ltra-1422', 'DMS-2026-004', 'كتاب جهاز تنظيم النقل البري LTRA رقم 1422 بخصوص تراخيص النقل الذكي', 'خطاب رسمي', 'الشؤون القانونية وإدارة التكنولوجيا', 'none', '', 'سري إداري', 1, 'LTRA_Official_Letter_1422.pdf', 'application/pdf', '1.0 MB', 'اشتراطات الربط مع سيرفرات الوزارة ومنظومة الأمان الرقمي وشهادات SSL VPN وفق قانون 87 لسنة 2018.', 'محمد مصطفى', '2026-05-06T10:00:00+00:00', '2026-05-06T10:00:00+00:00', FALSE, '[{"id":"dlog-doc-ltra-1422","actorName":"محمد مصطفى","action":"رفع","at":"2026-05-06T10:00:00+00:00"}]'::jsonb
 );
-INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (
-  'doc-marketing-45k', 'عقد تسويق وحملات سنوي مع فريق الدعاية (4 أفراد)', 'Marketing_Agency_Contract_12Months.pdf', 'DMS-2026-005', 'عقد خدمات', 'التسويق والدعاية', 'مقيد بالقسم', 'عقد خدمات تسويقية بقيمة 45,000 ج.م لإطلاق تطبيق 4B وحملات جذب الكباتن والركاب.', 'محمد محسن', '2026-11-27T10:00:00+00:00'
+INSERT INTO public.documents (id, doc_code, title, category, department, linked_entity_type, linked_entity_ref, confidentiality, version, file_name, mime_type, file_size_label, content_preview, uploaded_by, uploaded_at, updated_at, archived, access_log) VALUES (
+  'doc-marketing-45k', 'DMS-2026-005', 'عقد تسويق وحملات سنوي مع فريق الدعاية (4 أفراد)', 'عقد', 'التسويق والدعاية', 'none', '', 'مقيد بالقسم', 1, 'Marketing_Agency_Contract_12Months.pdf', 'application/pdf', '1.0 MB', 'عقد خدمات تسويقية بقيمة 45,000 ج.م لإطلاق تطبيق 4B وحملات جذب الكباتن والركاب.', 'محمد محسن', '2026-11-27T10:00:00+00:00', '2026-11-27T10:00:00+00:00', FALSE, '[{"id":"dlog-doc-marketing-45k","actorName":"محمد محسن","action":"رفع","at":"2026-11-27T10:00:00+00:00"}]'::jsonb
 );
 
 -- ----------------------------------------------------------------------------
@@ -2665,21 +2851,22 @@ CREATE TABLE public.operations_cases (
   status TEXT,
   assignee_name TEXT,
   reporter_or_client TEXT,
-  sla_target_hours INTEGER,
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  sla_target_hours INTEGER DEFAULT 24,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (
-  'ops-001', 'OPS-4B-101', 'operations', 'جاهزية الأسطول والكباتن', 'تشغيل مجموعة الاختبار الميداني الأولى للكباتن في المعادي والمنيل (50 كابتن)', 'التحقق من استقرار استقبال الطلبات، تتبع المسار GPS على الخوادم، وإقفال الرحلة في قاعدة البيانات.', 'حرجة', 'قيد المتابعة', 'عمرو وموفق', 'تشغيل 4B الميداني', 24, '2026-11-28T08:00:00+00:00'
+INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at, updated_at) VALUES (
+  'ops-001', 'OPS-4B-101', 'operations', 'جاهزية الأسطول والكباتن', 'تشغيل مجموعة الاختبار الميداني الأولى للكباتن في المعادي والمنيل (50 كابتن)', 'التحقق من استقرار استقبال الطلبات، تتبع المسار GPS على الخوادم، وإقفال الرحلة في قاعدة البيانات.', 'حرجة', 'قيد المتابعة', 'عمرو وموفق', 'تشغيل 4B الميداني', 24, '2026-11-28T08:00:00+00:00', '2026-11-28T08:00:00+00:00'
 );
-INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (
-  'cs-001', 'CS-4B-201', 'customer_service', 'شكاوى وتفعيل حسابات الكباتن', 'معالجة تأخر رسائل التحقق OTP لبعض خطوط الشبكات خلال ساعات الذروة', 'مراجعة سجلات BroadNet SMS وتحويل المسار الاحتياطي ومراقبة وصول الرسائل في أقل من 10 ثوانٍ.', 'عالية', 'مصعّد', 'بسام', 'كباتن الاختبار التجريبي', 4, '2026-11-28T13:30:00+00:00'
+INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at, updated_at) VALUES (
+  'cs-001', 'CS-4B-201', 'customer_service', 'شكاوى وتفعيل حسابات الكباتن', 'معالجة تأخر رسائل التحقق OTP لبعض خطوط الشبكات خلال ساعات الذروة', 'مراجعة سجلات BroadNet SMS وتحويل المسار الاحتياطي ومراقبة وصول الرسائل في أقل من 10 ثوانٍ.', 'عالية', 'مصعّد', 'بسام', 'كباتن الاختبار التجريبي', 4, '2026-11-28T13:30:00+00:00', '2026-11-28T13:30:00+00:00'
 );
-INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (
-  'ops-002', 'OPS-4B-102', 'operations', 'تحليل بيانات الرحلات', 'مراجعة دقة احتساب المسافة والتسعير الديناميكي مقارنة بخرائط Google Routes', 'مطابقة عينات من 100 مسار تجريبي واكتشاف الفروق قبل الإطلاق التجاري لتطبيق 4B.', 'عالية', 'جديد', 'عمر', 'إدارة العمليات', 48, '2026-11-29T09:00:00+00:00'
+INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at, updated_at) VALUES (
+  'ops-002', 'OPS-4B-102', 'operations', 'تحليل بيانات الرحلات', 'مراجعة دقة احتساب المسافة والتسعير الديناميكي مقارنة بخرائط Google Routes', 'مطابقة عينات من 100 مسار تجريبي واكتشاف الفروق قبل الإطلاق التجاري لتطبيق 4B.', 'عالية', 'جديد', 'عمر', 'إدارة العمليات', 48, '2026-11-29T09:00:00+00:00', '2026-11-29T09:00:00+00:00'
 );
-INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (
-  'cs-002', 'CS-4B-202', 'customer_service', 'ربط السنترال وقنوات الدعم', 'إعداد نصوص الرد الصوتي IVR وتحويلات خدمة العملاء (قطاع 7xx) على سنترال 604A', 'توجيه مكالمات الركاب والكباتن الطارئة إلى خدمة العملاء ورفع تقارير وقت الاستجابة.', 'متوسطة', 'قيد المتابعة', 'بسام', 'مركز خدمة العملاء بالمقر', 24, '2026-11-27T10:00:00+00:00'
+INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at, updated_at) VALUES (
+  'cs-002', 'CS-4B-202', 'customer_service', 'ربط السنترال وقنوات الدعم', 'إعداد نصوص الرد الصوتي IVR وتحويلات خدمة العملاء (قطاع 7xx) على سنترال 604A', 'توجيه مكالمات الركاب والكباتن الطارئة إلى خدمة العملاء ورفع تقارير وقت الاستجابة.', 'متوسطة', 'قيد المتابعة', 'بسام', 'مركز خدمة العملاء بالمقر', 24, '2026-11-27T10:00:00+00:00', '2026-11-27T10:00:00+00:00'
 );
 
 -- ----------------------------------------------------------------------------
@@ -2688,25 +2875,31 @@ INSERT INTO public.operations_cases (id, case_code, domain, category, title, des
 CREATE TABLE public.approval_requests (
   id TEXT PRIMARY KEY,
   request_code TEXT,
+  business_unit TEXT,
+  request_type TEXT,
   title TEXT NOT NULL,
-  category TEXT,
-  requested_by TEXT,
-  department TEXT,
-  amount_egp NUMERIC(14,2),
-  priority TEXT,
+  description TEXT,
+  amount_egp NUMERIC(14,2) DEFAULT 0,
+  requester_user_id TEXT DEFAULT '',
+  requester_name TEXT DEFAULT '',
+  requester_department TEXT DEFAULT '',
+  target_approver_role TEXT DEFAULT 'cfo',
   status TEXT,
-  approval_notes TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  decision_note TEXT DEFAULT '',
+  decided_by TEXT DEFAULT '',
+  decided_at TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-INSERT INTO public.approval_requests (id, request_code, title, category, requested_by, department, amount_egp, priority, status, approval_notes, created_at) VALUES (
-  'appr-01', 'REQ-2026-001', 'اعتماد عقد التسويق السنوي وفريق الحملات الميدانية (45,000 ج.م)', 'تسويق وتشغيل', 'محمد محسن', 'التسويق والدعاية', 45000, 'عالية', 'معتمد', 'معتمد من فهد وهاني لمواكبة تشغيل أسطول 4B التجريبي', '2026-11-27T10:00:00+00:00'
+INSERT INTO public.approval_requests (id, request_code, business_unit, request_type, title, description, amount_egp, requester_user_id, requester_name, requester_department, target_approver_role, status, decision_note, decided_by, decided_at, created_at, updated_at) VALUES (
+  'appr-01', 'REQ-2026-001', 'التسويق والحملات', 'موافقة تعاقدية', 'اعتماد عقد التسويق السنوي وفريق الحملات الميدانية (45,000 ج.م)', 'معتمد من فهد وهاني لمواكبة تشغيل أسطول 4B التجريبي', 45000, 'usr_marketing_head', 'محمد محسن', 'التسويق والدعاية', 'cfo', 'معتمد نهائياً', 'معتمد من فهد وهاني لمواكبة تشغيل أسطول 4B التجريبي', 'الإدارة التنفيذية والمالية', '2026-11-27T10:00:00+00:00', '2026-11-27T10:00:00+00:00', '2026-11-27T10:00:00+00:00'
 );
-INSERT INTO public.approval_requests (id, request_code, title, category, requested_by, department, amount_egp, priority, status, approval_notes, created_at) VALUES (
-  'appr-02', 'REQ-2026-002', 'شراء UPS 1500VA Online وتكييف إضافي لغرفة الخوادم المصفحة', 'بنية تحتية', 'عماد', 'إدارة التكنولوجيا', 35000, 'حرجة', 'قيد المراجعة', 'مطلوب لحماية خوادم R640 و Z440 وسنترال UCM6304A', '2026-11-29T14:00:00+00:00'
+INSERT INTO public.approval_requests (id, request_code, business_unit, request_type, title, description, amount_egp, requester_user_id, requester_name, requester_department, target_approver_role, status, decision_note, decided_by, decided_at, created_at, updated_at) VALUES (
+  'appr-02', 'REQ-2026-002', 'البنية التحتية والتقنية', 'أمر شراء / اشتراك', 'شراء UPS 1500VA Online وتكييف إضافي لغرفة الخوادم المصفحة', 'مطلوب لحماية خوادم R640 و Z440 وسنترال UCM6304A', 35000, 'usr_it_infra', 'عماد', 'إدارة التكنولوجيا', 'cfo', 'في انتظار الموافقة', 'مطلوب لحماية خوادم R640 و Z440 وسنترال UCM6304A', '', '', '2026-11-29T14:00:00+00:00', '2026-11-29T14:00:00+00:00'
 );
-INSERT INTO public.approval_requests (id, request_code, title, category, requested_by, department, amount_egp, priority, status, approval_notes, created_at) VALUES (
-  'appr-03', 'REQ-2026-003', 'تجديد الدومين الرسمي mashawer.com.eg واستضافة Host1 لسنتين', 'اشتراكات وتقنية', 'سامح ياسين', 'إدارة التكنولوجيا والأنظمة', 7524, 'عالية', 'معتمد', 'معتمد ومجدد مع المصرية EC حتى أغسطس 2027', '2026-08-09T10:00:00+00:00'
+INSERT INTO public.approval_requests (id, request_code, business_unit, request_type, title, description, amount_egp, requester_user_id, requester_name, requester_department, target_approver_role, status, decision_note, decided_by, decided_at, created_at, updated_at) VALUES (
+  'appr-03', 'REQ-2026-003', 'البنية التحتية والتقنية', 'أمر شراء / اشتراك', 'تجديد الدومين الرسمي mashawer.com.eg واستضافة Host1 لسنتين', 'معتمد ومجدد مع المصرية EC حتى أغسطس 2027', 7524, 'usr_it_head', 'سامح ياسين', 'إدارة التكنولوجيا والأنظمة', 'cfo', 'معتمد نهائياً', 'معتمد ومجدد مع المصرية EC حتى أغسطس 2027', 'الإدارة التنفيذية والمالية', '2026-08-09T10:00:00+00:00', '2026-08-09T10:00:00+00:00', '2026-08-09T10:00:00+00:00'
 );
 
 -- ----------------------------------------------------------------------------
@@ -2714,24 +2907,96 @@ INSERT INTO public.approval_requests (id, request_code, title, category, request
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.tourism_suppliers (
   id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  category TEXT,
-  contact_person TEXT,
-  phone TEXT,
-  city TEXT,
-  service_scope TEXT,
-  status TEXT,
-  contract_status TEXT
+  supplier_code TEXT NOT NULL,
+  supplier_type TEXT NOT NULL,
+  relationship_type TEXT NOT NULL,
+  sub_services JSONB NOT NULL DEFAULT '[]'::jsonb,
+  name_ar TEXT NOT NULL,
+  name_en TEXT DEFAULT '',
+  manager_name TEXT DEFAULT '',
+  manager_title TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  email TEXT DEFAULT '',
+  governorate TEXT DEFAULT '',
+  address TEXT DEFAULT '',
+  license_number TEXT DEFAULT '',
+  license_expiry_date TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  bank_account_info TEXT DEFAULT '',
+  commission_or_terms TEXT DEFAULT '',
+  channels JSONB NOT NULL DEFAULT '{}'::jsonb,
+  notes TEXT DEFAULT '',
+  created_at TEXT DEFAULT '',
+  updated_at TEXT DEFAULT ''
 );
 
-INSERT INTO public.tourism_suppliers (id, name, category, contact_person, phone, city, service_scope, status, contract_status) VALUES (
-  'tour-01', 'شركة نايل ترافيل للسياحة والنقل', 'شركات السياحة والبرامج', 'كريم المنشاوي', '01002345678', 'القاهرة / الجيزة', 'حجوزات الفنادق والجولات السياحية وتأجير الحافلات', 'نشط ومؤهل للربط مع DARO', 'مذكرة تفاهم مبدئية'
+INSERT INTO public.tourism_suppliers (id, supplier_code, supplier_type, relationship_type, sub_services, name_ar, name_en, manager_name, manager_title, phone, email, governorate, address, license_number, license_expiry_date, status, bank_account_info, commission_or_terms, channels, notes, created_at, updated_at) VALUES (
+  'tour-01', 'TSM-TOUR-501', 'tourism_agency', 'agency_b2b', '["حجوزات الفنادق والجولات السياحية وتأجير الحافلات"]'::jsonb, 'شركة نايل ترافيل للسياحة والنقل', 'شركة نايل ترافيل للسياحة والنقل', 'كريم المنشاوي', 'مسؤول التعاقدات والتشغيل', '01002345678', 'partner@tourism.example', 'القاهرة / الجيزة', 'القاهرة / الجيزة', 'TUR-EGY-501', '2028-12-31', 'active', 'مذكرة تفاهم مبدئية', 'مذكرة تفاهم مبدئية', '{"bookingContactName":"كريم المنشاوي","bookingPhone":"01002345678","bookingEmail":"partner@tourism.example","whatsappBusiness":"+201002345678","contractsContactName":"كريم المنشاوي","contractsPhone":"01002345678","contractsEmail":"partner@tourism.example","financePhone":"","financeEmail":"","portalUrl":"","gdsOrSystemCode":"DARO-1"}'::jsonb, 'حجوزات الفنادق والجولات السياحية وتأجير الحافلات', '2026-11-29', '2026-11-29'
 );
-INSERT INTO public.tourism_suppliers (id, name, category, contact_person, phone, city, service_scope, status, contract_status) VALUES (
-  'tour-02', 'مجموعة الأهرام لتأجير السيارات الفارهة', 'شركات تأجير السيارات', 'محمود الصاوي', '01223456789', 'القاهرة / مطار القاهرة الدولي', 'تأجير سيارات بسائق وبدون سائق للزوار والسياح', 'نشط ومؤهل للربط مع DARO', 'قيد الاتفاق المالي'
+INSERT INTO public.tourism_suppliers (id, supplier_code, supplier_type, relationship_type, sub_services, name_ar, name_en, manager_name, manager_title, phone, email, governorate, address, license_number, license_expiry_date, status, bank_account_info, commission_or_terms, channels, notes, created_at, updated_at) VALUES (
+  'tour-02', 'TSM-CAR-502', 'car_rental', 'car_rental_fleet', '["تأجير سيارات بسائق وبدون سائق للزوار والسياح"]'::jsonb, 'مجموعة الأهرام لتأجير السيارات الفارهة', 'مجموعة الأهرام لتأجير السيارات الفارهة', 'محمود الصاوي', 'مسؤول التعاقدات والتشغيل', '01223456789', 'partner@tourism.example', 'القاهرة / مطار القاهرة الدولي', 'القاهرة / مطار القاهرة الدولي', 'TUR-EGY-502', '2028-12-31', 'active', 'قيد الاتفاق المالي', 'قيد الاتفاق المالي', '{"bookingContactName":"محمود الصاوي","bookingPhone":"01223456789","bookingEmail":"partner@tourism.example","whatsappBusiness":"+201223456789","contractsContactName":"محمود الصاوي","contractsPhone":"01223456789","contractsEmail":"partner@tourism.example","financePhone":"","financeEmail":"","portalUrl":"","gdsOrSystemCode":"DARO-2"}'::jsonb, 'تأجير سيارات بسائق وبدون سائق للزوار والسياح', '2026-11-29', '2026-11-29'
 );
-INSERT INTO public.tourism_suppliers (id, name, category, contact_person, phone, city, service_scope, status, contract_status) VALUES (
-  'tour-03', 'فنادق ومنتجعات البحر الأحمر الذهبية', 'الفنادق والمنتجعات', 'إبراهيم توفيق', '01112345678', 'الغردقة / شرم الشيخ', 'حزم الإقامة الفندقية والتنقلات من المطارات', 'مؤجل لحين إطلاق DARO', 'عرض أسعار مبدئي'
+INSERT INTO public.tourism_suppliers (id, supplier_code, supplier_type, relationship_type, sub_services, name_ar, name_en, manager_name, manager_title, phone, email, governorate, address, license_number, license_expiry_date, status, bank_account_info, commission_or_terms, channels, notes, created_at, updated_at) VALUES (
+  'tour-03', 'TSM-HOTEL-503', 'hotel', 'hotel_direct', '["حزم الإقامة الفندقية","التنقلات من المطارات"]'::jsonb, 'فنادق ومنتجعات البحر الأحمر الذهبية', 'فنادق ومنتجعات البحر الأحمر الذهبية', 'إبراهيم توفيق', 'مسؤول التعاقدات والتشغيل', '01112345678', 'partner@tourism.example', 'الغردقة / شرم الشيخ', 'الغردقة / شرم الشيخ', 'TUR-EGY-503', '2028-12-31', 'suspended', 'عرض أسعار مبدئي', 'عرض أسعار مبدئي', '{"bookingContactName":"إبراهيم توفيق","bookingPhone":"01112345678","bookingEmail":"partner@tourism.example","whatsappBusiness":"+201112345678","contractsContactName":"إبراهيم توفيق","contractsPhone":"01112345678","contractsEmail":"partner@tourism.example","financePhone":"","financeEmail":"","portalUrl":"","gdsOrSystemCode":"DARO-3"}'::jsonb, 'حزم الإقامة الفندقية والتنقلات من المطارات', '2026-11-29', '2026-11-29'
+);
+
+-- ----------------------------------------------------------------------------
+-- 26. APP TEAM ROSTER (15)
+-- ----------------------------------------------------------------------------
+CREATE TABLE public.team (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL,
+  party TEXT DEFAULT '',
+  level TEXT DEFAULT '',
+  person TEXT NOT NULL,
+  role TEXT DEFAULT '',
+  company_id TEXT DEFAULT 'default-company'
+);
+
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-4b-fahd', 'app-4b-unified', 'شركتنا', 'الإدارة العليا', 'فهد', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-4b-sameh', 'app-4b-unified', 'شركتنا', 'إدارة المنتج والمشروع', 'م/ سامح ياسين', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-4b-amr', 'app-4b-unified', 'شركتنا', 'إدارة المنتج والمشروع', 'عمرو', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-4b-mowaffaq', 'app-4b-unified', 'شركتنا', 'الأعمال والدعم', 'موفق', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-4b-emad', 'app-4b-unified', 'شركتنا', 'الهندسة والتطوير', 'عماد', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-4b-mohanad', 'app-4b-unified', 'شركتنا', 'الهندسة والتطوير', 'مهند هشام رشاد', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-4b-obeid', 'app-4b-unified', 'شركتنا', 'الجودة', 'أحمد عبيد', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-4b-bassam', 'app-4b-unified', 'شركتنا', 'الأعمال والدعم', 'بسام', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-daro-fahd', 'app-daro', 'شركتنا', 'الإدارة العليا', 'فهد', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-daro-karim', 'app-daro', 'شركتنا', 'الأعمال والدعم', 'كريم', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-daro-sameh', 'app-daro', 'شركتنا', 'إدارة المنتج والمشروع', 'م/ سامح ياسين', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-daro-mohanad', 'app-daro', 'شركتنا', 'الهندسة والتطوير', 'مهند هشام رشاد', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-wikala-fahd', 'app-wikala', 'شركتنا', 'الإدارة العليا', 'فهد', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-wikala-sameh', 'app-wikala', 'شركتنا', 'إدارة المنتج والمشروع', 'م/ سامح ياسين', '', 'default-company'
+);
+INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (
+  'tm-wikala-mohanad', 'app-wikala', 'شركتنا', 'الهندسة والتطوير', 'مهند هشام رشاد', '', 'default-company'
 );
 
 -- Restore Supabase privileges on newly created tables & sequences

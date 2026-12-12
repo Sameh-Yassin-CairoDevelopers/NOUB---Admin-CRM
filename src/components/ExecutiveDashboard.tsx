@@ -260,15 +260,28 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   }, [dueRows]);
 
   const appStats = useMemo(() => {
+    const getPct = (d: DeliverableRecord) => {
+      if (typeof d.progress_pct === 'number' && Number.isFinite(d.progress_pct)) {
+        return Math.max(0, Math.min(100, Math.round(d.progress_pct)));
+      }
+      if (d.status === 'تم الاستلام') return 100;
+      if (d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ') return 50;
+      return 0;
+    };
     return apps.map((app) => {
       const items = deliverables.filter((d) => d.app_id === app.id);
-      const done = items.filter((d) => d.status === 'تم الاستلام').length;
+      const done = items.filter((d) => d.status === 'تم الاستلام' || getPct(d) >= 100).length;
       const inProg = items.filter(
-        (d) => d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ'
+        (d) =>
+          (d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ') &&
+          getPct(d) < 100
       ).length;
       const revision = items.filter((d) => d.status === 'يحتاج تعديل').length;
       const notStarted = items.length - done - inProg - revision;
-      const pct = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
+      const pct =
+        items.length > 0
+          ? Math.round(items.reduce((sum, item) => sum + getPct(item), 0) / items.length)
+          : 0;
       return { app, total: items.length, done, inProg, revision, notStarted, pct };
     });
   }, [apps, deliverables]);

@@ -1,12 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Building2,
   CheckCircle2,
   Copy,
   Database,
   Download,
   Edit3,
+  FolderOutput,
+  GitCommitHorizontal,
+  LayoutGrid,
   ListOrdered,
   Plus,
   RotateCcw,
@@ -25,7 +30,9 @@ import {
   fetchCompanySettings,
   fetchFullBackupExport,
   fetchWorkspaceResets,
+  moveApprovedCompanyRecordsToFutureApi,
   renumberApprovedCompanyRecordsApi,
+  reorderApprovedCompanyRecordsApi,
   restoreFullBackupApi,
   saveApprovedCompanyRecord,
   saveCompanySettings,
@@ -36,8 +43,10 @@ import type {
   AppUserAccount,
   CompanyApprovedRecord,
   CompanySettings,
+  FutureProjectGroup,
   UserWorkspaceResetItem,
 } from '../types/crm';
+import { CompanyDecisionsTimeline, FUTURE_GROUP_OPTIONS } from './CompanyDecisionsTimeline';
 
 interface CompanySetupViewProps {
   currentUser: AppUserAccount;
@@ -87,11 +96,20 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
   }>({ recordNumber: 1, section: 'identity', title: '', valueSummary: '' });
   const [savingRecId, setSavingRecId] = useState<string | null>(null);
   const [renumberingRecs, setRenumberingRecs] = useState(false);
+  const [reorderingRecId, setReorderingRecId] = useState<string | null>(null);
+  const [jumpRecId, setJumpRecId] = useState<string | null>(null);
+  const [jumpRecVal, setJumpRecVal] = useState<string>('');
   const [showAddRecForm, setShowAddRecForm] = useState(false);
   const [newRecSection, setNewRecSection] = useState<CompanyApprovedRecord['section']>('identity');
   const [newRecTitle, setNewRecTitle] = useState('');
   const [newRecSummary, setNewRecSummary] = useState('');
   const [newRecNumber, setNewRecNumber] = useState<string>('');
+  const [recViewMode, setRecViewMode] = useState<'timeline' | 'cards'>('timeline');
+  const [selectedRecIds, setSelectedRecIds] = useState<string[]>([]);
+  const [bulkMoveGroup, setBulkMoveGroup] = useState<FutureProjectGroup>('kuwait_subsidiary');
+  const [movingRecsBusy, setMovingRecsBusy] = useState(false);
+  const [cardMovePickerId, setCardMovePickerId] = useState<string | null>(null);
+  const [cardMoveGroup, setCardMoveGroup] = useState<FutureProjectGroup>('kuwait_subsidiary');
 
   const loadAll = useCallback(async () => {
     try {
@@ -137,33 +155,102 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
     }
   };
 
-  const handleAddDepartment = () => {
-    if (!settings || !newDeptName.trim()) return;
-    setSettings({
+  const handleAddDepartment = async () => {
+    if (!settings) return;
+    const clean = newDeptName.trim();
+    if (!clean) {
+      setMsg({ tone: 'err', text: 'يرجى كتابة اسم القسم أولاً قبل الضغط على إضافة.' });
+      return;
+    }
+    const nextSettings: CompanySettings = {
       ...settings,
-      departments: [
-        ...settings.departments,
-        { id: `dept-${Date.now()}`, name: newDeptName.trim() },
-      ],
-    });
+      departments: [...settings.departments, { id: `dept-${Date.now()}`, name: clean }],
+    };
+    setSettings(nextSettings);
     setNewDeptName('');
+    setSaving(true);
+    setMsg(null);
+    try {
+      const updated = await saveCompanySettings(nextSettings);
+      setSettings(updated);
+      onSettingsUpdated?.(updated);
+      setMsg({ tone: 'ok', text: `تمت إضافة القسم (${clean}) وحفظه في قاعدة البيانات بنجاح.` });
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر حفظ القسم الجديد.' });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleAddProject = () => {
-    if (!settings || !newProjectName.trim()) return;
-    setSettings({
+  const handleDeleteDepartment = async (deptId: string, deptName: string) => {
+    if (!settings) return;
+    const nextSettings: CompanySettings = {
       ...settings,
-      projects: [
-        ...settings.projects,
-        {
-          id: `prj-${Date.now()}`,
-          code: newProjectCode.trim() || `PRJ-${settings.projects.length + 1}`,
-          name: newProjectName.trim(),
-        },
-      ],
-    });
+      departments: settings.departments.filter((x) => x.id !== deptId),
+    };
+    setSettings(nextSettings);
+    setSaving(true);
+    setMsg(null);
+    try {
+      const updated = await saveCompanySettings(nextSettings);
+      setSettings(updated);
+      onSettingsUpdated?.(updated);
+      setMsg({ tone: 'ok', text: `تم حذف القسم (${deptName}) وحفظ التعديل بنجاح.` });
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر حذف القسم.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddProject = async () => {
+    if (!settings) return;
+    const cleanName = newProjectName.trim();
+    if (!cleanName) {
+      setMsg({ tone: 'err', text: 'يرجى كتابة اسم المشروع أو التطبيق أولاً قبل الإضافة.' });
+      return;
+    }
+    const code = newProjectCode.trim() || `PRJ-${settings.projects.length + 1}`;
+    const nextSettings: CompanySettings = {
+      ...settings,
+      projects: [...settings.projects, { id: `prj-${Date.now()}`, code, name: cleanName }],
+    };
+    setSettings(nextSettings);
     setNewProjectCode('');
     setNewProjectName('');
+    setSaving(true);
+    setMsg(null);
+    try {
+      const updated = await saveCompanySettings(nextSettings);
+      setSettings(updated);
+      onSettingsUpdated?.(updated);
+      setMsg({ tone: 'ok', text: `تمت إضافة المشروع (${cleanName}) وحفظه في قاعدة البيانات بنجاح.` });
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر حفظ المشروع الجديد.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteProject = async (projId: string, projName: string) => {
+    if (!settings) return;
+    const nextSettings: CompanySettings = {
+      ...settings,
+      projects: settings.projects.filter((x) => x.id !== projId),
+    };
+    setSettings(nextSettings);
+    setSaving(true);
+    setMsg(null);
+    try {
+      const updated = await saveCompanySettings(nextSettings);
+      setSettings(updated);
+      onSettingsUpdated?.(updated);
+      setMsg({ tone: 'ok', text: `تم حذف المشروع (${projName}) وحفظ التعديل بنجاح.` });
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر حذف المشروع.' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleExportBackup = async () => {
@@ -278,12 +365,102 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
     try {
       const next = await renumberApprovedCompanyRecordsApi();
       setApprovedRecords(next);
-      setMsg({ tone: 'ok', text: `تم إعادة ترتيب وترقيم (${next.length}) معلومة زمنياً وموضوعياً.` });
+      setMsg({ tone: 'ok', text: `تم إعادة ترتيب وترقيم (${next.length}) معلومة تلقائياً حسب الأقسام.` });
     } catch (err: unknown) {
       setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر إعادة الترقيم.' });
     } finally {
       setRenumberingRecs(false);
     }
+  };
+
+  const handleReorderDirection = async (recId: string, direction: 'up' | 'down') => {
+    if (!canManageApprovedRecords) return;
+    setReorderingRecId(recId);
+    setMsg(null);
+    try {
+      const next = await reorderApprovedCompanyRecordsApi({ recordId: recId, direction });
+      setApprovedRecords(next);
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر تغيير الترتيب.' });
+    } finally {
+      setReorderingRecId(null);
+    }
+  };
+
+  const handleJumpRecordNumber = async (recId: string) => {
+    if (!canManageApprovedRecords) return;
+    const parsed = Math.max(1, Number(jumpRecVal) || 1);
+    setReorderingRecId(recId);
+    setMsg(null);
+    try {
+      const next = await reorderApprovedCompanyRecordsApi({
+        recordId: recId,
+        targetNumber: parsed,
+      });
+      setApprovedRecords(next);
+      setJumpRecId(null);
+      setMsg({ tone: 'ok', text: `تم نقل البند وتثبيته في الترتيب #${Math.min(parsed, next.length)} بنجاح.` });
+    } catch (err: unknown) {
+      setMsg({ tone: 'err', text: err instanceof Error ? err.message : 'تعذر نقل البند للرقم المطلوب.' });
+    } finally {
+      setReorderingRecId(null);
+    }
+  };
+
+  const toggleRecSelection = (recId: string) => {
+    setSelectedRecIds((prev) =>
+      prev.includes(recId) ? prev.filter((id) => id !== recId) : [...prev, recId]
+    );
+  };
+
+  const handleMoveRecordsToFuture = async (
+    recordIds: string[],
+    projectGroup: FutureProjectGroup
+  ) => {
+    if (!canManageApprovedRecords || recordIds.length === 0) return;
+    setMovingRecsBusy(true);
+    setMsg(null);
+    try {
+      const res = await moveApprovedCompanyRecordsToFutureApi(recordIds, projectGroup);
+      setApprovedRecords(res.records);
+      setSelectedRecIds((prev) => prev.filter((id) => !recordIds.includes(id)));
+      setCardMovePickerId(null);
+      const groupLabel =
+        FUTURE_GROUP_OPTIONS.find((g) => g.id === projectGroup)?.label || 'المشاريع المستقبلية';
+      setMsg({
+        tone: 'ok',
+        text: `تم نقل (${res.movedCount}) بند من بيانات الشركة إلى «${groupLabel}» وإعادة ترقيم الباقي تلقائياً (${res.records.length}).`,
+      });
+    } catch (err: unknown) {
+      setMsg({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'تعذر نقل البنود إلى المشاريع المستقبلية.',
+      });
+    } finally {
+      setMovingRecsBusy(false);
+    }
+  };
+
+  const handleSaveTimelineEdit = async (
+    recId: string,
+    draft: {
+      recordNumber: number;
+      section: CompanyApprovedRecord['section'];
+      title: string;
+      valueSummary: string;
+    }
+  ) => {
+    if (!canManageApprovedRecords || !draft.title.trim()) return;
+    setMsg(null);
+    const next = await saveApprovedCompanyRecord({
+      id: recId,
+      recordNumber: Number(draft.recordNumber) || undefined,
+      section: draft.section,
+      title: draft.title.trim(),
+      valueSummary: draft.valueSummary.trim(),
+    });
+    setApprovedRecords(next);
+    setMsg({ tone: 'ok', text: 'تم حفظ تعديلات بند الشركة الرسمي بنجاح.' });
   };
 
   const filteredApprovedRecords = [...approvedRecords]
@@ -576,13 +753,20 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                 type="text"
                 value={newDeptName}
                 onChange={(e) => setNewDeptName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddDepartment();
+                  }
+                }}
                 placeholder="اسم القسم الجديد..."
                 className="flex-1 px-2.5 py-1.5 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
               />
               <button
                 type="button"
+                disabled={saving}
                 onClick={handleAddDepartment}
-                className="px-3 py-1.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>إضافة</span>
@@ -597,13 +781,10 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                   <span>{d.name}</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        departments: settings.departments.filter((x) => x.id !== d.id),
-                      })
-                    }
-                    className="text-rose-500 hover:opacity-75 cursor-pointer"
+                    disabled={saving}
+                    onClick={() => handleDeleteDepartment(d.id, d.name)}
+                    className="text-rose-500 hover:opacity-75 cursor-pointer disabled:opacity-50"
+                    title="حذف القسم وحفظ"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -619,6 +800,12 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                 type="text"
                 value={newProjectCode}
                 onChange={(e) => setNewProjectCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddProject();
+                  }
+                }}
                 placeholder="الرمز"
                 className="w-20 px-2.5 py-1.5 text-xs font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
               />
@@ -626,13 +813,20 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                 type="text"
                 value={newProjectName}
                 onChange={(e) => setNewProjectName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddProject();
+                  }
+                }}
                 placeholder="اسم المشروع أو التطبيق..."
                 className="flex-1 px-2.5 py-1.5 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
               />
               <button
                 type="button"
+                disabled={saving}
                 onClick={handleAddProject}
-                className="px-3 py-1.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>إضافة</span>
@@ -650,13 +844,10 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        projects: settings.projects.filter((x) => x.id !== p.id),
-                      })
-                    }
-                    className="text-rose-500 hover:opacity-75 cursor-pointer"
+                    disabled={saving}
+                    onClick={() => handleDeleteProject(p.id, p.name)}
+                    className="text-rose-500 hover:opacity-75 cursor-pointer disabled:opacity-50"
+                    title="حذف المشروع وحفظ"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -691,14 +882,33 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
           </div>
           {canManageApprovedRecords && (
             <div className="flex flex-wrap items-center gap-2">
+              <div className="ui-tab-bar">
+                <button
+                  type="button"
+                  onClick={() => setRecViewMode('timeline')}
+                  className={`ui-tab-btn ${recViewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  <GitCommitHorizontal className="w-3.5 h-3.5" />
+                  <span>تايم لاين بياني</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecViewMode('cards')}
+                  className={`ui-tab-btn ${recViewMode === 'cards' ? 'ui-tab-btn-active' : ''}`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>بطاقات سريعة</span>
+                </button>
+              </div>
               <button
                 type="button"
                 disabled={renumberingRecs}
                 onClick={handleRenumberRecords}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-semibold cursor-pointer"
+                title="تجميع وإعادة ترقيم جميع السجلات تلقائياً حسب تصنيف الأقسام"
               >
                 <ListOrdered className="w-3.5 h-3.5 text-[var(--app-accent)]" />
-                <span>{renumberingRecs ? 'جاري الترتيب...' : 'إعادة الترتيب والترقيم (1..N)'}</span>
+                <span>{renumberingRecs ? 'جاري الترتيب...' : 'ترتيب تلقائي حسب الأقسام (1..N)'}</span>
               </button>
               <button
                 type="button"
@@ -816,9 +1026,92 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
               </option>
             ))}
           </select>
+          {canManageApprovedRecords && filteredApprovedRecords.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const visibleIds = filteredApprovedRecords.map((r) => r.id);
+                const allSelected = visibleIds.every((id) => selectedRecIds.includes(id));
+                setSelectedRecIds(allSelected ? [] : visibleIds);
+              }}
+              className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-semibold cursor-pointer"
+            >
+              {filteredApprovedRecords.every((r) => selectedRecIds.includes(r.id))
+                ? 'إلغاء تحديد المعروض'
+                : `تحديد كل المعروض (${filteredApprovedRecords.length})`}
+            </button>
+          )}
         </div>
 
-        {filteredApprovedRecords.length === 0 ? (
+        {canManageApprovedRecords && selectedRecIds.length > 0 && (
+          <div className="p-3.5 rounded-xl border border-amber-400/70 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-bold text-amber-800 dark:text-amber-300">
+              تم تحديد <span className="font-mono tabular-nums">{selectedRecIds.length}</span> بند لنقلهم من ملف الشركة إلى المشاريع المستقبلية:
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={bulkMoveGroup}
+                onChange={(e) => setBulkMoveGroup(e.target.value as FutureProjectGroup)}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-semibold"
+              >
+                {FUTURE_GROUP_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={movingRecsBusy}
+                onClick={() => handleMoveRecordsToFuture(selectedRecIds, bulkMoveGroup)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+              >
+                <FolderOutput className="w-3.5 h-3.5" />
+                <span>{movingRecsBusy ? 'جاري النقل...' : `نقل المحدد (${selectedRecIds.length})`}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedRecIds([])}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-semibold cursor-pointer"
+              >
+                إلغاء التحديد
+              </button>
+            </div>
+          </div>
+        )}
+
+        {recViewMode === 'timeline' ? (
+          <CompanyDecisionsTimeline
+            records={filteredApprovedRecords}
+            totalRecordsCount={approvedRecords.length}
+            sectionFilter={recSectionFilter}
+            onSectionFilterChange={setRecSectionFilter}
+            canManageRecords={canManageApprovedRecords}
+            canDelete={isSuperAdmin}
+            reorderingId={reorderingRecId}
+            movingBusy={movingRecsBusy}
+            onReorderDirection={handleReorderDirection}
+            onJumpNumber={async (recId, targetNumber) => {
+              setReorderingRecId(recId);
+              setMsg(null);
+              try {
+                const next = await reorderApprovedCompanyRecordsApi({ recordId: recId, targetNumber });
+                setApprovedRecords(next);
+                setMsg({
+                  tone: 'ok',
+                  text: `تم نقل القرار وتثبيته في الترتيب #${Math.min(targetNumber, next.length)} بنجاح.`,
+                });
+              } finally {
+                setReorderingRecId(null);
+              }
+            }}
+            onSaveEdit={handleSaveTimelineEdit}
+            onMoveToFuture={handleMoveRecordsToFuture}
+            onDelete={(rec) => deleteApprovedCompanyRecord(rec.id)}
+            selectedIds={selectedRecIds}
+            onToggleSelect={toggleRecSelection}
+          />
+        ) : filteredApprovedRecords.length === 0 ? (
           <p className="text-xs text-[var(--app-muted)] py-4">
             لا توجد سجلات مطابقة في معلومات الشركة المعتمدة.
           </p>
@@ -826,6 +1119,7 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {filteredApprovedRecords.map((rec, idx) => {
               const isEditingThis = editingRecId === rec.id;
+              const isSelected = selectedRecIds.includes(rec.id);
               return (
                 <div
                   key={rec.id}
@@ -913,25 +1207,106 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                   ) : (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="px-1.5 py-0.5 rounded bg-[var(--app-accent)] text-white font-mono font-bold text-[10px] shrink-0">
-                            #{rec.recordNumber || idx + 1}
-                          </span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {canManageApprovedRecords && jumpRecId === rec.id ? (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <input
+                                type="number"
+                                min={1}
+                                max={approvedRecords.length}
+                                value={jumpRecVal}
+                                onChange={(e) => setJumpRecVal(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleJumpRecordNumber(rec.id);
+                                  } else if (e.key === 'Escape') {
+                                    setJumpRecId(null);
+                                  }
+                                }}
+                                className="w-12 px-1 py-0.5 rounded border border-[var(--app-accent)] bg-[var(--app-surface)] font-mono text-[10px] text-center"
+                                autoFocus
+                              />
+                              <button
+                                type="button"
+                                disabled={reorderingRecId === rec.id}
+                                onClick={() => handleJumpRecordNumber(rec.id)}
+                                className="px-1.5 py-0.5 rounded bg-[var(--app-accent)] text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                نقل
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setJumpRecId(null)}
+                                className="text-[10px] text-[var(--app-muted)] cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={!canManageApprovedRecords}
+                              onClick={() => {
+                                if (!canManageApprovedRecords) return;
+                                setJumpRecId(rec.id);
+                                setJumpRecVal(String(rec.recordNumber || idx + 1));
+                              }}
+                              title={canManageApprovedRecords ? 'انقر لتغيير رقم الترتيب مباشرة' : undefined}
+                              className="px-1.5 py-0.5 rounded bg-[var(--app-accent)] text-white font-mono font-bold text-[10px] shrink-0 cursor-pointer disabled:cursor-default"
+                            >
+                              #{rec.recordNumber || idx + 1}
+                            </button>
+                          )}
                           <span className="font-bold text-[var(--app-accent)] truncate">
                             {APPROVED_SECTION_LABELS[rec.section] || rec.section}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 shrink-0">
                           {canManageApprovedRecords && (
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditRec(rec, idx)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-[11px] font-semibold cursor-pointer"
-                              title="تعديل العنوان والمحتوى والقسم"
-                            >
-                              <Edit3 className="w-3 h-3" />
-                              <span>تعديل</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                disabled={reorderingRecId === rec.id || (rec.recordNumber || idx + 1) <= 1}
+                                onClick={() => handleReorderDirection(rec.id, 'up')}
+                                className="p-1 rounded border border-[var(--app-border)] bg-[var(--app-surface)] disabled:opacity-35 cursor-pointer"
+                                title="تحريك لأعلى خطوة"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  reorderingRecId === rec.id ||
+                                  (rec.recordNumber || idx + 1) >= approvedRecords.length
+                                }
+                                onClick={() => handleReorderDirection(rec.id, 'down')}
+                                className="p-1 rounded border border-[var(--app-border)] bg-[var(--app-surface)] disabled:opacity-35 cursor-pointer"
+                                title="تحريك لأسفل خطوة"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditRec(rec, idx)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-[11px] font-semibold cursor-pointer"
+                                title="تعديل العنوان والمحتوى والقسم"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>تعديل</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCardMovePickerId(cardMovePickerId === rec.id ? null : rec.id)
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-400/70 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[11px] font-bold cursor-pointer"
+                                title="نقل البند إلى المشاريع المستقبلية"
+                              >
+                                <FolderOutput className="w-3 h-3" />
+                                <span>للمستقبلية</span>
+                              </button>
+                            </>
                           )}
                           {isSuperAdmin && (
                             <button
@@ -945,8 +1320,44 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                           )}
                         </div>
                       </div>
-                      <p className="font-bold text-[var(--app-text)]">{rec.title}</p>
-                      <p className="text-[var(--app-muted)] whitespace-pre-line">{rec.valueSummary}</p>
+                      {cardMovePickerId === rec.id && canManageApprovedRecords && (
+                        <div className="p-2.5 rounded-lg border border-amber-400/60 bg-amber-50/70 dark:bg-amber-950/25 flex flex-wrap items-center gap-2">
+                          <select
+                            value={cardMoveGroup}
+                            onChange={(e) => setCardMoveGroup(e.target.value as FutureProjectGroup)}
+                            className="flex-1 min-w-[160px] px-2 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface)] font-semibold"
+                          >
+                            {FUTURE_GROUP_OPTIONS.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={movingRecsBusy}
+                            onClick={() => handleMoveRecordsToFuture([rec.id], cardMoveGroup)}
+                            className="px-2.5 py-1 rounded bg-amber-600 text-white font-bold cursor-pointer"
+                          >
+                            {movingRecsBusy ? 'جاري...' : 'تأكيد النقل'}
+                          </button>
+                        </div>
+                      )}
+                      <div className="flex items-start gap-2">
+                        {canManageApprovedRecords && (
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleRecSelection(rec.id)}
+                            aria-label={`تحديد البند #${rec.recordNumber || idx + 1}`}
+                            className="mt-1 cursor-pointer shrink-0"
+                          />
+                        )}
+                        <div className="space-y-1">
+                          <p className="font-bold text-[var(--app-text)]">{rec.title}</p>
+                          <p className="text-[var(--app-muted)] whitespace-pre-line">{rec.valueSummary}</p>
+                        </div>
+                      </div>
                       <p className="text-[10px] text-[var(--app-muted)]">
                         اعتماد: {rec.approvedBy} · {rec.approvedAt.slice(0, 10)}
                       </p>

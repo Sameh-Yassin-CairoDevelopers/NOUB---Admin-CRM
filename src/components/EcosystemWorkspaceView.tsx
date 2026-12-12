@@ -51,7 +51,9 @@ import {
   saveLedgerEntry,
   savePaymentScheduleItem,
   saveSupplier,
+  subscribeLocalDataChanged,
   updateProjectTaskStatus,
+  updateTableRow,
   updateVerificationItem,
 } from '../lib/dataService';
 import {
@@ -59,6 +61,7 @@ import {
   type AnyRecord,
   type BackupJobRecord,
   type CompanySettings,
+  type DeliverableRecord,
   type InvoiceDeliveryStatus,
   type InvoiceRecord,
   type LedgerEntryItem,
@@ -67,6 +70,8 @@ import {
   type SupplierRecord,
 } from '../types/crm';
 import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
+import { FourBTimelineInfographic } from './FourBTimelineInfographic';
+import { EcoInfraManager } from './EcoInfraManager';
 
 export type EcosystemSectionMode =
   | 'overview'
@@ -112,6 +117,7 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
   sectionMode = 'overview',
   canViewCosts = false,
   canEdit = true,
+  isSuperAdmin = false,
 }) => {
   const [companySettings, setCompanySettings] = useState<CompanySettings>(() => getCompanySettingsLocal());
   const [search, setSearch] = useState('');
@@ -119,6 +125,7 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
   const [inquiries, setInquiries] = useState<AnyRecord[]>([]);
   const [verificationItems, setVerificationItems] = useState<AnyRecord[]>([]);
   const [apps, setApps] = useState<AnyRecord[]>([]);
+  const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
   const [telecomLines, setTelecomLines] = useState<AnyRecord[]>([]);
   const [domains, setDomains] = useState<AnyRecord[]>([]);
   const [sites, setSites] = useState<AnyRecord[]>([]);
@@ -222,10 +229,11 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
       loadLedgerEntries(),
       listTableRows('payments'),
       listTableRows('apps'),
+      listTableRows('deliverables') as Promise<DeliverableRecord[]>,
       listTableRows('telecom_lines'),
       listTableRows('domains'),
       listTableRows('sites'),
-    ]).then(([settings, tRows, qRows, vRows, bRows, sRows, supRows, pRows, iRows, lRows, crmPayRows, appsRows, telRows, domRows, siteRows]) => {
+    ]).then(([settings, tRows, qRows, vRows, bRows, sRows, supRows, pRows, iRows, lRows, crmPayRows, appsRows, dlvRows, telRows, domRows, siteRows]) => {
       if (!mounted) return;
       setCompanySettings(settings);
       setTasks(tRows);
@@ -239,6 +247,7 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
       setLedgerEntries(lRows);
       setCrmPayments(crmPayRows);
       setApps(appsRows);
+      setDeliverables(dlvRows);
       setTelecomLines(telRows);
       setDomains(domRows);
       setSites(siteRows);
@@ -249,14 +258,123 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
       });
       setNoteDrafts(drafts);
     });
+    const unsub = subscribeLocalDataChanged((tbl) => {
+      if (tbl === '*' || tbl === 'deliverables') {
+        listTableRows('deliverables')
+          .then((rows) => {
+            if (mounted) setDeliverables(rows as DeliverableRecord[]);
+          })
+          .catch(() => {});
+      }
+      if (tbl === '*' || tbl === 'telecom_lines') {
+        listTableRows('telecom_lines')
+          .then((rows) => {
+            if (mounted) setTelecomLines(rows);
+          })
+          .catch(() => {});
+      }
+      if (tbl === '*' || tbl === 'domains') {
+        listTableRows('domains')
+          .then((rows) => {
+            if (mounted) setDomains(rows);
+          })
+          .catch(() => {});
+      }
+      if (tbl === '*' || tbl === 'sites') {
+        listTableRows('sites')
+          .then((rows) => {
+            if (mounted) setSites(rows);
+          })
+          .catch(() => {});
+      }
+    });
     return () => {
       mounted = false;
+      unsub();
     };
   }, []);
 
   const handleTaskStatusChange = async (id: string, status: string) => {
     const next = await updateProjectTaskStatus(id, status);
     setTasks(next);
+  };
+
+  const handleQuickDeliverableStatus = async (deliverableId: string, newStatus: string) => {
+    if (!canEdit) return;
+    const current = deliverables.find((d) => d.id === deliverableId);
+    const currentPct =
+      typeof current?.progress_pct === 'number'
+        ? current.progress_pct
+        : current?.status === 'تم الاستلام'
+          ? 100
+          : current?.status === 'جاري' || current?.status === 'قيد التنفيذ' || current?.status === 'جاري التنفيذ'
+            ? 50
+            : 0;
+    const nextPct =
+      newStatus === 'تم الاستلام'
+        ? 100
+        : newStatus === 'لم يبدأ'
+          ? 0
+          : currentPct > 0 && currentPct < 100
+            ? currentPct
+            : 50;
+    const receivedOn = newStatus === 'تم الاستلام' ? new Date().toISOString().slice(0, 10) : null;
+    const nextAcceptance =
+      newStatus === 'تم الاستلام' ? 'اجتاز' : newStatus === 'لم يبدأ' ? 'لم يُختبر' : current?.acceptance;
+    setDeliverables((prev) =>
+      prev.map((item) =>
+        item.id === deliverableId
+          ? {
+              ...item,
+              status: newStatus,
+              progress_pct: nextPct,
+              acceptance: nextAcceptance ?? item.acceptance,
+              received_on: receivedOn ?? item.received_on,
+            }
+          : item
+      )
+    );
+    await updateTableRow('deliverables', deliverableId, {
+      status: newStatus,
+      progress_pct: nextPct,
+      ...(nextAcceptance ? { acceptance: nextAcceptance } : {}),
+      ...(receivedOn ? { received_on: receivedOn } : {}),
+    });
+  };
+
+  const openDeliverableInspector = (d: DeliverableRecord) => {
+    const pct =
+      typeof d.progress_pct === 'number'
+        ? d.progress_pct
+        : d.status === 'تم الاستلام'
+          ? 100
+          : d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ'
+            ? 50
+            : 0;
+    const tone: 'ok' | 'warn' | 'bad' | 'neutral' =
+      d.status === 'تم الاستلام'
+        ? 'ok'
+        : d.status === 'يحتاج تعديل'
+          ? 'bad'
+          : d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ'
+            ? 'warn'
+            : 'neutral';
+    setInspector({
+      title: d.item,
+      subtitle: `تطبيق 4B الموحد · ${d.stage || 'مرحلة غير محددة'}`,
+      statusLabel: `${d.status || 'لم يبدأ'} (${pct}%)`,
+      statusTone: tone,
+      fields: [
+        { label: 'المرحلة', value: d.stage || '—' },
+        { label: 'نسبة الإنجاز', value: `${pct}%`, dir: 'ltr' },
+        { label: 'المسؤول', value: d.owner || '—' },
+        { label: 'القبول', value: d.acceptance || 'لم يُختبر' },
+        { label: 'بداية متوقعة', value: d.start_date || '—', dir: 'ltr' },
+        { label: 'الموعد المستهدف', value: d.end_date || '—', dir: 'ltr' },
+        { label: 'تاريخ الاستلام الفعلي', value: d.received_on || '—', dir: 'ltr' },
+        { label: 'ملاحظات', value: d.notes || 'لا توجد ملاحظات', fullWidth: true },
+      ],
+    });
   };
 
   const handleAnswerInquiry = async (id: string, answer: string) => {
@@ -775,7 +893,7 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
             <div className="ui-tab-bar w-fit">
               {[
                 { id: 'summary', label: 'ملخص المشاريع والمنتجات' },
-                { id: 'delivery', label: `المهام والمراحل (${tasks.length})` },
+                { id: 'delivery', label: `مراحل التسليم والاستلام (${deliverables.length || tasks.length})` },
                 { id: 'b2b', label: 'حاسبة باقات الشركات B2B' },
               ].map((tab) => (
                 <button
@@ -862,15 +980,48 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
                 </div>
               </div>
             </div>
+          ) : subTab === 'delivery' ? (
+            <div className="space-y-4">
+              <div className="card-2027 overflow-hidden">
+                <FourBTimelineInfographic
+                  appName={apps[0]?.name || 'تطبيق 4B الموحد'}
+                  deliverables={deliverables}
+                  onInspectDeliverable={openDeliverableInspector}
+                  onQuickStatusChange={handleQuickDeliverableStatus}
+                  canEdit={canEdit}
+                  title="مراحل استلام وتشغيل تطبيق 4B"
+                />
+              </div>
+
+              {tasks.length > 0 && (
+                <div className="card-2027 p-5 space-y-3">
+                  <h3 className="text-sm font-bold">مهام التشغيل الإضافية ({tasks.length})</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {tasks.map((t) => (
+                      <div
+                        key={t.id}
+                        className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold">{t.title}</p>
+                          <p className="text-[var(--app-muted)]">{t.category || 'مرحلة مشروع'}</p>
+                        </div>
+                        <span className="font-bold text-[var(--app-accent)]">
+                          {normalizeUnifiedTaskStatus(t.status)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="card-2027 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold">
                   {sectionMode === 'wikala-daro'
                     ? 'إدارة القطاعات والمشروعات التشغيلية'
-                    : subTab === 'delivery'
-                      ? 'المراحل ومسار التسليمات'
-                      : 'ملخص المشاريع والمنصات'}
+                    : 'ملخص المشاريع والمنصات'}
                 </h3>
                 <span className="text-xs text-[var(--app-muted)] font-mono">
                   {companySettings.projects.length} مشاريع معرفة
@@ -919,115 +1070,25 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
 
       {/* INFRASTRUCTURE */}
       {sectionMode === 'infra' && (
-        <div className="space-y-4">
-          <div className="ui-tab-bar w-fit">
-            {[
-              { id: 'facility', label: `البنية والعتاد (${telecomLines.length + domains.length})` },
-              { id: 'portals', label: `البوابات والمواقع (${sites.length})` },
-              { id: 'backup-sla', label: `SLA والنسخ الاحتياطي (${slaAgreements.length + backupJobs.length})` },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSubTab(tab.id)}
-                className={`ui-tab-btn ${subTab === tab.id ? 'ui-tab-btn-active' : ''}`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {subTab === 'facility' && (
-            <div className="card-2027 p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[var(--app-accent)]" />
-                <h3 className="text-sm font-bold">خطوط الاتصال والدومينات المسجلة</h3>
-              </div>
-              {telecomLines.length === 0 && domains.length === 0 ? (
-                <p className="text-xs text-[var(--app-muted)] py-8 text-center">
-                  لا توجد خطوط اتصالات أو دومينات مسجلة بعد.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  {telecomLines.map((line) => (
-                    <div key={line.id} className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50">
-                      <p className="font-bold">{line.name || line.service}</p>
-                      <p className="text-[var(--app-muted)] mt-0.5">{line.provider} · {line.plan || line.number}</p>
-                    </div>
-                  ))}
-                  {domains.map((dom) => (
-                    <div key={dom.id} className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50">
-                      <p className="font-bold">{dom.name}</p>
-                      <p className="text-[var(--app-muted)] mt-0.5">{dom.provider} · {dom.due_date || '—'}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {subTab === 'portals' && (
-            <div className="card-2027 p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <Network className="w-4 h-4 text-[var(--app-accent)]" />
-                <h3 className="text-sm font-bold">البوابات الإدارية والروابط المسجلة ({sites.length})</h3>
-              </div>
-              {sites.length === 0 ? (
-                <p className="text-xs text-[var(--app-muted)] py-8 text-center">
-                  لا توجد بوابات أو مواقع مسجلة حتى الآن.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  {sites.map((s) => (
-                    <div key={s.id} className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50">
-                      <p className="font-bold">{s.name}</p>
-                      <p className="text-[var(--app-muted)] mt-0.5" dir="ltr">{s.url}</p>
-                      <p className="text-[var(--app-muted)] mt-1">{s.purpose}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {subTab === 'backup-sla' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="card-2027 p-5 space-y-3">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[var(--app-accent)]" />
-                  <h3 className="text-sm font-bold">اتفاقيات مستوى الخدمة SLA ({slaAgreements.length})</h3>
-                </div>
-                {slaAgreements.length === 0 ? (
-                  <p className="text-xs text-[var(--app-muted)] py-6 text-center">لا توجد اتفاقيات SLA مسجلة.</p>
-                ) : (
-                  slaAgreements.map((s) => (
-                    <div key={s.id} className="p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 text-xs">
-                      <p className="font-bold">{s.provider_name} — {s.service_name}</p>
-                      <p className="text-[var(--app-muted)] mt-0.5">{s.notes || 'اتفاقية نشطة'}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="card-2027 p-5 space-y-3">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-[var(--app-accent)]" />
-                  <h3 className="text-sm font-bold">خطط النسخ الاحتياطي ({backupJobs.length})</h3>
-                </div>
-                {backupJobs.length === 0 ? (
-                  <p className="text-xs text-[var(--app-muted)] py-6 text-center">لا توجد مهام نسخ احتياطي مسجلة.</p>
-                ) : (
-                  backupJobs.map((b) => (
-                    <div key={b.id} className="p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 text-xs">
-                      <p className="font-bold">{b.job_name} ({b.target_system})</p>
-                      <p className="text-[var(--app-muted)] mt-0.5">{b.schedule_cron} · {b.last_status}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+        <EcoInfraManager
+          subTab={subTab}
+          onSubTabChange={setSubTab}
+          search={search}
+          canEdit={canEdit}
+          canDelete={isSuperAdmin}
+          canViewCosts={canViewCosts}
+          currency={currency}
+          telecomLines={telecomLines}
+          setTelecomLines={setTelecomLines}
+          domains={domains}
+          setDomains={setDomains}
+          sites={sites}
+          setSites={setSites}
+          slaAgreements={slaAgreements}
+          setSlaAgreements={setSlaAgreements}
+          backupJobs={backupJobs}
+          setBackupJobs={setBackupJobs}
+        />
       )}
 
       {/* FINANCE & GENERAL LEDGER */}

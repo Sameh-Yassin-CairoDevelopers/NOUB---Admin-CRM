@@ -67,6 +67,7 @@ export interface DeliverableRecord {
   end_date: string | null;
   received_on: string | null;
   status: string | null;
+  progress_pct?: number;
   acceptance: string | null;
   notes: string | null;
 }
@@ -102,6 +103,7 @@ export type ViewId =
   | 'eco-4b-b2b'
   | 'eco-4b-stages'
   | 'eco-wikala-daro'
+  | 'future-projects'
   | 'eco-infra'
   | 'eco-finance'
   | 'eco-ledger'
@@ -483,6 +485,8 @@ export interface SupplierRecord {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  contract_ref?: string | null;
+  created_at?: string;
 }
 
 export type InvoiceDeliveryStatus = 'قيد التسليم' | 'قيد المراجعة' | 'مؤكد ومعتمد' | 'مستبعد / خطأ';
@@ -1120,7 +1124,72 @@ export interface UserWorkspaceResetItem {
   resetAt: string;
 }
 
+export type FutureProjectGroup = 'daro' | 'wikala' | 'kuwait_subsidiary' | 'future_ideas';
 
+export interface FutureProjectRecord {
+  id: string;
+  company_id?: string;
+  projectGroup: FutureProjectGroup;
+  sourceSection:
+    | 'app'
+    | 'project_def'
+    | 'deliverable'
+    | 'team'
+    | 'user_account'
+    | 'tourism_supplier'
+    | 'task'
+    | 'task_checklist'
+    | 'domain'
+    | 'provider'
+    | 'decision'
+    | 'marketing_topic'
+    | 'approved_record'
+    | 'infra_handover'
+    | 'telecom_line'
+    | 'domain'
+    | 'site'
+    | 'sla'
+    | 'backup_job'
+    | 'operations_case'
+    | 'legal_record'
+    | 'supplier'
+    | 'ledger_entry'
+    | 'approval_request'
+    | 'sop_stage'
+    | 'manual_idea';
+  sourceId: string;
+  title: string;
+  details: string;
+  owner: string;
+  status: string;
+  isolatedAt: string;
+  originalPayload?: Record<string, any>;
+  updated_at?: string;
+}
 
+export type InfraHandoverStatus = 'مكتمل' | 'جاري' | 'لم يبدأ' | 'يحتاج متابعة';
 
+export type InfraHandoverCategory =
+  | 'تأسيس_وغرفة'
+  | 'شبكات_واتصالات'
+  | 'خوادم_وأجهزة'
+  | 'سنترال_وأمان'
+  | 'سحابة_ونطاقات'
+  | 'تسليم_وتشغيل';
 
+export interface InfraHandoverStep {
+  id: string;
+  orderNum: number;
+  phaseTag: string;
+  title: string;
+  details: string;
+  category: InfraHandoverCategory;
+  owner: string;
+  status: InfraHandoverStatus;
+  progressPct: number;
+  targetDate?: string;
+  completedDate?: string;
+  relatedAsset?: string;
+  company_id?: string;
+  updated_at?: string;
+}

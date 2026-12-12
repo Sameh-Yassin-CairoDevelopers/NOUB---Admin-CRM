@@ -123,12 +123,13 @@ import { PermissionsView } from './components/PermissionsView';
 import { ArchiveOriginalDataView } from './components/ArchiveOriginalDataView';
 import { SuperAdminQuestionBankView } from './components/SuperAdminQuestionBankView';
 import { CompanySetupView } from './components/CompanySetupView';
+import { FutureProjectsView } from './components/FutureProjectsView';
 
 class AppErrorBoundary extends React.Component<
-  { children: React.ReactNode },
+  { children: React.ReactNode; onResetHome?: () => void },
   { hasError: boolean; message: string }
 > {
-  constructor(props: { children: React.ReactNode }) {
+  constructor(props: { children: React.ReactNode; onResetHome?: () => void }) {
     super(props);
     this.state = { hasError: false, message: '' };
   }
@@ -140,14 +141,18 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)] flex items-center justify-center p-6">
+        <div className="min-h-[60vh] bg-[var(--app-bg)] text-[var(--app-text)] flex items-center justify-center p-6">
           <div className="max-w-md w-full card-2027 border-red-500/40 p-6 space-y-3 text-center">
             <h2 className="text-base font-bold text-red-600 dark:text-red-400">تعذر عرض الصفحة مؤقتاً</h2>
             <p className="text-xs text-[var(--app-muted)] font-mono">{this.state.message}</p>
             <div className="flex items-center justify-center gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => this.setState({ hasError: false, message: '' })}
+                onClick={() =>
+                  this.setState({ hasError: false, message: '' }, () => {
+                    this.props.onResetHome?.();
+                  })
+                }
                 className="px-4 py-2 border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold rounded-lg cursor-pointer"
               >
                 العودة للوحة الرئيسية
@@ -194,6 +199,7 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   'eco-4b-b2b': <Building2 className="w-4 h-4 shrink-0" />,
   'eco-4b-stages': <ClipboardCheck className="w-4 h-4 shrink-0" />,
   'eco-wikala-daro': <Ticket className="w-4 h-4 shrink-0" />,
+  'future-projects': <Sparkles className="w-4 h-4 shrink-0" />,
   'eco-infra': <Server className="w-4 h-4 shrink-0" />,
   'eco-finance': <Receipt className="w-4 h-4 shrink-0" />,
   'eco-ledger': <BookOpen className="w-4 h-4 shrink-0" />,
@@ -277,12 +283,12 @@ const NAV_HUBS: NavHubDef[] = [
     label: 'التطبيقات والمشاريع',
     icon: <AppWindow className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'eco-overview', label: 'ملخص المشاريع والأصول' },
-      { id: 'eco-4b', label: 'المنصة والتطبيق الأساسي' },
+      { id: 'eco-overview', label: 'ملخص 4B والمقر' },
+      { id: 'eco-4b', label: 'إدارة تطبيق 4B الموحد' },
       { id: 'eco-4b-b2b', label: 'باقات الشركات B2B' },
       { id: 'eco-4b-stages', label: 'مراحل التسليم والتشغيل' },
-      { id: 'app-workspace', label: 'مسارات التسليم والفرق' },
-      { id: 'eco-wikala-daro', label: 'المشاريع والوحدات الإضافية' },
+      { id: 'app-workspace', label: 'مسار استلام 4B والفرق' },
+      { id: 'future-projects', label: 'المشاريع المستقبلية والأفكار' },
     ],
   },
   {
@@ -293,20 +299,6 @@ const NAV_HUBS: NavHubDef[] = [
       { id: 'partners', label: 'دليل الشركاء والعقود والفروع' },
       { id: 'partner-inspections', label: 'كشوفات وفحص المركبات' },
       { id: 'partner-accounts', label: 'حسابات بوابة الشركاء' },
-    ],
-  },
-  {
-    id: 'hub-tourism',
-    label: 'شركاء السياحة والخدمات',
-    icon: <Compass className="w-4 h-4 shrink-0" />,
-    tabs: [
-      { id: 'tourism', label: 'جميع شركاء القطاع' },
-      { id: 'tourism-car-rental', label: 'شركات تأجير السيارات' },
-      { id: 'tourism-agencies', label: 'شركات السياحة والبرامج' },
-      { id: 'tourism-airlines', label: 'الطيران و IATA / GDS' },
-      { id: 'tourism-hotels', label: 'الفنادق والمنتجعات' },
-      { id: 'tourism-transport', label: 'النقل السياحي والأفواج' },
-      { id: 'tourism-concierge', label: 'الكونسيرج والخدمات المساندة' },
     ],
   },
   {
@@ -492,8 +484,12 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'اعتماد المراحل والتطبيقات والبنية البرمجية والتكاملات',
   },
   'eco-wikala-daro': {
-    title: 'المشاريع والوحدات الإضافية',
-    subtitle: 'متابعة المشاريع الفرعية والتكاملات الإضافية المسجلة للشركة',
+    title: 'المشاريع المستقبلية والأفكار (خارج نطاق 4B)',
+    subtitle: 'سجل معزول بالكامل لمشاريع دارو ووكالة والشركة المصرية الكويتية والأفكار التوسعية المستقبلية',
+  },
+  'future-projects': {
+    title: 'المشاريع المستقبلية والأفكار (خارج نطاق 4B)',
+    subtitle: 'سجل معزول بالكامل لمشاريع دارو ووكالة والشركة المصرية الكويتية والأفكار التوسعية المستقبلية',
   },
   'eco-infra': {
     title: 'السحابة والشبكات والعتاد والمزودون',
@@ -762,7 +758,9 @@ function MainApp() {
           ? 'dash'
           : view === 'joint-tasks'
             ? 'task-routing'
-            : view;
+            : view === 'eco-wikala-daro'
+              ? 'future-projects'
+              : view;
     if (!canUserAccessView(currentUser, normalizedView)) return;
     setActiveView(normalizedView);
     setMobileNavOpen(false);
@@ -1297,6 +1295,10 @@ function MainApp() {
           </div>
         </header>
 
+        <AppErrorBoundary
+          key={`${currentUser.id}:${activeView}`}
+          onResetHome={() => setActiveView(getDefaultViewForUser(currentUser))}
+        >
         <div key={currentUser.id}>
           {activeView === 'archive-c' && isSuperAdmin && <ArchiveOriginalDataView />}
 
@@ -1449,7 +1451,11 @@ function MainApp() {
           )}
 
           {activeView === 'handover' && canUserAccessView(currentUser, 'handover') && (
-            <HandoverView />
+            <HandoverView
+              canEdit={access.edit}
+              canDelete={isSuperAdmin}
+              currentUser={currentUser}
+            />
           )}
 
           {activeView === 'broadnet-sms' && canUserAccessView(currentUser, 'broadnet-sms') && (
@@ -1536,15 +1542,15 @@ function MainApp() {
               />
             )}
 
-          {activeView === 'eco-wikala-daro' && canUserAccessView(currentUser, 'eco-wikala-daro') && (
-            <EcosystemWorkspaceView
-              sectionMode="wikala-daro"
-              canViewAdminDetails={canViewAdminDetails}
-              canViewCosts={canViewCosts}
-              canEdit={access.edit}
-              isSuperAdmin={isSuperAdmin}
-            />
-          )}
+          {(activeView === 'future-projects' || activeView === 'eco-wikala-daro') &&
+            (canUserAccessView(currentUser, 'future-projects') ||
+              canUserAccessView(currentUser, 'eco-wikala-daro')) && (
+              <FutureProjectsView
+                canAdd={access.add}
+                canEdit={access.edit}
+                isSuperAdmin={isSuperAdmin}
+              />
+            )}
 
           {activeView === 'eco-infra' && canUserAccessView(currentUser, 'eco-infra') && (
             <EcosystemWorkspaceView
@@ -1572,6 +1578,7 @@ function MainApp() {
               initialAppId={selectedAppId}
               canAdd={access.add}
               canEdit={access.edit}
+              canConvertToTask={isSuperAdmin || currentUser.roleCategory === 'admin'}
               canViewAdminDetails={canViewAdminDetails}
               refreshTick={refreshTick}
             />
@@ -1655,6 +1662,7 @@ function MainApp() {
             />
           )}
         </div>
+        </AppErrorBoundary>
       </main>
     </div>
   );

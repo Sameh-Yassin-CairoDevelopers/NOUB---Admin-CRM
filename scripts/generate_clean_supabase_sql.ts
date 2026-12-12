@@ -6,7 +6,7 @@ import {
   cleanAndRenumberTopics,
   organizeAndRenumberCompanyRecords,
 } from '../src/server/autoDistributor';
-import { ensureAllOperationalSeeds } from '../src/server/operationalSeeds';
+import { ensureAllOperationalSeeds, migrate4BTasksAndFactualApps } from '../src/server/operationalSeeds';
 
 function sqlEscape(val: unknown): string {
   if (val === null || val === undefined) return 'NULL';
@@ -57,7 +57,13 @@ function run() {
     const summary = applyAutomatedCrmDistribution(db, superAdmin);
     console.log('Bootstrapped clean CRM distribution:', summary);
   } else {
-    db.companyApprovedRecords = organizeAndRenumberCompanyRecords(db.companyApprovedRecords);
+    if (db.companyApprovedRecords.some((r) => !r.recordNumber)) {
+      db.companyApprovedRecords = organizeAndRenumberCompanyRecords(db.companyApprovedRecords);
+    } else {
+      db.companyApprovedRecords = [...db.companyApprovedRecords].sort(
+        (a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999)
+      );
+    }
     if (Array.isArray(db.tables.marketing_topics)) {
       db.tables.marketing_topics = cleanAndRenumberTopics(db.tables.marketing_topics as any);
     }
@@ -67,6 +73,7 @@ function run() {
   }
 
   ensureAllOperationalSeeds(db, db.companySettings?.companyId || 'default-company');
+  migrate4BTasksAndFactualApps(db);
 
   const cs = db.companySettings;
   const lines: string[] = [];
@@ -475,18 +482,24 @@ function run() {
   const legals = (db.tables.legal_records || []) as any[];
   lines.push(`CREATE TABLE public.legal_records (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  ref_code TEXT DEFAULT '',`);
+  lines.push(`  kind TEXT DEFAULT '',`);
   lines.push(`  title TEXT NOT NULL,`);
-  lines.push(`  authority TEXT DEFAULT '',`);
-  lines.push(`  reference TEXT DEFAULT '',`);
-  lines.push(`  owner TEXT DEFAULT '',`);
+  lines.push(`  counterparty TEXT DEFAULT '',`);
+  lines.push(`  department_scope TEXT DEFAULT '',`);
+  lines.push(`  issue_date TEXT DEFAULT '',`);
+  lines.push(`  expiry_date TEXT DEFAULT '',`);
   lines.push(`  status TEXT DEFAULT '',`);
-  lines.push(`  notes TEXT DEFAULT ''`);
+  lines.push(`  counsel_name TEXT DEFAULT '',`);
+  lines.push(`  summary TEXT DEFAULT '',`);
+  lines.push(`  body_text TEXT DEFAULT '',`);
+  lines.push(`  updated_at TEXT DEFAULT ''`);
   lines.push(`);`);
   lines.push(``);
   for (const lg of legals) {
-    lines.push(`INSERT INTO public.legal_records (id, title, authority, reference, owner, status, notes) VALUES (`);
+    lines.push(`INSERT INTO public.legal_records (id, ref_code, kind, title, counterparty, department_scope, issue_date, expiry_date, status, counsel_name, summary, body_text, updated_at) VALUES (`);
     lines.push(
-      `  ${sqlEscape(lg.id)}, ${sqlEscape(lg.title || '')}, ${sqlEscape(lg.authority || '')}, ${sqlEscape(lg.reference || '')}, ${sqlEscape(lg.owner || '')}, ${sqlEscape(lg.status || '')}, ${sqlEscape(lg.notes || '')}`
+      `  ${sqlEscape(lg.id)}, ${sqlEscape(lg.refCode || '')}, ${sqlEscape(lg.kind || '')}, ${sqlEscape(lg.title || '')}, ${sqlEscape(lg.counterparty || lg.authority || '')}, ${sqlEscape(lg.departmentScope || '')}, ${sqlEscape(lg.issueDate || '')}, ${sqlEscape(lg.expiryDate || '')}, ${sqlEscape(lg.status || '')}, ${sqlEscape(lg.counselName || lg.owner || '')}, ${sqlEscape(lg.summary || lg.reference || '')}, ${sqlEscape(lg.bodyText || lg.notes || '')}, ${sqlEscape(lg.updatedAt || '')}`
     );
     lines.push(`);`);
   }
@@ -893,12 +906,16 @@ function run() {
   lines.push(`  item TEXT NOT NULL,`);
   lines.push(`  owner TEXT,`);
   lines.push(`  status TEXT,`);
-  lines.push(`  end_date TEXT`);
+  lines.push(`  progress_pct INTEGER NOT NULL DEFAULT 0,`);
+  lines.push(`  acceptance TEXT DEFAULT '',`);
+  lines.push(`  received_on TEXT DEFAULT '',`);
+  lines.push(`  end_date TEXT,`);
+  lines.push(`  notes TEXT DEFAULT ''`);
   lines.push(`);`);
   lines.push(``);
   for (const dlv of deliverables) {
-    lines.push(`INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, end_date) VALUES (`);
-    lines.push(`  ${sqlEscape(dlv.id)}, ${sqlEscape(dlv.app_id)}, ${sqlEscape(dlv.stage || '')}, ${sqlEscape(dlv.item)}, ${sqlEscape(dlv.owner || '')}, ${sqlEscape(dlv.status || '')}, ${sqlEscape(dlv.end_date || '')}`);
+    lines.push(`INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (`);
+    lines.push(`  ${sqlEscape(dlv.id)}, ${sqlEscape(dlv.app_id)}, ${sqlEscape(dlv.stage || '')}, ${sqlEscape(dlv.item)}, ${sqlEscape(dlv.owner || '')}, ${sqlEscape(dlv.status || '')}, ${sqlNum(dlv.progress_pct, 0)}, ${sqlEscape(dlv.acceptance || '')}, ${sqlEscape(dlv.received_on || '')}, ${sqlEscape(dlv.end_date || '')}, ${sqlEscape(dlv.notes || '')}`);
     lines.push(`);`);
   }
   lines.push(``);
@@ -910,20 +927,28 @@ function run() {
   lines.push(`-- ----------------------------------------------------------------------------`);
   lines.push(`CREATE TABLE public.documents (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
-  lines.push(`  title TEXT NOT NULL,`);
-  lines.push(`  file_name TEXT,`);
   lines.push(`  doc_code TEXT,`);
+  lines.push(`  title TEXT NOT NULL,`);
   lines.push(`  category TEXT,`);
   lines.push(`  department TEXT,`);
+  lines.push(`  linked_entity_type TEXT DEFAULT 'none',`);
+  lines.push(`  linked_entity_ref TEXT DEFAULT '',`);
   lines.push(`  confidentiality TEXT,`);
+  lines.push(`  version INTEGER NOT NULL DEFAULT 1,`);
+  lines.push(`  file_name TEXT,`);
+  lines.push(`  mime_type TEXT DEFAULT 'application/pdf',`);
+  lines.push(`  file_size_label TEXT DEFAULT '',`);
   lines.push(`  content_preview TEXT,`);
-  lines.push(`  uploaded_by_name TEXT,`);
-  lines.push(`  created_at TIMESTAMPTZ DEFAULT NOW()`);
+  lines.push(`  uploaded_by TEXT,`);
+  lines.push(`  uploaded_at TIMESTAMPTZ DEFAULT NOW(),`);
+  lines.push(`  updated_at TIMESTAMPTZ DEFAULT NOW(),`);
+  lines.push(`  archived BOOLEAN NOT NULL DEFAULT FALSE,`);
+  lines.push(`  access_log JSONB NOT NULL DEFAULT '[]'::jsonb`);
   lines.push(`);`);
   lines.push(``);
   for (const doc of documents) {
-    lines.push(`INSERT INTO public.documents (id, title, file_name, doc_code, category, department, confidentiality, content_preview, uploaded_by_name, created_at) VALUES (`);
-    lines.push(`  ${sqlEscape(doc.id)}, ${sqlEscape(doc.title)}, ${sqlEscape(doc.file_name || '')}, ${sqlEscape(doc.doc_code || '')}, ${sqlEscape(doc.category || '')}, ${sqlEscape(doc.department || '')}, ${sqlEscape(doc.confidentiality || '')}, ${sqlEscape(doc.content_preview || '')}, ${sqlEscape(doc.uploaded_by_name || '')}, ${sqlEscape(doc.created_at || new Date().toISOString())}`);
+    lines.push(`INSERT INTO public.documents (id, doc_code, title, category, department, linked_entity_type, linked_entity_ref, confidentiality, version, file_name, mime_type, file_size_label, content_preview, uploaded_by, uploaded_at, updated_at, archived, access_log) VALUES (`);
+    lines.push(`  ${sqlEscape(doc.id)}, ${sqlEscape(doc.docCode || doc.doc_code || '')}, ${sqlEscape(doc.title)}, ${sqlEscape(doc.category || '')}, ${sqlEscape(doc.department || '')}, ${sqlEscape(doc.linkedEntityType || 'none')}, ${sqlEscape(doc.linkedEntityRef || '')}, ${sqlEscape(doc.confidentiality || '')}, ${sqlNum(doc.version, 1)}, ${sqlEscape(doc.fileName || doc.file_name || '')}, ${sqlEscape(doc.mimeType || 'application/pdf')}, ${sqlEscape(doc.fileSizeLabel || '')}, ${sqlEscape(doc.contentPreview || doc.content_preview || '')}, ${sqlEscape(doc.uploadedBy || doc.uploaded_by_name || '')}, ${sqlEscape(doc.uploadedAt || doc.created_at || new Date().toISOString())}, ${sqlEscape(doc.updatedAt || doc.uploadedAt || doc.created_at || new Date().toISOString())}, ${sqlEscape(Boolean(doc.archived))}, ${sqlEscape(doc.accessLog || [])}`);
     lines.push(`);`);
   }
   lines.push(``);
@@ -944,13 +969,14 @@ function run() {
   lines.push(`  status TEXT,`);
   lines.push(`  assignee_name TEXT,`);
   lines.push(`  reporter_or_client TEXT,`);
-  lines.push(`  sla_target_hours INTEGER,`);
-  lines.push(`  created_at TIMESTAMPTZ DEFAULT NOW()`);
+  lines.push(`  sla_target_hours INTEGER DEFAULT 24,`);
+  lines.push(`  created_at TIMESTAMPTZ DEFAULT NOW(),`);
+  lines.push(`  updated_at TIMESTAMPTZ DEFAULT NOW()`);
   lines.push(`);`);
   lines.push(``);
   for (const oc of opsCases) {
-    lines.push(`INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at) VALUES (`);
-    lines.push(`  ${sqlEscape(oc.id)}, ${sqlEscape(oc.case_code || '')}, ${sqlEscape(oc.domain || '')}, ${sqlEscape(oc.category || '')}, ${sqlEscape(oc.title)}, ${sqlEscape(oc.description || '')}, ${sqlEscape(oc.priority || '')}, ${sqlEscape(oc.status || '')}, ${sqlEscape(oc.assignee_name || '')}, ${sqlEscape(oc.reporter_or_client || '')}, ${sqlNum(oc.sla_target_hours, 24)}, ${sqlEscape(oc.created_at || new Date().toISOString())}`);
+    lines.push(`INSERT INTO public.operations_cases (id, case_code, domain, category, title, description, priority, status, assignee_name, reporter_or_client, sla_target_hours, created_at, updated_at) VALUES (`);
+    lines.push(`  ${sqlEscape(oc.id)}, ${sqlEscape(oc.caseCode || oc.case_code || '')}, ${sqlEscape(oc.domain || '')}, ${sqlEscape(oc.category || '')}, ${sqlEscape(oc.title)}, ${sqlEscape(oc.description || '')}, ${sqlEscape(oc.priority || '')}, ${sqlEscape(oc.status || '')}, ${sqlEscape(oc.assigneeName || oc.assignee_name || '')}, ${sqlEscape(oc.reporterOrClient || oc.reporter_or_client || '')}, ${sqlNum(oc.slaTargetHours ?? oc.sla_target_hours, 24)}, ${sqlEscape(oc.createdAt || oc.created_at || new Date().toISOString())}, ${sqlEscape(oc.updatedAt || oc.createdAt || oc.created_at || new Date().toISOString())}`);
     lines.push(`);`);
   }
   lines.push(``);
@@ -963,20 +989,26 @@ function run() {
   lines.push(`CREATE TABLE public.approval_requests (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
   lines.push(`  request_code TEXT,`);
+  lines.push(`  business_unit TEXT,`);
+  lines.push(`  request_type TEXT,`);
   lines.push(`  title TEXT NOT NULL,`);
-  lines.push(`  category TEXT,`);
-  lines.push(`  requested_by TEXT,`);
-  lines.push(`  department TEXT,`);
-  lines.push(`  amount_egp NUMERIC(14,2),`);
-  lines.push(`  priority TEXT,`);
+  lines.push(`  description TEXT,`);
+  lines.push(`  amount_egp NUMERIC(14,2) DEFAULT 0,`);
+  lines.push(`  requester_user_id TEXT DEFAULT '',`);
+  lines.push(`  requester_name TEXT DEFAULT '',`);
+  lines.push(`  requester_department TEXT DEFAULT '',`);
+  lines.push(`  target_approver_role TEXT DEFAULT 'cfo',`);
   lines.push(`  status TEXT,`);
-  lines.push(`  approval_notes TEXT,`);
-  lines.push(`  created_at TIMESTAMPTZ DEFAULT NOW()`);
+  lines.push(`  decision_note TEXT DEFAULT '',`);
+  lines.push(`  decided_by TEXT DEFAULT '',`);
+  lines.push(`  decided_at TEXT DEFAULT '',`);
+  lines.push(`  created_at TIMESTAMPTZ DEFAULT NOW(),`);
+  lines.push(`  updated_at TIMESTAMPTZ DEFAULT NOW()`);
   lines.push(`);`);
   lines.push(``);
   for (const ap of approvals) {
-    lines.push(`INSERT INTO public.approval_requests (id, request_code, title, category, requested_by, department, amount_egp, priority, status, approval_notes, created_at) VALUES (`);
-    lines.push(`  ${sqlEscape(ap.id)}, ${sqlEscape(ap.request_code || '')}, ${sqlEscape(ap.title)}, ${sqlEscape(ap.category || '')}, ${sqlEscape(ap.requested_by || '')}, ${sqlEscape(ap.department || '')}, ${sqlNum(ap.amount_egp, 0)}, ${sqlEscape(ap.priority || '')}, ${sqlEscape(ap.status || '')}, ${sqlEscape(ap.approval_notes || '')}, ${sqlEscape(ap.created_at || new Date().toISOString())}`);
+    lines.push(`INSERT INTO public.approval_requests (id, request_code, business_unit, request_type, title, description, amount_egp, requester_user_id, requester_name, requester_department, target_approver_role, status, decision_note, decided_by, decided_at, created_at, updated_at) VALUES (`);
+    lines.push(`  ${sqlEscape(ap.id)}, ${sqlEscape(ap.requestCode || ap.request_code || '')}, ${sqlEscape(ap.businessUnit || '')}, ${sqlEscape(ap.requestType || '')}, ${sqlEscape(ap.title)}, ${sqlEscape(ap.description || ap.approval_notes || '')}, ${sqlNum(ap.amountEgp ?? ap.amount_egp, 0)}, ${sqlEscape(ap.requesterUserId || '')}, ${sqlEscape(ap.requesterName || ap.requested_by || '')}, ${sqlEscape(ap.requesterDepartment || ap.department || '')}, ${sqlEscape(ap.targetApproverRole || 'cfo')}, ${sqlEscape(ap.status || '')}, ${sqlEscape(ap.decisionNote ?? ap.approval_notes ?? '')}, ${sqlEscape(ap.decidedBy || '')}, ${sqlEscape(ap.decidedAt || '')}, ${sqlEscape(ap.createdAt || ap.created_at || new Date().toISOString())}, ${sqlEscape(ap.updatedAt || ap.createdAt || ap.created_at || new Date().toISOString())}`);
     lines.push(`);`);
   }
   lines.push(``);
@@ -988,19 +1020,54 @@ function run() {
   lines.push(`-- ----------------------------------------------------------------------------`);
   lines.push(`CREATE TABLE public.tourism_suppliers (`);
   lines.push(`  id TEXT PRIMARY KEY,`);
-  lines.push(`  name TEXT NOT NULL,`);
-  lines.push(`  category TEXT,`);
-  lines.push(`  contact_person TEXT,`);
-  lines.push(`  phone TEXT,`);
-  lines.push(`  city TEXT,`);
-  lines.push(`  service_scope TEXT,`);
-  lines.push(`  status TEXT,`);
-  lines.push(`  contract_status TEXT`);
+  lines.push(`  supplier_code TEXT NOT NULL,`);
+  lines.push(`  supplier_type TEXT NOT NULL,`);
+  lines.push(`  relationship_type TEXT NOT NULL,`);
+  lines.push(`  sub_services JSONB NOT NULL DEFAULT '[]'::jsonb,`);
+  lines.push(`  name_ar TEXT NOT NULL,`);
+  lines.push(`  name_en TEXT DEFAULT '',`);
+  lines.push(`  manager_name TEXT DEFAULT '',`);
+  lines.push(`  manager_title TEXT DEFAULT '',`);
+  lines.push(`  phone TEXT DEFAULT '',`);
+  lines.push(`  email TEXT DEFAULT '',`);
+  lines.push(`  governorate TEXT DEFAULT '',`);
+  lines.push(`  address TEXT DEFAULT '',`);
+  lines.push(`  license_number TEXT DEFAULT '',`);
+  lines.push(`  license_expiry_date TEXT DEFAULT '',`);
+  lines.push(`  status TEXT NOT NULL DEFAULT 'active',`);
+  lines.push(`  bank_account_info TEXT DEFAULT '',`);
+  lines.push(`  commission_or_terms TEXT DEFAULT '',`);
+  lines.push(`  channels JSONB NOT NULL DEFAULT '{}'::jsonb,`);
+  lines.push(`  notes TEXT DEFAULT '',`);
+  lines.push(`  created_at TEXT DEFAULT '',`);
+  lines.push(`  updated_at TEXT DEFAULT ''`);
   lines.push(`);`);
   lines.push(``);
   for (const tr of tourism) {
-    lines.push(`INSERT INTO public.tourism_suppliers (id, name, category, contact_person, phone, city, service_scope, status, contract_status) VALUES (`);
-    lines.push(`  ${sqlEscape(tr.id)}, ${sqlEscape(tr.name)}, ${sqlEscape(tr.category || '')}, ${sqlEscape(tr.contact_person || '')}, ${sqlEscape(tr.phone || '')}, ${sqlEscape(tr.city || '')}, ${sqlEscape(tr.service_scope || '')}, ${sqlEscape(tr.status || '')}, ${sqlEscape(tr.contract_status || '')}`);
+    lines.push(`INSERT INTO public.tourism_suppliers (id, supplier_code, supplier_type, relationship_type, sub_services, name_ar, name_en, manager_name, manager_title, phone, email, governorate, address, license_number, license_expiry_date, status, bank_account_info, commission_or_terms, channels, notes, created_at, updated_at) VALUES (`);
+    lines.push(`  ${sqlEscape(tr.id)}, ${sqlEscape(tr.supplierCode || '')}, ${sqlEscape(tr.supplierType || 'tourism_agency')}, ${sqlEscape(tr.relationshipType || 'agency_b2b')}, ${sqlEscape(tr.subServices || [])}, ${sqlEscape(tr.nameAr || tr.name || '')}, ${sqlEscape(tr.nameEn || '')}, ${sqlEscape(tr.managerName || tr.contact_person || '')}, ${sqlEscape(tr.managerTitle || '')}, ${sqlEscape(tr.phone || '')}, ${sqlEscape(tr.email || '')}, ${sqlEscape(tr.governorate || tr.city || '')}, ${sqlEscape(tr.address || '')}, ${sqlEscape(tr.licenseNumber || '')}, ${sqlEscape(tr.licenseExpiryDate || '')}, ${sqlEscape(tr.status || 'active')}, ${sqlEscape(tr.bankAccountInfo || '')}, ${sqlEscape(tr.commissionOrTerms || '')}, ${sqlEscape(tr.channels || {})}, ${sqlEscape(tr.notes || '')}, ${sqlEscape(tr.createdAt || '')}, ${sqlEscape(tr.updatedAt || '')}`);
+    lines.push(`);`);
+  }
+  lines.push(``);
+
+  // 26. App Team Roster
+  const teamRoster = (db.tables.team || []) as any[];
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`-- 26. APP TEAM ROSTER (${teamRoster.length})`);
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`CREATE TABLE public.team (`);
+  lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  app_id TEXT NOT NULL,`);
+  lines.push(`  party TEXT DEFAULT '',`);
+  lines.push(`  level TEXT DEFAULT '',`);
+  lines.push(`  person TEXT NOT NULL,`);
+  lines.push(`  role TEXT DEFAULT '',`);
+  lines.push(`  company_id TEXT DEFAULT 'default-company'`);
+  lines.push(`);`);
+  lines.push(``);
+  for (const tm of teamRoster) {
+    lines.push(`INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (`);
+    lines.push(`  ${sqlEscape(tm.id)}, ${sqlEscape(tm.app_id || '')}, ${sqlEscape(tm.party || '')}, ${sqlEscape(tm.level || '')}, ${sqlEscape(tm.person || '')}, ${sqlEscape(tm.role || '')}, ${sqlEscape(tm.company_id || 'default-company')}`);
     lines.push(`);`);
   }
   lines.push(``);

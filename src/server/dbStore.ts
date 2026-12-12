@@ -9,6 +9,8 @@ import type {
   AuditLogRecord,
   CompanyApprovedRecord,
   CompanySettings,
+  FutureProjectGroup,
+  FutureProjectRecord,
   HistoricalArchiveItem,
   TaskAssignmentRecord,
   UnifiedTaskStatus,
@@ -20,12 +22,15 @@ import { hashPassword, verifyPassword, generateSessionToken, type SessionRecord 
 import { extractAllHistoricalArchive } from './archiveExtractor';
 import {
   applyAutomatedCrmDistribution,
+  applyStrictLeastPrivilegeRbacMigration,
   cleanAndRenumberTopics,
   ensurePartnerEcosystemSeeds,
   organizeAndRenumberCompanyRecords,
+  resolveStrictRoleAccessForAccount,
 } from './autoDistributor';
-import { ensureAllOperationalSeeds } from './operationalSeeds';
+import { ensureAllOperationalSeeds, migrate4BTasksAndFactualApps } from './operationalSeeds';
 import { isItemDismissedByUserAnswers } from './userAnswersIngestion';
+import { isolateNon4BToFutureProjects } from './futureProjectsIsolation';
 
 export interface StoredUser extends Omit<AppUserAccount, 'password'> {
   passwordHash: string;
@@ -34,6 +39,10 @@ export interface StoredUser extends Omit<AppUserAccount, 'password'> {
 
 export interface CrmRuntimeDatabase {
   schemaVersion: number;
+  rbacVersion?: number;
+  deliverablesMigrated4BVersion?: number;
+  fourBOnlyIsolationVersion?: number;
+  infraTimelineSeedVersion?: number;
   legacyQuestionsPurged?: boolean;
   companySettings: CompanySettings;
   users: StoredUser[];
@@ -159,6 +168,7 @@ export const ALL_SUPERADMIN_VIEWS: ViewId[] = [
   'eco-finance',
   'eco-ledger',
   'eco-verification',
+  'future-projects',
   'api_keys',
   'wanted_domains',
 ];
@@ -232,6 +242,9 @@ function createEmptyDb(): CrmRuntimeDatabase {
       floor_plan: [],
       meshawir_rack_devices: [],
       meshawir_rack_ports: [],
+      future_projects: [],
+      infra_handover_timeline: [],
+      sop_stages: [],
     },
     archiveExtractedAt: new Date().toISOString(),
   };
@@ -307,18 +320,32 @@ export function getStore(): CrmRuntimeDatabase {
       if (!Array.isArray(parsed.tables.partner_vehicle_inspections)) {
         parsed.tables.partner_vehicle_inspections = [];
       }
+      if (!Array.isArray(parsed.tables.future_projects)) {
+        parsed.tables.future_projects = [];
+      }
+      if (!Array.isArray(parsed.tables.infra_handover_timeline)) {
+        parsed.tables.infra_handover_timeline = [];
+      }
 
       const effectiveCompanyId = parsed.companySettings?.companyId || 'default-company';
       ensureAllOperationalSeeds(parsed, effectiveCompanyId);
 
-      // If workspace already initialized, ensure 5 partners, 5 inspections & partner accounts exist
+      // If workspace already initialized, ensure partners & permissions stay up to date
       if (Array.isArray(parsed.users) && parsed.users.length > 0) {
         ensurePartnerEcosystemSeeds(parsed, effectiveCompanyId);
+        applyStrictLeastPrivilegeRbacMigration(parsed);
         for (const u of parsed.users) {
           if (u.mustChangePassword && !u.isSuperAdmin && u.accountType === 'internal') {
             u.mustChangePassword = false;
           }
         }
+        migrate4BTasksAndFactualApps(parsed);
+      } else {
+        migrate4BTasksAndFactualApps(parsed);
+      }
+
+      if ((parsed.fourBOnlyIsolationVersion || 0) < 1) {
+        isolateNon4BToFutureProjects(parsed);
       }
 
       syncScheduledTaskTransitions(parsed);
@@ -459,6 +486,25 @@ export function triggerAutomatedDistribution(actor: StoredUser) {
   persistStore(db);
   emitRealtimeEvent('auto_distribute', 'all', db.companySettings.companyId);
   return summary;
+}
+
+export function triggerFutureProjectsIsolationScan(actor: StoredUser) {
+  if (!isSuperAdminUser(actor) && actor.roleCategory !== 'admin') {
+    throw new Error('فقط المشرف العام أو الإدارة يملك صلاحية فحص وعزل المشاريع المستقبلية.');
+  }
+  const db = getStore();
+  const res = isolateNon4BToFutureProjects(db);
+  appendAudit(db, 'future_projects', 'isolate-scan', 'UPDATE', null, res, actor.displayLabel);
+  persistStore(db);
+  const companyId = db.companySettings.companyId || 'default-company';
+  emitRealtimeEvent('update', 'future_projects', companyId);
+  emitRealtimeEvent('update', 'task_assignments', companyId);
+  emitRealtimeEvent('update', 'company_approved_records', companyId);
+  emitRealtimeEvent('update', 'company_settings', companyId);
+  return {
+    ...res,
+    futureProjects: db.tables.future_projects || [],
+  };
 }
 
 export function authenticateUser(username: string, password: string): { user: AppUserAccount; token: string } {
@@ -646,14 +692,31 @@ export function createOrUpdateUserAccount(
     throw new Error('فقط المشرف العام يمكنه إنشاء أو تعديل حساب مشرف عام.');
   }
 
-  const defaultViews: ViewId[] =
-    requestedCategory === 'super_admin'
-      ? [...ALL_SUPERADMIN_VIEWS]
+  const resolvedPreset =
+    payload.rolePreset ||
+    (requestedCategory === 'super_admin'
+      ? 'owner_exec'
       : requestedCategory === 'admin'
-        ? [...ALL_STANDARD_VIEWS, 'permissions', 'settings', 'company-setup']
-        : requestedCategory === 'sales_manager' || requestedCategory === 'team_lead'
-          ? ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners']
-          : ['dash', 'task-routing', 'documents'];
+        ? 'admin'
+        : requestedCategory === 'sales_manager'
+          ? 'app_4b_lead'
+          : requestedCategory === 'team_lead'
+            ? 'ops'
+            : 'cs');
+  const resolvedDefaultAccess = resolveStrictRoleAccessForAccount({
+    username: cleanUsername,
+    rolePreset: resolvedPreset,
+    roleCategory: requestedCategory,
+    department: payload.department,
+    isSuperAdmin: requestedCategory === 'super_admin',
+    canViewCosts: payload.canViewCosts,
+    canViewAdminDetails: requestedCategory === 'super_admin' || requestedCategory === 'admin',
+    canExport: payload.canExport,
+  });
+  const defaultViews: ViewId[] =
+    requestedCategory === 'employee' && !payload.rolePreset
+      ? ['dash', 'task-routing', 'settings']
+      : resolvedDefaultAccess.allowedViews;
 
   if (existingIdx >= 0) {
     const prev = db.users[existingIdx];
@@ -815,6 +878,14 @@ export function zeroAllNonAdminWorkspaces(actor: StoredUser): { resetsCount: num
   return { resetsCount, clearedTasks };
 }
 
+function reindexApprovedRecordsSequentially(records: CompanyApprovedRecord[]): CompanyApprovedRecord[] {
+  return records.map((r, i) => ({
+    ...r,
+    recordNumber: i + 1,
+    sortOrder: i + 1,
+  }));
+}
+
 export function upsertCompanyApprovedRecord(
   actor: StoredUser,
   input: Partial<CompanyApprovedRecord> & { id?: string }
@@ -837,46 +908,56 @@ export function upsertCompanyApprovedRecord(
     ? (input.section as CompanyApprovedRecord['section'])
     : 'governance';
 
+  db.companyApprovedRecords.sort((a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999));
+
   if (input.id) {
     const idx = db.companyApprovedRecords.findIndex((r) => r.id === input.id);
     if (idx >= 0) {
       const prev = db.companyApprovedRecords[idx];
-      const nextNum =
+      const requestedNum =
         typeof input.recordNumber === 'number' && Number.isFinite(input.recordNumber)
-          ? Math.max(1, Math.round(input.recordNumber))
-          : prev.recordNumber;
+          ? Math.max(1, Math.min(db.companyApprovedRecords.length, Math.round(input.recordNumber)))
+          : null;
       const updated: CompanyApprovedRecord = {
         ...prev,
         section: input.section ? section : prev.section,
         title: typeof input.title === 'string' && input.title.trim() ? input.title.trim() : prev.title,
         valueSummary: typeof input.valueSummary === 'string' ? input.valueSummary.trim() : prev.valueSummary,
-        recordNumber: nextNum,
-        sortOrder: nextNum ?? prev.sortOrder,
         structuredData:
           input.structuredData && typeof input.structuredData === 'object'
             ? input.structuredData
             : prev.structuredData,
         updatedAt: now,
       };
-      db.companyApprovedRecords[idx] = updated;
-      db.companyApprovedRecords.sort((a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999));
-      appendAudit(db, 'company_approved_records', updated.id, 'UPDATE', prev, updated, actor.displayLabel);
+      if (requestedNum !== null && requestedNum - 1 !== idx) {
+        const nextList = [...db.companyApprovedRecords];
+        nextList.splice(idx, 1);
+        nextList.splice(requestedNum - 1, 0, updated);
+        db.companyApprovedRecords = reindexApprovedRecordsSequentially(nextList);
+      } else {
+        db.companyApprovedRecords[idx] = {
+          ...updated,
+          recordNumber: prev.recordNumber || idx + 1,
+          sortOrder: prev.sortOrder || idx + 1,
+        };
+      }
+      const saved = db.companyApprovedRecords.find((r) => r.id === updated.id) || updated;
+      appendAudit(db, 'company_approved_records', saved.id, 'UPDATE', prev, saved, actor.displayLabel);
       persistStore(db);
       emitRealtimeEvent('update', 'company_approved_records', companyId);
-      return updated;
+      return saved;
     }
   }
 
-  const maxNum = db.companyApprovedRecords.reduce((m, r) => Math.max(m, Number(r.recordNumber || 0)), 0);
-  const assignedNum =
+  const assignedIdx =
     typeof input.recordNumber === 'number' && Number.isFinite(input.recordNumber)
-      ? Math.max(1, Math.round(input.recordNumber))
-      : maxNum + 1;
+      ? Math.max(0, Math.min(db.companyApprovedRecords.length, Math.round(input.recordNumber) - 1))
+      : db.companyApprovedRecords.length;
   const created: CompanyApprovedRecord = {
     id: input.id || `cmp-rec-${crypto.randomUUID().slice(0, 8)}`,
     companyId,
-    recordNumber: assignedNum,
-    sortOrder: assignedNum,
+    recordNumber: assignedIdx + 1,
+    sortOrder: assignedIdx + 1,
     section,
     title: String(input.title || 'بيان شركة جديد').trim(),
     valueSummary: String(input.valueSummary || '').trim(),
@@ -888,12 +969,70 @@ export function upsertCompanyApprovedRecord(
     approvedAt: now,
     updatedAt: now,
   };
-  db.companyApprovedRecords.push(created);
-  db.companyApprovedRecords.sort((a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999));
-  appendAudit(db, 'company_approved_records', created.id, 'INSERT', null, created, actor.displayLabel);
+  const nextList = [...db.companyApprovedRecords];
+  nextList.splice(assignedIdx, 0, created);
+  db.companyApprovedRecords = reindexApprovedRecordsSequentially(nextList);
+  const finalCreated = db.companyApprovedRecords.find((r) => r.id === created.id) || created;
+  appendAudit(db, 'company_approved_records', finalCreated.id, 'INSERT', null, finalCreated, actor.displayLabel);
   persistStore(db);
   emitRealtimeEvent('insert', 'company_approved_records', companyId);
-  return created;
+  return finalCreated;
+}
+
+export function reorderCompanyApprovedRecords(
+  actor: StoredUser,
+  input: {
+    recordId?: string;
+    direction?: 'up' | 'down';
+    targetNumber?: number;
+    orderedIds?: string[];
+  }
+): CompanyApprovedRecord[] {
+  const db = getStore();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  const sorted = [...db.companyApprovedRecords].sort(
+    (a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999)
+  );
+
+  if (Array.isArray(input.orderedIds) && input.orderedIds.length > 0) {
+    const byId = new Map(sorted.map((r) => [r.id, r]));
+    const nextList: CompanyApprovedRecord[] = [];
+    const seen = new Set<string>();
+    for (const id of input.orderedIds) {
+      const found = byId.get(id);
+      if (found && !seen.has(id)) {
+        nextList.push(found);
+        seen.add(id);
+      }
+    }
+    for (const r of sorted) {
+      if (!seen.has(r.id)) nextList.push(r);
+    }
+    db.companyApprovedRecords = reindexApprovedRecordsSequentially(nextList);
+  } else if (input.recordId) {
+    const idx = sorted.findIndex((r) => r.id === input.recordId);
+    if (idx < 0) {
+      throw new Error('البند المطلوب إعادة ترتيبه غير موجود.');
+    }
+    const nextList = [...sorted];
+    let targetIdx = idx;
+    if (input.direction === 'up') {
+      targetIdx = Math.max(0, idx - 1);
+    } else if (input.direction === 'down') {
+      targetIdx = Math.min(nextList.length - 1, idx + 1);
+    } else if (typeof input.targetNumber === 'number' && Number.isFinite(input.targetNumber)) {
+      targetIdx = Math.max(0, Math.min(nextList.length - 1, Math.round(input.targetNumber) - 1));
+    }
+    if (targetIdx !== idx) {
+      const [moved] = nextList.splice(idx, 1);
+      nextList.splice(targetIdx, 0, { ...moved, updatedAt: new Date().toISOString() });
+    }
+    db.companyApprovedRecords = reindexApprovedRecordsSequentially(nextList);
+  }
+
+  persistStore(db);
+  emitRealtimeEvent('update', 'company_approved_records', companyId);
+  return db.companyApprovedRecords;
 }
 
 export function renumberCompanyApprovedRecords(actor: StoredUser): CompanyApprovedRecord[] {
@@ -903,6 +1042,188 @@ export function renumberCompanyApprovedRecords(actor: StoredUser): CompanyApprov
   persistStore(db);
   emitRealtimeEvent('update', 'company_approved_records', companyId);
   return db.companyApprovedRecords;
+}
+
+const VALID_FUTURE_GROUPS = new Set<FutureProjectGroup>([
+  'daro',
+  'wikala',
+  'kuwait_subsidiary',
+  'future_ideas',
+]);
+
+export function moveCompanyApprovedRecordsToFuture(
+  actor: StoredUser,
+  input: {
+    recordIds: string[];
+    projectGroup?: FutureProjectGroup;
+  }
+): {
+  movedCount: number;
+  records: CompanyApprovedRecord[];
+  futureProjects: FutureProjectRecord[];
+} {
+  const db = getStore();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  const idsSet = new Set(
+    (Array.isArray(input.recordIds) ? input.recordIds : [])
+      .map((x) => String(x || '').trim())
+      .filter(Boolean)
+  );
+  if (idsSet.size === 0) {
+    throw new Error('يرجى تحديد بند واحد على الأقل لنقله إلى المشاريع المستقبلية.');
+  }
+  const targetGroup: FutureProjectGroup =
+    input.projectGroup && VALID_FUTURE_GROUPS.has(input.projectGroup)
+      ? input.projectGroup
+      : 'kuwait_subsidiary';
+
+  if (!Array.isArray(db.tables.future_projects)) {
+    db.tables.future_projects = [];
+  }
+  const futureList = db.tables.future_projects as FutureProjectRecord[];
+  const existingKeys = new Set(futureList.map((f) => `${f.sourceSection}:${f.sourceId}`));
+  const now = new Date().toISOString();
+
+  const sortedRecords = [...db.companyApprovedRecords].sort(
+    (a, b) => (a.recordNumber || 9999) - (b.recordNumber || 9999)
+  );
+  const kept: CompanyApprovedRecord[] = [];
+  let movedCount = 0;
+
+  for (const rec of sortedRecords) {
+    if (idsSet.has(rec.id)) {
+      const dedupKey = `approved_record:${rec.id}`;
+      if (!existingKeys.has(dedupKey)) {
+        const futureItem: FutureProjectRecord = {
+          id: `fp-apr-${rec.id}`,
+          company_id: rec.companyId || companyId,
+          projectGroup: targetGroup,
+          sourceSection: 'approved_record',
+          sourceId: rec.id,
+          title: rec.title,
+          details: rec.valueSummary || '',
+          owner: rec.approvedBy || actor.displayLabel,
+          status: 'منقول من بيانات الشركة المعتمدة',
+          isolatedAt: now,
+          originalPayload: rec,
+          updated_at: now,
+        };
+        futureList.unshift(futureItem);
+        existingKeys.add(dedupKey);
+        appendAudit(
+          db,
+          'company_approved_records',
+          rec.id,
+          'UPDATE',
+          rec,
+          { movedToFutureGroup: targetGroup, futureItemId: futureItem.id },
+          actor.displayLabel
+        );
+      }
+      movedCount += 1;
+    } else {
+      kept.push(rec);
+    }
+  }
+
+  if (movedCount === 0) {
+    throw new Error('لم يتم العثور على البنود المحددة في سجل الشركة.');
+  }
+
+  db.companyApprovedRecords = reindexApprovedRecordsSequentially(kept);
+  db.tables.future_projects = futureList;
+  persistStore(db);
+  emitRealtimeEvent('update', 'company_approved_records', companyId);
+  emitRealtimeEvent('update', 'future_projects', companyId);
+
+  return {
+    movedCount,
+    records: db.companyApprovedRecords,
+    futureProjects: futureList,
+  };
+}
+
+export function restoreFutureProjectToApprovedRecord(
+  actor: StoredUser,
+  futureId: string
+): {
+  restoredRecord: CompanyApprovedRecord;
+  records: CompanyApprovedRecord[];
+  futureProjects: FutureProjectRecord[];
+} {
+  const db = getStore();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  if (!Array.isArray(db.tables.future_projects)) {
+    db.tables.future_projects = [];
+  }
+  const futureList = db.tables.future_projects as FutureProjectRecord[];
+  const idx = futureList.findIndex((f) => String(f.id) === String(futureId));
+  if (idx < 0) {
+    throw new Error('العنصر غير موجود في قائمة المشاريع المستقبلية.');
+  }
+  const fp = futureList[idx];
+  const orig = (fp.originalPayload || {}) as Partial<CompanyApprovedRecord>;
+  const now = new Date().toISOString();
+  const restoredId = String(orig.id || fp.sourceId || `cmp-rec-${crypto.randomUUID().slice(0, 8)}`);
+
+  if (!db.companyApprovedRecords.some((r) => r.id === restoredId)) {
+    const validSections = new Set([
+      'identity',
+      'departments',
+      'employees',
+      'apps',
+      'partners',
+      'finance',
+      'legal',
+      'infrastructure',
+      'governance',
+    ]);
+    const section = validSections.has(String(orig.section))
+      ? (orig.section as CompanyApprovedRecord['section'])
+      : 'governance';
+    const nextRec: CompanyApprovedRecord = {
+      id: restoredId,
+      companyId: orig.companyId || companyId,
+      recordNumber: db.companyApprovedRecords.length + 1,
+      sortOrder: db.companyApprovedRecords.length + 1,
+      section,
+      title: String(orig.title || fp.title || 'بيان شركة مستعاد').trim(),
+      valueSummary: String(orig.valueSummary ?? fp.details ?? '').trim(),
+      structuredData: orig.structuredData && typeof orig.structuredData === 'object' ? orig.structuredData : {},
+      sourceArchiveId: orig.sourceArchiveId ?? null,
+      sourceQuestionId: orig.sourceQuestionId ?? null,
+      approvedBy: orig.approvedBy || fp.owner || actor.displayLabel,
+      approvedAt: orig.approvedAt || now,
+      updatedAt: now,
+    };
+    db.companyApprovedRecords.push(nextRec);
+    db.companyApprovedRecords = reindexApprovedRecordsSequentially(db.companyApprovedRecords);
+  }
+
+  futureList.splice(idx, 1);
+  db.tables.future_projects = futureList;
+  const restoredRecord =
+    db.companyApprovedRecords.find((r) => r.id === restoredId) ||
+    db.companyApprovedRecords[db.companyApprovedRecords.length - 1];
+
+  appendAudit(
+    db,
+    'future_projects',
+    futureId,
+    'UPDATE',
+    fp,
+    { restoredApprovedRecordId: restoredRecord.id },
+    actor.displayLabel
+  );
+  persistStore(db);
+  emitRealtimeEvent('update', 'company_approved_records', companyId);
+  emitRealtimeEvent('update', 'future_projects', companyId);
+
+  return {
+    restoredRecord,
+    records: db.companyApprovedRecords,
+    futureProjects: futureList,
+  };
 }
 
 export function getTasksForUser(user: StoredUser): TaskAssignmentRecord[] {
@@ -1521,6 +1842,291 @@ export function answerArchiveQuestion(
   persistStore(db);
   emitRealtimeEvent('answer', 'archive_question_bank', companyId);
   return { question: q, createdTasks, approvedRecord };
+}
+
+export function convertTaskToDeliverables(
+  actor: StoredUser,
+  input: {
+    taskId: string;
+    appId: string;
+    stage: string;
+    checklistItemIds?: string[];
+    owner?: string;
+    status?: string;
+    progressPct?: number;
+    removeFromTask?: boolean;
+  }
+): {
+  createdDeliverables: Array<Record<string, any>>;
+  removedTask: boolean;
+  updatedTask: TaskAssignmentRecord | null;
+} {
+  if (!isSuperAdminUser(actor) && actor.roleCategory !== 'admin') {
+    throw new Error('تحويل المهام إلى بنود مسار استلام متاح للمشرف العام أو الإدارة فقط.');
+  }
+  const db = getStore();
+  const taskIdx = db.taskAssignments.findIndex((t) => t.id === input.taskId);
+  if (taskIdx < 0) {
+    throw new Error('المهمة المطلوبة غير موجودة.');
+  }
+  const task = db.taskAssignments[taskIdx];
+  const companyId = task.companyId || actor.companyId || db.companySettings.companyId || 'default-company';
+  const apps = Array.isArray(db.tables.apps) ? db.tables.apps : [];
+  const targetAppId = String(input.appId || '').trim() || 'app-4b-unified';
+  if (apps.length > 0 && !apps.some((a) => String(a.id) === targetAppId)) {
+    throw new Error('التطبيق الهدف غير موجود.');
+  }
+  const targetStage = String(input.stage || '').trim() || 'التطوير';
+  if (!Array.isArray(db.tables.deliverables)) db.tables.deliverables = [];
+
+  const checklist = Array.isArray(task.checklistItems) ? task.checklistItems : [];
+  const requestedIds = Array.isArray(input.checklistItemIds) ? input.checklistItemIds.filter(Boolean) : [];
+  const selectedIdSet = new Set(requestedIds);
+  const matchedChecklist =
+    checklist.length > 0 && selectedIdSet.size > 0
+      ? checklist.filter((c) => selectedIdSet.has(c.id))
+      : checklist.length > 0 && requestedIds.length === 0
+        ? checklist
+        : [];
+
+  const clampPct = (val: unknown, fallback: number): number => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  };
+
+  const now = new Date().toISOString();
+  const owner = String(input.owner || task.assigneeName || actor.displayLabel).trim().slice(0, 140);
+  const createdDeliverables: Array<Record<string, any>> = [];
+  const removeFromTask = input.removeFromTask !== false;
+
+  if (matchedChecklist.length > 0) {
+    for (const chk of matchedChecklist) {
+      const basePct = chk.done
+        ? 100
+        : typeof input.progressPct === 'number'
+          ? clampPct(input.progressPct, 0)
+          : task.status === 'مكتمل'
+            ? 100
+            : task.status === 'جاري'
+              ? 40
+              : 0;
+      const derivedStatus =
+        input.status && ['لم يبدأ', 'جاري', 'تم الاستلام'].includes(input.status)
+          ? input.status
+          : basePct >= 100
+            ? 'تم الاستلام'
+            : basePct > 0
+              ? 'جاري'
+              : 'لم يبدأ';
+      const finalPct = derivedStatus === 'تم الاستلام' ? 100 : derivedStatus === 'لم يبدأ' && basePct === 100 ? 0 : basePct;
+      const record: Record<string, any> = {
+        id: `dlv-conv-${crypto.randomUUID().slice(0, 8)}`,
+        app_id: targetAppId,
+        stage: targetStage,
+        item: String(chk.text || task.taskTitle).trim().slice(0, 320),
+        owner,
+        status: derivedStatus,
+        progress_pct: finalPct,
+        acceptance: finalPct >= 100 ? 'اجتاز' : 'لم يُختبر',
+        end_date: task.dueDate || '',
+        notes: `محوّل من مهمة (${task.taskTitle}) بواسطة ${actor.displayLabel}`,
+        company_id: companyId,
+        created_at: now,
+        updated_at: now,
+      };
+      db.tables.deliverables.push(record);
+      createdDeliverables.push(record);
+    }
+  } else {
+    const basePct =
+      typeof input.progressPct === 'number'
+        ? clampPct(input.progressPct, 0)
+        : task.status === 'مكتمل'
+          ? 100
+          : typeof task.progressPct === 'number' && task.progressPct > 0
+            ? clampPct(task.progressPct, 25)
+            : task.status === 'جاري'
+              ? 25
+              : 0;
+    const derivedStatus =
+      input.status && ['لم يبدأ', 'جاري', 'تم الاستلام'].includes(input.status)
+        ? input.status
+        : basePct >= 100
+          ? 'تم الاستلام'
+          : basePct > 0
+            ? 'جاري'
+            : 'لم يبدأ';
+    const finalPct = derivedStatus === 'تم الاستلام' ? 100 : derivedStatus === 'لم يبدأ' && basePct === 100 ? 0 : basePct;
+    const record: Record<string, any> = {
+      id: `dlv-conv-${crypto.randomUUID().slice(0, 8)}`,
+      app_id: targetAppId,
+      stage: targetStage,
+      item: String(task.taskTitle || 'بند استلام').trim().slice(0, 320),
+      owner,
+      status: derivedStatus,
+      progress_pct: finalPct,
+      acceptance: finalPct >= 100 ? 'اجتاز' : 'لم يُختبر',
+      end_date: task.dueDate || '',
+      notes: task.notificationNote
+        ? `محوّل من مهمة: ${task.notificationNote}`
+        : `محوّل من مهمة (${task.id}) بواسطة ${actor.displayLabel}`,
+      company_id: companyId,
+      created_at: now,
+      updated_at: now,
+    };
+    db.tables.deliverables.push(record);
+    createdDeliverables.push(record);
+  }
+
+  let removedTask = false;
+  let updatedTask: TaskAssignmentRecord | null = task;
+
+  if (removeFromTask) {
+    if (matchedChecklist.length > 0 && checklist.length > matchedChecklist.length) {
+      const movedIds = new Set(matchedChecklist.map((c) => c.id));
+      task.checklistItems = checklist.filter((c) => !movedIds.has(c.id));
+      task.updatedAt = now;
+      updatedTask = task;
+    } else {
+      db.taskAssignments.splice(taskIdx, 1);
+      removedTask = true;
+      updatedTask = null;
+    }
+  }
+
+  appendAudit(
+    db,
+    'deliverables',
+    createdDeliverables.map((d) => d.id).join(','),
+    'INSERT',
+    null,
+    {
+      convertedFromTaskId: task.id,
+      appId: targetAppId,
+      stage: targetStage,
+      count: createdDeliverables.length,
+      removedTask,
+    },
+    actor.displayLabel
+  );
+  persistStore(db);
+  emitRealtimeEvent('update', 'deliverables', companyId);
+  emitRealtimeEvent('update', 'task_assignments', companyId);
+
+  return { createdDeliverables, removedTask, updatedTask };
+}
+
+export function convertDeliverableToTask(
+  actor: StoredUser,
+  deliverableId: string,
+  input: {
+    taskTitle?: string;
+    category?: string;
+    priority?: 'حرجة' | 'عالية' | 'متوسطة';
+    assigneeUserIds?: string[];
+    dueDate?: string | null;
+    notificationNote?: string;
+    removeDeliverable?: boolean;
+  }
+): {
+  task: TaskAssignmentRecord;
+  removedDeliverableId: string | null;
+} {
+  if (!isSuperAdminUser(actor) && actor.roleCategory !== 'admin') {
+    throw new Error('تحويل بند الاستلام إلى مهمة متاح للمشرف العام أو الإدارة فقط.');
+  }
+  const db = getStore();
+  if (!Array.isArray(db.tables.deliverables)) db.tables.deliverables = [];
+  const dlvIdx = db.tables.deliverables.findIndex((d) => String(d.id) === String(deliverableId));
+  if (dlvIdx < 0) {
+    throw new Error('بند الاستلام المطلوب غير موجود.');
+  }
+  const dlv = db.tables.deliverables[dlvIdx];
+  const companyId = String(dlv.company_id || actor.companyId || db.companySettings.companyId || 'default-company');
+
+  const requestedIds = Array.isArray(input.assigneeUserIds) ? input.assigneeUserIds.filter(Boolean) : [];
+  const validUsers = requestedIds
+    .map((uid) => db.users.find((u) => u.id === uid && u.active))
+    .filter((u): u is StoredUser => Boolean(u));
+  const resolvedIds = validUsers.length > 0 ? validUsers.map((u) => u.id) : [actor.id];
+  const resolvedName =
+    validUsers.length > 0 ? validUsers.map((u) => u.displayLabel).join(' + ') : actor.displayLabel;
+
+  const rawPct = Number(dlv.progress_pct);
+  const progressPct = Number.isFinite(rawPct)
+    ? Math.max(0, Math.min(100, Math.round(rawPct)))
+    : dlv.status === 'تم الاستلام'
+      ? 100
+      : dlv.status === 'جاري'
+        ? 50
+        : 0;
+  const status: UnifiedTaskStatus =
+    progressPct >= 100 || dlv.status === 'تم الاستلام'
+      ? 'مكتمل'
+      : progressPct > 0 || dlv.status === 'جاري'
+        ? 'جاري'
+        : 'لم يبدأ';
+
+  const now = new Date().toISOString();
+  const appLabel =
+    dlv.app_id === 'app-4b-unified'
+      ? '4B'
+      : dlv.app_id === 'app-daro'
+        ? 'دارو DARO'
+        : dlv.app_id === 'app-wikala'
+          ? 'وكالة WIKALA'
+          : String(dlv.app_id || 'تطبيق');
+
+  const task: TaskAssignmentRecord = {
+    id: `tsk-dlv-${crypto.randomUUID().slice(0, 8)}`,
+    companyId,
+    sourceArchiveId: null,
+    sourceQuestionId: null,
+    redefinedFromTaskId: null,
+    assignedToSuperadmin: resolvedIds.every((id) => {
+      const u = db.users.find((usr) => usr.id === id);
+      return isSuperAdminUser(u);
+    }),
+    assigneeUserIds: resolvedIds,
+    assigneeUserId: resolvedIds[0],
+    assigneeName: resolvedName,
+    assignedBy: actor.displayLabel,
+    taskTitle: String(input.taskTitle || dlv.item || 'مهمة محولة من مسار الاستلام').trim().slice(0, 320),
+    category: String(input.category || `${appLabel} — ${dlv.stage || 'متابعة التطبيقات'}`).trim().slice(0, 120),
+    priority: input.priority === 'حرجة' || input.priority === 'متوسطة' ? input.priority : 'عالية',
+    status,
+    progressPct,
+    notificationNote:
+      String(input.notificationNote || '').trim() ||
+      `محوّلة من مسار استلام (${appLabel} / ${dlv.stage || '-'}) — ${dlv.notes || ''}`.trim(),
+    dueDate: input.dueDate !== undefined ? input.dueDate : dlv.end_date || null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  db.taskAssignments.unshift(task);
+  const removeDeliverable = input.removeDeliverable !== false;
+  let removedDeliverableId: string | null = null;
+  if (removeDeliverable) {
+    db.tables.deliverables.splice(dlvIdx, 1);
+    removedDeliverableId = String(dlv.id);
+  }
+
+  appendAudit(
+    db,
+    'task_assignments',
+    task.id,
+    'INSERT',
+    null,
+    { convertedFromDeliverableId: dlv.id, removedDeliverableId },
+    actor.displayLabel
+  );
+  persistStore(db);
+  emitRealtimeEvent('update', 'deliverables', companyId);
+  emitRealtimeEvent('update', 'task_assignments', companyId);
+
+  return { task, removedDeliverableId };
 }
 
 function appendAudit(

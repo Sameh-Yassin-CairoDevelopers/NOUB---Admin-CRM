@@ -251,6 +251,7 @@ export const TABLES: TableDef[] = [
       f('end_date', 'النهاية', 'date', { due: true }),
       f('received_on', 'الاستلام الفعلي', 'date', { hiddenInGrid: true }),
       f('status', 'الحالة', 'list', { options: DELIVERABLE_STATUSES, bold: true, filterable: true }),
+      f('progress_pct', 'نسبة الإنجاز (%)', 'num', { bold: true }),
       f('acceptance', 'القبول', 'list', { options: ['اجتاز', 'لم يجتز', 'لم يُختبر'], filterable: true }),
       f('notes', 'ملاحظات', 'text', { hiddenInGrid: true }),
     ],

@@ -23,7 +23,8 @@ import {
   loadUserAnswersData,
   normalizeAnswerTitleKey,
 } from './userAnswersIngestion';
-import { ensureAllOperationalSeeds } from './operationalSeeds';
+import { ensureAllOperationalSeeds, migrate4BTasksAndFactualApps } from './operationalSeeds';
+import { isolateNon4BToFutureProjects } from './futureProjectsIsolation';
 import {
   BACKUP_JOBS_SEED,
   DECISIONS_36_SEED,
@@ -51,40 +52,11 @@ import {
   PARTNER_INSPECTIONS_SEED_LIST,
 } from '../data/partnersSeedData';
 
-const BASE_TEAM_VIEWS: ViewId[] = [
-  'dash',
-  'dash-alerts',
-  'dash-charts',
-  'task-routing',
-  'documents',
-  'legal-workspace',
-  'ops-workspace',
-  'cs-workspace',
-  'approvals',
-  'app-workspace',
-  'org-hub',
-  'marketing',
-  'partners',
-  'tourism',
-  'apps',
-  'deliverables',
-  'team',
-  'hardware_assets',
-  'telecom_lines',
-  'domains',
-  'providers',
-  'sites',
-  'payments',
-  'eco-overview',
-  'eco-4b',
-  'eco-4b-b2b',
-  'eco-4b-stages',
-  'eco-wikala-daro',
-  'eco-infra',
-  'eco-finance',
-  'eco-ledger',
-  'settings',
-];
+import {
+  ALL_VIEW_IDS,
+  ROLE_PRESET_TEMPLATES,
+  expandDerivedAllowedViews,
+} from '../lib/authPermissions';
 
 interface TeamSeedSpec {
   id: string;
@@ -101,6 +73,9 @@ interface TeamSeedSpec {
   canViewAdminDetails: boolean;
   canApproveFinancials?: boolean;
   voipExt?: string;
+  phone?: string;
+  zohoEmail?: string;
+  adminNote?: string;
 }
 
 const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
@@ -110,7 +85,7 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     displayLabel: 'فهد',
     department: 'الإدارة التنفيذية',
     jobTitle: 'الإدارة التنفيذية والشريك المؤسس',
-    rolePreset: 'owner_exec',
+    rolePreset: 'admin',
     roleCategory: 'admin',
     canAdd: true,
     canEdit: true,
@@ -132,7 +107,7 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canEdit: true,
     canExport: true,
     canViewCosts: false,
-    canViewAdminDetails: true,
+    canViewAdminDetails: false,
   },
   {
     id: 'ops-mowaffaq',
@@ -144,7 +119,7 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     roleCategory: 'team_lead',
     canAdd: true,
     canEdit: true,
-    canExport: true,
+    canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
     voipExt: '701',
@@ -161,7 +136,7 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canEdit: true,
     canExport: true,
     canViewCosts: true,
-    canViewAdminDetails: true,
+    canViewAdminDetails: false,
     canApproveFinancials: true,
   },
   {
@@ -203,7 +178,7 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     roleCategory: 'team_lead',
     canAdd: true,
     canEdit: true,
-    canExport: true,
+    canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
     voipExt: '700',
@@ -218,7 +193,7 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     roleCategory: 'team_lead',
     canAdd: true,
     canEdit: true,
-    canExport: true,
+    canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
   },
@@ -263,10 +238,166 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canEdit: true,
     canExport: true,
     canViewCosts: false,
-    canViewAdminDetails: true,
+    canViewAdminDetails: false,
     voipExt: '400',
   },
+  {
+    id: 'eng-mohanad',
+    username: 'mohanad',
+    displayLabel: 'مهند هشام رشاد',
+    department: 'إدارة التكنولوجيا والأنظمة',
+    jobTitle: 'مهندس برمجيات React / Next.js وتكنولوجيا المعلومات',
+    rolePreset: 'it',
+    roleCategory: 'employee',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    phone: '01141842910',
+    zohoEmail: 'mohandhisham4@gmail.com',
+    adminNote: 'بكالوريوس علوم الحاسب جامعة عين شمس 2025 · مواليد 2002-06-29 · React.js / Next.js / Tailwind CSS / REST APIs (من ملف السيرة الذاتية Mohanad Hisham.pdf).',
+  },
 ];
+
+export function resolveStrictRoleAccessForAccount(params: {
+  id?: string;
+  username: string;
+  rolePreset: RolePreset;
+  roleCategory: UserRoleCategory;
+  department?: string;
+  isSuperAdmin?: boolean;
+  canViewCosts?: boolean;
+  canViewAdminDetails?: boolean;
+  canExport?: boolean;
+}): {
+  allowedViews: ViewId[];
+  exportableViews: ViewId[];
+} {
+  if (params.isSuperAdmin || params.roleCategory === 'super_admin') {
+    return {
+      allowedViews: [...ALL_VIEW_IDS],
+      exportableViews: [...ALL_VIEW_IDS],
+    };
+  }
+  if (params.rolePreset === 'field_partner') {
+    return {
+      allowedViews: ['partner-portal'],
+      exportableViews: [],
+    };
+  }
+  const tplKey =
+    params.rolePreset !== 'custom' && ROLE_PRESET_TEMPLATES[params.rolePreset]
+      ? params.rolePreset
+      : params.roleCategory === 'admin'
+        ? 'admin'
+        : 'cs';
+  const tpl = ROLE_PRESET_TEMPLATES[tplKey];
+  let baseViews = tpl ? [...tpl.allowedViews] : (['dash', 'task-routing', 'settings'] as ViewId[]);
+  if (params.username.toLowerCase() === 'a.obeid') {
+    baseViews = baseViews.filter(
+      (v) => v !== 'api_keys' && v !== 'settings-sync' && v !== 'handover' && v !== 'eco-infra'
+    );
+  }
+  const allowedViews = expandDerivedAllowedViews(baseViews, {
+    id: params.id,
+    isSuperAdmin: false,
+    roleCategory: params.roleCategory,
+    rolePreset: params.rolePreset,
+    department: params.department,
+    canViewCosts: params.canViewCosts ?? tpl?.canViewCosts,
+    canViewAdminDetails: params.canViewAdminDetails ?? tpl?.canViewAdminDetails,
+    canExport: params.canExport ?? tpl?.canExport,
+  });
+  const exportableViews =
+    params.username.toLowerCase() === 'a.obeid' || params.canExport === false
+      ? []
+      : (tpl?.exportableViews || []).filter((v) => allowedViews.includes(v));
+  return { allowedViews, exportableViews };
+}
+
+export function applyStrictLeastPrivilegeRbacMigration(db: CrmRuntimeDatabase): boolean {
+  if ((db.rbacVersion || 0) >= 3 || !Array.isArray(db.users) || db.users.length === 0) {
+    return false;
+  }
+  const companyId = db.companySettings?.companyId || 'default-company';
+  ensureTeamRoster(db, companyId);
+
+  const specById = new Map(TEAM_ROSTER_SPECS.map((s) => [s.id, s]));
+  const specByUser = new Map(TEAM_ROSTER_SPECS.map((s) => [s.username.toLowerCase(), s]));
+  const now = new Date().toISOString();
+
+  for (const user of db.users) {
+    if (user.isSuperAdmin || user.roleCategory === 'super_admin') {
+      user.allowedViews = [...ALL_VIEW_IDS];
+      user.exportableViews = [...ALL_VIEW_IDS];
+      user.canAdd = true;
+      user.canEdit = true;
+      user.canExport = true;
+      user.canViewCosts = true;
+      user.canViewAdminDetails = true;
+      user.canApproveFinancials = true;
+      user.updated_at = now;
+      continue;
+    }
+    if (user.rolePreset === 'field_partner' || user.accountType === 'external_partner') {
+      user.rolePreset = 'field_partner';
+      user.roleCategory = 'employee';
+      user.allowedViews = ['partner-portal'];
+      user.exportableViews = [];
+      user.canExport = false;
+      user.canViewCosts = false;
+      user.canViewAdminDetails = false;
+      user.canApproveFinancials = false;
+      user.updated_at = now;
+      continue;
+    }
+    const spec = specById.get(user.id) || specByUser.get(user.username.toLowerCase());
+    if (spec) {
+      user.rolePreset = spec.rolePreset;
+      user.roleCategory = spec.roleCategory;
+      user.canAdd = spec.canAdd;
+      user.canEdit = spec.canEdit;
+      user.canExport = spec.canExport;
+      user.canViewCosts = spec.canViewCosts;
+      user.canViewAdminDetails = spec.canViewAdminDetails;
+      user.canApproveFinancials = Boolean(spec.canApproveFinancials);
+      if (spec.phone && !user.phone) user.phone = spec.phone;
+      if (spec.zohoEmail && !user.zohoEmail) user.zohoEmail = spec.zohoEmail;
+      if (spec.adminNote) user.adminNote = spec.adminNote;
+      const resolved = resolveStrictRoleAccessForAccount({
+        id: user.id,
+        username: user.username,
+        rolePreset: spec.rolePreset,
+        roleCategory: spec.roleCategory,
+        department: user.department || spec.department,
+        canViewCosts: spec.canViewCosts,
+        canViewAdminDetails: spec.canViewAdminDetails,
+        canExport: spec.canExport,
+      });
+      user.allowedViews = resolved.allowedViews;
+      user.exportableViews = resolved.exportableViews;
+      user.viewPermissions = undefined;
+      user.updated_at = now;
+    } else {
+      const resolved = resolveStrictRoleAccessForAccount({
+        id: user.id,
+        username: user.username,
+        rolePreset: user.rolePreset,
+        roleCategory: user.roleCategory || 'employee',
+        department: user.department,
+        canViewCosts: user.canViewCosts,
+        canViewAdminDetails: user.canViewAdminDetails,
+        canExport: user.canExport,
+      });
+      user.allowedViews = resolved.allowedViews;
+      user.exportableViews = resolved.exportableViews;
+      user.updated_at = now;
+    }
+  }
+  db.rbacVersion = 3;
+  return true;
+}
 
 // الأسئلة الحقيقية فقط التي يتطلب حسمها قراراً شخصياً من المشرف العام (لا يمكن استنتاجها آلياً)
 const GENUINELY_UNANSWERABLE_IDS = new Set<string>([
@@ -305,6 +436,16 @@ function ensureTeamRoster(db: CrmRuntimeDatabase, companyId: string): Map<string
     const username = duplicateUsername ? `${spec.username}_${spec.id.slice(-3)}` : spec.username;
     const tempSecret = crypto.randomBytes(18).toString('hex');
     const { hash, salt } = hashPassword(tempSecret);
+    const resolvedAccess = resolveStrictRoleAccessForAccount({
+      id: spec.id,
+      username,
+      rolePreset: spec.rolePreset,
+      roleCategory: spec.roleCategory,
+      department: spec.department,
+      canViewCosts: spec.canViewCosts,
+      canViewAdminDetails: spec.canViewAdminDetails,
+      canExport: spec.canExport,
+    });
     const user: StoredUser = {
       id: spec.id,
       companyId,
@@ -313,17 +454,20 @@ function ensureTeamRoster(db: CrmRuntimeDatabase, companyId: string): Map<string
       passwordSalt: salt,
       mustChangePassword: false,
       displayLabel: spec.displayLabel,
-      adminNote: 'حساب مهيأ آلياً للتوزيع المعتمد — يدعم الدخول السريع أو تعيين كلمة المرور من إدارة الصلاحيات.',
+      adminNote: spec.adminNote || 'حساب مهيأ آلياً للتوزيع المعتمد — بصلاحيات الحد الأدنى للدور.',
       jobTitle: spec.jobTitle,
       department: spec.department,
       accountType: 'internal',
       voipExt: spec.voipExt,
+      phone: spec.phone,
+      zohoEmail: spec.zohoEmail,
       rolePreset: spec.rolePreset,
       roleCategory: spec.roleCategory,
       isSuperAdmin: false,
       operationalZeroedAt: null,
       active: true,
-      allowedViews: BASE_TEAM_VIEWS,
+      allowedViews: resolvedAccess.allowedViews,
+      exportableViews: resolvedAccess.exportableViews,
       canAdd: spec.canAdd,
       canEdit: spec.canEdit,
       canExport: spec.canExport,
@@ -475,16 +619,6 @@ function seedCompanyStructureAndApprovedRecords(
         name: 'تطبيق 4B الموحد (منصة واحدة شاملة للعملاء والكباتن ولوحة العمليات)',
       },
       {
-        id: 'proj-daro',
-        code: 'DARO',
-        name: 'منصة دارو للزوار والسياح (مؤجلة — ملف متابعة خاص بالمشرف العام)',
-      },
-      {
-        id: 'proj-wikala',
-        code: 'WIKALA',
-        name: 'منصة وكالة للسوق الذكي (مؤجلة — ملف متابعة خاص بالمشرف العام)',
-      },
-      {
         id: 'proj-maadi-hq',
         code: 'MAADI-HQ',
         name: 'البنية التحتية وغرفة سيرفرات مقر المعادي',
@@ -495,7 +629,7 @@ function seedCompanyStructureAndApprovedRecords(
     updatedAt: now,
   };
 
-  // Populate unified apps table (ONE unified 4B app, not two!)
+  // Populate unified apps table (ONE unified 4B app only)
   db.tables.apps = [
     {
       id: 'app-4b-unified',
@@ -508,30 +642,6 @@ function seedCompanyStructureAndApprovedRecords(
       status: 'في الفترة التجريبية',
       design_pct: 95,
       build_pct: 80,
-    },
-    {
-      id: 'app-daro',
-      name: 'تطبيق دارو (DARO)',
-      description:
-        'منصة خدمات للزوار والسياح (طيران داخلي بمصر فقط Amadeus/EgyptAir + إقامة + مطاعم + خدمات طبية) — تم استلام الداش بورد فقط ومؤجل لبعد استقرار 4B.',
-      platforms: 'Android + iOS + Web Admin',
-      start_date: '2026-08-01',
-      launch_date: '2027-02-01',
-      status: 'متوقف',
-      design_pct: 70,
-      build_pct: 35,
-    },
-    {
-      id: 'app-wikala',
-      name: 'منصة وكالة (WIKALA)',
-      description:
-        'سوق النخبة الذكي Marketplace (بيع، مزاد، مقايضة) على MongoDB 7 + Redis 7 — تم استلام الداش بورد فقط ومؤجل لبعد استقرار 4B.',
-      platforms: 'Android + iOS + Web Admin',
-      start_date: '2026-08-01',
-      launch_date: '2027-01-15',
-      status: 'متوقف',
-      design_pct: 80,
-      build_pct: 40,
     },
   ];
 
@@ -588,16 +698,6 @@ function seedCompanyStructureAndApprovedRecords(
       valueSummary:
         'ملف ترخيص النقل الذكي LTRA (قانون 87/2018 وقرار 2180/2019)، استضافة صور التحقق CompreFace داخل مصر لمدة 1–3 أسابيع بدون نسخ طويل الأمد، وإلزام قيمة تك بشروط التسليم (Git Commit + Clean Build + أمان + محضر استلام).',
       structuredData: { ltraRef: '1422/2026', compreFaceRetentionWeeks: '1-3' },
-      sourceArchiveId: null,
-      sourceQuestionId: null,
-    },
-    {
-      id: 'cmp-rec-paused-apps',
-      section: 'apps',
-      title: 'الموقف المعتمد لمنصتي DARO و WIKALA',
-      valueSummary:
-        'تم استلام لوحات التحكم (Dashboard) للمراجعة فقط ولم تصل ملفات APK بعد؛ تظل المنصتان تحت الإشراف المباشر للمشرف العام ومؤجلتين مؤقتاً لحين استلام وتشغيل 4B الموحد.',
-      structuredData: { daroStatus: 'paused_superadmin', wikalaStatus: 'paused_superadmin' },
       sourceArchiveId: null,
       sourceQuestionId: null,
     },
@@ -866,14 +966,30 @@ function seedInvoicesAndOperationalTables(db: CrmRuntimeDatabase) {
     notes: p.active_services.join(' | '),
   }));
 
-  db.tables.legal_records = MESHAWIR_LEGAL_DOSSIERS.map((l) => ({
+  db.tables.legal_records = MESHAWIR_LEGAL_DOSSIERS.map((l, idx) => ({
     id: l.id,
+    refCode: `LGL-2026-${String(idx + 1).padStart(2, '0')}`,
+    kind: l.id.includes('ltra')
+      ? 'ترخيص LTRA'
+      : l.id.includes('valuetech')
+        ? 'قضية / استشارة'
+        : l.id.includes('hr')
+          ? 'عقد'
+          : 'مذكرة قانونية',
     title: l.dossier_title,
-    authority: l.authority_name,
-    reference: l.case_reference,
-    owner: l.lead_counsel,
-    status: l.status,
-    notes: l.action_required,
+    counterparty: l.authority_name,
+    departmentScope: 'الشؤون القانونية والعمليات',
+    issueDate: l.id.includes('ltra') ? '2026-05-06' : '2026-11-15',
+    expiryDate: l.id.includes('ltra') ? '2027-05-06' : undefined,
+    status: l.status.includes('نشط')
+      ? 'ساري'
+      : l.id.includes('hr')
+        ? 'بانتظار التوقيع'
+        : 'قيد المراجعة',
+    counselName: l.lead_counsel,
+    summary: l.case_reference,
+    bodyText: `${l.authority_name}\n${l.case_reference}\n${l.action_required}`,
+    updatedAt: '2026-11-29T10:00:00+00:00',
   }));
 
   const coreHardwareRows = MESHAWIR_HARDWARE.map((h, i) => ({
@@ -1172,6 +1288,11 @@ export function applyAutomatedCrmDistribution(
       !dismissedSet.has(t.sourceArchiveId || '') &&
       !dismissedTitleKeys.has(normalizeAnswerTitleKey(t.taskTitle))
   );
+
+  // 4.5. استخلاص بنود تطبيق 4B إلى مسار الاستلام وعزل غير 4B في المشاريع المستقبلية والأفكار
+  db.deliverablesMigrated4BVersion = 0;
+  migrate4BTasksAndFactualApps(db);
+  isolateNon4BToFutureProjects(db);
 
   // 5. تطهير الأسئلة القديمة والبنود الملغاة والمكررة نهائياً من قاعدة البيانات التشغيلية (بعد اكتمال التوزيع)
   db.archiveQuestions = [];

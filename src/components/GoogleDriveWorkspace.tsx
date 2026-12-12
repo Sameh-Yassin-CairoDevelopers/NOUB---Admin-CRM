@@ -93,17 +93,23 @@ export const GoogleDriveWorkspace: React.FC<GoogleDriveWorkspaceProps> = ({
   const [mutatingAction, setMutatingAction] = useState(false);
 
   useEffect(() => {
-    const unsub = initGoogleDriveAuth(
-      (user) => {
-        setDriveUser(user);
-        setNeedsAuth(false);
-      },
-      () => {
-        setDriveUser(null);
-        setNeedsAuth(true);
-      }
-    );
-    return () => unsub();
+    try {
+      const unsub = initGoogleDriveAuth(
+        (user) => {
+          setDriveUser(user);
+          setNeedsAuth(false);
+        },
+        () => {
+          setDriveUser(null);
+          setNeedsAuth(true);
+        }
+      );
+      return () => unsub();
+    } catch {
+      setDriveUser(null);
+      setNeedsAuth(true);
+      return undefined;
+    }
   }, []);
 
   const handleDriveError = (err: unknown, fallbackText: string) => {

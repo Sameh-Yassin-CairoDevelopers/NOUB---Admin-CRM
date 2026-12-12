@@ -30,6 +30,7 @@ import {
   getTourismSuppliersLocal,
   loadTourismSuppliers,
   saveTourismSupplier,
+  subscribeLocalDataChanged,
 } from '../lib/dataService';
 
 interface TourismManagementViewProps {
@@ -108,12 +109,94 @@ function isSafeHttpUrl(raw?: string): boolean {
   return /^https?:\/\/[^\s]+$/i.test(raw.trim());
 }
 
+function normalizeSupplierRecord(raw: any, idx = 0): TourismSupplierRecord {
+  const cat = String(raw?.category || '');
+  const inferredSector: TourismSectorType =
+    raw?.supplierType && SECTOR_META[raw.supplierType as TourismSectorType]
+      ? raw.supplierType
+      : cat.includes('تأجير')
+        ? 'car_rental'
+        : cat.includes('طيران')
+          ? 'airline'
+          : cat.includes('فنادق') || cat.includes('فندق')
+            ? 'hotel'
+            : cat.includes('نقل سياحي')
+              ? 'tourist_transport'
+              : cat.includes('كونسيرج')
+                ? 'concierge_other'
+                : 'tourism_agency';
+  const inferredRel: TourismRelationshipType =
+    raw?.relationshipType && RELATIONSHIP_LABELS[raw.relationshipType as TourismRelationshipType]
+      ? raw.relationshipType
+      : inferredSector === 'car_rental'
+        ? 'car_rental_fleet'
+        : inferredSector === 'airline'
+          ? 'airline_iata'
+          : inferredSector === 'hotel'
+            ? 'hotel_direct'
+            : 'agency_b2b';
+  const nameAr = String(raw?.nameAr || raw?.name || `شريك سياحة ${idx + 1}`);
+  const managerName = String(raw?.managerName || raw?.contact_person || 'مدير التعاقدات');
+  const phone = String(raw?.phone || '');
+  const email = String(raw?.email || '');
+  const rawChannels = raw?.channels && typeof raw.channels === 'object' ? raw.channels : {};
+  const waFallback = phone ? (phone.startsWith('+') ? phone : `+2${phone}`) : '';
+
+  return {
+    id: String(raw?.id || `tsm-${idx + 1}`),
+    supplierCode: String(raw?.supplierCode || `TSM-SUP-${501 + idx}`),
+    supplierType: inferredSector,
+    relationshipType: inferredRel,
+    subServices: Array.isArray(raw?.subServices)
+      ? raw.subServices.map((x: any) => String(x))
+      : String(raw?.service_scope || '')
+          .split(/\s+و\s+|[،,·/]+/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+    nameAr,
+    nameEn: String(raw?.nameEn || nameAr),
+    managerName,
+    managerTitle: raw?.managerTitle ? String(raw.managerTitle) : undefined,
+    phone,
+    email,
+    governorate: String(raw?.governorate || raw?.city || 'القاهرة'),
+    address: String(raw?.address || raw?.city || 'العنوان الرئيسي'),
+    licenseNumber: String(raw?.licenseNumber || 'TUR-LIC-000'),
+    licenseExpiryDate: String(raw?.licenseExpiryDate || '2028-12-31'),
+    status:
+      raw?.status === 'active' || raw?.status === 'suspended' || raw?.status === 'expired_license'
+        ? raw.status
+        : String(raw?.status || '').includes('مؤجل')
+          ? 'suspended'
+          : 'active',
+    bankAccountInfo: String(raw?.bankAccountInfo || raw?.contract_status || ''),
+    commissionOrTerms: raw?.commissionOrTerms ? String(raw.commissionOrTerms) : (raw?.contract_status ? String(raw.contract_status) : undefined),
+    channels: {
+      ...EMPTY_CHANNELS,
+      bookingContactName: String(rawChannels.bookingContactName || managerName),
+      bookingPhone: String(rawChannels.bookingPhone || phone),
+      bookingEmail: String(rawChannels.bookingEmail || email),
+      whatsappBusiness: String(rawChannels.whatsappBusiness || waFallback),
+      contractsContactName: String(rawChannels.contractsContactName || managerName),
+      contractsPhone: String(rawChannels.contractsPhone || phone),
+      contractsEmail: String(rawChannels.contractsEmail || email),
+      financePhone: String(rawChannels.financePhone || ''),
+      financeEmail: String(rawChannels.financeEmail || ''),
+      portalUrl: String(rawChannels.portalUrl || ''),
+      gdsOrSystemCode: String(rawChannels.gdsOrSystemCode || ''),
+    },
+    notes: raw?.notes ? String(raw.notes) : (raw?.service_scope ? String(raw.service_scope) : undefined),
+    createdAt: String(raw?.createdAt || '2026-11-29'),
+    updatedAt: raw?.updatedAt ? String(raw.updatedAt) : undefined,
+  };
+}
+
 export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
   canEdit = true,
   sectorMode = 'all',
 }) => {
   const [suppliers, setSuppliers] = useState<TourismSupplierRecord[]>(() =>
-    getTourismSuppliersLocal()
+    getTourismSuppliersLocal().map((s, idx) => normalizeSupplierRecord(s, idx))
   );
   const [sectorTab, setSectorTab] = useState<'all' | TourismSectorType>(sectorMode);
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
@@ -159,11 +242,19 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
 
   useEffect(() => {
     let mounted = true;
-    loadTourismSuppliers().then((list) => {
-      if (mounted) setSuppliers(list);
+    loadTourismSuppliers()
+      .then((list) => {
+        if (mounted) setSuppliers(list.map((s, idx) => normalizeSupplierRecord(s, idx)));
+      })
+      .catch(() => {});
+    const unsub = subscribeLocalDataChanged(() => {
+      if (mounted) {
+        setSuppliers(getTourismSuppliersLocal().map((s, idx) => normalizeSupplierRecord(s, idx)));
+      }
     });
     return () => {
       mounted = false;
+      unsub();
     };
   }, []);
 
@@ -311,10 +402,11 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
     };
 
     const next = await saveTourismSupplier(record);
-    setSuppliers(next);
+    const normalizedNext = next.map((s, idx) => normalizeSupplierRecord(s, idx));
+    setSuppliers(normalizedNext);
     setShowFormModal(false);
     if (activeSupplierDetail?.id === record.id) {
-      setActiveSupplierDetail(record);
+      setActiveSupplierDetail(normalizeSupplierRecord(record));
     }
     showNotice(
       editingSupplier
@@ -341,21 +433,23 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
   const filteredSuppliers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return suppliers.filter((s) => {
+      const ch = s.channels || EMPTY_CHANNELS;
+      const subs = Array.isArray(s.subServices) ? s.subServices : [];
       const matchesSector = sectorTab === 'all' || s.supplierType === sectorTab;
       const matchesRel =
         relationshipFilter === 'all' || s.relationshipType === relationshipFilter;
       const matchesSearch =
         !q ||
-        s.nameAr.toLowerCase().includes(q) ||
-        s.nameEn.toLowerCase().includes(q) ||
-        s.supplierCode.toLowerCase().includes(q) ||
-        s.managerName.toLowerCase().includes(q) ||
-        s.governorate.toLowerCase().includes(q) ||
-        s.phone.includes(q) ||
-        s.channels.bookingPhone.includes(q) ||
-        s.channels.whatsappBusiness.includes(q) ||
-        (s.channels.gdsOrSystemCode || '').toLowerCase().includes(q) ||
-        s.subServices.some((tag) => tag.toLowerCase().includes(q));
+        String(s.nameAr || '').toLowerCase().includes(q) ||
+        String(s.nameEn || '').toLowerCase().includes(q) ||
+        String(s.supplierCode || '').toLowerCase().includes(q) ||
+        String(s.managerName || '').toLowerCase().includes(q) ||
+        String(s.governorate || '').toLowerCase().includes(q) ||
+        String(s.phone || '').includes(q) ||
+        String(ch.bookingPhone || '').includes(q) ||
+        String(ch.whatsappBusiness || '').includes(q) ||
+        String(ch.gdsOrSystemCode || '').toLowerCase().includes(q) ||
+        subs.some((tag) => String(tag).toLowerCase().includes(q));
       return matchesSector && matchesRel && matchesSearch;
     });
   }, [suppliers, sectorTab, relationshipFilter, searchQuery]);
@@ -445,7 +539,7 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
         <div className="card-2027 p-4">
           <p className="text-[11px] font-semibold text-[var(--app-muted)]">جهات مربوطة بواتساب تشغيل</p>
           <p className="text-xl font-bold tabular-nums text-[var(--app-text)] mt-0.5">
-            {filteredSuppliers.filter((s) => Boolean(s.channels.whatsappBusiness)).length}
+            {filteredSuppliers.filter((s) => Boolean(s?.channels?.whatsappBusiness)).length}
           </p>
         </div>
       </div>
@@ -543,6 +637,7 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredSuppliers.map((item) => {
                 const secMeta = SECTOR_META[item.supplierType] || SECTOR_META.hotel;
+                const ch = item.channels || EMPTY_CHANNELS;
                 return (
                   <div
                     key={item.id}
@@ -560,24 +655,24 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                       </div>
                       <h4 className="text-sm font-bold text-[var(--app-text)]">{item.nameAr}</h4>
                       <p className="text-[11px] text-[var(--app-muted)]">
-                        {RELATIONSHIP_LABELS[item.relationshipType]} · {item.governorate}
+                        {RELATIONSHIP_LABELS[item.relationshipType] || 'تعاقد سياحي'} · {item.governorate}
                       </p>
                       <div className="pt-2 border-t border-[var(--app-border)] space-y-1 text-[11px]">
                         <div>
                           <span className="text-[var(--app-muted)]">الحجوزات: </span>
                           <span className="font-semibold">
-                            {item.channels.bookingContactName || item.managerName}
+                            {ch.bookingContactName || item.managerName}
                           </span>
                           {' · '}
                           <span className="font-mono" dir="ltr">
-                            {item.channels.bookingPhone || item.phone}
+                            {ch.bookingPhone || item.phone}
                           </span>
                         </div>
-                        {item.channels.whatsappBusiness && (
+                        {ch.whatsappBusiness && (
                           <div>
                             <span className="text-[var(--app-muted)]">واتساب: </span>
                             <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400" dir="ltr">
-                              {item.channels.whatsappBusiness}
+                              {ch.whatsappBusiness}
                             </span>
                           </div>
                         )}
@@ -632,6 +727,8 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
               ) : (
                 filteredSuppliers.map((item) => {
                   const secMeta = SECTOR_META[item.supplierType] || SECTOR_META.hotel;
+                  const ch = item.channels || EMPTY_CHANNELS;
+                  const subs = Array.isArray(item.subServices) ? item.subServices : [];
                   return (
                     <tr key={item.id}>
                       <td>
@@ -646,44 +743,44 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                       <td>
                         <div className="font-bold text-[var(--app-text)]">{item.nameAr}</div>
                         <div className="text-[11px] text-[var(--app-muted)]">
-                          {RELATIONSHIP_LABELS[item.relationshipType]} · {item.governorate}
+                          {RELATIONSHIP_LABELS[item.relationshipType] || 'تعاقد سياحي'} · {item.governorate}
                         </div>
-                        {item.subServices.length > 0 && (
+                        {subs.length > 0 && (
                           <div className="text-[10px] text-[var(--app-muted)] truncate max-w-[230px] mt-0.5">
-                            {item.subServices.slice(0, 3).join(' · ')}
+                            {subs.slice(0, 3).join(' · ')}
                           </div>
                         )}
                       </td>
                       <td>
                         <div className="font-semibold">
-                          {item.channels.bookingContactName || item.managerName}
+                          {ch.bookingContactName || item.managerName}
                         </div>
                         <div className="font-mono text-[11px] text-[var(--app-text)]" dir="ltr">
-                          {item.channels.bookingPhone || item.phone}
+                          {ch.bookingPhone || item.phone}
                         </div>
                         <div className="font-mono text-[10px] text-[var(--app-muted)] truncate max-w-[170px]" dir="ltr">
-                          {item.channels.bookingEmail || item.email}
+                          {ch.bookingEmail || item.email}
                         </div>
                       </td>
                       <td>
                         <div className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400" dir="ltr">
-                          {item.channels.whatsappBusiness || '—'}
+                          {ch.whatsappBusiness || '—'}
                         </div>
                       </td>
                       <td>
                         <div className="text-[11px]">
                           <span className="text-[var(--app-muted)]">العقود: </span>
                           <span className="font-semibold">
-                            {item.channels.contractsContactName || item.managerName}
+                            {ch.contractsContactName || item.managerName}
                           </span>
                         </div>
                         <div className="font-mono text-[10px] text-[var(--app-muted)]" dir="ltr">
-                          مالية: {item.channels.financeEmail || item.channels.financePhone || '—'}
+                          مالية: {ch.financeEmail || ch.financePhone || '—'}
                         </div>
                       </td>
                       <td>
                         <div className="font-mono text-[11px] font-semibold" dir="ltr">
-                          {item.channels.gdsOrSystemCode || item.licenseNumber}
+                          {ch.gdsOrSystemCode || item.licenseNumber}
                         </div>
                         <div className="text-[10px] text-[var(--app-muted)]">
                           رخصة حتى {item.licenseExpiryDate}
@@ -1128,21 +1225,26 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
       )}
 
       {/* ==================== MODAL: SUPPLIER FULL DOSSIER & CHANNELS ==================== */}
-      {activeSupplierDetail && (
+      {activeSupplierDetail && (() => {
+        const detailChannels = activeSupplierDetail.channels || EMPTY_CHANNELS;
+        const detailSubServices = Array.isArray(activeSupplierDetail.subServices)
+          ? activeSupplierDetail.subServices
+          : [];
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs">
           <div className="w-full max-w-4xl card-2027 p-6 space-y-5 max-h-[92vh] overflow-y-auto text-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--app-border)] pb-3">
               <div>
                 <span className="font-mono font-bold text-[var(--app-accent)]" dir="ltr">
                   {activeSupplierDetail.supplierCode} ·{' '}
-                  {SECTOR_META[activeSupplierDetail.supplierType]?.label}
+                  {SECTOR_META[activeSupplierDetail.supplierType]?.label || 'قطاع السياحة'}
                 </span>
                 <h3 className="text-base font-bold text-[var(--app-text)] mt-0.5">
                   {activeSupplierDetail.nameAr}
                 </h3>
                 <p className="text-[11px] text-[var(--app-muted)]">
                   {activeSupplierDetail.nameEn} ·{' '}
-                  {RELATIONSHIP_LABELS[activeSupplierDetail.relationshipType]}
+                  {RELATIONSHIP_LABELS[activeSupplierDetail.relationshipType] || 'تعاقد سياحي'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1184,7 +1286,7 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                     onClick={() =>
                       handleCopyText(
                         'booking',
-                        `${activeSupplierDetail.channels.bookingContactName} | ${activeSupplierDetail.channels.bookingPhone} | ${activeSupplierDetail.channels.bookingEmail}`
+                        `${detailChannels.bookingContactName} | ${detailChannels.bookingPhone} | ${detailChannels.bookingEmail}`
                       )
                     }
                     className="text-[11px] text-[var(--app-accent)] font-bold inline-flex items-center gap-1 cursor-pointer"
@@ -1193,9 +1295,9 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                     <span>{copiedKey === 'booking' ? 'تم النسخ ✓' : 'نسخ'}</span>
                   </button>
                 </div>
-                <p className="font-bold">{activeSupplierDetail.channels.bookingContactName || activeSupplierDetail.managerName}</p>
-                <p className="font-mono" dir="ltr">Phone: {activeSupplierDetail.channels.bookingPhone || activeSupplierDetail.phone}</p>
-                <p className="font-mono" dir="ltr">Email: {activeSupplierDetail.channels.bookingEmail || activeSupplierDetail.email}</p>
+                <p className="font-bold">{detailChannels.bookingContactName || activeSupplierDetail.managerName}</p>
+                <p className="font-mono" dir="ltr">Phone: {detailChannels.bookingPhone || activeSupplierDetail.phone}</p>
+                <p className="font-mono" dir="ltr">Email: {detailChannels.bookingEmail || activeSupplierDetail.email}</p>
               </div>
 
               {/* WhatsApp Ops */}
@@ -1205,11 +1307,11 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>واتساب العمليات والربط الرقمي</span>
                   </span>
-                  {activeSupplierDetail.channels.whatsappBusiness && (
+                  {detailChannels.whatsappBusiness && (
                     <button
                       type="button"
                       onClick={() =>
-                        handleCopyText('wa', activeSupplierDetail.channels.whatsappBusiness)
+                        handleCopyText('wa', detailChannels.whatsappBusiness)
                       }
                       className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
@@ -1219,16 +1321,16 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                   )}
                 </div>
                 <p className="font-mono text-sm font-bold" dir="ltr">
-                  {activeSupplierDetail.channels.whatsappBusiness || 'غير مسجل'}
+                  {detailChannels.whatsappBusiness || 'غير مسجل'}
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <span className="font-mono text-[11px]">
                     <strong className="font-sans text-[var(--app-muted)]">كود النظام/GDS: </strong>
-                    {activeSupplierDetail.channels.gdsOrSystemCode || '—'}
+                    {detailChannels.gdsOrSystemCode || '—'}
                   </span>
-                  {isSafeHttpUrl(activeSupplierDetail.channels.portalUrl) && (
+                  {isSafeHttpUrl(detailChannels.portalUrl) && (
                     <a
-                      href={activeSupplierDetail.channels.portalUrl}
+                      href={detailChannels.portalUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-bold text-[var(--app-accent)] hover:underline"
@@ -1248,14 +1350,14 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                   <span>قناة العقود والعلاقات</span>
                 </span>
                 <p className="font-bold">
-                  {activeSupplierDetail.channels.contractsContactName || activeSupplierDetail.managerName}
+                  {detailChannels.contractsContactName || activeSupplierDetail.managerName}
                   {activeSupplierDetail.managerTitle ? ` (${activeSupplierDetail.managerTitle})` : ''}
                 </p>
                 <p className="font-mono" dir="ltr">
-                  {activeSupplierDetail.channels.contractsPhone || activeSupplierDetail.phone}
+                  {detailChannels.contractsPhone || activeSupplierDetail.phone}
                 </p>
                 <p className="font-mono" dir="ltr">
-                  {activeSupplierDetail.channels.contractsEmail || activeSupplierDetail.email}
+                  {detailChannels.contractsEmail || activeSupplierDetail.email}
                 </p>
               </div>
 
@@ -1266,10 +1368,10 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                   <span>قناة المالية والفواتير والتراخيص</span>
                 </span>
                 <p className="font-mono" dir="ltr">
-                  Finance Tel: {activeSupplierDetail.channels.financePhone || '—'}
+                  Finance Tel: {detailChannels.financePhone || '—'}
                 </p>
                 <p className="font-mono" dir="ltr">
-                  Finance Email: {activeSupplierDetail.channels.financeEmail || '—'}
+                  Finance Email: {detailChannels.financeEmail || '—'}
                 </p>
                 <p className="font-mono">
                   رخصة: {activeSupplierDetail.licenseNumber} (حتى {activeSupplierDetail.licenseExpiryDate})
@@ -1287,9 +1389,9 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
                   {activeSupplierDetail.commissionOrTerms}
                 </p>
               )}
-              {activeSupplierDetail.subServices.length > 0 && (
+              {detailSubServices.length > 0 && (
                 <p className="text-[var(--app-muted)]">
-                  الخدمات الفرعية: {activeSupplierDetail.subServices.join(' · ')}
+                  الخدمات الفرعية: {detailSubServices.join(' · ')}
                 </p>
               )}
               <p className="text-[var(--app-muted)]">
@@ -1298,7 +1400,8 @@ export const TourismManagementView: React.FC<TourismManagementViewProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

@@ -75,7 +75,7 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   { id: 'eco-4b', label: 'إدارة التطبيق الأساسي', group: 'التطبيقات والمشاريع' },
   { id: 'eco-4b-b2b', label: 'باقات الشركات B2B', group: 'التطبيقات والمشاريع' },
   { id: 'eco-4b-stages', label: 'مراحل التسليم والتشغيل', group: 'التطبيقات والمشاريع' },
-  { id: 'eco-wikala-daro', label: 'المشاريع الإضافية', group: 'التطبيقات والمشاريع' },
+  { id: 'future-projects', label: 'المشاريع المستقبلية والأفكار', group: 'التطبيقات والمشاريع' },
   { id: 'eco-infra', label: 'السحابة والشبكات', group: 'التطبيقات والمشاريع' },
   { id: 'app-workspace', label: 'مسار استلام التطبيقات والهيكل', group: 'التطبيقات والمشاريع' },
 
@@ -156,9 +156,57 @@ export const ROLE_PRESET_TEMPLATES: Record<
     granularActions: ALL_ACTIONS,
   },
   admin: {
-    label: 'مدير النظام',
-    allowedViews: ALL_VIEW_IDS.filter((v) => v !== 'archive-c' && v !== 'archive-questions'),
-    exportableViews: ALL_VIEW_IDS.filter((v) => v !== 'archive-c' && v !== 'archive-questions'),
+    label: 'مدير النظام / الإدارة التنفيذية',
+    allowedViews: [
+      'dash',
+      'dash-alerts',
+      'dash-charts',
+      'approvals',
+      'org-hub',
+      'org-sop',
+      'org-external',
+      'task-routing',
+      'documents',
+      'legal-workspace',
+      'ops-workspace',
+      'cs-workspace',
+      'marketing',
+      'marketing-budget',
+      'eco-overview',
+      'eco-4b',
+      'eco-4b-b2b',
+      'eco-4b-stages',
+      'future-projects',
+      'app-workspace',
+      'partners',
+      'partner-inspections',
+      'partner-accounts',
+      'tourism',
+      'tourism-car-rental',
+      'tourism-agencies',
+      'tourism-airlines',
+      'tourism-hotels',
+      'tourism-transport',
+      'tourism-concierge',
+      'payments',
+      'eco-finance',
+      'eco-ledger',
+      'company-setup',
+      'permissions',
+      'settings',
+      'settings-alerts',
+      'settings-audit',
+    ],
+    exportableViews: [
+      'dash',
+      'approvals',
+      'documents',
+      'partners',
+      'payments',
+      'eco-finance',
+      'eco-ledger',
+      'marketing',
+    ],
     canAdd: true,
     canEdit: true,
     canExport: true,
@@ -169,7 +217,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   gm: {
     label: 'الإدارة العامة',
-    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'documents', 'eco-finance'],
+    allowedViews: ['dash', 'approvals', 'org-hub', 'task-routing', 'documents', 'eco-finance', 'settings'],
+    exportableViews: ['dash', 'approvals', 'eco-finance'],
     canAdd: true,
     canEdit: true,
     canExport: true,
@@ -179,7 +228,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   cfo: {
     label: 'المدير المالي',
-    allowedViews: ['dash', 'approvals', 'eco-finance', 'eco-ledger', 'payments', 'task-routing', 'documents'],
+    allowedViews: ['dash', 'dash-charts', 'approvals', 'eco-finance', 'eco-ledger', 'payments', 'task-routing', 'documents', 'settings'],
+    exportableViews: ['dash', 'approvals', 'eco-finance', 'eco-ledger', 'payments'],
     canAdd: true,
     canEdit: true,
     canExport: true,
@@ -189,7 +239,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   accounting: {
     label: 'المحاسبة',
-    allowedViews: ['dash', 'eco-finance', 'eco-ledger', 'payments', 'task-routing', 'documents'],
+    allowedViews: ['dash', 'eco-finance', 'eco-ledger', 'payments', 'task-routing', 'documents', 'settings'],
+    exportableViews: ['eco-finance', 'eco-ledger', 'payments'],
     canAdd: true,
     canEdit: true,
     canExport: true,
@@ -199,7 +250,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   finance: {
     label: 'الإدارة المالية',
-    allowedViews: ['dash', 'approvals', 'eco-finance', 'eco-ledger', 'payments', 'task-routing'],
+    allowedViews: ['dash', 'approvals', 'eco-finance', 'eco-ledger', 'payments', 'task-routing', 'settings'],
+    exportableViews: ['approvals', 'eco-finance', 'eco-ledger', 'payments'],
     canAdd: true,
     canEdit: true,
     canExport: true,
@@ -209,7 +261,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   app_4b_lead: {
     label: 'مدير المبيعات / قائد المشروع',
-    allowedViews: ['dash', 'task-routing', 'documents', 'partners', 'ops-workspace'],
+    allowedViews: ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners', 'partner-inspections', 'partner-accounts', 'eco-4b', 'eco-4b-b2b', 'eco-4b-stages', 'settings'],
+    exportableViews: [],
     canAdd: true,
     canEdit: true,
     canExport: false,
@@ -218,8 +271,9 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canApproveFinancials: false,
   },
   app_4b_ops: {
-    label: 'مدير فريق / تشغيل',
-    allowedViews: ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners'],
+    label: 'قائد تشغيل الأسطول و4B',
+    allowedViews: ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners', 'partner-inspections', 'partner-accounts', 'eco-4b', 'eco-4b-b2b', 'eco-4b-stages', 'app-workspace', 'deliverables', 'settings'],
+    exportableViews: ['partners', 'partner-inspections'],
     canAdd: true,
     canEdit: true,
     canExport: false,
@@ -229,7 +283,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   app_wikala_lead: {
     label: 'قائد وحدة تجارية',
-    allowedViews: ['dash', 'task-routing', 'documents', 'tourism'],
+    allowedViews: ['dash', 'task-routing', 'documents', 'future-projects', 'app-workspace', 'deliverables', 'settings'],
+    exportableViews: [],
     canAdd: true,
     canEdit: true,
     canExport: false,
@@ -238,8 +293,20 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canApproveFinancials: false,
   },
   app_daro_lead: {
-    label: 'قائد قطاع الخدمات والسياحة',
-    allowedViews: ['dash', 'task-routing', 'documents', 'tourism'],
+    label: 'مسؤول السياحة والفنادق وتأجير السيارات — منصة دارو',
+    allowedViews: ['dash', 'task-routing', 'documents', 'future-projects', 'app-workspace', 'deliverables', 'tourism', 'tourism-car-rental', 'tourism-agencies', 'tourism-airlines', 'tourism-hotels', 'tourism-transport', 'tourism-concierge', 'settings'],
+    exportableViews: ['tourism', 'tourism-car-rental', 'tourism-hotels'],
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
+  },
+  marketing_head: {
+    label: 'رئيس التسويق',
+    allowedViews: ['dash', 'marketing', 'task-routing', 'documents', 'settings'],
+    exportableViews: ['marketing'],
     canAdd: true,
     canEdit: true,
     canExport: false,
@@ -247,19 +314,10 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canViewAdminDetails: false,
     canApproveFinancials: false,
   },
-  marketing_head: {
-    label: 'رئيس التسويق',
-    allowedViews: ['dash', 'marketing', 'marketing-budget', 'task-routing', 'documents'],
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: true,
-    canViewAdminDetails: false,
-    canApproveFinancials: false,
-  },
   marketing_sub: {
     label: 'فريق التسويق',
-    allowedViews: ['dash', 'marketing', 'task-routing', 'documents'],
+    allowedViews: ['dash', 'marketing', 'task-routing', 'documents', 'settings'],
+    exportableViews: [],
     canAdd: true,
     canEdit: false,
     canExport: false,
@@ -268,8 +326,29 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canApproveFinancials: false,
   },
   it: {
-    label: 'إدارة التكنولوجيا',
-    allowedViews: ['dash', 'task-routing', 'documents', 'hardware_assets', 'domains', 'providers', 'sites', 'rack', 'floorplan', 'settings-sync'],
+    label: 'إدارة التكنولوجيا والبنية التحتية',
+    allowedViews: [
+      'dash',
+      'task-routing',
+      'documents',
+      'floorplan',
+      'rack',
+      'broadnet-sms',
+      'hardware_assets',
+      'handover',
+      'eco-infra',
+      'app-workspace',
+      'deliverables',
+      'telecom_lines',
+      'domains',
+      'wanted_domains',
+      'providers',
+      'sites',
+      'api_keys',
+      'settings',
+      'settings-sync',
+    ],
+    exportableViews: ['hardware_assets', 'telecom_lines', 'domains', 'providers', 'sites'],
     canAdd: true,
     canEdit: true,
     canExport: true,
@@ -279,7 +358,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   apps: {
     label: 'متابعة التطبيقات',
-    allowedViews: ['dash', 'task-routing', 'apps', 'deliverables', 'app-workspace'],
+    allowedViews: ['dash', 'task-routing', 'apps', 'deliverables', 'app-workspace', 'settings'],
+    exportableViews: [],
     canAdd: true,
     canEdit: true,
     canExport: false,
@@ -288,8 +368,9 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canApproveFinancials: false,
   },
   ops: {
-    label: 'إدارة العمليات والمبيعات',
-    allowedViews: ['dash', 'task-routing', 'ops-workspace', 'documents', 'partners'],
+    label: 'إدارة العمليات والميدان',
+    allowedViews: ['dash', 'task-routing', 'ops-workspace', 'app-workspace', 'deliverables', 'partners', 'partner-inspections', 'documents', 'settings'],
+    exportableViews: ['partners', 'partner-inspections'],
     canAdd: true,
     canEdit: true,
     canExport: false,
@@ -299,7 +380,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   cs: {
     label: 'خدمة العملاء',
-    allowedViews: ['dash', 'task-routing', 'cs-workspace', 'documents'],
+    allowedViews: ['dash', 'task-routing', 'cs-workspace', 'documents', 'settings'],
+    exportableViews: [],
     canAdd: true,
     canEdit: true,
     canExport: false,
@@ -309,7 +391,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   hr: {
     label: 'الموارد البشرية',
-    allowedViews: ['dash', 'task-routing', 'org-hub', 'team', 'documents'],
+    allowedViews: ['dash', 'task-routing', 'org-hub', 'team', 'documents', 'settings'],
+    exportableViews: [],
     canAdd: true,
     canEdit: true,
     canExport: false,
@@ -319,7 +402,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   legal: {
     label: 'الشؤون القانونية',
-    allowedViews: ['dash', 'task-routing', 'legal-workspace', 'documents'],
+    allowedViews: ['dash', 'task-routing', 'legal-workspace', 'documents', 'settings'],
+    exportableViews: ['legal-workspace', 'documents'],
     canAdd: true,
     canEdit: true,
     canExport: true,
@@ -329,7 +413,8 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   external_partner: {
     label: 'شريك خارجي',
-    allowedViews: ['dash', 'task-routing', 'documents'],
+    allowedViews: ['dash', 'task-routing', 'documents', 'settings'],
+    exportableViews: [],
     canAdd: false,
     canEdit: false,
     canExport: false,
@@ -340,6 +425,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
   field_partner: {
     label: 'بوابة الشريك الميداني',
     allowedViews: ['partner-portal'],
+    exportableViews: [],
     canAdd: true,
     canEdit: false,
     canExport: false,
@@ -348,6 +434,31 @@ export const ROLE_PRESET_TEMPLATES: Record<
     canApproveFinancials: false,
   },
 };
+
+export const INFRA_AND_SMS_ONLY_VIEWS = new Set<ViewId>([
+  'floorplan',
+  'rack',
+  'broadnet-sms',
+  'hardware_assets',
+  'handover',
+  'eco-infra',
+  'telecom_lines',
+  'domains',
+  'wanted_domains',
+  'providers',
+  'sites',
+  'api_keys',
+]);
+
+export const TOURISM_ONLY_VIEWS = new Set<ViewId>([
+  'tourism',
+  'tourism-car-rental',
+  'tourism-agencies',
+  'tourism-airlines',
+  'tourism-hotels',
+  'tourism-transport',
+  'tourism-concierge',
+]);
 
 export function expandDerivedAllowedViews(
   views: ViewId[],
@@ -371,11 +482,27 @@ export function expandDerivedAllowedViews(
   set.delete('archive-c');
   set.delete('archive-questions');
 
-  if (set.has('partners')) {
+  // Strict domain walls: Infrastructure & SMS gateway are ONLY for Super Admin or IT
+  if (context.rolePreset !== 'it') {
+    for (const v of INFRA_AND_SMS_ONLY_VIEWS) {
+      set.delete(v);
+    }
+  }
+
+  // Strict domain wall: Tourism views are NOT leaked to non-admin / non-tourism roles
+  if (context.roleCategory !== 'admin' && context.rolePreset !== 'app_daro_lead') {
+    for (const v of TOURISM_ONLY_VIEWS) {
+      set.delete(v);
+    }
+  }
+
+  if (set.has('partners') && (context.roleCategory === 'admin' || context.rolePreset === 'app_4b_ops' || context.rolePreset === 'app_4b_lead')) {
     set.add('partner-inspections');
     set.add('partner-accounts');
+  } else if (set.has('partners') && context.rolePreset === 'ops') {
+    set.add('partner-inspections');
   }
-  if (set.has('tourism')) {
+  if (set.has('tourism') && (context.roleCategory === 'admin' || context.rolePreset === 'app_daro_lead')) {
     set.add('tourism-car-rental');
     set.add('tourism-agencies');
     set.add('tourism-airlines');
@@ -383,7 +510,7 @@ export function expandDerivedAllowedViews(
     set.add('tourism-transport');
     set.add('tourism-concierge');
   }
-  if (set.has('settings') && context.canViewAdminDetails) {
+  if (set.has('settings') && context.roleCategory === 'admin' && context.canViewAdminDetails) {
     set.add('permissions');
   }
   return Array.from(set);
@@ -429,7 +556,7 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
     displayLabel: 'فهد',
     department: 'الإدارة التنفيذية',
     jobTitle: 'الإدارة التنفيذية والشريك المؤسس',
-    rolePreset: 'owner_exec',
+    rolePreset: 'admin',
     roleCategory: 'admin',
     isSuperAdmin: false,
     accountType: 'internal',
@@ -491,6 +618,17 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
     isSuperAdmin: false,
     accountType: 'internal',
     voipExt: '401',
+  },
+  {
+    id: 'eng-mohanad',
+    username: 'mohanad',
+    displayLabel: 'مهند هشام رشاد',
+    department: 'إدارة التكنولوجيا والأنظمة',
+    jobTitle: 'مهندس برمجيات React / Next.js وتكنولوجيا المعلومات',
+    rolePreset: 'it',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
   },
   {
     id: 'ops-mowaffaq',
@@ -640,8 +778,9 @@ function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount 
     canViewAdminDetails = true;
     canApproveFinancials = true;
   } else if (isFahd) {
-    allowedViews = ALL_VIEW_IDS.filter((v) => v !== 'archive-c' && v !== 'archive-questions');
-    exportableViews = [...allowedViews];
+    const adminTpl = ROLE_PRESET_TEMPLATES.admin;
+    allowedViews = [...adminTpl.allowedViews];
+    exportableViews = [...(adminTpl.exportableViews || [])];
     canViewCosts = true;
     canViewAdminDetails = true;
     canApproveFinancials = true;
@@ -653,21 +792,28 @@ function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount 
   } else {
     const tpl = ROLE_PRESET_TEMPLATES[item.rolePreset as keyof typeof ROLE_PRESET_TEMPLATES];
     if (tpl) {
-      allowedViews = expandDerivedAllowedViews(tpl.allowedViews, {
+      let baseViews = [...tpl.allowedViews];
+      if (item.username === 'a.obeid') {
+        baseViews = baseViews.filter(
+          (v) => v !== 'api_keys' && v !== 'settings-sync' && v !== 'handover' && v !== 'eco-infra'
+        );
+      }
+      allowedViews = expandDerivedAllowedViews(baseViews, {
         id: item.id,
+        roleCategory: item.roleCategory,
         rolePreset: item.rolePreset,
         department: item.department,
         canViewCosts: tpl.canViewCosts,
       });
-      exportableViews = tpl.exportableViews;
+      exportableViews = item.username === 'a.obeid' ? [] : tpl.exportableViews;
       canAdd = tpl.canAdd;
       canEdit = tpl.canEdit;
-      canExport = tpl.canExport;
+      canExport = item.username === 'a.obeid' ? false : tpl.canExport;
       canViewCosts = tpl.canViewCosts;
       canViewAdminDetails = tpl.canViewAdminDetails;
       canApproveFinancials = Boolean(tpl.canApproveFinancials);
     } else {
-      allowedViews = ['dash', 'task-routing'];
+      allowedViews = ['dash', 'task-routing', 'settings'];
     }
   }
 
@@ -774,6 +920,43 @@ export async function saveAppUser(
     inMemoryUsersCache.push(createFallbackUserAccount(fallbackItem));
   }
   return [...inMemoryUsersCache];
+}
+
+export async function createQuickEmployeeAccount(payload: {
+  username: string;
+  displayLabel: string;
+  password: string;
+  department: string;
+  jobTitle: string;
+  rolePreset: RolePreset;
+  roleCategory?: UserRoleCategory;
+}): Promise<{ user: AppUserAccount; users: AppUserAccount[] }> {
+  const res = await fetch('/api/users', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
+      'X-Requested-With': 'NOUB-CRM',
+    },
+    body: JSON.stringify({
+      ...payload,
+      roleCategory: payload.roleCategory || 'employee',
+      accountType: payload.rolePreset === 'field_partner' ? 'external_partner' : 'internal',
+      active: true,
+      mustChangePassword: true,
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    user?: AppUserAccount;
+    error?: string;
+  };
+  if (!res.ok || !data.user) {
+    throw new Error(data.error || 'تعذر إنشاء حساب الموظف الجديد.');
+  }
+  const users = await loadAppUsersFromSupabase();
+  return { user: data.user, users };
 }
 
 export async function toggleUserActiveStatus(
@@ -1119,6 +1302,17 @@ export function canUserAccessView(user: AppUserAccount | null, viewId: ViewId): 
     return false;
   }
   if (isSuperAdminAccount(user)) return true;
+
+  // Hard domain firewall: Infrastructure & SMS gateway ONLY for Super Admin or IT role
+  if (INFRA_AND_SMS_ONLY_VIEWS.has(viewId) && user.rolePreset !== 'it') {
+    return false;
+  }
+
+  // Hard domain firewall: Tourism workspace ONLY for Admin / DARO Tourism Lead (if granted)
+  if (TOURISM_ONLY_VIEWS.has(viewId) && user.roleCategory !== 'admin' && user.rolePreset !== 'app_daro_lead') {
+    return false;
+  }
+
   if (
     (viewId === 'marketing-budget' || viewId === 'eco-finance' || viewId === 'eco-ledger') &&
     !user.canViewCosts
@@ -1127,13 +1321,13 @@ export function canUserAccessView(user: AppUserAccount | null, viewId: ViewId): 
   }
   if (
     (viewId === 'permissions' || viewId === 'company-setup') &&
-    !(user.canViewAdminDetails || user.roleCategory === 'admin' || user.allowedViews.includes(viewId))
+    !(user.roleCategory === 'admin' && (user.canViewAdminDetails || user.allowedViews.includes(viewId)))
   ) {
     return false;
   }
   const override = user.viewPermissions?.[viewId];
   if (override && override.view === false) return false;
-  if (viewId === 'settings' || viewId === 'settings-alerts' || viewId === 'task-routing') {
+  if (viewId === 'settings' || viewId === 'task-routing') {
     return true;
   }
   return user.allowedViews.includes(viewId);

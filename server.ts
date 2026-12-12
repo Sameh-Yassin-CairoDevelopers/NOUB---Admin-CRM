@@ -16,6 +16,8 @@ import {
   authenticateUser,
   buildPopulatedCleanSql,
   changeOwnAccountPassword,
+  convertDeliverableToTask,
+  convertTaskToDeliverables,
   createOrUpdateUserAccount,
   emitRealtimeEvent,
   executeArchiveAction,
@@ -29,10 +31,13 @@ import {
   isSuperAdminUser,
   issueQuickSandboxLogin,
   listQuickLoginAccounts,
+  moveCompanyApprovedRecordsToFuture,
   needsInitialAdminSetup,
   renumberCompanyApprovedRecords,
+  reorderCompanyApprovedRecords,
   resolveSessionUser,
   restoreFromRuntimeBackup,
+  restoreFutureProjectToApprovedRecord,
   revokeSession,
   sanitizeUser,
   saveStore,
@@ -41,12 +46,13 @@ import {
   subscribeRealtime,
   syncScheduledTaskTransitions,
   triggerAutomatedDistribution,
+  triggerFutureProjectsIsolationScan,
   upsertCompanyApprovedRecord,
   zeroAllNonAdminWorkspaces,
   type StoredUser,
 } from './src/server/dbStore';
 import { extractAllHistoricalArchive } from './src/server/archiveExtractor';
-import type { ArchiveActionType, TaskAssignmentRecord, UnifiedTaskStatus } from './src/types/crm';
+import type { ArchiveActionType, FutureProjectGroup, TaskAssignmentRecord, UnifiedTaskStatus } from './src/types/crm';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -604,6 +610,40 @@ async function startServer() {
     res.json({ ok: true, records });
   });
 
+  app.post('/api/company/approved-records/reorder', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const records = reorderCompanyApprovedRecords(req.authUser!, {
+        recordId: typeof body.recordId === 'string' ? body.recordId : undefined,
+        direction: body.direction === 'up' || body.direction === 'down' ? body.direction : undefined,
+        targetNumber: typeof body.targetNumber === 'number' ? body.targetNumber : Number(body.targetNumber || 0) || undefined,
+        orderedIds: Array.isArray(body.orderedIds) ? body.orderedIds : undefined,
+      });
+      res.json({ ok: true, records });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر إعادة ترتيب البنود.' });
+    }
+  });
+
+  app.post('/api/company/approved-records/move-to-future', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const recordIds = Array.isArray(body.recordIds)
+        ? body.recordIds.map((x) => sanitizeLine(x, 120)).filter(Boolean)
+        : typeof body.recordId === 'string' && body.recordId
+          ? [sanitizeLine(body.recordId, 120)]
+          : [];
+      const projectGroup = sanitizeLine(body.projectGroup, 40) as FutureProjectGroup;
+      const result = moveCompanyApprovedRecordsToFuture(req.authUser!, {
+        recordIds,
+        projectGroup,
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'تعذر نقل البنود للمشاريع المستقبلية.' });
+    }
+  });
+
   app.delete('/api/company/approved-records/:id', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
     const db = getStore();
     db.companyApprovedRecords = db.companyApprovedRecords.filter((r) => r.id !== req.params.id);
@@ -879,6 +919,54 @@ async function startServer() {
     res.json({ ok: true, task });
   });
 
+  app.post('/api/tasks/bulk-assign', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const db = getStore();
+    const actor = req.authUser!;
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const taskIds = Array.isArray(body.taskIds) ? body.taskIds.map(String) : [];
+    const assigneeUserIds = Array.isArray(body.assigneeUserIds) ? body.assigneeUserIds.map(String) : [];
+    if (taskIds.length === 0) {
+      res.status(400).json({ error: 'يرجى تحديد مهمة واحدة على الأقل.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    const companyId = actor.companyId || 'default-company';
+    const idSet = new Set(taskIds);
+    const resolvedUsers = assigneeUserIds
+      .map((uid) => db.users.find((u) => u.id === uid))
+      .filter((u): u is StoredUser => Boolean(u));
+    const resolvedNames =
+      typeof body.assigneeName === 'string' && body.assigneeName.trim()
+        ? sanitizeLine(body.assigneeName, 200)
+        : resolvedUsers.map((u) => u.displayLabel).join('، ');
+
+    let updatedCount = 0;
+    for (const task of db.taskAssignments) {
+      if (!idSet.has(task.id)) continue;
+      if (assigneeUserIds.length > 0) {
+        task.assigneeUserIds = assigneeUserIds;
+        task.assigneeUserId = assigneeUserIds[0] || task.assigneeUserId;
+        if (resolvedNames) task.assigneeName = resolvedNames;
+        task.assignedToSuperadmin = resolvedUsers.every((u) => isSuperAdminUser(u));
+      }
+      if (body.priority === 'حرجة' || body.priority === 'عالية' || body.priority === 'متوسطة') {
+        task.priority = body.priority;
+      }
+      if (body.dueDate !== undefined) {
+        task.dueDate = body.dueDate ? sanitizeLine(body.dueDate, 32) : null;
+      }
+      if (body.startDate !== undefined) {
+        task.startDate = body.startDate ? sanitizeLine(body.startDate, 32) : null;
+      }
+      task.updatedAt = now;
+      updatedCount += 1;
+    }
+    syncScheduledTaskTransitions(db);
+    saveStore();
+    emitRealtimeEvent('update', 'task_assignments', companyId);
+    res.json({ ok: true, updatedCount, tasks: getTasksForUser(actor) });
+  });
+
   app.post('/api/tasks/:id/split', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     try {
       const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
@@ -908,7 +996,14 @@ async function startServer() {
       res.status(404).json({ error: 'المهمة غير موجودة.' });
       return;
     }
-    // Never silently destroy — move to cancelled state preserving history
+    if (req.query.hard === 'true') {
+      db.taskAssignments = db.taskAssignments.filter((t) => t.id !== req.params.id);
+      saveStore();
+      emitRealtimeEvent('delete', 'task_assignments', task.companyId || 'default-company');
+      res.json({ ok: true, deletedId: req.params.id });
+      return;
+    }
+    // Soft cancel default preserving history
     task.status = 'ملغي';
     task.cancellationReason = 'تم الإلغاء والتجميد بواسطة المشرف العام';
     task.updatedAt = new Date().toISOString();
@@ -930,6 +1025,10 @@ async function startServer() {
     }
     if (['historical_archive_items', 'archive_question_bank', 'archive_decision_logs', 'app_users'].includes(table)) {
       res.status(403).json({ error: 'الوصول المباشر لهذا الجدول غير مسموح.' });
+      return;
+    }
+    if (table === 'api_keys' && !isSuperAdminUser(actor) && actor.rolePreset !== 'it') {
+      res.status(403).json({ error: 'مفاتيح الربط التقني محصورة على المشرف العام وإدارة التكنولوجيا فقط.' });
       return;
     }
     const companyId = actor.companyId || 'default-company';
@@ -1049,6 +1148,11 @@ async function startServer() {
       }
     }
 
+    if (table === 'deliverables' && payload.progress_pct !== undefined) {
+      const pctNum = Number(payload.progress_pct);
+      payload.progress_pct = Number.isFinite(pctNum) ? Math.max(0, Math.min(100, Math.round(pctNum))) : 0;
+    }
+
     const targetId = payload.id || `${table}-${crypto.randomUUID().slice(0, 8)}`;
     if (!db.tables[table]) db.tables[table] = [];
     const existingIdx = db.tables[table].findIndex((r) => String(r.id) === String(targetId));
@@ -1114,7 +1218,12 @@ async function startServer() {
       return;
     }
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
-    rows[idx] = { ...rows[idx], ...body, id: rows[idx].id, updated_at: new Date().toISOString() };
+    const sanitizedBody = { ...body };
+    if (table === 'deliverables' && sanitizedBody.progress_pct !== undefined) {
+      const pctNum = Number(sanitizedBody.progress_pct);
+      sanitizedBody.progress_pct = Number.isFinite(pctNum) ? Math.max(0, Math.min(100, Math.round(pctNum))) : 0;
+    }
+    rows[idx] = { ...rows[idx], ...sanitizedBody, id: rows[idx].id, updated_at: new Date().toISOString() };
     saveStore();
     emitRealtimeEvent('update', table, actor.companyId || 'default-company');
     res.json({ ok: true, row: rows[idx] });
@@ -1128,6 +1237,90 @@ async function startServer() {
     saveStore();
     emitRealtimeEvent('delete', table, req.authUser!.companyId || 'default-company');
     res.json({ ok: true });
+  });
+
+  app.post('/api/future-projects/isolate-scan', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = triggerFutureProjectsIsolationScan(req.authUser!);
+      res.json({ ok: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'تعذر تنفيذ فحص وعزل المشاريع المستقبلية.' });
+    }
+  });
+
+  app.post('/api/future-projects/:id/restore-to-approved', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const result = restoreFutureProjectToApprovedRecord(req.authUser!, sanitizeLine(req.params.id, 140));
+      res.json({ ok: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'تعذر استعادة البند إلى بيانات الشركة.' });
+    }
+  });
+
+  app.post('/api/deliverables/from-task', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const taskId = sanitizeLine(body.taskId, 120);
+      const appId = sanitizeLine(body.appId, 80) || 'app-4b-unified';
+      const stage = sanitizeLine(body.stage, 120) || 'التطوير';
+      if (!taskId) {
+        res.status(400).json({ error: 'معرف المهمة مطلوب للتحويل.' });
+        return;
+      }
+      const checklistItemIds = Array.isArray(body.checklistItemIds)
+        ? body.checklistItemIds.map((id) => sanitizeLine(id, 120)).filter(Boolean)
+        : undefined;
+      const owner = body.owner !== undefined ? sanitizeLine(body.owner, 140) : undefined;
+      const status = body.status !== undefined ? sanitizeLine(body.status, 40) : undefined;
+      const rawPct = body.progressPct !== undefined ? Number(body.progressPct) : undefined;
+      const progressPct =
+        typeof rawPct === 'number' && Number.isFinite(rawPct)
+          ? Math.max(0, Math.min(100, Math.round(rawPct)))
+          : undefined;
+      const result = convertTaskToDeliverables(req.authUser!, {
+        taskId,
+        appId,
+        stage,
+        checklistItemIds,
+        owner,
+        status,
+        progressPct,
+        removeFromTask: body.removeFromTask !== false,
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'تعذر تحويل المهمة إلى مسار الاستلام.' });
+    }
+  });
+
+  app.post('/api/deliverables/:id/to-task', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const deliverableId = sanitizeLine(req.params.id, 120);
+      if (!deliverableId) {
+        res.status(400).json({ error: 'معرف بند الاستلام مطلوب.' });
+        return;
+      }
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const assigneeUserIds = Array.isArray(body.assigneeUserIds)
+        ? body.assigneeUserIds.map((id) => sanitizeLine(id, 120)).filter(Boolean)
+        : undefined;
+      const priority =
+        body.priority === 'حرجة' || body.priority === 'متوسطة' || body.priority === 'عالية'
+          ? body.priority
+          : undefined;
+      const result = convertDeliverableToTask(req.authUser!, deliverableId, {
+        taskTitle: body.taskTitle !== undefined ? sanitizeLine(body.taskTitle, 320) : undefined,
+        category: body.category !== undefined ? sanitizeLine(body.category, 120) : undefined,
+        priority,
+        assigneeUserIds,
+        dueDate: body.dueDate !== undefined ? (body.dueDate ? sanitizeLine(body.dueDate, 32) : null) : undefined,
+        notificationNote: body.notificationNote !== undefined ? sanitizeLine(body.notificationNote, 500) : undefined,
+        removeDeliverable: body.removeDeliverable !== false,
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'تعذر تحويل بند الاستلام إلى مهمة.' });
+    }
   });
 
   // =========================================================================
@@ -1357,6 +1550,11 @@ async function startServer() {
   // BROADNET SMS GATEWAY PROXY (ENV VARS ONLY — ZERO HARDCODED SECRETS)
   // =========================================================================
   app.post('/api/sms/send', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.authUser!;
+    if (!isSuperAdminUser(actor) && actor.rolePreset !== 'it') {
+      res.status(403).json({ error: 'بوابة إرسال الرسائل محصورة على المشرف العام وإدارة التكنولوجيا (IT) فقط.' });
+      return;
+    }
     if (!checkRateLimit(req, 30, 60_000)) {
       res.status(429).json({ error: 'تم تجاوز الحد المسموح للإرسال مؤقتاً.' });
       return;
@@ -1426,11 +1624,21 @@ async function startServer() {
     }
   });
 
-  app.get('/api/sms/logs', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/sms/logs', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.authUser!;
+    if (!isSuperAdminUser(actor) && actor.rolePreset !== 'it') {
+      res.status(403).json({ error: 'سجل الرسائل متاح للمشرف العام وإدارة التكنولوجيا (IT) فقط.' });
+      return;
+    }
     res.json({ logs: smsLogsStore, totalCount: totalSmsSentCount });
   });
 
-  app.get('/api/sms/stats', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/sms/stats', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.authUser!;
+    if (!isSuperAdminUser(actor) && actor.rolePreset !== 'it') {
+      res.status(403).json({ error: 'إحصائيات الرسائل متاحة للمشرف العام وإدارة التكنولوجيا (IT) فقط.' });
+      return;
+    }
     const successCount = smsLogsStore.filter((l) => l.success).length;
     const failCount = smsLogsStore.filter((l) => !l.success).length;
     res.json({
