@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RotateCcw,
-  Box,
-  Square,
   Search,
   Server,
   HardDrive,
@@ -27,11 +25,10 @@ import {
   MoveHorizontal,
   SlidersHorizontal,
 } from 'lucide-react';
-import { PerlaRack3DView } from './PerlaRack3DView';
 import {
   RACK_EXTRA_SPECS,
   VLAN_DEFINITIONS,
-} from './PerlaRack3DView';
+} from '../data/rackSpecs';
 import type { RackDevice, RackPort } from '../types/crm';
 
 const RACK_META = {
@@ -104,8 +101,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
 
-  // View toggles (default to 3D WebGL view)
-  const [is3D, setIs3D] = useState(true);
+  // Interactive 2D rack view toggles
   const [glassDoor, setGlassDoor] = useState(false);
   const [rackLight, setRackLight] = useState(true);
   const [showPatchCables, setShowPatchCables] = useState(true);
@@ -428,7 +424,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
 
   return (
     <div className="space-y-2.5">
-      {/* Compact Single-Line Rack Header so 3D Canvas opens immediately on ONE screen */}
+      {/* Compact Single-Line Rack Header */}
       <div className="bg-slate-950 text-slate-100 border border-slate-800 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Server className="w-4 h-4 text-cyan-400 shrink-0" />
@@ -449,55 +445,6 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
               {hoveredControlLabel}
             </span>
           )}
-
-          {/* Lit / Dim 2D & 3D Micro Toggle */}
-          <div className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 gap-0.5">
-            <div className="relative group">
-              <button
-                type="button"
-                onClick={() => setIs3D(false)}
-                onMouseEnter={() => setHoveredControlLabel('المخطط التفصيلي 2D للمنافذ')}
-                onMouseLeave={() => setHoveredControlLabel(null)}
-                title="المخطط التفصيلي 2D"
-                aria-label="المخطط التفصيلي 2D"
-                aria-pressed={!is3D}
-                className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
-                  !is3D
-                    ? 'bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
-                    : 'text-slate-500 opacity-45 hover:opacity-85'
-                }`}
-              >
-                <Square className="w-3 h-3" />
-                <span>2D</span>
-              </button>
-              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
-                مخطط 2D
-              </span>
-            </div>
-
-            <div className="relative group">
-              <button
-                type="button"
-                onClick={() => setIs3D(true)}
-                onMouseEnter={() => setHoveredControlLabel('عرض ثلاثي الأبعاد 3D للراك')}
-                onMouseLeave={() => setHoveredControlLabel(null)}
-                title="عرض ثلاثي الأبعاد 3D"
-                aria-label="عرض ثلاثي الأبعاد 3D"
-                aria-pressed={is3D}
-                className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
-                  is3D
-                    ? 'bg-orange-500 text-slate-950 shadow-[0_0_10px_rgba(249,115,22,0.6)]'
-                    : 'text-slate-500 opacity-45 hover:opacity-85'
-                }`}
-              >
-                <Box className="w-3 h-3" />
-                <span>3D</span>
-              </button>
-              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] font-semibold text-white whitespace-nowrap shadow-lg">
-                مجسم 3D
-              </span>
-            </div>
-          </div>
 
           {onOpenFloorPlan && (
             <button
@@ -545,78 +492,8 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
         </div>
       </div>
 
-      {/* Main Split View: 3D/2D Rack Canvas + Docked Side Controls, Inspector & Network Info Panel */}
+      {/* Main Split View: Interactive 2D Rack + Docked Side Controls, Inspector & Network Info Panel */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
-        {is3D ? (
-          <div
-            className={`${
-              inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
-            } bg-slate-950 border border-slate-800 rounded-xl p-2 flex flex-col gap-2 text-slate-100`}
-            style={{ height: '636px' }}
-          >
-            <div className="flex-1 min-h-0">
-              <PerlaRack3DView
-                devices={devices}
-                ports={ports}
-                selectedDeviceId={selectedDevice?.id ?? null}
-                selectedPortId={selectedPort?.id ?? null}
-                r640SlidOut={r640SlidOut}
-                glassDoorClosed={glassDoor}
-                rackLightOn={rackLight}
-                showPatchCables={showPatchCables}
-                rearView={rearView}
-                ledBlink={ledBlink}
-                activeVlanFilter={activeVlanFilter}
-                searchQuery={searchQuery}
-                onSelectDevice={(devId) => selectDeviceOnly(devId)}
-                onSelectPort={(port) => selectPortItem(port)}
-                onPortDoubleClick={(port) => handlePortDoubleClick(port)}
-                onInspectExtra={(info) => inspectExtra(info)}
-                onSelectCable={(cableId, info) => {
-                  setActiveCableId(cableId);
-                  inspectExtra(info);
-                }}
-                onToggleSlideOut={() => setR640SlidOut((v) => !v)}
-                onToggleGlassDoor={() => setGlassDoor((v) => !v)}
-                onToggleRackLight={() => setRackLight((v) => !v)}
-                onTogglePatchCables={() => setShowPatchCables((v) => !v)}
-                onRearViewChange={(isRear) => setRearView(isRear)}
-              />
-            </div>
-
-            {/* Selected Unit Quick Strip at bottom of 3D Viewport */}
-            {selectedDevice && (
-              <div className="shrink-0 rounded-lg bg-slate-900 border border-slate-800 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <HardDrive className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <div className="min-w-0 truncate">
-                    <span className="text-xs font-bold text-white ml-2">{selectedDevice.arabic_name}</span>
-                    <span className="text-[11px] font-mono text-slate-400" dir="ltr">
-                      U{selectedDevice.u_position_start}
-                      {selectedDevice.u_height > 1
-                        ? `-U${selectedDevice.u_position_start + selectedDevice.u_height - 1}`
-                        : ''}{' '}
-                      · {selectedDevice.model} · {selectedDevice.ip_management} · {selectedDevice.power_watts}W
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {quickFlashMsg && (
-                    <span className="text-[11px] font-semibold text-emerald-300">{quickFlashMsg}</span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setIs3D(false)}
-                    className="px-2 py-1 rounded-md text-[11px] font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Network className="w-3 h-3" />
-                    <span>تفاصيل 2D</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
         <div
           className={`${
             inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
@@ -1498,7 +1375,6 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
           </div>
           </div>
         </div>
-        )}
 
         {/* RIGHT: Unified Side-Docked Rack Controls, Live Inspector & Network Console */}
         {!inspectorCollapsed && (
@@ -1506,7 +1382,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
             className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
             style={{ height: '636px' }}
           >
-            {/* Docked Rack Controls Header (Combo-boxes + Checkboxes right beside 3D Rack!) */}
+            {/* Docked Rack Controls Header */}
             <div className="bg-slate-950 text-slate-100 p-2.5 space-y-2 border-b border-slate-800 shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-300">

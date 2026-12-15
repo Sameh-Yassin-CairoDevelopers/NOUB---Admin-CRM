@@ -31,11 +31,13 @@ import {
   loadLedgerEntries,
   loadMarketingAppProgress,
   loadMarketingTopics,
+  loadMarketingTranches,
   moveGenericItemToFuture,
   moveMarketingTopicsToFutureApi,
   saveLedgerEntry,
   saveMarketingAppProgress,
   saveMarketingTopic,
+  saveMarketingTranche,
   saveTaskAssignmentsBatch,
 } from '../lib/dataService';
 import {
@@ -55,6 +57,7 @@ import type {
   LedgerEntryItem,
   MarketingAppProgressRecord,
   MarketingTopicItem,
+  MarketingTrancheItem,
   TaskAssignmentRecord,
   ViewId,
 } from '../types/crm';
@@ -64,6 +67,10 @@ import {
   UniversalTimelineInfographic,
   type TimelineInfographicNode,
 } from './UniversalTimelineInfographic';
+import {
+  DEFAULT_INITIAL_TRANCHES,
+  MarketingTranchesPlan,
+} from './MarketingTranchesPlan';
 
 interface MarketingWorkspaceViewProps {
   sectionMode?: 'team-topics' | 'budget';
@@ -148,6 +155,8 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
   const [newProgStage, setNewProgStage] = useState('الإعداد والتجهيز');
 
   // Budget Mode state
+  const [budgetSubTab, setBudgetSubTab] = useState<'tranches' | 'ledger' | 'timeline'>('tranches');
+  const [marketingTranches, setMarketingTranches] = useState<MarketingTrancheItem[]>([]);
   const [budgetLayout, setBudgetLayout] = useState<'cards' | 'table' | 'timeline'>('cards');
   const [showAddBudget, setShowAddBudget] = useState(false);
   const [newBudgetDesc, setNewBudgetDesc] = useState('');
@@ -182,13 +191,22 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
       fetchCompanySettings(),
       loadAppUsersFromSupabase(),
       loadLedgerEntries(),
-    ]).then(([rows, progRows, settings, users, ledger]) => {
+      loadMarketingTranches(),
+    ]).then(async ([rows, progRows, settings, users, ledger, tranchesLoaded]) => {
       if (!mounted) return;
       setTopics([...rows].sort((a, b) => Number(a.topicNumber || 0) - Number(b.topicNumber || 0)));
       setAppProgress(progRows);
       setCompanySettings(settings);
       setTeamUsers(users);
       setLedgerEntries(ledger);
+      if (tranchesLoaded && tranchesLoaded.length > 0) {
+        setMarketingTranches(tranchesLoaded);
+      } else {
+        for (const item of DEFAULT_INITIAL_TRANCHES) {
+          await saveMarketingTranche(item);
+        }
+        setMarketingTranches(DEFAULT_INITIAL_TRANCHES);
+      }
       if (settings.projects.length > 0) {
         const firstProj = settings.projects[0];
         setNewTopicApp(typeof firstProj === 'string' ? firstProj : firstProj.name);
@@ -227,8 +245,16 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
     [ledgerEntries]
   );
 
+  const approvedMarketingLedgerCount = useMemo(
+    () => marketingLedger.filter((e) => e.ownerApprovalStatus === 'approved_by_owner').length,
+    [marketingLedger]
+  );
+
   const totalMarketingSpend = useMemo(
-    () => marketingLedger.reduce((sum, e) => sum + Number(e.debitEgp || 0), 0),
+    () =>
+      marketingLedger
+        .filter((e) => e.ownerApprovalStatus === 'approved_by_owner')
+        .reduce((sum, e) => sum + Number(e.debitEgp || 0), 0),
     [marketingLedger]
   );
 
@@ -551,7 +577,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
     notify(`تم تقسيم الميزانية إلى ${validParts.length} بنود مستقلة بنجاح.`);
   };
 
-  const currency = companySettings.currencyCode || 'EGP';
+  const currency = companySettings?.currencyCode || 'EGP';
 
   const topicTimelineItems: TimelineInfographicNode[] = useMemo(
     () =>
@@ -652,12 +678,15 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             <div className="p-5">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
-                  إجمالي ميزانية ومصروفات التسويق
+                  مصروفات التسويق المعتمدة من المالك
                 </p>
                 <Receipt className="w-5 h-5 royal-kpi-icon" />
               </div>
               <p className="text-2xl font-bold font-mono tabular-nums royal-kpi-value mt-2">
                 {totalMarketingSpend.toLocaleString('en-US')} {currency}
+              </p>
+              <p className="text-[11px] text-[var(--app-muted)] mt-1 tabular-nums">
+                {approvedMarketingLedgerCount} معتمد · {marketingLedger.length - approvedMarketingLedgerCount} بانتظار اعتماد المالك
               </p>
             </div>
             <div className="royal-kpi-bar" />
@@ -686,61 +715,131 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
               <p className="text-2xl font-bold font-mono tabular-nums royal-kpi-value mt-2">
                 {marketingLedger.length}
               </p>
-              <p className="text-[11px] text-[var(--app-muted)] mt-1">
-                {marketingLedger.filter((r) => r.status === 'مرحّل').length} بند معتمد/مرحّل
+              <p className="text-[11px] text-[var(--app-muted)] mt-1 tabular-nums">
+                {approvedMarketingLedgerCount} معتمد من المالك
               </p>
             </div>
             <div className="royal-kpi-bar" />
           </div>
         </div>
 
-        {/* Budget Toolbar */}
-        <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <h3 className="text-sm font-bold">إدارة ميزانيات ومصروفات الحملات التسويقية</h3>
-            <p className="text-xs text-[var(--app-muted)]">
-              إضافة بنود الميزانية وتعديلها وتوزيعها على الحملات أو عزلها للمشاريع المستقبلية.
-            </p>
+        {/* Top-Level Budget SubTab Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--app-border)]">
+          <div className="ui-tab-bar">
+            <button
+              type="button"
+              onClick={() => setBudgetSubTab('tranches')}
+              className={`ui-tab-btn ${budgetSubTab === 'tranches' ? 'ui-tab-btn-active' : ''}`}
+            >
+              <Megaphone className="w-3.5 h-3.5" />
+              <span>خطة الدفعات والتايم بلان ({marketingTranches.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBudgetSubTab('ledger')}
+              className={`ui-tab-btn ${budgetSubTab === 'ledger' ? 'ui-tab-btn-active' : ''}`}
+            >
+              <Receipt className="w-3.5 h-3.5" />
+              <span>سجل المصروفات بالدفتر العام ({marketingLedger.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBudgetSubTab('timeline')}
+              className={`ui-tab-btn ui-tab-btn-timeline ${budgetSubTab === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              <span>تايم لاين الدفعات</span>
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="ui-tab-bar">
-              <button
-                type="button"
-                onClick={() => setBudgetLayout('cards')}
-                className={`ui-tab-btn ${budgetLayout === 'cards' ? 'ui-tab-btn-active' : ''}`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span>بطاقات</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setBudgetLayout('table')}
-                className={`ui-tab-btn ${budgetLayout === 'table' ? 'ui-tab-btn-active' : ''}`}
-              >
-                <List className="w-3.5 h-3.5" />
-                <span>جدول</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setBudgetLayout('timeline')}
-                className={`ui-tab-btn ${budgetLayout === 'timeline' ? 'ui-tab-btn-active' : ''}`}
-              >
-                <GitBranch className="w-3.5 h-3.5" />
-                <span>تايم لاين</span>
-              </button>
-            </div>
+          <div className="text-xs font-semibold text-[var(--app-muted)]">
+            ميزانية 4B المخططة:{' '}
+            <span className="font-mono font-bold text-[var(--app-accent)]">
+              {marketingTranches.reduce((s, t) => s + Number(t.totalAmount || 0), 0).toLocaleString('en-US')} {currency}
+            </span>
+          </div>
+        </div>
 
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => setShowAddBudget((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>إضافة بند ميزانية / مصروف</span>
-              </button>
-            )}
+        {/* Tranches Time-Plan View */}
+        {budgetSubTab === 'tranches' && (
+          <MarketingTranchesPlan
+            tranches={marketingTranches}
+            canEdit={canEdit}
+            currency={currency}
+            marketingMembers={marketingMembers}
+            currentUser={currentUser}
+            onNavigateView={onNavigateView}
+            onUpdateTranches={(updated) => setMarketingTranches(updated)}
+            notify={notify}
+          />
+        )}
+
+        {/* Interactive Timeline Tab View */}
+        {budgetSubTab === 'timeline' && (
+          <MarketingTranchesPlan
+            key="tranches-timeline-view"
+            initialLayout="timeline"
+            tranches={marketingTranches}
+            canEdit={canEdit}
+            currency={currency}
+            marketingMembers={marketingMembers}
+            currentUser={currentUser}
+            onNavigateView={onNavigateView}
+            onUpdateTranches={(updated) => setMarketingTranches(updated)}
+            notify={notify}
+          />
+        )}
+
+        {/* General Ledger SubTab View */}
+        {budgetSubTab === 'ledger' && (
+          <>
+            {/* Budget Toolbar */}
+            <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-bold">سجل قيود ومصروفات التسويق بالدفتر العام</h3>
+                <p className="text-xs text-[var(--app-muted)]">
+                  إضافة بنود الميزانية وتعديلها وتوزيعها على الحملات أو عزلها للمشاريع المستقبلية.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="ui-tab-bar">
+                  <button
+                    type="button"
+                    onClick={() => setBudgetLayout('cards')}
+                    className={`ui-tab-btn ${budgetLayout === 'cards' ? 'ui-tab-btn-active' : ''}`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <span>بطاقات</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBudgetLayout('table')}
+                    className={`ui-tab-btn ${budgetLayout === 'table' ? 'ui-tab-btn-active' : ''}`}
+                  >
+                    <List className="w-3.5 h-3.5" />
+                    <span>جدول</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBudgetLayout('timeline')}
+                    className={`ui-tab-btn ui-tab-btn-timeline ${budgetLayout === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>تايم لاين</span>
+                  </button>
+                </div>
+
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBudget((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة بند ميزانية / مصروف</span>
+                  </button>
+                )}
 
             {onNavigateView && (
               <button
@@ -754,103 +853,121 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           </div>
         </div>
 
-        {/* Add Budget Form */}
+        {/* Add Budget Popup Modal */}
         {showAddBudget && canEdit && (
-          <form onSubmit={handleAddBudget} className="card-2027 p-5 space-y-3">
-            <h4 className="text-sm font-bold">تسجيل بند ميزانية أو مصروف تسويقي جديد</h4>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-              <div className="md:col-span-2">
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  وصف الحملة / البند *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newBudgetDesc}
-                  onChange={(e) => setNewBudgetDesc(e.target.value)}
-                  placeholder="مثال: حملة إطلاق تطبيق 4B — إعلانات Meta"
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  بند الحساب
-                </label>
-                <input
-                  type="text"
-                  value={newBudgetAccount}
-                  onChange={(e) => setNewBudgetAccount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  القيمة ({currency}) *
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  dir="ltr"
-                  required
-                  value={newBudgetAmount}
-                  onChange={(e) => setNewBudgetAmount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono text-left"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  الحالة
-                </label>
-                <select
-                  value={newBudgetStatus}
-                  onChange={(e) => setNewBudgetStatus(e.target.value as LedgerEntryItem['status'])}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setShowAddBudget(false)}
+          >
+            <form
+              onSubmit={handleAddBudget}
+              onClick={(e) => e.stopPropagation()}
+              className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+                <h4 className="text-sm font-bold">تسجيل بند ميزانية أو مصروف تسويقي جديد</h4>
+                <button
+                  type="button"
+                  onClick={() => setShowAddBudget(false)}
+                  className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
                 >
-                  <option value="مراجعة">مراجعة / مخطط</option>
-                  <option value="مرحّل">مرحّل / معتمد</option>
-                </select>
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  النطاق / المشروع
-                </label>
-                <input
-                  type="text"
-                  value={newBudgetScope}
-                  onChange={(e) => setNewBudgetScope(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    وصف الحملة / البند *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newBudgetDesc}
+                    onChange={(e) => setNewBudgetDesc(e.target.value)}
+                    placeholder="مثال: حملة إطلاق تطبيق 4B — إعلانات Meta"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    بند الحساب
+                  </label>
+                  <input
+                    type="text"
+                    value={newBudgetAccount}
+                    onChange={(e) => setNewBudgetAccount(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    القيمة ({currency}) *
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    dir="ltr"
+                    required
+                    value={newBudgetAmount}
+                    onChange={(e) => setNewBudgetAmount(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    الحالة
+                  </label>
+                  <select
+                    value={newBudgetStatus}
+                    onChange={(e) => setNewBudgetStatus(e.target.value as LedgerEntryItem['status'])}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                  >
+                    <option value="مراجعة">مراجعة / مخطط</option>
+                    <option value="مرحّل">مرحّل / معتمد</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    النطاق / المشروع
+                  </label>
+                  <input
+                    type="text"
+                    value={newBudgetScope}
+                    onChange={(e) => setNewBudgetScope(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    التاريخ
+                  </label>
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={newBudgetDate}
+                    onChange={(e) => setNewBudgetDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                  التاريخ
-                </label>
-                <input
-                  type="date"
-                  dir="ltr"
-                  value={newBudgetDate}
-                  onChange={(e) => setNewBudgetDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono"
-                />
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                <button
+                  type="button"
+                  onClick={() => setShowAddBudget(false)}
+                  className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+                >
+                  حفظ البند المالي
+                </button>
               </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAddBudget(false)}
-                className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
-              >
-                حفظ البند المالي
-              </button>
-            </div>
-          </form>
+            </form>
+          </div>
         )}
 
         {budgetLayout === 'timeline' ? (
@@ -863,7 +980,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           />
         ) : budgetLayout === 'table' ? (
           <div className="card-2027 overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="table-responsive-container">
               <table className="w-full ui-table-compact border-collapse text-xs">
                 <thead>
                   <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
@@ -1043,6 +1160,8 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             })}
           </div>
         )}
+      </>
+    )}
 
         {/* Edit Budget Modal */}
         {editingBudget && (
@@ -1459,48 +1578,75 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           </div>
 
           {showAddProgress && canEdit && (
-            <form
-              onSubmit={handleAddProgress}
-              className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs"
+            <div
+              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setShowAddProgress(false)}
             >
-              <div>
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">الكود</label>
-                <select
-                  value={newProgCode}
-                  onChange={(e) => setNewProgCode(e.target.value as '4B' | 'WIKALA' | 'DARO')}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                >
-                  <option value="4B">4B</option>
-                  <option value="WIKALA">WIKALA</option>
-                  <option value="DARO">DARO</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">اسم الحملة/المشروع *</label>
-                <input
-                  type="text"
-                  required
-                  value={newProgName}
-                  onChange={(e) => setNewProgName(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">المرحلة الحالية</label>
-                <input
-                  type="text"
-                  value={newProgStage}
-                  onChange={(e) => setNewProgStage(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+              <form
+                onSubmit={handleAddProgress}
+                onClick={(e) => e.stopPropagation()}
+                className="card-2027 w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] text-xs shadow-2xl"
               >
-                حفظ المؤشر
-              </button>
-            </form>
+                <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+                  <h3 className="text-sm font-bold">إضافة مؤشر تقدم مشروع / حملة جديدة</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddProgress(false)}
+                    className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[var(--app-muted)] mb-1">الكود</label>
+                    <select
+                      value={newProgCode}
+                      onChange={(e) => setNewProgCode(e.target.value as '4B' | 'WIKALA' | 'DARO')}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    >
+                      <option value="4B">4B</option>
+                      <option value="WIKALA">WIKALA</option>
+                      <option value="DARO">DARO</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-[var(--app-muted)] mb-1">اسم الحملة/المشروع *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newProgName}
+                      onChange={(e) => setNewProgName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block font-semibold text-[var(--app-muted)] mb-1">المرحلة الحالية</label>
+                    <input
+                      type="text"
+                      value={newProgStage}
+                      onChange={(e) => setNewProgStage(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddProgress(false)}
+                    className="px-4 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+                  >
+                    حفظ المؤشر
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
 
           {appProgress.length === 0 ? (
@@ -1723,7 +1869,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setTopicsLayout('timeline')}
-                  className={`ui-tab-btn ${topicsLayout === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                  className={`ui-tab-btn ui-tab-btn-timeline ${topicsLayout === 'timeline' ? 'ui-tab-btn-active' : ''}`}
                 >
                   <GitBranch className="w-3.5 h-3.5" />
                   <span>تايم لاين</span>
@@ -1821,98 +1967,114 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
           )}
 
           {showAddTopic && canEdit && (
-            <form
-              onSubmit={handleAddTopic}
-              className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/60 space-y-3"
+            <div
+              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setShowAddTopic(false)}
             >
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div className="md:col-span-2">
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    عنوان الموضوع / الحملة الجديدة
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newTopicTitle}
-                    onChange={(e) => setNewTopicTitle(e.target.value)}
-                    placeholder="أدخل عنوان الحملة أو المحتوى التسويقي..."
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    المشروع / القناة المستهدفة
-                  </label>
-                  <select
-                    value={newTopicApp}
-                    onChange={(e) => setNewTopicApp(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+              <form
+                onSubmit={handleAddTopic}
+                onClick={(e) => e.stopPropagation()}
+                className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+                  <h3 className="text-sm font-bold">إضافة موضوع / حملة تسويقية جديدة</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddTopic(false)}
+                    className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
                   >
-                    <option value="عام">عام — كافة المشاريع</option>
-                    {companySettings.projects.map((proj) => {
-                      const name = typeof proj === 'string' ? proj : proj.name || proj.code || proj.id;
-                      const key = typeof proj === 'string' ? proj : proj.id;
-                      return (
-                        <option key={key} value={name}>
-                          {name}
-                        </option>
-                      );
-                    })}
-                  </select>
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    التوقيت / الشهر
-                  </label>
-                  <input
-                    type="text"
-                    value={newTopicMonth}
-                    onChange={(e) => setNewTopicMonth(e.target.value)}
-                    placeholder="2026-12"
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  />
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="md:col-span-2">
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      عنوان الموضوع / الحملة الجديدة
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newTopicTitle}
+                      onChange={(e) => setNewTopicTitle(e.target.value)}
+                      placeholder="أدخل عنوان الحملة أو المحتوى التسويقي..."
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      المشروع / القناة المستهدفة
+                    </label>
+                    <select
+                      value={newTopicApp}
+                      onChange={(e) => setNewTopicApp(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    >
+                      <option value="عام">عام — كافة المشاريع</option>
+                      {companySettings.projects.map((proj) => {
+                        const name = typeof proj === 'string' ? proj : proj.name || proj.code || proj.id;
+                        const key = typeof proj === 'string' ? proj : proj.id;
+                        return (
+                          <option key={key} value={name}>
+                            {name}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      التوقيت / الشهر
+                    </label>
+                    <input
+                      type="text"
+                      value={newTopicMonth}
+                      onChange={(e) => setNewTopicMonth(e.target.value)}
+                      placeholder="2026-12"
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      المسؤول
+                    </label>
+                    <input
+                      type="text"
+                      value={newTopicOwner}
+                      onChange={(e) => setNewTopicOwner(e.target.value)}
+                      placeholder="اسم المسؤول أو القسم"
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    />
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      تفاصيل التنفيذ
+                    </label>
+                    <input
+                      type="text"
+                      value={newTopicNotes}
+                      onChange={(e) => setNewTopicNotes(e.target.value)}
+                      placeholder="الهدف، القنوات الإعلانية، أو المواد المطلوبة..."
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    المسؤول
-                  </label>
-                  <input
-                    type="text"
-                    value={newTopicOwner}
-                    onChange={(e) => setNewTopicOwner(e.target.value)}
-                    placeholder="اسم المسؤول أو القسم"
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  />
+                <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddTopic(false)}
+                    className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    حفظ وإضافة الموضوع
+                  </button>
                 </div>
-                <div className="md:col-span-3">
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    تفاصيل التنفيذ
-                  </label>
-                  <input
-                    type="text"
-                    value={newTopicNotes}
-                    onChange={(e) => setNewTopicNotes(e.target.value)}
-                    placeholder="الهدف، القنوات الإعلانية، أو المواد المطلوبة..."
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddTopic(false)}
-                  className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-xs cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
-                >
-                  حفظ وإضافة الموضوع
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           )}
 
           {loading ? (
@@ -1930,7 +2092,7 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
               addNewLabel="إضافة موضوع جديد"
             />
           ) : topicsLayout === 'table' ? (
-            <div className="overflow-x-auto rounded-xl border border-[var(--app-border)]">
+            <div className="table-responsive-container border border-[var(--app-border)]">
               <table className="w-full ui-table-compact border-collapse">
                 <thead>
                   <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">

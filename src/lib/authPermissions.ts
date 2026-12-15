@@ -34,7 +34,7 @@ export interface ViewPermissionDef {
     | 'الملخص والمتابعة'
     | 'إدارات العمل والتوثيق'
     | 'المقر والبنية التحتية'
-    | 'التطبيقات والمشاريع'
+    | 'منظومة 4B والمشاريع'
     | 'الشركاء والموردون'
     | 'الدعاية والتسويق'
     | 'الاشتراكات والمالية'
@@ -70,27 +70,18 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   { id: 'hardware_assets', label: 'حصر الأجهزة والعُهد', group: 'المقر والبنية التحتية' },
   { id: 'handover', label: 'حزمة تسليم البنية التحتية', group: 'المقر والبنية التحتية' },
 
-  // التطبيقات والمشاريع
-  { id: 'eco-overview', label: 'نظرة عامة على المشاريع', group: 'التطبيقات والمشاريع' },
-  { id: 'eco-4b', label: 'إدارة التطبيق الأساسي', group: 'التطبيقات والمشاريع' },
-  { id: 'eco-4b-b2b', label: 'باقات الشركات B2B', group: 'التطبيقات والمشاريع' },
-  { id: 'eco-4b-stages', label: 'مراحل التسليم والتشغيل', group: 'التطبيقات والمشاريع' },
-  { id: 'future-projects', label: 'المشاريع المستقبلية والأفكار', group: 'التطبيقات والمشاريع' },
-  { id: 'eco-infra', label: 'السحابة والشبكات', group: 'التطبيقات والمشاريع' },
-  { id: 'app-workspace', label: 'مسار استلام التطبيقات والهيكل', group: 'التطبيقات والمشاريع' },
+  // منظومة 4B والمشاريع
+  { id: 'eco-4b', label: 'إدارة تطبيق 4B والتشغيل (المكونات، المتطلبات، الفريق، القرارات)', group: 'منظومة 4B والمشاريع' },
+  { id: 'app-workspace', label: 'مسار استلام التطبيق (مرحلة التسليم — قابل للإغلاق)', group: 'منظومة 4B والمشاريع' },
+  { id: 'future-projects', label: 'المشاريع المستقبلية والأفكار', group: 'منظومة 4B والمشاريع' },
+  { id: 'eco-infra', label: 'السحابة والشبكات', group: 'منظومة 4B والمشاريع' },
 
   // الشركاء والموردون
   { id: 'partners', label: 'دليل الشركاء والعقود والفروع', group: 'الشركاء والموردون' },
   { id: 'partner-inspections', label: 'كشوفات وفحص المركبات', group: 'الشركاء والموردون' },
   { id: 'partner-accounts', label: 'حسابات الشركاء الميدانيين', group: 'الشركاء والموردون' },
+  { id: 'eco-4b-b2b', label: 'باقات الشركات B2B', group: 'الشركاء والموردون' },
   { id: 'partner-portal', label: 'بوابة الشريك الميداني', group: 'الشركاء والموردون' },
-  { id: 'tourism', label: 'شركاء قطاع السياحة والسفر', group: 'الشركاء والموردون' },
-  { id: 'tourism-car-rental', label: 'شركات تأجير السيارات', group: 'الشركاء والموردون' },
-  { id: 'tourism-agencies', label: 'شركات السياحة والبرامج', group: 'الشركاء والموردون' },
-  { id: 'tourism-airlines', label: 'شركات الطيران و IATA', group: 'الشركاء والموردون' },
-  { id: 'tourism-hotels', label: 'الفنادق والمنتجعات', group: 'الشركاء والموردون' },
-  { id: 'tourism-transport', label: 'النقل السياحي والأفواج', group: 'الشركاء والموردون' },
-  { id: 'tourism-concierge', label: 'الخدمات المساندة والكونسيرج', group: 'الشركاء والموردون' },
 
   // الدعاية والتسويق
   { id: 'marketing', label: 'إدارة الحملات والتسويق', group: 'الدعاية والتسويق' },
@@ -108,7 +99,6 @@ export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
   { id: 'eco-ledger', label: 'الدفتر العام والتسويات المالية', group: 'الاشتراكات والمالية' },
 
   // الإدارة والنظام
-  { id: 'master-registry', label: 'السجل المرجعي المعتمد', group: 'الإدارة والنظام' },
   { id: 'permissions', label: 'إدارة الصلاحيات والمستخدمين', group: 'الإدارة والنظام' },
   { id: 'settings', label: 'إعدادات المظهر والحساب', group: 'الإدارة والنظام' },
   { id: 'settings-sync', label: 'النسخ الاحتياطي والتصدير', group: 'الإدارة والنظام' },
@@ -172,22 +162,13 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'cs-workspace',
       'marketing',
       'marketing-budget',
-      'eco-overview',
       'eco-4b',
       'eco-4b-b2b',
-      'eco-4b-stages',
       'future-projects',
       'app-workspace',
       'partners',
       'partner-inspections',
       'partner-accounts',
-      'tourism',
-      'tourism-car-rental',
-      'tourism-agencies',
-      'tourism-airlines',
-      'tourism-hotels',
-      'tourism-transport',
-      'tourism-concierge',
       'payments',
       'eco-finance',
       'eco-ledger',
@@ -261,7 +242,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   app_4b_lead: {
     label: 'مدير المبيعات / قائد المشروع',
-    allowedViews: ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners', 'partner-inspections', 'partner-accounts', 'eco-4b', 'eco-4b-b2b', 'eco-4b-stages', 'settings'],
+    allowedViews: ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners', 'partner-inspections', 'partner-accounts', 'eco-4b', 'eco-4b-b2b', 'app-workspace', 'settings'],
     exportableViews: [],
     canAdd: true,
     canEdit: true,
@@ -272,33 +253,11 @@ export const ROLE_PRESET_TEMPLATES: Record<
   },
   app_4b_ops: {
     label: 'قائد تشغيل الأسطول و4B',
-    allowedViews: ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners', 'partner-inspections', 'partner-accounts', 'eco-4b', 'eco-4b-b2b', 'eco-4b-stages', 'app-workspace', 'deliverables', 'settings'],
+    allowedViews: ['dash', 'task-routing', 'documents', 'ops-workspace', 'partners', 'partner-inspections', 'partner-accounts', 'eco-4b', 'eco-4b-b2b', 'app-workspace', 'deliverables', 'settings'],
     exportableViews: ['partners', 'partner-inspections'],
     canAdd: true,
     canEdit: true,
     canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-    canApproveFinancials: false,
-  },
-  app_wikala_lead: {
-    label: 'قائد وحدة تجارية',
-    allowedViews: ['dash', 'task-routing', 'documents', 'future-projects', 'app-workspace', 'deliverables', 'settings'],
-    exportableViews: [],
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-    canApproveFinancials: false,
-  },
-  app_daro_lead: {
-    label: 'مسؤول السياحة والفنادق وتأجير السيارات — منصة دارو',
-    allowedViews: ['dash', 'task-routing', 'documents', 'future-projects', 'app-workspace', 'deliverables', 'tourism', 'tourism-car-rental', 'tourism-agencies', 'tourism-airlines', 'tourism-hotels', 'tourism-transport', 'tourism-concierge', 'settings'],
-    exportableViews: ['tourism', 'tourism-car-rental', 'tourism-hotels'],
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
     canApproveFinancials: false,
@@ -450,16 +409,6 @@ export const INFRA_AND_SMS_ONLY_VIEWS = new Set<ViewId>([
   'api_keys',
 ]);
 
-export const TOURISM_ONLY_VIEWS = new Set<ViewId>([
-  'tourism',
-  'tourism-car-rental',
-  'tourism-agencies',
-  'tourism-airlines',
-  'tourism-hotels',
-  'tourism-transport',
-  'tourism-concierge',
-]);
-
 export function expandDerivedAllowedViews(
   views: ViewId[],
   context: {
@@ -477,7 +426,8 @@ export function expandDerivedAllowedViews(
   if (context.isSuperAdmin || context.roleCategory === 'super_admin') {
     return ALL_VIEW_IDS;
   }
-  const set = new Set<ViewId>(views);
+  const validIds = new Set<string>(ALL_VIEW_IDS);
+  const set = new Set<ViewId>(views.filter((v) => validIds.has(v)));
   // Strict enforcement: non-SuperAdmin can NEVER expand into Super Admin Archive views
   set.delete('archive-c');
   set.delete('archive-questions');
@@ -489,26 +439,11 @@ export function expandDerivedAllowedViews(
     }
   }
 
-  // Strict domain wall: Tourism views are NOT leaked to non-admin / non-tourism roles
-  if (context.roleCategory !== 'admin' && context.rolePreset !== 'app_daro_lead') {
-    for (const v of TOURISM_ONLY_VIEWS) {
-      set.delete(v);
-    }
-  }
-
   if (set.has('partners') && (context.roleCategory === 'admin' || context.rolePreset === 'app_4b_ops' || context.rolePreset === 'app_4b_lead')) {
     set.add('partner-inspections');
     set.add('partner-accounts');
   } else if (set.has('partners') && context.rolePreset === 'ops') {
     set.add('partner-inspections');
-  }
-  if (set.has('tourism') && (context.roleCategory === 'admin' || context.rolePreset === 'app_daro_lead')) {
-    set.add('tourism-car-rental');
-    set.add('tourism-agencies');
-    set.add('tourism-airlines');
-    set.add('tourism-hotels');
-    set.add('tourism-transport');
-    set.add('tourism-concierge');
   }
   if (set.has('settings') && context.roleCategory === 'admin' && context.canViewAdminDetails) {
     set.add('permissions');
@@ -1066,6 +1001,12 @@ export async function restoreServerSession(): Promise<{
             companySettings: {
               companyName: 'NOUB CRM — مشاوير للمنصات الرقمية',
               companyId: 'default-company',
+              currencyCode: 'EGP',
+              timezone: 'Africa/Cairo',
+              hqLabel: 'المقر الرئيسي',
+              departments: [],
+              branches: [],
+              projects: [],
               initialized: true,
             },
           };
@@ -1082,6 +1023,12 @@ export async function restoreServerSession(): Promise<{
     companySettings: {
       companyName: 'NOUB CRM — مشاوير للمنصات الرقمية',
       companyId: 'default-company',
+      currencyCode: 'EGP',
+      timezone: 'Africa/Cairo',
+      hqLabel: 'المقر الرئيسي',
+      departments: [],
+      branches: [],
+      projects: [],
       initialized: true,
     },
   };
@@ -1298,18 +1245,10 @@ export function canUserAccessView(user: AppUserAccount | null, viewId: ViewId): 
   if (viewId === 'archive-c' || viewId === 'archive-questions') {
     return isSuperAdminAccount(user);
   }
-  if (viewId === 'joint-tasks' || viewId === 'eco-verification' || viewId === 'questions-100') {
-    return false;
-  }
   if (isSuperAdminAccount(user)) return true;
 
   // Hard domain firewall: Infrastructure & SMS gateway ONLY for Super Admin or IT role
   if (INFRA_AND_SMS_ONLY_VIEWS.has(viewId) && user.rolePreset !== 'it') {
-    return false;
-  }
-
-  // Hard domain firewall: Tourism workspace ONLY for Admin / DARO Tourism Lead (if granted)
-  if (TOURISM_ONLY_VIEWS.has(viewId) && user.roleCategory !== 'admin' && user.rolePreset !== 'app_daro_lead') {
     return false;
   }
 
@@ -1388,3 +1327,65 @@ export function hasUserGranularAction(
   if (action === 'approve' || action === 'reject') return Boolean(user.canApproveFinancials);
   return false;
 }
+
+export type FourBSectionKey =
+  | '4b_modules'
+  | '4b_tasks'
+  | '4b_team'
+  | '4b_inquiries'
+  | '4b_handover_lock';
+
+export const FOURB_SECTION_DEFS: Array<{
+  key: Exclude<FourBSectionKey, '4b_handover_lock'>;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: '4b_modules',
+    label: 'مكونات المنظومة ونطاقات العمل',
+    description: 'حالة تطبيق الراكب والكابتن والخادم والدفع والمشاريع',
+  },
+  {
+    key: '4b_tasks',
+    label: 'المتطلبات ومهام التطبيق',
+    description: 'متطلبات التطوير والتشغيل المستمرة لتطبيق 4B',
+  },
+  {
+    key: '4b_team',
+    label: 'فريق التطبيق والمسؤوليات',
+    description: 'هيكل المسؤولين والأدوار المرتبطة بالتطبيق',
+  },
+  {
+    key: '4b_inquiries',
+    label: 'القرارات والاستفسارات المفتوحة',
+    description: 'بنود الحسم الفني والتشغيلي والإداري',
+  },
+];
+
+export function canUserAccess4BSection(
+  user: AppUserAccount | null,
+  sectionKey: FourBSectionKey,
+  mode: 'view' | 'edit' | 'approve'
+): boolean {
+  if (!user || !user.active) return false;
+  if (isSuperAdminAccount(user)) return true;
+
+  if (sectionKey === '4b_handover_lock') {
+    const explicit = (user.permissionOverrides || []).find(
+      (r) => r.module === '4b_handover_lock' && (r.action === 'approve' || r.action === 'edit')
+    );
+    if (explicit) return explicit.granted;
+    return user.roleCategory === 'admin';
+  }
+
+  const overrides = user.permissionOverrides || [];
+  const viewRule = overrides.find((r) => r.module === sectionKey && r.action === 'view');
+  const editRule = overrides.find((r) => r.module === sectionKey && r.action === 'edit');
+
+  const baseAccess = getUserViewAccess(user, 'eco-4b');
+  const canView = viewRule ? viewRule.granted : baseAccess.view;
+  if (!canView) return false;
+  if (mode === 'view') return true;
+  return editRule ? editRule.granted : baseAccess.edit;
+}
+

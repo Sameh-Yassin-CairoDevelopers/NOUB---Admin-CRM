@@ -672,7 +672,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('timeline')}
-                className={`ui-tab-btn ${viewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                className={`ui-tab-btn ui-tab-btn-timeline ${viewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
               >
                 <GitBranch className="w-3.5 h-3.5" />
                 <span>تايم لاين</span>
@@ -727,11 +727,11 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
             {canAdd && (
               <button
                 type="button"
-                onClick={() => setShowNewForm((v) => !v)}
+                onClick={() => setShowNewForm(true)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
-                <span>{showNewForm ? 'إغلاق النموذج' : 'رفع طلب اعتماد جديد'}</span>
+                <span>رفع طلب اعتماد جديد</span>
               </button>
             )}
           </div>
@@ -752,129 +752,151 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
         </div>
       </div>
 
-      {/* New Request Form */}
+      {/* New Request Form Modal */}
       {showNewForm && canAdd && (
-        <form onSubmit={handleSubmitNew} className="card-2027 p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
-            <h4 className="text-sm font-bold">نموذج رفع طلب اعتماد رسمي بين الإدارات</h4>
-            <span className="text-[11px] text-[var(--app-muted)]">
-              مقدم الطلب: {stripJobTitleSuffix(currentUser.displayLabel)}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                الإدارة / التطبيق
-              </label>
-              <select
-                value={businessUnit}
-                onChange={(e) => setBusinessUnit(e.target.value as ApprovalBusinessUnit)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowNewForm(false);
+          }}
+        >
+          <form
+            onSubmit={handleSubmitNew}
+            className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-3">
+              <div>
+                <h4 className="text-sm font-bold text-[var(--app-heading)]">
+                  نموذج رفع طلب اعتماد رسمي بين الإدارات
+                </h4>
+                <span className="text-[11px] text-[var(--app-muted)]">
+                  مقدم الطلب: {stripJobTitleSuffix(currentUser.displayLabel)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewForm(false)}
+                className="p-1.5 rounded-lg border border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                aria-label="إغلاق"
               >
-                {BUSINESS_UNITS.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                نوع الطلب
-              </label>
-              <select
-                value={requestType}
-                onChange={(e) => setRequestType(e.target.value as ApprovalRequestType)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              >
-                {REQUEST_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                القيمة المالية (ج.م — 0 لغير المالي)
-              </label>
-              <input
-                type="number"
-                min={0}
-                step="any"
-                dir="ltr"
-                value={amountEgp}
-                onChange={(e) => setAmountEgp(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono tabular-nums text-left"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                جهة الاعتماد المستهدفة
-              </label>
-              <select
-                value={targetRole}
-                onChange={(e) =>
-                  setTargetRole(e.target.value as ApprovalRequestRecord['targetApproverRole'])
-                }
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              >
-                {TARGET_ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                عنوان الطلب *
-              </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="مثال: اعتماد شراء أجهزة أو دفعة حملة تسويقية..."
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  الإدارة / التطبيق
+                </label>
+                <select
+                  value={businessUnit}
+                  onChange={(e) => setBusinessUnit(e.target.value as ApprovalBusinessUnit)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                >
+                  {BUSINESS_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  نوع الطلب
+                </label>
+                <select
+                  value={requestType}
+                  onChange={(e) => setRequestType(e.target.value as ApprovalRequestType)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                >
+                  {REQUEST_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  القيمة المالية (ج.م — 0 لغير المالي)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  dir="ltr"
+                  value={amountEgp}
+                  onChange={(e) => setAmountEgp(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono tabular-nums text-left"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  جهة الاعتماد المستهدفة
+                </label>
+                <select
+                  value={targetRole}
+                  onChange={(e) =>
+                    setTargetRole(e.target.value as ApprovalRequestRecord['targetApproverRole'])
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                >
+                  {TARGET_ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                التفاصيل والمبررات
-              </label>
-              <input
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="نطاق التنفيذ، المورد أو المرجع المالي..."
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              />
-            </div>
-          </div>
 
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowNewForm(false)}
-              className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              disabled={savingNew}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
-            >
-              <BadgeCheck className="w-3.5 h-3.5" />
-              <span>{savingNew ? 'جاري الإرسال...' : 'إرسال للاعتماد'}</span>
-            </button>
-          </div>
-        </form>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  عنوان الطلب *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="مثال: اعتماد شراء أجهزة أو دفعة حملة تسويقية..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  التفاصيل والمبررات
+                </label>
+                <input
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="نطاق التنفيذ، المورد أو المرجع المالي..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+              <button
+                type="button"
+                onClick={() => setShowNewForm(false)}
+                className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={savingNew}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+              >
+                <BadgeCheck className="w-3.5 h-3.5" />
+                <span>{savingNew ? 'جاري الإرسال...' : 'إرسال للاعتماد'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Timeline / Table / Cards */}
@@ -888,7 +910,7 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
         />
       ) : viewMode === 'table' ? (
         <div className="card-2027 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="table-responsive-container">
             <table className="w-full ui-table-compact border-collapse text-xs">
               <thead>
                 <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">

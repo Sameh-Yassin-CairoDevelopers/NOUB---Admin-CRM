@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Send,
   Search,
@@ -159,13 +159,18 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   >({});
   const [savingQuestionId, setSavingQuestionId] = useState<string | null>(null);
 
-  // Expanded checklist state per task card + per-item result notes
-  const [expandedTaskIds, setExpandedTaskIds] = useState<Record<string, boolean>>({});
+  // Expanded checklist / unified popup task workspace state + per-item result notes
   const [updatingChecklistTaskId, setUpdatingChecklistTaskId] = useState<string | null>(null);
   const [itemNoteDrafts, setItemNoteDrafts] = useState<Record<string, string>>({});
   const [savedItemNoteKey, setSavedItemNoteKey] = useState<string | null>(null);
 
-  // Full Inline Task Details Editor (Subject, category, note, dates, postpone, priority, assignees, checklist)
+  type TaskWorkspaceTab = 'execution' | 'checklist' | 'edit' | 'assign';
+  const [taskWorkspaceModal, setTaskWorkspaceModal] = useState<{
+    taskId: string;
+    tab: TaskWorkspaceTab;
+  } | null>(null);
+
+  // Full Task Details Editor (Subject, category, note, dates, postpone, priority, assignees, checklist)
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('');
@@ -180,8 +185,6 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [savingTaskEdit, setSavingTaskEdit] = useState(false);
 
   // Employee Execution Tools state (% slider, structured replies, blockers)
-  const [executionOpenIds, setExecutionOpenIds] = useState<Record<string, boolean>>({});
-  const execPanelRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [progressDrafts, setProgressDrafts] = useState<Record<string, number>>({});
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [blockerTaskId, setBlockerTaskId] = useState<string | null>(null);
@@ -189,7 +192,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [savingExecTaskId, setSavingExecTaskId] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Fast Bulk Assignment & Per-Card Quick Assign state
+  // Fast Bulk Assignment & Per-Task Quick Assign state
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [bulkAssigneeIds, setBulkAssigneeIds] = useState<string[]>([]);
   const [bulkDueDate, setBulkDueDate] = useState('');
@@ -534,7 +537,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
     }
   };
 
-  const openInlineTaskEditor = (task: TaskAssignmentRecord) => {
+  const hydrateTaskModalDrafts = (task: TaskAssignmentRecord) => {
     setEditingTaskId(task.id);
     setEditTitle(task.taskTitle || '');
     setEditCategory(task.category || '');
@@ -554,6 +557,68 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         : []
     );
     setNewEditChecklistText('');
+    setQuickAssignTaskId(task.id);
+    setQuickAssignDraftIds(ids);
+  };
+
+  const openTaskWorkspaceModal = (
+    task: TaskAssignmentRecord,
+    tab: TaskWorkspaceTab = 'execution'
+  ) => {
+    hydrateTaskModalDrafts(task);
+    setBlockerTaskId(null);
+    setBlockerReason('');
+    setTaskWorkspaceModal({ taskId: task.id, tab });
+  };
+
+  const closeTaskWorkspaceModal = () => {
+    if (savingTaskEdit || quickAssignBusy) return;
+    setTaskWorkspaceModal(null);
+    setEditingTaskId(null);
+    setQuickAssignTaskId(null);
+    setBlockerTaskId(null);
+  };
+
+  useEffect(() => {
+    if (!taskWorkspaceModal && !showCustomForm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (
+        splitSourceTask ||
+        newEmpModalTarget !== null ||
+        convertTaskModal ||
+        deleteTaskTarget ||
+        moveFutureTaskTarget
+      ) {
+        return;
+      }
+      if (showCustomForm) {
+        setShowCustomForm(false);
+        return;
+      }
+      if (taskWorkspaceModal && !savingTaskEdit && !quickAssignBusy) {
+        setTaskWorkspaceModal(null);
+        setEditingTaskId(null);
+        setQuickAssignTaskId(null);
+        setBlockerTaskId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    taskWorkspaceModal,
+    showCustomForm,
+    savingTaskEdit,
+    quickAssignBusy,
+    splitSourceTask,
+    newEmpModalTarget,
+    convertTaskModal,
+    deleteTaskTarget,
+    moveFutureTaskTarget,
+  ]);
+
+  const openInlineTaskEditor = (task: TaskAssignmentRecord) => {
+    openTaskWorkspaceModal(task, 'edit');
   };
 
   const handleSaveInlineTaskEdit = async (taskId: string) => {
@@ -581,6 +646,8 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       setAssignments(updated);
       onAssignmentsChanged?.(updated);
       setEditingTaskId(null);
+      setQuickAssignTaskId(null);
+      setTaskWorkspaceModal(null);
       setSentBanner('تم حفظ جميع تعديلات المهمة (العنوان، المحتوى، الجدولة، التعيينات، والبنود) بنجاح.');
       setTimeout(() => setSentBanner(null), 4000);
     } catch (err: unknown) {
@@ -631,16 +698,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   };
 
   const openQuickAssignPanel = (task: TaskAssignmentRecord) => {
-    if (quickAssignTaskId === task.id) {
-      setQuickAssignTaskId(null);
-      return;
-    }
-    const ids =
-      Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.length > 0
-        ? task.assigneeUserIds
-        : [task.assigneeUserId];
-    setQuickAssignDraftIds(ids);
-    setQuickAssignTaskId(task.id);
+    openTaskWorkspaceModal(task, 'assign');
   };
 
   const handleSaveQuickAssign = async (taskId: string) => {
@@ -659,6 +717,8 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       setAssignments(updated);
       onAssignmentsChanged?.(updated);
       setQuickAssignTaskId(null);
+      setEditingTaskId(null);
+      setTaskWorkspaceModal(null);
       setSentBanner(`تم إعادة تعيين المهمة بسرعة إلى (${targetNames}).`);
       setTimeout(() => setSentBanner(null), 3500);
     } catch (err: unknown) {
@@ -997,6 +1057,9 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       setAssignments(next);
       onAssignmentsChanged?.(next);
       setSelectedTaskIds((prev) => prev.filter((id) => id !== deleteTaskTarget.id));
+      if (isSuperAdmin && taskWorkspaceModal?.taskId === deleteTaskTarget.id) {
+        setTaskWorkspaceModal(null);
+      }
       setSentBanner(
         isSuperAdmin
           ? `تم حذف المهمة «${deleteTaskTarget.taskTitle}» نهائياً.`
@@ -1030,6 +1093,9 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       const next = await deleteTaskAssignmentApi(moveFutureTaskTarget.id, true);
       setAssignments(next);
       onAssignmentsChanged?.(next);
+      if (taskWorkspaceModal?.taskId === moveFutureTaskTarget.id) {
+        setTaskWorkspaceModal(null);
+      }
       setSentBanner(`تم عزل ونقل المهمة إلى «${moveFutureGroup}» وحذفها من قائمة المهام.`);
       setTimeout(() => setSentBanner(null), 4000);
       setMoveFutureTaskTarget(null);
@@ -1273,185 +1339,204 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         </div>
       )}
 
-      {/* Quick Task Form */}
+      {/* New Task Popup Modal */}
       {showCustomForm && canAdd && (
-        <form onSubmit={handleCreateCustomTask} className="card-2027 p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold">إسناد مهمة جديدة وإرسال تنبيه فوري</h4>
-            <button
-              type="button"
-              onClick={() => setShowCustomForm(false)}
-              className="text-xs text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
-            >
-              إلغاء
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="md:col-span-2">
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                عنوان المهمة
-              </label>
-              <input
-                type="text"
-                required
-                value={customTitle}
-                onChange={(e) => setCustomTitle(e.target.value)}
-                placeholder="مثال: مراجعة ملف التعاقدات / متابعة خطة المبيعات..."
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-              />
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowCustomForm(false)}
+        >
+          <form
+            onSubmit={handleCreateCustomTask}
+            onClick={(e) => e.stopPropagation()}
+            className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+              <div className="flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[var(--app-accent)]" />
+                <h4 className="text-sm font-bold">إسناد مهمة جديدة وإرسال تنبيه فوري</h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCustomForm(false)}
+                className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="md:col-span-2">
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  عنوان المهمة
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={customTitle}
+                  onChange={(e) => setCustomTitle(e.target.value)}
+                  placeholder="مثال: مراجعة ملف التعاقدات / متابعة خطة المبيعات..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                />
+              </div>
 
-            {canViewAllUsersTasks && (
-              <div className="md:col-span-2 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-[11px] font-semibold text-[var(--app-muted)]">
-                    توجيه إلى ({assignToSuperAdminSelf ? 'المشرف العام شخصياً' : `${customAssigneeIds.length} مختار`})
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openNewEmployeeModal('composer')}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer"
-                    >
-                      <UserPlus className="w-3 h-3" />
-                      <span>+ إدراج شخص / موظف جديد</span>
-                    </button>
-                    {isSuperAdmin && (
-                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--app-accent)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={assignToSuperAdminSelf}
-                          onChange={(e) => setAssignToSuperAdminSelf(e.target.checked)}
-                          className="rounded accent-[var(--app-accent)]"
-                        />
-                        <span>مهمة شخصية للمشرف العام</span>
-                      </label>
-                    )}
-                  </div>
-                </div>
-
-                {!assignToSuperAdminSelf && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto p-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-                    {users.map((u) => {
-                      const checked = customAssigneeIds.includes(u.id);
-                      return (
-                        <label
-                          key={u.id}
-                          className={`flex items-center gap-2 px-2 py-1 rounded text-xs cursor-pointer ${
-                            checked
-                              ? 'bg-[var(--app-accent)]/10 font-bold text-[var(--app-text)]'
-                              : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
-                          }`}
-                        >
+              {canViewAllUsersTasks && (
+                <div className="md:col-span-2 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-[11px] font-semibold text-[var(--app-muted)]">
+                      توجيه إلى ({assignToSuperAdminSelf ? 'المشرف العام شخصياً' : `${customAssigneeIds.length} مختار`})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openNewEmployeeModal('composer')}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer"
+                      >
+                        <UserPlus className="w-3 h-3" />
+                        <span>+ إدراج شخص / موظف جديد</span>
+                      </button>
+                      {isSuperAdmin && (
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--app-accent)] cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleUserSelection(u.id)}
+                            checked={assignToSuperAdminSelf}
+                            onChange={(e) => setAssignToSuperAdminSelf(e.target.checked)}
                             className="rounded accent-[var(--app-accent)]"
                           />
-                          <span className="truncate">
-                            {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'عام'}
-                          </span>
+                          <span>مهمة شخصية للمشرف العام</span>
                         </label>
-                      );
-                    })}
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
 
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                الأولوية
-              </label>
-              <select
-                value={customPriority}
-                onChange={(e) => setCustomPriority(e.target.value as TaskAssignmentRecord['priority'])}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-              >
-                <option value="حرجة">حرجة</option>
-                <option value="عالية">عالية</option>
-                <option value="متوسطة">متوسطة</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                القسم / التصنيف
-              </label>
-              <input
-                type="text"
-                value={customCategory}
-                onChange={(e) => setCustomCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-              />
-            </div>
-            <div className="md:col-span-2 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-[11px] font-semibold text-[var(--app-muted)]">
-                  تفاصيل / ملاحظة التنفيذ
+                  {!assignToSuperAdminSelf && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto p-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
+                      {users.map((u) => {
+                        const checked = customAssigneeIds.includes(u.id);
+                        return (
+                          <label
+                            key={u.id}
+                            className={`flex items-center gap-2 px-2 py-1 rounded text-xs cursor-pointer ${
+                              checked
+                                ? 'bg-[var(--app-accent)]/10 font-bold text-[var(--app-text)]'
+                                : 'text-[var(--app-muted)] hover:bg-[var(--app-surface-2)]'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleUserSelection(u.id)}
+                              className="rounded accent-[var(--app-accent)]"
+                            />
+                            <span className="truncate">
+                              {stripJobTitleSuffix(u.displayLabel)} — {normalizeDepartmentName(u.department) || 'عام'}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  الأولوية
                 </label>
-                {driveFolders.length > 0 && (
-                  <select
-                    defaultValue=""
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (!val) return;
-                      setCustomNote((prev) => (prev ? `${prev}\n${val}` : val));
-                      e.target.value = '';
-                    }}
-                    className="px-2 py-1 rounded border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
-                  >
-                    <option value="">+ إدراج رابط مجلد Drive...</option>
-                    {driveFolders.map((df) => (
-                      <option key={df.folderId} value={`📁 مجلد ${df.name}: ${df.webViewLink}`}>
-                        {df.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                <select
+                  value={customPriority}
+                  onChange={(e) => setCustomPriority(e.target.value as TaskAssignmentRecord['priority'])}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                >
+                  <option value="حرجة">حرجة</option>
+                  <option value="عالية">عالية</option>
+                  <option value="متوسطة">متوسطة</option>
+                </select>
               </div>
-              <input
-                type="text"
-                value={customNote}
-                onChange={(e) => setCustomNote(e.target.value)}
-                placeholder="مطلوب المراجعة والرد..."
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-              />
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  القسم / التصنيف
+                </label>
+                <input
+                  type="text"
+                  value={customCategory}
+                  onChange={(e) => setCustomCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                />
+              </div>
+              <div className="md:col-span-2 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)]">
+                    تفاصيل / ملاحظة التنفيذ
+                  </label>
+                  {driveFolders.length > 0 && (
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) return;
+                        setCustomNote((prev) => (prev ? `${prev}\n${val}` : val));
+                        e.target.value = '';
+                      }}
+                      className="px-2 py-1 rounded border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
+                    >
+                      <option value="">+ إدراج رابط مجلد Drive...</option>
+                      {driveFolders.map((df) => (
+                        <option key={df.folderId} value={`📁 مجلد ${df.name}: ${df.webViewLink}`}>
+                          {df.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={customNote}
+                  onChange={(e) => setCustomNote(e.target.value)}
+                  placeholder="مطلوب المراجعة والرد..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  تاريخ البدء
+                </label>
+                <input
+                  type="date"
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  موعد التسليم النهائي
+                </label>
+                <input
+                  type="date"
+                  value={customDueDate}
+                  onChange={(e) => setCustomDueDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                تاريخ البدء
-              </label>
-              <input
-                type="date"
-                value={customStartDate}
-                onChange={(e) => setCustomStartDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-              />
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+              <button
+                type="button"
+                onClick={() => setShowCustomForm(false)}
+                className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={!assignToSuperAdminSelf && canViewAllUsersTasks && customAssigneeIds.length === 0}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>حفظ وإرسال المهمة</span>
+              </button>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                موعد التسليم النهائي
-              </label>
-              <input
-                type="date"
-                value={customDueDate}
-                onChange={(e) => setCustomDueDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs bg-[var(--app-surface)]"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={!assignToSuperAdminSelf && canViewAllUsersTasks && customAssigneeIds.length === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>حفظ وإرسال المهمة</span>
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
       )}
 
       {/* Assignee Filter Cards for Super Admin / Admin */}
@@ -1538,7 +1623,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             <button
               type="button"
               onClick={() => setTaskViewMode('timeline')}
-              className={`ui-tab-btn ${taskViewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+              className={`ui-tab-btn ui-tab-btn-timeline ${taskViewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
             >
               <GitBranch className="w-3.5 h-3.5" />
               <span>تايم لاين</span>
@@ -1754,6 +1839,12 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                       </option>
                     ))}
                   </select>
+                  <IconActionButton
+                    icon={Sliders}
+                    label="فتح نافذة التحكم والتنفيذ الشاملة"
+                    tone="accent"
+                    onClick={() => openTaskWorkspaceModal(a, 'execution')}
+                  />
                   {canViewAllUsersTasks && (
                     <>
                       <IconActionButton
@@ -1776,7 +1867,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           })}
         />
       ) : (
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
         {visibleInboxTasks.length === 0 ? (
           <div className="col-span-full card-2027 p-10 text-center space-y-2">
             <ShieldCheck className="w-8 h-8 text-[var(--app-muted)] mx-auto opacity-60" />
@@ -1814,14 +1905,8 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                     : currentStatus === 'جاري'
                       ? 15
                       : 0;
-            const currentProgressDraft = progressDrafts[a.id] ?? progressPct;
-            const isExpanded = Boolean(expandedTaskIds[a.id]);
-            const isExecutionOpen = Boolean(executionOpenIds[a.id]);
-            const isQuickAssignOpen = quickAssignTaskId === a.id;
-            const isEditingThis = editingTaskId === a.id;
             const isSelected = selectedTaskIds.includes(a.id);
-            const isAnyPanelOpen =
-              isExpanded || isExecutionOpen || isQuickAssignOpen || isEditingThis;
+            const isModalActiveForThis = taskWorkspaceModal?.taskId === a.id;
             const currentUserCleanName = stripJobTitleSuffix(currentUser.displayLabel);
             const isMyAssignedTask =
               matchesAssignee(a, currentUser.id) ||
@@ -1836,180 +1921,199 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             return (
               <div
                 key={a.id}
-                className={`royal-task-card flex flex-col ${
-                  isAnyPanelOpen ? 'xl:col-span-2' : ''
-                } ${isCancelled ? 'opacity-75' : ''} ${
-                  isSelected ? 'ring-2 ring-[var(--app-accent)]' : ''
+                onClick={() => openTaskWorkspaceModal(a, 'execution')}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openTaskWorkspaceModal(a, 'execution');
+                  }
+                }}
+                className={`royal-task-card flex flex-col justify-between cursor-pointer transition-all hover:shadow-lg hover:border-[var(--app-accent)]/45 ${
+                  isCancelled ? 'opacity-75' : ''
+                } ${
+                  isSelected || isModalActiveForThis
+                    ? 'ring-2 ring-[var(--app-accent)]'
+                    : ''
                 }`}
               >
-                {/* Colored Rounded Card Header (Matches Department Cards) */}
-                <div
-                  className={`rounded-t-[15px] px-4 py-3 flex items-center justify-between gap-3 ${headerClass}`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {canViewAllUsersTasks && (
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleTaskSelection(a.id)}
-                        title="تحديد المهمة للتوزيع الجماعي"
-                        aria-label={`تحديد ${a.taskTitle}`}
-                        className="rounded accent-amber-400 cursor-pointer shrink-0"
-                      />
-                    )}
-                    <span className="px-2 py-0.5 rounded-full font-mono text-xs font-extrabold tabular-nums royal-dept-num-badge shrink-0">
-                      {serialNum}
-                    </span>
-                    <h4
-                      className={`text-sm font-bold leading-snug line-clamp-2 ${
-                        isCancelled ? 'line-through opacity-85' : ''
-                      }`}
-                    >
-                      {a.taskTitle}
-                    </h4>
+                <div>
+                  {/* Colored Rounded Card Header (Matches Department Cards) */}
+                  <div
+                    className={`rounded-t-[15px] px-4 py-3 flex items-center justify-between gap-3 ${headerClass}`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {canViewAllUsersTasks && (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={() => toggleTaskSelection(a.id)}
+                          title="تحديد المهمة للتوزيع الجماعي"
+                          aria-label={`تحديد ${a.taskTitle}`}
+                          className="rounded accent-amber-400 cursor-pointer shrink-0"
+                        />
+                      )}
+                      <span className="px-2 py-0.5 rounded-full font-mono text-xs font-extrabold tabular-nums royal-dept-num-badge shrink-0">
+                        {serialNum}
+                      </span>
+                      <h4
+                        className={`text-sm font-bold leading-snug line-clamp-2 ${
+                          isCancelled ? 'line-through opacity-85' : ''
+                        }`}
+                      >
+                        {a.taskTitle}
+                      </h4>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-bold text-amber-200 max-w-[140px] truncate">
+                        {stripJobTitleSuffix(a.assigneeName)}
+                      </span>
+                      {currentStatus === 'مكتمل' ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-200 shrink-0" />
+                      ) : isCancelled ? (
+                        <XCircle className="w-4 h-4 text-rose-200 shrink-0" />
+                      ) : (
+                        <Clock className="w-4 h-4 text-[var(--app-gold)] shrink-0" />
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-bold text-amber-200 max-w-[140px] truncate">
-                      {stripJobTitleSuffix(a.assigneeName)}
-                    </span>
-                    {currentStatus === 'مكتمل' ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-200 shrink-0" />
-                    ) : isCancelled ? (
-                      <XCircle className="w-4 h-4 text-rose-200 shrink-0" />
-                    ) : (
-                      <Clock className="w-4 h-4 text-[var(--app-gold)] shrink-0" />
+                  {/* Card Body */}
+                  <div className="p-4 space-y-3">
+                    {/* Unboxed Clean Metadata Line */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--app-muted)]">
+                      <span className="font-semibold text-[var(--app-text)]">{a.category}</span>
+                      <span>·</span>
+                      <span>أولوية: {a.priority}</span>
+                      <span>·</span>
+                      <span>من: {stripJobTitleSuffix(a.assignedBy)}</span>
+                      {a.startDate && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-mono text-emerald-700 dark:text-emerald-300">
+                            <Calendar className="w-3 h-3" />
+                            <span>البداية: {a.startDate}</span>
+                          </span>
+                        </>
+                      )}
+                      {a.deferredUntil && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-mono text-indigo-700 dark:text-indigo-300">
+                            <CalendarClock className="w-3 h-3" />
+                            <span>مؤجلة إلى: {a.deferredUntil}</span>
+                          </span>
+                        </>
+                      )}
+                      {isScheduledFuture && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300">
+                            <CalendarClock className="w-3 h-3" />
+                            <span>مجدولة ({effectiveStartDate})</span>
+                          </span>
+                        </>
+                      )}
+                      {a.autoStartedAt && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                            <Sparkles className="w-3 h-3" />
+                            <span>فُتحت تلقائياً</span>
+                          </span>
+                        </>
+                      )}
+                      {a.dueDate && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-mono text-amber-800 dark:text-amber-300">
+                            <Calendar className="w-3 h-3" />
+                            <span>الاستحقاق: {a.dueDate}</span>
+                          </span>
+                        </>
+                      )}
+                      {a.assignedToSuperadmin && (
+                        <>
+                          <span>·</span>
+                          <span className="font-semibold text-amber-800 dark:text-amber-300">
+                            شخصية للمشرف العام
+                          </span>
+                        </>
+                      )}
+                      {a.sourceArchiveId && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-300">
+                            <Archive className="w-3 h-3" />
+                            <span>مرتبط بسجل سابق</span>
+                          </span>
+                        </>
+                      )}
+                      {a.redefinedFromTaskId && (
+                        <>
+                          <span>·</span>
+                          <span className="font-semibold text-purple-700 dark:text-purple-300">
+                            مرحلة منقولة
+                          </span>
+                        </>
+                      )}
+                      {Number(a.reactivatedCount || 0) > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                            تفعيل ×{a.reactivatedCount}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {a.notificationNote && (
+                      <p className="text-xs text-[var(--app-muted)] whitespace-pre-line leading-relaxed line-clamp-3">
+                        {a.notificationNote}
+                      </p>
+                    )}
+
+                    {/* Progress Track */}
+                    <div className="flex items-center gap-2.5 pt-0.5">
+                      <div className="flex-1 h-2 rounded-full bg-[var(--app-border)] overflow-hidden">
+                        <div
+                          className={`h-full transition-all ${
+                            progressPct === 100 ? 'bg-emerald-500' : 'bg-[var(--app-accent)]'
+                          }`}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-[var(--app-text)] shrink-0">
+                        {progressPct}%
+                        {checklist.length > 0 ? ` (${checklistDone}/${checklist.length})` : ''}
+                      </span>
+                    </div>
+
+                    {a.assigneeResponseNote && (
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px]">
+                        <MessageSquare className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
+                        <span className="font-semibold shrink-0">آخر رد تنفيذي:</span>
+                        <span className="text-[var(--app-muted)] truncate">{a.assigneeResponseNote}</span>
+                      </div>
+                    )}
+
+                    {isCancelled && a.cancellationReason && (
+                      <p className="text-[11px] text-red-600 dark:text-red-400">
+                        سبب الإلغاء: {a.cancellationReason}
+                      </p>
                     )}
                   </div>
                 </div>
 
-                {/* Card Body */}
-                <div className="p-4 space-y-3">
-                  {/* Unboxed Clean Metadata Line */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--app-muted)]">
-                    <span className="font-semibold text-[var(--app-text)]">{a.category}</span>
-                    <span>·</span>
-                    <span>أولوية: {a.priority}</span>
-                    <span>·</span>
-                    <span>من: {stripJobTitleSuffix(a.assignedBy)}</span>
-                    {a.startDate && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-mono text-emerald-700 dark:text-emerald-300">
-                          <Calendar className="w-3 h-3" />
-                          <span>البداية: {a.startDate}</span>
-                        </span>
-                      </>
-                    )}
-                    {a.deferredUntil && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-mono text-indigo-700 dark:text-indigo-300">
-                          <CalendarClock className="w-3 h-3" />
-                          <span>مؤجلة إلى: {a.deferredUntil}</span>
-                        </span>
-                      </>
-                    )}
-                    {isScheduledFuture && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300">
-                          <CalendarClock className="w-3 h-3" />
-                          <span>مجدولة ({effectiveStartDate})</span>
-                        </span>
-                      </>
-                    )}
-                    {a.autoStartedAt && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
-                          <Sparkles className="w-3 h-3" />
-                          <span>فُتحت تلقائياً</span>
-                        </span>
-                      </>
-                    )}
-                    {a.dueDate && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-mono text-amber-800 dark:text-amber-300">
-                          <Calendar className="w-3 h-3" />
-                          <span>الاستحقاق: {a.dueDate}</span>
-                        </span>
-                      </>
-                    )}
-                    {a.assignedToSuperadmin && (
-                      <>
-                        <span>·</span>
-                        <span className="font-semibold text-amber-800 dark:text-amber-300">
-                          شخصية للمشرف العام
-                        </span>
-                      </>
-                    )}
-                    {a.sourceArchiveId && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-300">
-                          <Archive className="w-3 h-3" />
-                          <span>مرتبط بسجل سابق</span>
-                        </span>
-                      </>
-                    )}
-                    {a.redefinedFromTaskId && (
-                      <>
-                        <span>·</span>
-                        <span className="font-semibold text-purple-700 dark:text-purple-300">
-                          مرحلة منقولة
-                        </span>
-                      </>
-                    )}
-                    {Number(a.reactivatedCount || 0) > 0 && (
-                      <>
-                        <span>·</span>
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                          تفعيل ×{a.reactivatedCount}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  {a.notificationNote && (
-                    <p className="text-xs text-[var(--app-muted)] whitespace-pre-line leading-relaxed line-clamp-3">
-                      {a.notificationNote}
-                    </p>
-                  )}
-
-                  {/* Progress Track */}
-                  <div className="flex items-center gap-2.5 pt-0.5">
-                    <div className="flex-1 h-2 rounded-full bg-[var(--app-border)] overflow-hidden">
-                      <div
-                        className={`h-full transition-all ${
-                          progressPct === 100 ? 'bg-emerald-500' : 'bg-[var(--app-accent)]'
-                        }`}
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-                    <span className="font-mono tabular-nums text-[11px] font-bold text-[var(--app-text)] shrink-0">
-                      {progressPct}%
-                      {checklist.length > 0 ? ` (${checklistDone}/${checklist.length})` : ''}
-                    </span>
-                  </div>
-
-                  {a.assigneeResponseNote && (
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px]">
-                      <MessageSquare className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
-                      <span className="font-semibold shrink-0">آخر رد تنفيذي:</span>
-                      <span className="text-[var(--app-muted)] truncate">{a.assigneeResponseNote}</span>
-                    </div>
-                  )}
-
-                  {isCancelled && a.cancellationReason && (
-                    <p className="text-[11px] text-red-600 dark:text-red-400">
-                      سبب الإلغاء: {a.cancellationReason}
-                    </p>
-                  )}
-
-                  {/* Compact Footer Toolbar with Status & Icon-Only Action Buttons */}
-                  <div className="pt-3 border-t border-[var(--app-border)] flex flex-wrap items-center justify-between gap-2">
+                {/* Compact Footer Toolbar — Never expands inline; clicking opens Popup Controls */}
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="px-4 py-3 border-t border-[var(--app-border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--app-surface-2)]/20 rounded-b-[15px]"
+                >
+                  <div className="flex items-center gap-2">
                     <select
                       aria-label={`حالة مهمة ${a.taskTitle}`}
                       value={currentStatus}
@@ -2037,766 +2141,101 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                         );
                       })}
                     </select>
-
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {canToggleChecklist && (
-                        <IconActionButton
-                          icon={Sliders}
-                          label="أدوات التنفيذ والمتابعة"
-                          tone="accent"
-                          active={isExecutionOpen}
-                          badgeText={
-                            executionUpdates.length > 0 ? String(executionUpdates.length) : undefined
-                          }
-                          onClick={() => {
-                            const willOpen = !isExecutionOpen;
-                            setExecutionOpenIds((prev) => ({
-                              ...prev,
-                              [a.id]: willOpen,
-                            }));
-                            if (willOpen) {
-                              requestAnimationFrame(() => {
-                                execPanelRefs.current[a.id]?.scrollIntoView({
-                                  behavior: 'smooth',
-                                  block: 'nearest',
-                                });
-                              });
-                            }
-                          }}
-                        />
-                      )}
-
-                      {canViewAllUsersTasks && (
-                        <IconActionButton
-                          icon={UserPlus}
-                          label="تعيين سريع / شخص"
-                          tone="emerald"
-                          active={isQuickAssignOpen}
-                          onClick={() => openQuickAssignPanel(a)}
-                        />
-                      )}
-
-                      {checklist.length > 0 && (
-                        <IconActionButton
-                          icon={isExpanded ? ChevronUp : ListChecks}
-                          label={`بنود المراجعة (${checklistDone}/${checklist.length})`}
-                          tone="neutral"
-                          active={isExpanded}
-                          badgeText={`${checklistDone}/${checklist.length}`}
-                          onClick={() =>
-                            setExpandedTaskIds((prev) => ({
-                              ...prev,
-                              [a.id]: !prev[a.id],
-                            }))
-                          }
-                        />
-                      )}
-
-                      {checklist.length > 0 && canToggleChecklist && (
-                        <IconActionButton
-                          icon={GitBranch}
-                          label="تقسيم ونقل بنود"
-                          tone="purple"
-                          onClick={() => openSplitTaskModal(a)}
-                        />
-                      )}
-
-                      {canViewAllUsersTasks && (
-                        <IconActionButton
-                          icon={ArrowLeftRight}
-                          label="نقل لمسار الاستلام"
-                          tone="blue"
-                          onClick={() => openConvertTaskToDeliverableModal(a)}
-                        />
-                      )}
-
-                      {(canEdit || canViewAllUsersTasks) && (
-                        <IconActionButton
-                          icon={Edit3}
-                          label="تعديل / تأجيل المهمة"
-                          tone="amber"
-                          active={isEditingThis}
-                          onClick={() =>
-                            isEditingThis ? setEditingTaskId(null) : openInlineTaskEditor(a)
-                          }
-                        />
-                      )}
-
-                      {(canViewAllUsersTasks || canEdit) && (
-                        <IconActionButton
-                          icon={FolderOutput}
-                          label="نقل للمشاريع المستقبلية"
-                          tone="purple"
-                          onClick={() => setMoveFutureTaskTarget(a)}
-                        />
-                      )}
-
-                      {(isSuperAdmin || canEdit) && (
-                        <IconActionButton
-                          icon={Trash2}
-                          label={isSuperAdmin ? 'حذف المهمة نهائياً' : 'إلغاء وحذف المهمة'}
-                          tone="red"
-                          onClick={() => setDeleteTaskTarget(a)}
-                        />
-                      )}
-
-                      {isCancelled && (canEdit || isSuperAdmin) && (
-                        <IconActionButton
-                          icon={RotateCcw}
-                          label="إعادة تفعيل المهمة"
-                          tone="emerald"
-                          onClick={() => handleStatusChange(a.id, 'لم يبدأ')}
-                        />
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openTaskWorkspaceModal(a, 'execution')}
+                      className="text-[11px] font-bold text-[var(--app-accent)] hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      فتح نافذة التحكم ←
+                    </button>
                   </div>
 
-                {/* Fast Per-Card Quick Assign & New Employee Panel */}
-                {isQuickAssignOpen && canViewAllUsersTasks && (
-                  <div className="p-3 rounded-xl border-2 border-emerald-500/40 bg-[var(--app-surface)] space-y-2.5 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2">
-                      <span className="font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5">
-                        <UserCheck className="w-3.5 h-3.5" />
-                        <span>تعيين وتوزيع سريع للمسؤولين ({quickAssignDraftIds.length})</span>
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openNewEmployeeModal({ cardTaskId: a.id })}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
-                        >
-                          <UserPlus className="w-3 h-3" />
-                          <span>+ إدراج شخص / موظف جديد وإسناده</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setQuickAssignTaskId(null)}
-                          className="p-1 rounded border border-[var(--app-border)] text-[var(--app-muted)] cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
-                      {users.map((u) => {
-                        const selected = quickAssignDraftIds.includes(u.id);
-                        return (
-                          <button
-                            key={u.id}
-                            type="button"
-                            onClick={() =>
-                              setQuickAssignDraftIds((prev) =>
-                                prev.includes(u.id) ? prev.filter((x) => x !== u.id) : [...prev, u.id]
-                              )
-                            }
-                            className={`px-2.5 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
-                              selected
-                                ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)]'
-                            }`}
-                          >
-                            {stripJobTitleSuffix(u.displayLabel)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setQuickAssignTaskId(null)}
-                        className="px-3 py-1 rounded border border-[var(--app-border)] text-[11px] font-semibold cursor-pointer"
-                      >
-                        إلغاء
-                      </button>
-                      <button
-                        type="button"
-                        disabled={quickAssignBusy || quickAssignDraftIds.length === 0}
-                        onClick={() => handleSaveQuickAssign(a.id)}
-                        className="inline-flex items-center gap-1 px-3.5 py-1 rounded bg-[var(--app-accent)] disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        <Save className="w-3 h-3" />
-                        <span>{quickAssignBusy ? 'جاري الحفظ...' : 'حفظ التوزيع الآن'}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Employee Execution Tools Panel */}
-                {isExecutionOpen && canToggleChecklist && (
-                  <div
-                    ref={(el) => {
-                      execPanelRefs.current[a.id] = el;
-                    }}
-                    className="p-3.5 rounded-xl border-2 border-[var(--app-accent)]/60 bg-[var(--app-surface)] shadow-sm space-y-3 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2">
-                      <span className="font-bold flex items-center gap-1.5 text-[var(--app-accent)]">
-                        <Sliders className="w-3.5 h-3.5" />
-                        <span>أدوات التنفيذ ومتابعة التقدم والردود</span>
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {!isScheduledFuture || canViewAllUsersTasks ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={savingExecTaskId === a.id}
-                              onClick={() => handleSaveProgressUpdate(a, 100)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>إتمام المهمة 100%</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={savingExecTaskId === a.id}
-                              onClick={() => {
-                                setBlockerTaskId(blockerTaskId === a.id ? null : a.id);
-                                setBlockerReason('');
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-semibold cursor-pointer"
-                            >
-                              <PauseCircle className="w-3.5 h-3.5" />
-                              <span>تسجيل عائق وإيقاف مؤقت</span>
-                            </button>
-                          </>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExecutionOpenIds((prev) => ({ ...prev, [a.id]: false }))
-                          }
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-text)] font-semibold cursor-pointer"
-                          title="إغلاق أدوات التنفيذ"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                          <span>إغلاق</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {isScheduledFuture && !canViewAllUsersTasks ? (
-                      <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
-                        هذه المهمة مجدولة وتُفتح للتنفيذ تلقائياً بتاريخ <strong>{effectiveStartDate}</strong> بتوقيت القاهرة، ولا يمكن بدء تنفيذها قبل الموعد المحدد من الإدارة.
-                      </div>
-                    ) : (
-                      <>
-                        {blockerTaskId === a.id && (
-                          <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/5 flex flex-wrap items-center gap-2">
-                            <input
-                              type="text"
-                              value={blockerReason}
-                              onChange={(e) => setBlockerReason(e.target.value)}
-                              placeholder="اذكر سبب الإيقاف أو العائق ليظهر للإدارة..."
-                              className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                            />
-                            <button
-                              type="button"
-                              disabled={savingExecTaskId === a.id}
-                              onClick={() => handleSubmitBlocker(a)}
-                              className="px-3 py-1.5 rounded bg-amber-600 text-white font-bold cursor-pointer"
-                            >
-                              تأكيد الإيقاف وتوثيق العائق
-                            </button>
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)]/40 border border-[var(--app-border)] space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="font-semibold">تحديث نسبة التنفيذ</span>
-                              <span className="font-mono font-bold text-[var(--app-accent)]">
-                                {currentProgressDraft}%
-                              </span>
-                            </div>
-                            <input
-                              type="range"
-                              min={0}
-                              max={100}
-                              step={5}
-                              value={currentProgressDraft}
-                              onChange={(e) =>
-                                setProgressDrafts((prev) => ({
-                                  ...prev,
-                                  [a.id]: Number(e.target.value),
-                                }))
-                              }
-                              className="w-full accent-[var(--app-accent)] cursor-pointer"
-                            />
-                            <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <div className="flex items-center gap-1">
-                                {[0, 25, 50, 75, 100].map((pct) => (
-                                  <button
-                                    key={pct}
-                                    type="button"
-                                    onClick={() =>
-                                      setProgressDrafts((prev) => ({ ...prev, [a.id]: pct }))
-                                    }
-                                    className="px-2 py-0.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-[10px] font-mono cursor-pointer"
-                                  >
-                                    {pct}%
-                                  </button>
-                                ))}
-                              </div>
-                              <button
-                                type="button"
-                                disabled={savingExecTaskId === a.id}
-                                onClick={() => handleSaveProgressUpdate(a, currentProgressDraft)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--app-accent)] text-white text-[11px] font-bold cursor-pointer"
-                              >
-                                <Save className="w-3 h-3" />
-                                <span>حفظ النسبة</span>
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="p-2.5 rounded-lg bg-[var(--app-surface-2)]/40 border border-[var(--app-border)] space-y-2">
-                            <label className="block font-semibold">
-                              رد المسؤول وتوثيق مستجدات التنفيذ
-                            </label>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="text"
-                                value={replyDrafts[a.id] || ''}
-                                onChange={(e) =>
-                                  setReplyDrafts((prev) => ({ ...prev, [a.id]: e.target.value }))
-                                }
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    handlePostExecutionReply(a);
-                                  }
-                                }}
-                                placeholder="اكتب ملخص ما تم تنفيذه أو استفسارك..."
-                                className="flex-1 px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                              />
-                              <button
-                                type="button"
-                                disabled={savingExecTaskId === a.id || !(replyDrafts[a.id] || '').trim()}
-                                onClick={() => handlePostExecutionReply(a)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[var(--app-accent)] disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer"
-                              >
-                                <Send className="w-3 h-3" />
-                                <span>إرسال الرد</span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-
-                        {executionUpdates.length > 0 && (
-                          <div className="space-y-1.5 pt-1 border-t border-[var(--app-border)]">
-                            <span className="block text-[11px] font-bold text-[var(--app-muted)]">
-                              سجل ردود ومتابعة التنفيذ ({executionUpdates.length})
-                            </span>
-                            <div className="space-y-1 max-h-40 overflow-y-auto">
-                              {executionUpdates.map((upd) => (
-                                <div
-                                  key={upd.id}
-                                  className="px-2.5 py-1.5 rounded bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] flex flex-wrap items-center justify-between gap-2 text-[11px]"
-                                >
-                                  <span>
-                                    <strong className="text-[var(--app-accent)]">
-                                      {stripJobTitleSuffix(upd.actorName)}:
-                                    </strong>{' '}
-                                    {upd.message}
-                                  </span>
-                                  <span className="font-mono text-[10px] text-[var(--app-muted)]">
-                                    {upd.progressPct !== undefined ? `${upd.progressPct}% · ` : ''}
-                                    {upd.createdAt.slice(0, 16).replace('T', ' ')}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {canToggleChecklist && (
+                      <IconActionButton
+                        icon={Sliders}
+                        label="التنفيذ والمتابعة والردود"
+                        tone="accent"
+                        badgeText={
+                          executionUpdates.length > 0 ? String(executionUpdates.length) : undefined
+                        }
+                        onClick={() => openTaskWorkspaceModal(a, 'execution')}
+                      />
                     )}
-                  </div>
-                )}
-
-                {/* Full Admin Task & Checklist Editor */}
-                {isEditingThis && (
-                  <div className="p-3.5 rounded-xl border border-[var(--app-accent)]/40 bg-[var(--app-surface)] space-y-3 text-xs">
-                    <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-2">
-                      <span className="font-bold text-[var(--app-text)]">
-                        تحرير المهمة بالكامل (العنوان، المحتوى، الجدولة والتأجيل، المسؤولين، وبنود المراجعة)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setEditingTaskId(null)}
-                        className="text-xs text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
-                      >
-                        إغلاق
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-                      <div className="md:col-span-2">
-                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
-                          عنوان المهمة (Subject)
-                        </label>
-                        <input
-                          type="text"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
-                          القسم / التصنيف
-                        </label>
-                        <input
-                          type="text"
-                          value={editCategory}
-                          onChange={(e) => setEditCategory(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
-                          الأولوية
-                        </label>
-                        <select
-                          value={editPriority}
-                          onChange={(e) =>
-                            setEditPriority(e.target.value as TaskAssignmentRecord['priority'])
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                        >
-                          <option value="حرجة">حرجة</option>
-                          <option value="عالية">عالية</option>
-                          <option value="متوسطة">متوسطة</option>
-                        </select>
-                      </div>
-                      <div className="md:col-span-4">
-                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
-                          تفاصيل ومضمون المهمة
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={editNote}
-                          onChange={(e) => setEditNote(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
-                          تاريخ البدء التلقائي (تُفتح تلقائياً)
-                        </label>
-                        <input
-                          type="date"
-                          value={editStartDate}
-                          onChange={(e) => setEditStartDate(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                        />
-                      </div>
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="text-[10px] font-semibold text-[var(--app-muted)]">
-                            تأجيل المهمة حتى تاريخ
-                          </label>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setEditDeferredUntil(addDaysToIsoClient(editDeferredUntil, 3))}
-                              className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[9px] cursor-pointer"
-                            >
-                              +3 أيام
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditDeferredUntil(addDaysToIsoClient(editDeferredUntil, 7))}
-                              className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[9px] cursor-pointer"
-                            >
-                              +7 أيام
-                            </button>
-                            {editDeferredUntil && (
-                              <button
-                                type="button"
-                                onClick={() => setEditDeferredUntil('')}
-                                className="px-1.5 py-0.5 rounded text-rose-500 text-[9px] cursor-pointer"
-                              >
-                                مسح
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <input
-                          type="date"
-                          value={editDeferredUntil}
-                          onChange={(e) => setEditDeferredUntil(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-semibold text-[var(--app-muted)] mb-1">
-                          موعد التسليم (Due Date)
-                        </label>
-                        <input
-                          type="date"
-                          value={editDueDate}
-                          onChange={(e) => setEditDueDate(e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                        />
-                      </div>
-                    </div>
 
                     {canViewAllUsersTasks && (
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="block text-[10px] font-semibold text-[var(--app-muted)]">
-                            إعادة التعيين والمسؤولون عن المهمة ({editAssigneeIds.length})
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => openNewEmployeeModal('editor')}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer"
-                          >
-                            <UserPlus className="w-3 h-3" />
-                            <span>+ إدراج شخص / موظف جديد</span>
-                          </button>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {users.map((u) => {
-                            const selected = editAssigneeIds.includes(u.id);
-                            return (
-                              <button
-                                key={u.id}
-                                type="button"
-                                onClick={() =>
-                                  setEditAssigneeIds((prev) =>
-                                    prev.includes(u.id)
-                                      ? prev.filter((x) => x !== u.id)
-                                      : [...prev, u.id]
-                                  )
-                                }
-                                className={`px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
-                                  selected
-                                    ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                                    : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)]'
-                                }`}
-                              >
-                                {stripJobTitleSuffix(u.displayLabel)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
+                      <IconActionButton
+                        icon={UserPlus}
+                        label="تعيين سريع / شخص"
+                        tone="emerald"
+                        onClick={() => openTaskWorkspaceModal(a, 'assign')}
+                      />
                     )}
 
-                    {/* Checklist Editor */}
-                    <div className="space-y-2 pt-2 border-t border-[var(--app-border)]">
-                      <span className="block text-[10px] font-semibold text-[var(--app-muted)]">
-                        بنود المراجعة والتنفيذ داخل المهمة ({editChecklistItems.length})
-                      </span>
-                      <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                        {editChecklistItems.map((chk, idx) => (
-                          <div key={chk.id} className="flex items-center gap-2">
-                            <span className="font-mono text-[10px] text-[var(--app-muted)] w-6">
-                              #{idx + 1}
-                            </span>
-                            <input
-                              type="text"
-                              value={chk.text}
-                              onChange={(e) =>
-                                setEditChecklistItems((prev) =>
-                                  prev.map((x) =>
-                                    x.id === chk.id ? { ...x, text: e.target.value } : x
-                                  )
-                                )
-                              }
-                              className="flex-1 px-2.5 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditChecklistItems((prev) => prev.filter((x) => x.id !== chk.id))
-                              }
-                              className="p-1 rounded text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                              title="حذف البند"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={newEditChecklistText}
-                          onChange={(e) => setNewEditChecklistText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && newEditChecklistText.trim()) {
-                              e.preventDefault();
-                              setEditChecklistItems((prev) => [
-                                ...prev,
-                                {
-                                  id: `chk-${Date.now()}-${prev.length}`,
-                                  text: newEditChecklistText.trim(),
-                                  done: false,
-                                },
-                              ]);
-                              setNewEditChecklistText('');
-                            }
-                          }}
-                          placeholder="أضف بند مراجعة جديد داخل المهمة..."
-                          className="flex-1 px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!newEditChecklistText.trim()) return;
-                            setEditChecklistItems((prev) => [
-                              ...prev,
-                              {
-                                id: `chk-${Date.now()}-${prev.length}`,
-                                text: newEditChecklistText.trim(),
-                                done: false,
-                              },
-                            ]);
-                            setNewEditChecklistText('');
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>إضافة بند</span>
-                        </button>
-                      </div>
-                    </div>
+                    {checklist.length > 0 && (
+                      <IconActionButton
+                        icon={ListChecks}
+                        label={`بنود المراجعة (${checklistDone}/${checklist.length})`}
+                        tone="neutral"
+                        badgeText={`${checklistDone}/${checklist.length}`}
+                        onClick={() => openTaskWorkspaceModal(a, 'checklist')}
+                      />
+                    )}
 
-                    <div className="flex justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setEditingTaskId(null)}
-                        className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] cursor-pointer"
-                      >
-                        إلغاء
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingTaskEdit || editAssigneeIds.length === 0 || !editTitle.trim()}
-                        onClick={() => handleSaveInlineTaskEdit(a.id)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white font-bold cursor-pointer"
-                      >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>{savingTaskEdit ? 'جاري الحفظ...' : 'حفظ جميع التعديلات'}</span>
-                      </button>
-                    </div>
+                    {checklist.length > 0 && canToggleChecklist && (
+                      <IconActionButton
+                        icon={GitBranch}
+                        label="تقسيم ونقل بنود"
+                        tone="purple"
+                        onClick={() => openSplitTaskModal(a)}
+                      />
+                    )}
+
+                    {canViewAllUsersTasks && (
+                      <IconActionButton
+                        icon={ArrowLeftRight}
+                        label="نقل لمسار الاستلام"
+                        tone="blue"
+                        onClick={() => openConvertTaskToDeliverableModal(a)}
+                      />
+                    )}
+
+                    {(canEdit || canViewAllUsersTasks) && (
+                      <IconActionButton
+                        icon={Edit3}
+                        label="تعديل / تأجيل المهمة"
+                        tone="amber"
+                        onClick={() => openTaskWorkspaceModal(a, 'edit')}
+                      />
+                    )}
+
+                    {(canViewAllUsersTasks || canEdit) && (
+                      <IconActionButton
+                        icon={FolderOutput}
+                        label="نقل للمشاريع المستقبلية"
+                        tone="purple"
+                        onClick={() => setMoveFutureTaskTarget(a)}
+                      />
+                    )}
+
+                    {(isSuperAdmin || canEdit) && (
+                      <IconActionButton
+                        icon={Trash2}
+                        label={isSuperAdmin ? 'حذف المهمة نهائياً' : 'إلغاء وحذف المهمة'}
+                        tone="red"
+                        onClick={() => setDeleteTaskTarget(a)}
+                      />
+                    )}
+
+                    {isCancelled && (canEdit || isSuperAdmin) && (
+                      <IconActionButton
+                        icon={RotateCcw}
+                        label="إعادة تفعيل المهمة"
+                        tone="emerald"
+                        onClick={() => handleStatusChange(a.id, 'لم يبدأ')}
+                      />
+                    )}
                   </div>
-                )}
-
-                {checklist.length > 0 && isExpanded && (
-                  <div className="mr-1 sm:mr-3 p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] space-y-2">
-                    <div className="flex items-center justify-between text-[11px] text-[var(--app-muted)] pb-1.5 border-b border-[var(--app-border)]">
-                      <span className="font-bold text-[var(--app-text)]">
-                        قائمة البنود المدمجة داخل المهمة ({checklistDone} مكتمل من {checklist.length} · {progressPct}%)
-                      </span>
-                      {updatingChecklistTaskId === a.id && <span>جاري الحفظ...</span>}
-                    </div>
-                    <div className="space-y-2 pt-1">
-                      {checklist.map((item) => {
-                        const draftKey = `${a.id}::${item.id}`;
-                        const noteValue =
-                          itemNoteDrafts[draftKey] !== undefined
-                            ? itemNoteDrafts[draftKey]
-                            : String(item.resultNote || '');
-                        const noteDirty = noteValue.trim() !== String(item.resultNote || '').trim();
-                        const noteJustSaved = savedItemNoteKey === draftKey;
-
-                        return (
-                          <div
-                            key={item.id}
-                            className={`p-2.5 rounded-lg border text-xs space-y-2 transition-colors ${
-                              item.done
-                                ? 'border-emerald-500/30 bg-emerald-500/5'
-                                : 'border-[var(--app-border)] bg-[var(--app-surface-2)]/40'
-                            }`}
-                          >
-                            <div className="flex items-start gap-2.5">
-                              <input
-                                type="checkbox"
-                                checked={item.done}
-                                disabled={!canToggleChecklist}
-                                onChange={() => handleToggleChecklistItem(a, item.id)}
-                                className="mt-0.5 rounded accent-[var(--app-accent)] shrink-0 cursor-pointer"
-                              />
-                              <div
-                                onClick={() => canToggleChecklist && handleToggleChecklistItem(a, item.id)}
-                                className={`flex-1 space-y-1 ${canToggleChecklist ? 'cursor-pointer' : ''}`}
-                              >
-                                <span
-                                  className={`block leading-relaxed ${
-                                    item.done
-                                      ? 'line-through text-[var(--app-muted)]'
-                                      : 'text-[var(--app-text)] font-medium'
-                                  }`}
-                                >
-                                  {item.text}
-                                </span>
-                                {(item.completedBy || item.completedAt) && (
-                                  <span className="inline-block text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">
-                                    ✓ تم التأكيد بواسطة: {item.completedBy || 'عضو الفريق'}
-                                    {item.completedAt
-                                      ? ` (${new Date(item.completedAt).toLocaleDateString('ar-EG')})`
-                                      : ''}
-                                  </span>
-                                )}
-                              </div>
-                              {item.refId && (
-                                <span className="font-mono text-[10px] text-[var(--app-muted)] shrink-0">
-                                  {item.refId}
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Result / Test Note Row */}
-                            <div className="flex items-center gap-1.5 pr-6">
-                              <input
-                                type="text"
-                                disabled={!canToggleChecklist}
-                                value={noteValue}
-                                onChange={(e) =>
-                                  setItemNoteDrafts((prev) => ({
-                                    ...prev,
-                                    [draftKey]: e.target.value,
-                                  }))
-                                }
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' && canToggleChecklist) {
-                                    e.preventDefault();
-                                    handleSaveChecklistItemNote(a, item.id);
-                                  }
-                                }}
-                                placeholder="أضف نتيجة التنفيذ أو الاختبار (مثال: تمت التجربة وتعمل بنسبة 100%)..."
-                                className="flex-1 px-2.5 py-1 rounded border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
-                              />
-                              {canToggleChecklist && (
-                                <button
-                                  type="button"
-                                  disabled={!noteDirty && !noteJustSaved}
-                                  onClick={() => handleSaveChecklistItemNote(a, item.id)}
-                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
-                                    noteJustSaved
-                                      ? 'bg-emerald-600 text-white'
-                                      : noteDirty
-                                        ? 'bg-[var(--app-accent)] text-white'
-                                        : 'border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-muted)] opacity-60'
-                                  }`}
-                                >
-                                  <Save className="w-3 h-3" />
-                                  <span>{noteJustSaved ? 'حُفظ' : 'حفظ النتيجة'}</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
                 </div>
               </div>
             );
@@ -2808,7 +2247,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       {/* Split Task / Move Checklist Items Modal */}
       {splitSourceTask && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !splittingBusy && setSplitSourceTask(null)}
         >
           <form
@@ -3109,7 +2548,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
 
       {/* ==================== MODAL: INLINE NEW EMPLOYEE CREATION & ASSIGN ==================== */}
       {newEmpModalTarget !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs">
           <form
             onSubmit={handleCreateNewEmployeeAndAssign}
             className="w-full max-w-lg card-2027 p-5 space-y-4 text-xs"
@@ -3240,7 +2679,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
 
       {convertTaskModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !convertTaskModal.busy && setConvertTaskModal(null)}
         >
           <form
@@ -3430,203 +2869,1002 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
         </div>
       )}
 
-      {/* Timeline Mode Edit Task Modal */}
-      {taskViewMode === 'timeline' && editingTaskId && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => !savingTaskEdit && setEditingTaskId(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="card-2027 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-3 bg-[var(--app-surface)] text-xs"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
-              <h3 className="text-sm font-bold">تعديل المهمة من التايم لاين</h3>
-              <button
-                type="button"
-                onClick={() => setEditingTaskId(null)}
-                className="p-1 rounded hover:bg-[var(--app-surface-2)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">عنوان المهمة</label>
-                <input
-                  type="text"
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] font-bold"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">القسم / التصنيف</label>
-                <input
-                  type="text"
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">الأولوية</label>
-                <select
-                  value={editPriority}
-                  onChange={(e) =>
-                    setEditPriority(e.target.value as TaskAssignmentRecord['priority'])
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                >
-                  <option value="حرجة">حرجة</option>
-                  <option value="عالية">عالية</option>
-                  <option value="متوسطة">متوسطة</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">تاريخ البدء</label>
-                <input
-                  type="date"
-                  value={editStartDate}
-                  onChange={(e) => setEditStartDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">موعد التسليم</label>
-                <input
-                  type="date"
-                  value={editDueDate}
-                  onChange={(e) => setEditDueDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block font-semibold text-[var(--app-muted)] mb-1">التفاصيل</label>
-                <textarea
-                  rows={2}
-                  value={editNote}
-                  onChange={(e) => setEditNote(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
-                />
-              </div>
-              {canViewAllUsersTasks && (
-                <div className="sm:col-span-2 space-y-1.5">
-                  <span className="block font-semibold text-[var(--app-muted)]">
-                    المسؤولون عن المهمة ({editAssigneeIds.length})
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {users.map((u) => {
-                      const selected = editAssigneeIds.includes(u.id);
-                      return (
-                        <button
-                          key={u.id}
-                          type="button"
-                          onClick={() =>
-                            setEditAssigneeIds((prev) =>
-                              prev.includes(u.id) ? prev.filter((x) => x !== u.id) : [...prev, u.id]
-                            )
-                          }
-                          className={`px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
-                            selected
-                              ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
-                              : 'border-[var(--app-border)] bg-[var(--app-surface-2)]'
-                          }`}
-                        >
-                          {stripJobTitleSuffix(u.displayLabel)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--app-border)]">
-              <button
-                type="button"
-                onClick={() => setEditingTaskId(null)}
-                className="px-4 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                disabled={savingTaskEdit || editAssigneeIds.length === 0 || !editTitle.trim()}
-                onClick={() => handleSaveInlineTaskEdit(editingTaskId)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white font-bold cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{savingTaskEdit ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ==================== UNIFIED LARGE TASK CONTROL POPUP MODAL ==================== */}
+      {(() => {
+        if (!taskWorkspaceModal) return null;
+        const modalTask = assignments.find((x) => x.id === taskWorkspaceModal.taskId);
+        if (!modalTask) return null;
 
-      {/* Timeline Mode Quick Assign Modal */}
-      {taskViewMode === 'timeline' && quickAssignTaskId && canViewAllUsersTasks && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setQuickAssignTaskId(null)}
-        >
+        const todayCairo = getCairoTodayIsoClient();
+        const modalStatus = normalizeUnifiedTaskStatus(modalTask.status);
+        const isCancelled = modalStatus === 'ملغي';
+        const effectiveStartDate = (modalTask.deferredUntil || modalTask.startDate || '').trim();
+        const isScheduledFuture = Boolean(
+          modalStatus === 'لم يبدأ' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(effectiveStartDate) &&
+          effectiveStartDate > todayCairo
+        );
+        const checklist = Array.isArray(modalTask.checklistItems) ? modalTask.checklistItems : [];
+        const checklistDone = checklist.filter((c) => c.done).length;
+        const checklistPct =
+          checklist.length > 0 ? Math.round((checklistDone / checklist.length) * 100) : 0;
+        const progressPct =
+          checklist.length > 0
+            ? checklistPct
+            : typeof modalTask.progressPct === 'number'
+              ? modalTask.progressPct
+              : modalStatus === 'مكتمل'
+                ? 100
+                : modalStatus === 'جاري'
+                  ? 15
+                  : 0;
+        const currentProgressDraft = progressDrafts[modalTask.id] ?? progressPct;
+        const currentUserCleanName = stripJobTitleSuffix(currentUser.displayLabel);
+        const isMyAssignedTask =
+          matchesAssignee(modalTask, currentUser.id) ||
+          (currentUserCleanName.length > 0 &&
+            stripJobTitleSuffix(modalTask.assigneeName || '').includes(currentUserCleanName));
+        const canToggleChecklist = canEdit || canViewAllUsersTasks || isMyAssignedTask;
+        const executionUpdates = Array.isArray(modalTask.executionUpdates)
+          ? modalTask.executionUpdates
+          : [];
+        const headerClass = getTaskHeaderTheme(modalTask);
+        const activeTab = taskWorkspaceModal.tab;
+
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="card-2027 w-full max-w-lg p-5 space-y-4 bg-[var(--app-surface)] text-xs"
+            className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5"
+            onClick={closeTaskWorkspaceModal}
           >
-            <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
-              <h3 className="text-sm font-bold">إسناد / إعادة تعيين المهمة لموظف</h3>
-              <button type="button" onClick={() => setQuickAssignTaskId(null)} className="cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto">
-              {users.map((u) => {
-                const selected = quickAssignDraftIds.includes(u.id);
-                return (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() =>
-                      setQuickAssignDraftIds((prev) =>
-                        prev.includes(u.id) ? prev.filter((x) => x !== u.id) : [...prev, u.id]
-                      )
-                    }
-                    className={`px-2.5 py-1 rounded border text-[11px] font-semibold cursor-pointer ${
-                      selected
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'border-[var(--app-border)] bg-[var(--app-surface-2)]'
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="royal-task-card w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden bg-[var(--app-surface)] shadow-2xl"
+            >
+              {/* Colored Royal Modal Header */}
+              <div
+                className={`px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0 ${headerClass}`}
+              >
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-amber-200 font-bold">
+                    <span className="font-mono">{modalTask.category}</span>
+                    <span>·</span>
+                    <span>أولوية: {modalTask.priority}</span>
+                    <span>·</span>
+                    <span>المسؤول: {stripJobTitleSuffix(modalTask.assigneeName)}</span>
+                    {modalTask.startDate && <span>· البدء: {modalTask.startDate}</span>}
+                    {modalTask.deferredUntil && <span>· مؤجلة إلى: {modalTask.deferredUntil}</span>}
+                    {modalTask.dueDate && <span>· الاستحقاق: {modalTask.dueDate}</span>}
+                  </div>
+                  <h3
+                    className={`text-base sm:text-lg font-extrabold leading-snug ${
+                      isCancelled ? 'line-through opacity-85' : ''
                     }`}
                   >
-                    {stripJobTitleSuffix(u.displayLabel)}
+                    {modalTask.taskTitle}
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="px-2.5 py-1 rounded-full font-mono text-xs font-extrabold tabular-nums royal-dept-num-badge">
+                    {progressPct}%
+                  </span>
+                  <select
+                    aria-label={`حالة مهمة ${modalTask.taskTitle}`}
+                    value={modalStatus}
+                    disabled={isScheduledFuture && !canViewAllUsersTasks}
+                    onChange={(e) =>
+                      handleStatusChange(
+                        modalTask.id,
+                        e.target.value as TaskAssignmentRecord['status']
+                      )
+                    }
+                    className="px-2.5 py-1.5 rounded-xl border border-white/30 bg-slate-950/40 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {UNIFIED_TASK_STATUSES.map((st) => {
+                      const blockedEarly =
+                        !canViewAllUsersTasks &&
+                        modalStatus === 'لم يبدأ' &&
+                        (st === 'جاري' || st === 'مكتمل') &&
+                        isScheduledFuture;
+                      return (
+                        <option key={st} value={st} disabled={blockedEarly} className="text-slate-900 bg-white">
+                          {st}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={closeTaskWorkspaceModal}
+                    title="إغلاق نافذة المهمة (Esc)"
+                    className="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
                   </button>
-                );
-              })}
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setQuickAssignTaskId(null)}
-                className="px-4 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                disabled={quickAssignBusy || quickAssignDraftIds.length === 0}
-                onClick={() => handleSaveQuickAssign(quickAssignTaskId)}
-                className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
-              >
-                {quickAssignBusy ? 'جاري الحفظ...' : 'حفظ التوزيع'}
-              </button>
+                </div>
+              </div>
+
+              {/* Unified Workspace Tabs & Secondary Operations Toolbar */}
+              <div className="px-5 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)]/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="ui-tab-bar overflow-x-auto">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'execution' })
+                    }
+                    className={`ui-tab-btn ${
+                      activeTab === 'execution' ? 'ui-tab-btn-active' : ''
+                    }`}
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>
+                      التنفيذ والردود
+                      {executionUpdates.length > 0 ? ` (${executionUpdates.length})` : ''}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'checklist' })
+                    }
+                    className={`ui-tab-btn ${
+                      activeTab === 'checklist' ? 'ui-tab-btn-active' : ''
+                    }`}
+                  >
+                    <ListChecks className="w-3.5 h-3.5" />
+                    <span>
+                      بنود المراجعة ({checklistDone}/{checklist.length})
+                    </span>
+                  </button>
+                  {(canEdit || canViewAllUsersTasks) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hydrateTaskModalDrafts(modalTask);
+                        setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'edit' });
+                      }}
+                      className={`ui-tab-btn ${activeTab === 'edit' ? 'ui-tab-btn-active' : ''}`}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>تعديل شامل وجدولة</span>
+                    </button>
+                  )}
+                  {canViewAllUsersTasks && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hydrateTaskModalDrafts(modalTask);
+                        setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'assign' });
+                      }}
+                      className={`ui-tab-btn ${activeTab === 'assign' ? 'ui-tab-btn-active' : ''}`}
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>تعيين المسؤولين</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {checklist.length > 0 && canToggleChecklist && (
+                    <button
+                      type="button"
+                      onClick={() => openSplitTaskModal(modalTask)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-purple-500/35 bg-purple-500/10 text-purple-700 dark:text-purple-300 text-[11px] font-bold cursor-pointer"
+                    >
+                      <GitBranch className="w-3.5 h-3.5" />
+                      <span>تقسيم بنود</span>
+                    </button>
+                  )}
+                  {canViewAllUsersTasks && (
+                    <button
+                      type="button"
+                      onClick={() => openConvertTaskToDeliverableModal(modalTask)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                      <span>نقل لمسار 4B</span>
+                    </button>
+                  )}
+                  {(canViewAllUsersTasks || canEdit) && (
+                    <button
+                      type="button"
+                      onClick={() => setMoveFutureTaskTarget(modalTask)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-500/35 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold cursor-pointer"
+                    >
+                      <FolderOutput className="w-3.5 h-3.5" />
+                      <span>نقل للمستقبلية</span>
+                    </button>
+                  )}
+                  {(isSuperAdmin || canEdit) && (
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTaskTarget(modalTask)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-bold cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{isSuperAdmin ? 'حذف' : 'إلغاء'}</span>
+                    </button>
+                  )}
+                  {isCancelled && (canEdit || isSuperAdmin) && (
+                    <button
+                      type="button"
+                      onClick={() => handleStatusChange(modalTask.id, 'لم يبدأ')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>إعادة تفعيل</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Scrollable Modal Content Area */}
+              <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+                {sentBanner && (
+                  <div className="px-3.5 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                    {sentBanner}
+                  </div>
+                )}
+                {errorBanner && (
+                  <div className="px-3.5 py-2 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                    {errorBanner}
+                  </div>
+                )}
+
+                {/* TAB 1: EXECUTION, PROGRESS & REPLIES */}
+                {activeTab === 'execution' && (
+                  <div className="space-y-4">
+                    {(modalTask.notificationNote || modalTask.cancellationReason) && (
+                      <div className="p-3.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/35 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--app-muted)]">
+                          <span className="font-bold text-[var(--app-text)]">
+                            تفاصيل وتوجيهات المهمة (من: {stripJobTitleSuffix(modalTask.assignedBy)})
+                          </span>
+                          {modalTask.assignedToSuperadmin && (
+                            <span className="font-bold text-amber-700 dark:text-amber-300">
+                              مهمة شخصية للمشرف العام
+                            </span>
+                          )}
+                        </div>
+                        {modalTask.notificationNote && (
+                          <p className="text-xs text-[var(--app-text)] whitespace-pre-line leading-relaxed">
+                            {modalTask.notificationNote}
+                          </p>
+                        )}
+                        {isCancelled && modalTask.cancellationReason && (
+                          <p className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
+                            سبب الإلغاء: {modalTask.cancellationReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {canToggleChecklist ? (
+                      isScheduledFuture && !canViewAllUsersTasks ? (
+                        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
+                          هذه المهمة مجدولة وتُفتح للتنفيذ تلقائياً بتاريخ{' '}
+                          <strong>{effectiveStartDate}</strong> بتوقيت القاهرة، ولا يمكن بدء تنفيذها
+                          قبل الموعد المحدد من الإدارة.
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/25">
+                            <span className="font-bold text-[var(--app-text)]">
+                              إجراءات تنفيذ سريعة للمهمة
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={savingExecTaskId === modalTask.id}
+                                onClick={() => handleSaveProgressUpdate(modalTask, 100)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>إتمام المهمة 100%</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingExecTaskId === modalTask.id}
+                                onClick={() => {
+                                  setBlockerTaskId(
+                                    blockerTaskId === modalTask.id ? null : modalTask.id
+                                  );
+                                  setBlockerReason('');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-semibold cursor-pointer"
+                              >
+                                <PauseCircle className="w-3.5 h-3.5" />
+                                <span>تسجيل عائق وإيقاف مؤقت</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {blockerTaskId === modalTask.id && (
+                            <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/5 flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                value={blockerReason}
+                                onChange={(e) => setBlockerReason(e.target.value)}
+                                placeholder="اذكر سبب الإيقاف أو العائق ليظهر للإدارة..."
+                                className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                              />
+                              <button
+                                type="button"
+                                disabled={savingExecTaskId === modalTask.id}
+                                onClick={() => handleSubmitBlocker(modalTask)}
+                                className="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold cursor-pointer"
+                              >
+                                تأكيد الإيقاف وتوثيق العائق
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div className="p-4 rounded-xl bg-[var(--app-surface-2)]/35 border border-[var(--app-border)] space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold">تحديث نسبة التنفيذ</span>
+                                <span className="font-mono text-sm font-extrabold text-[var(--app-accent)]">
+                                  {currentProgressDraft}%
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0}
+                                max={100}
+                                step={5}
+                                value={currentProgressDraft}
+                                onChange={(e) =>
+                                  setProgressDrafts((prev) => ({
+                                    ...prev,
+                                    [modalTask.id]: Number(e.target.value),
+                                  }))
+                                }
+                                className="w-full accent-[var(--app-accent)] cursor-pointer"
+                              />
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  {[0, 25, 50, 75, 100].map((pct) => (
+                                    <button
+                                      key={pct}
+                                      type="button"
+                                      onClick={() =>
+                                        setProgressDrafts((prev) => ({
+                                          ...prev,
+                                          [modalTask.id]: pct,
+                                        }))
+                                      }
+                                      className="px-2.5 py-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[11px] font-mono cursor-pointer"
+                                    >
+                                      {pct}%
+                                    </button>
+                                  ))}
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={savingExecTaskId === modalTask.id}
+                                  onClick={() =>
+                                    handleSaveProgressUpdate(modalTask, currentProgressDraft)
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+                                >
+                                  <Save className="w-3.5 h-3.5" />
+                                  <span>حفظ النسبة</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="p-4 rounded-xl bg-[var(--app-surface-2)]/35 border border-[var(--app-border)] space-y-3">
+                              <label className="block font-bold">
+                                رد المسؤول وتوثيق مستجدات التنفيذ
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={replyDrafts[modalTask.id] || ''}
+                                  onChange={(e) =>
+                                    setReplyDrafts((prev) => ({
+                                      ...prev,
+                                      [modalTask.id]: e.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handlePostExecutionReply(modalTask);
+                                    }
+                                  }}
+                                  placeholder="اكتب ملخص ما تم تنفيذه أو استفسارك..."
+                                  className="flex-1 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={
+                                    savingExecTaskId === modalTask.id ||
+                                    !(replyDrafts[modalTask.id] || '').trim()
+                                  }
+                                  onClick={() => handlePostExecutionReply(modalTask)}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>إرسال</span>
+                                </button>
+                              </div>
+                              {modalTask.assigneeResponseNote && (
+                                <p className="text-[11px] text-[var(--app-muted)]">
+                                  آخر رد محفوظ:{' '}
+                                  <strong className="text-[var(--app-text)]">
+                                    {modalTask.assigneeResponseNote}
+                                  </strong>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </>
+                      )
+                    ) : (
+                      <div className="p-3 rounded-xl bg-[var(--app-surface-2)]/40 border border-[var(--app-border)] text-[var(--app-muted)]">
+                        عرض للقراءة فقط — يمكنك استعراض المستجدات والبنود من الأعلى.
+                      </div>
+                    )}
+
+                    {/* Execution Feed */}
+                    <div className="space-y-2 pt-2 border-t border-[var(--app-border)]">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[var(--app-text)]">
+                          سجل ردود ومتابعة التنفيذ ({executionUpdates.length})
+                        </span>
+                        {checklist.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'checklist' })
+                            }
+                            className="text-[11px] font-bold text-[var(--app-accent)] hover:underline cursor-pointer"
+                          >
+                            عرض بنود المراجعة ({checklistDone}/{checklist.length}) ←
+                          </button>
+                        )}
+                      </div>
+                      {executionUpdates.length === 0 ? (
+                        <p className="text-[11px] text-[var(--app-muted)] py-3 text-center border border-dashed border-[var(--app-border)] rounded-xl">
+                          لا توجد ردود تنفيذية مسجلة حتى الآن.
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                          {executionUpdates.map((upd) => (
+                            <div
+                              key={upd.id}
+                              className="px-3 py-2 rounded-xl bg-[var(--app-surface-2)]/50 border border-[var(--app-border)] flex flex-wrap items-center justify-between gap-2 text-xs"
+                            >
+                              <span>
+                                <strong className="text-[var(--app-accent)]">
+                                  {stripJobTitleSuffix(upd.actorName)}:
+                                </strong>{' '}
+                                {upd.message}
+                              </span>
+                              <span className="font-mono text-[10px] text-[var(--app-muted)]">
+                                {upd.progressPct !== undefined ? `${upd.progressPct}% · ` : ''}
+                                {upd.createdAt.slice(0, 16).replace('T', ' ')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: CHECKLIST & REVIEW ITEMS */}
+                {activeTab === 'checklist' && (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--app-border)]">
+                      <div>
+                        <h4 className="text-sm font-bold text-[var(--app-text)]">
+                          قائمة البنود المدمجة داخل المهمة ({checklistDone} مكتمل من {checklist.length} ·{' '}
+                          {progressPct}%)
+                        </h4>
+                        <p className="text-[11px] text-[var(--app-muted)]">
+                          فعّل البنود المنجزة وسجل نتيجة الفحص أو التنفيذ لكل بند مباشرة.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {updatingChecklistTaskId === modalTask.id && (
+                          <span className="text-[11px] font-bold text-[var(--app-accent)]">
+                            جاري الحفظ...
+                          </span>
+                        )}
+                        {(canEdit || canViewAllUsersTasks) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              hydrateTaskModalDrafts(modalTask);
+                              setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'edit' });
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-bold cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>إضافة / تعديل بنود</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {checklist.length === 0 ? (
+                      <div className="p-8 text-center rounded-xl border border-dashed border-[var(--app-border)] text-[var(--app-muted)] space-y-2">
+                        <p>لا توجد بنود مراجعة فرعية داخل هذه المهمة حالياً.</p>
+                        {(canEdit || canViewAllUsersTasks) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              hydrateTaskModalDrafts(modalTask);
+                              setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'edit' });
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>إضافة بنود الآن</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {checklist.map((item, chkIdx) => {
+                          const draftKey = `${modalTask.id}::${item.id}`;
+                          const noteValue =
+                            itemNoteDrafts[draftKey] !== undefined
+                              ? itemNoteDrafts[draftKey]
+                              : String(item.resultNote || '');
+                          const noteDirty = noteValue.trim() !== String(item.resultNote || '').trim();
+                          const noteJustSaved = savedItemNoteKey === draftKey;
+
+                          return (
+                            <div
+                              key={item.id}
+                              className={`p-3 rounded-xl border text-xs space-y-2 transition-colors ${
+                                item.done
+                                  ? 'border-emerald-500/35 bg-emerald-500/5'
+                                  : 'border-[var(--app-border)] bg-[var(--app-surface-2)]/35'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  checked={item.done}
+                                  disabled={!canToggleChecklist}
+                                  onChange={() => handleToggleChecklistItem(modalTask, item.id)}
+                                  className="mt-0.5 rounded accent-[var(--app-accent)] shrink-0 cursor-pointer"
+                                />
+                                <span className="font-mono text-[10px] text-[var(--app-muted)] mt-0.5 shrink-0">
+                                  #{chkIdx + 1}
+                                </span>
+                                <div
+                                  onClick={() =>
+                                    canToggleChecklist && handleToggleChecklistItem(modalTask, item.id)
+                                  }
+                                  className={`flex-1 space-y-1 ${canToggleChecklist ? 'cursor-pointer' : ''}`}
+                                >
+                                  <span
+                                    className={`block leading-relaxed ${
+                                      item.done
+                                        ? 'line-through text-[var(--app-muted)]'
+                                        : 'text-[var(--app-text)] font-semibold'
+                                    }`}
+                                  >
+                                    {item.text}
+                                  </span>
+                                  {(item.completedBy || item.completedAt) && (
+                                    <span className="inline-block text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">
+                                      ✓ تم التأكيد بواسطة: {item.completedBy || 'عضو الفريق'}
+                                      {item.completedAt
+                                        ? ` (${new Date(item.completedAt).toLocaleDateString('ar-EG')})`
+                                        : ''}
+                                    </span>
+                                  )}
+                                </div>
+                                {item.refId && (
+                                  <span className="font-mono text-[10px] text-[var(--app-muted)] shrink-0">
+                                    {item.refId}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-2 pr-7">
+                                <input
+                                  type="text"
+                                  disabled={!canToggleChecklist}
+                                  value={noteValue}
+                                  onChange={(e) =>
+                                    setItemNoteDrafts((prev) => ({
+                                      ...prev,
+                                      [draftKey]: e.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && canToggleChecklist) {
+                                      e.preventDefault();
+                                      handleSaveChecklistItemNote(modalTask, item.id);
+                                    }
+                                  }}
+                                  placeholder="أضف نتيجة التنفيذ أو الاختبار (مثال: تمت التجربة وتعمل بنسبة 100%)..."
+                                  className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-[11px] bg-[var(--app-surface)]"
+                                />
+                                {canToggleChecklist && (
+                                  <button
+                                    type="button"
+                                    disabled={!noteDirty && !noteJustSaved}
+                                    onClick={() => handleSaveChecklistItemNote(modalTask, item.id)}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                                      noteJustSaved
+                                        ? 'bg-emerald-600 text-white'
+                                        : noteDirty
+                                          ? 'bg-[var(--app-accent)] text-white'
+                                          : 'border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-muted)] opacity-60'
+                                    }`}
+                                  >
+                                    <Save className="w-3 h-3" />
+                                    <span>{noteJustSaved ? 'حُفظ' : 'حفظ النتيجة'}</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 3: FULL ADMIN TASK & CHECKLIST EDITOR */}
+                {activeTab === 'edit' && (canEdit || canViewAllUsersTasks) && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                      <div className="md:col-span-2">
+                        <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                          عنوان المهمة (Subject)
+                        </label>
+                        <input
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                          القسم / التصنيف
+                        </label>
+                        <input
+                          type="text"
+                          value={editCategory}
+                          onChange={(e) => setEditCategory(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                          الأولوية
+                        </label>
+                        <select
+                          value={editPriority}
+                          onChange={(e) =>
+                            setEditPriority(e.target.value as TaskAssignmentRecord['priority'])
+                          }
+                          className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        >
+                          <option value="حرجة">حرجة</option>
+                          <option value="عالية">عالية</option>
+                          <option value="متوسطة">متوسطة</option>
+                        </select>
+                      </div>
+                      <div className="md:col-span-4">
+                        <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                          تفاصيل ومضمون المهمة
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={editNote}
+                          onChange={(e) => setEditNote(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                          تاريخ البدء التلقائي (تُفتح تلقائياً)
+                        </label>
+                        <input
+                          type="date"
+                          value={editStartDate}
+                          onChange={(e) => setEditStartDate(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-[11px] font-semibold text-[var(--app-muted)]">
+                            تأجيل المهمة حتى تاريخ
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditDeferredUntil(addDaysToIsoClient(editDeferredUntil, 3))
+                              }
+                              className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[10px] cursor-pointer"
+                            >
+                              +3 أيام
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditDeferredUntil(addDaysToIsoClient(editDeferredUntil, 7))
+                              }
+                              className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[10px] cursor-pointer"
+                            >
+                              +7 أيام
+                            </button>
+                            {editDeferredUntil && (
+                              <button
+                                type="button"
+                                onClick={() => setEditDeferredUntil('')}
+                                className="px-1.5 py-0.5 rounded text-rose-500 text-[10px] cursor-pointer"
+                              >
+                                مسح
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <input
+                          type="date"
+                          value={editDeferredUntil}
+                          onChange={(e) => setEditDeferredUntil(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                          موعد التسليم (Due Date)
+                        </label>
+                        <input
+                          type="date"
+                          value={editDueDate}
+                          onChange={(e) => setEditDueDate(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)]"
+                        />
+                      </div>
+                    </div>
+
+                    {canViewAllUsersTasks && (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="block text-[11px] font-semibold text-[var(--app-muted)]">
+                            إعادة التعيين والمسؤولون عن المهمة ({editAssigneeIds.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openNewEmployeeModal('editor')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>+ إدراج شخص / موظف جديد</span>
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {users.map((u) => {
+                            const selected = editAssigneeIds.includes(u.id);
+                            return (
+                              <button
+                                key={u.id}
+                                type="button"
+                                onClick={() =>
+                                  setEditAssigneeIds((prev) =>
+                                    prev.includes(u.id)
+                                      ? prev.filter((x) => x !== u.id)
+                                      : [...prev, u.id]
+                                  )
+                                }
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                                  selected
+                                    ? 'bg-[var(--app-accent)] text-white border-[var(--app-accent)]'
+                                    : 'border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)]'
+                                }`}
+                              >
+                                {stripJobTitleSuffix(u.displayLabel)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Checklist Editor */}
+                    <div className="space-y-2 pt-3 border-t border-[var(--app-border)]">
+                      <span className="block text-[11px] font-semibold text-[var(--app-muted)]">
+                        بنود المراجعة والتنفيذ داخل المهمة ({editChecklistItems.length})
+                      </span>
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                        {editChecklistItems.map((chk, chkIdx) => (
+                          <div key={chk.id} className="flex items-center gap-2">
+                            <span className="font-mono text-[10px] text-[var(--app-muted)] w-6">
+                              #{chkIdx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              value={chk.text}
+                              onChange={(e) =>
+                                setEditChecklistItems((prev) =>
+                                  prev.map((x) =>
+                                    x.id === chk.id ? { ...x, text: e.target.value } : x
+                                  )
+                                )
+                              }
+                              className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditChecklistItems((prev) =>
+                                  prev.filter((x) => x.id !== chk.id)
+                                )
+                              }
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                              title="حذف البند"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={newEditChecklistText}
+                          onChange={(e) => setNewEditChecklistText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && newEditChecklistText.trim()) {
+                              e.preventDefault();
+                              setEditChecklistItems((prev) => [
+                                ...prev,
+                                {
+                                  id: `chk-${Date.now()}-${prev.length}`,
+                                  text: newEditChecklistText.trim(),
+                                  done: false,
+                                },
+                              ]);
+                              setNewEditChecklistText('');
+                            }
+                          }}
+                          placeholder="أضف بند مراجعة جديد داخل المهمة..."
+                          className="flex-1 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newEditChecklistText.trim()) return;
+                            setEditChecklistItems((prev) => [
+                              ...prev,
+                              {
+                                id: `chk-${Date.now()}-${prev.length}`,
+                                text: newEditChecklistText.trim(),
+                                done: false,
+                              },
+                            ]);
+                            setNewEditChecklistText('');
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>إضافة بند</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-3 border-t border-[var(--app-border)]">
+                      <button
+                        type="button"
+                        onClick={() => setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'execution' })}
+                        className="px-4 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
+                      >
+                        تراجع
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingTaskEdit || editAssigneeIds.length === 0 || !editTitle.trim()}
+                        onClick={() => handleSaveInlineTaskEdit(modalTask.id)}
+                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-45 text-white font-bold cursor-pointer"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>{savingTaskEdit ? 'جاري الحفظ...' : 'حفظ جميع التعديلات'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 4: QUICK ASSIGN & ADD EMPLOYEE */}
+                {activeTab === 'assign' && canViewAllUsersTasks && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--app-border)]">
+                      <span className="font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5 text-sm">
+                        <UserCheck className="w-4 h-4" />
+                        <span>تعيين وتوزيع المسؤولين عن المهمة ({quickAssignDraftIds.length})</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openNewEmployeeModal({ cardTaskId: modalTask.id })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>+ إدراج شخص / موظف جديد وإسناده</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto p-1">
+                      {users.map((u) => {
+                        const selected = quickAssignDraftIds.includes(u.id);
+                        return (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() =>
+                              setQuickAssignDraftIds((prev) =>
+                                prev.includes(u.id)
+                                  ? prev.filter((x) => x !== u.id)
+                                  : [...prev, u.id]
+                              )
+                            }
+                            className={`p-2.5 rounded-xl border text-right transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'border-[var(--app-border)] bg-[var(--app-surface-2)]/50 text-[var(--app-text)] hover:border-[var(--app-accent)]'
+                            }`}
+                          >
+                            <span className="block font-bold text-xs">
+                              {stripJobTitleSuffix(u.displayLabel)}
+                            </span>
+                            <span
+                              className={`block text-[10px] mt-0.5 ${
+                                selected ? 'text-emerald-100' : 'text-[var(--app-muted)]'
+                              }`}
+                            >
+                              {normalizeDepartmentName(u.department) || u.jobTitle || 'فريق العمل'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-3 border-t border-[var(--app-border)]">
+                      <button
+                        type="button"
+                        onClick={() => setTaskWorkspaceModal({ taskId: modalTask.id, tab: 'execution' })}
+                        className="px-4 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
+                      >
+                        تراجع
+                      </button>
+                      <button
+                        type="button"
+                        disabled={quickAssignBusy || quickAssignDraftIds.length === 0}
+                        onClick={() => handleSaveQuickAssign(modalTask.id)}
+                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[var(--app-accent)] disabled:opacity-50 text-white font-bold cursor-pointer"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>{quickAssignBusy ? 'جاري الحفظ...' : 'حفظ التوزيع الآن'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Delete Task Confirmation Modal */}
       {deleteTaskTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !deletingTaskBusy && setDeleteTaskTarget(null)}
         >
           <div
@@ -3665,7 +3903,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
       {/* Move Task to Future Projects Modal */}
       {moveFutureTaskTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !moveFutureBusy && setMoveFutureTaskTarget(null)}
         >
           <form

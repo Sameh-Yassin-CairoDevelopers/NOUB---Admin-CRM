@@ -912,7 +912,7 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setShowAddRecForm((v) => !v)}
+                onClick={() => setShowAddRecForm(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -923,84 +923,94 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
         </div>
 
         {showAddRecForm && canManageApprovedRecords && (
-          <form
-            onSubmit={handleAddApprovedRecord}
-            className="p-4 rounded-xl border border-[var(--app-accent)]/40 bg-[var(--app-surface-2)]/40 space-y-3 text-xs"
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowAddRecForm(false);
+            }}
           >
-            <div className="flex items-center justify-between">
-              <span className="font-bold">إضافة بند جديد إلى معلومات الشركة الرسمية</span>
-              <button
-                type="button"
-                onClick={() => setShowAddRecForm(false)}
-                className="text-[var(--app-muted)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <div>
-                <label className="block font-semibold mb-1">القسم</label>
-                <select
-                  value={newRecSection}
-                  onChange={(e) => setNewRecSection(e.target.value as CompanyApprovedRecord['section'])}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+            <form
+              onSubmit={handleAddApprovedRecord}
+              className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 rounded-xl border border-[var(--app-accent)]/40 bg-[var(--app-surface)] shadow-2xl space-y-4 text-xs"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--app-border)]">
+                <span className="text-sm font-bold text-[var(--app-heading)]">
+                  إضافة بند جديد إلى معلومات الشركة الرسمية
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAddRecForm(false)}
+                  className="p-1.5 rounded-lg border border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                  aria-label="إغلاق"
                 >
-                  {Object.entries(APPROVED_SECTION_LABELS).map(([k, lbl]) => (
-                    <option key={k} value={k}>
-                      {lbl}
-                    </option>
-                  ))}
-                </select>
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <div>
-                <label className="block font-semibold mb-1">رقم التسلسل (اختياري)</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={newRecNumber}
-                  onChange={(e) => setNewRecNumber(e.target.value)}
-                  placeholder="تلقائي"
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">القسم</label>
+                  <select
+                    value={newRecSection}
+                    onChange={(e) => setNewRecSection(e.target.value as CompanyApprovedRecord['section'])}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  >
+                    {Object.entries(APPROVED_SECTION_LABELS).map(([k, lbl]) => (
+                      <option key={k} value={k}>
+                        {lbl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">رقم التسلسل (اختياري)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={newRecNumber}
+                    onChange={(e) => setNewRecNumber(e.target.value)}
+                    placeholder="تلقائي"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block font-semibold mb-1">عنوان البند (Subject)</label>
+                  <input
+                    type="text"
+                    required
+                    value={newRecTitle}
+                    onChange={(e) => setNewRecTitle(e.target.value)}
+                    placeholder="مثال: رقم DUNS / حساب بنكي / ترخيص تشغيل..."
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <label className="block font-semibold mb-1">المحتوى والتفاصيل المعتمدة</label>
+                  <textarea
+                    rows={3}
+                    value={newRecSummary}
+                    onChange={(e) => setNewRecSummary(e.target.value)}
+                    placeholder="أدخل النص الكامل للمعلومة..."
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
               </div>
-              <div className="md:col-span-2">
-                <label className="block font-semibold mb-1">عنوان البند (Subject)</label>
-                <input
-                  type="text"
-                  required
-                  value={newRecTitle}
-                  onChange={(e) => setNewRecTitle(e.target.value)}
-                  placeholder="مثال: رقم DUNS / حساب بنكي / ترخيص تشغيل..."
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                <button
+                  type="button"
+                  onClick={() => setShowAddRecForm(false)}
+                  className="px-3.5 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+                >
+                  حفظ وإضافة البند
+                </button>
               </div>
-              <div className="md:col-span-4">
-                <label className="block font-semibold mb-1">المحتوى والتفاصيل المعتمدة</label>
-                <textarea
-                  rows={2}
-                  value={newRecSummary}
-                  onChange={(e) => setNewRecSummary(e.target.value)}
-                  placeholder="أدخل النص الكامل للمعلومة..."
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAddRecForm(false)}
-                className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
-              >
-                حفظ وإضافة البند
-              </button>
-            </div>
-          </form>
+            </form>
+          </div>
         )}
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs">

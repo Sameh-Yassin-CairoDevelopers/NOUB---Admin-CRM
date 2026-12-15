@@ -18,8 +18,6 @@ import {
   Crosshair,
   Minimize2,
   Maximize2,
-  Box,
-  Square,
   AlertTriangle,
   PanelLeftClose,
   PanelLeftOpen,
@@ -238,7 +236,6 @@ export const OfficeFloorPlanView: React.FC<OfficeFloorPlanViewProps> = ({
   const [visibleLayers, setVisibleLayers] = useState<Record<FloorPlanLayerId, boolean>>(
     DEFAULT_VISIBLE_LAYERS
   );
-  const [is3DView, setIs3DView] = useState(false);
   const [autoZoomRoom, setAutoZoomRoom] = useState(true);
   const [selection, setSelection] = useState<SelectionTarget>({ kind: 'room', id: 'room-server' });
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
@@ -810,36 +807,8 @@ export const OfficeFloorPlanView: React.FC<OfficeFloorPlanViewProps> = ({
               </div>
             </div>
 
-            {/* 2D / 3D & Zoom */}
+            {/* Zoom Controls */}
             <div className="flex items-center gap-1.5">
-              <div className="inline-flex items-center rounded-md border border-slate-800 bg-slate-950 p-0.5 gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => setIs3DView(false)}
-                  className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
-                    !is3DView
-                      ? 'bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
-                      : 'text-slate-500 opacity-45 hover:opacity-85'
-                  }`}
-                >
-                  <Square className="w-3 h-3" />
-                  <span>2D</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIs3DView(true)}
-                  className={`h-6 px-1.5 rounded inline-flex items-center gap-1 text-[10px] font-mono font-bold cursor-pointer transition-all ${
-                    is3DView
-                      ? 'bg-orange-500 text-slate-950 shadow-[0_0_10px_rgba(249,115,22,0.6)]'
-                      : 'text-slate-500 opacity-45 hover:opacity-85'
-                  }`}
-                >
-                  <Box className="w-3 h-3" />
-                  <span>3D</span>
-                </button>
-              </div>
-
               <div className="inline-flex items-center gap-0.5">
                 <button
                   type="button"
@@ -883,9 +852,7 @@ export const OfficeFloorPlanView: React.FC<OfficeFloorPlanViewProps> = ({
             <div
               className="w-full h-full flex items-center justify-center transition-transform duration-200 origin-center"
               style={{
-                transform: is3DView
-                  ? `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotateX(46deg) rotateZ(-20deg)`
-                  : `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
               }}
             >
               <svg

@@ -896,33 +896,66 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setShowAddDept((v) => !v)}
+                onClick={() => setShowAddDept(true)}
                 className="royal-btn-green inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{showAddDept ? 'إغلاق' : 'إضافة إدارة / قسم جديد'}</span>
+                <span>إضافة إدارة / قسم جديد</span>
               </button>
             </div>
           )}
 
           {showAddDept && canManageRoster && (
-            <form onSubmit={handleAddDepartment} className="card-2027 p-4 flex flex-wrap items-center gap-3">
-              <input
-                type="text"
-                required
-                value={newDeptName}
-                onChange={(e) => setNewDeptName(e.target.value)}
-                placeholder="اسم الإدارة الجديدة (مثال: إدارة التطوير والجودة)..."
-                className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              />
-              <button
-                type="submit"
-                disabled={savingDeptAction}
-                className="px-4 py-2 rounded-xl bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+            <div
+              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setShowAddDept(false)}
+            >
+              <form
+                onSubmit={handleAddDepartment}
+                onClick={(e) => e.stopPropagation()}
+                className="card-2027 w-full max-w-lg p-5 space-y-4 bg-[var(--app-surface)] text-xs shadow-2xl"
               >
-                حفظ الإدارة في الهيكل
-              </button>
-            </form>
+                <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+                  <h3 className="text-sm font-bold">إضافة إدارة / قسم جديد للهيكل التنظيمي</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddDept(false)}
+                    className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div>
+                  <label className="block font-semibold text-[var(--app-muted)] mb-1">
+                    اسم الإدارة الجديدة *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newDeptName}
+                    onChange={(e) => setNewDeptName(e.target.value)}
+                    placeholder="مثال: إدارة التطوير والجودة..."
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddDept(false)}
+                    className="px-4 py-2 rounded-xl border border-[var(--app-border)] font-semibold cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingDeptAction}
+                    className="px-4 py-2 rounded-xl bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+                  >
+                    حفظ الإدارة في الهيكل
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
 
           {dynamicDepartments.length === 0 ? (
@@ -1151,7 +1184,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSopViewMode('timeline')}
-                    className={`ui-tab-btn ${sopViewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                    className={`ui-tab-btn ui-tab-btn-timeline ${sopViewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
                   >
                     <ListTree className="w-3.5 h-3.5" />
                     <span>تايم لاين</span>
@@ -1180,59 +1213,87 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             </div>
 
             {showAddSop && canManageRoster && (
-              <form
-                onSubmit={handleAddSopStage}
-                className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-3"
+              <div
+                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+                onClick={() => setShowAddSop(false)}
               >
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                  <input
-                    type="text"
-                    required
-                    value={newSopTitle}
-                    onChange={(e) => setNewSopTitle(e.target.value)}
-                    placeholder="عنوان المرحلة *"
-                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                  />
-                  <input
-                    type="text"
-                    value={newSopOwner}
-                    onChange={(e) => setNewSopOwner(e.target.value)}
-                    placeholder="الإدارة المسؤولة"
-                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                  />
-                  <select
-                    value={newSopStatus}
-                    onChange={(e) => setNewSopStatus(e.target.value as SopStageItem['status'])}
-                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                  >
-                    <option value="لم يبدأ">لم يبدأ</option>
-                    <option value="جاري">جاري</option>
-                    <option value="مكتمل">مكتمل</option>
-                  </select>
-                  <input
-                    type="text"
-                    value={newSopDetail}
-                    onChange={(e) => setNewSopDetail(e.target.value)}
-                    placeholder="تفاصيل الإجراء القياسي..."
-                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                  />
-                </div>
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddSop(false)}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-xs cursor-pointer"
-                  >
-                    إلغاء
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
-                  >
-                    حفظ المرحلة
-                  </button>
-                </div>
-              </form>
+                <form
+                  onSubmit={handleAddSopStage}
+                  onClick={(e) => e.stopPropagation()}
+                  className="card-2027 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] text-xs shadow-2xl"
+                >
+                  <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+                    <h3 className="text-sm font-bold">إضافة مرحلة تشغيلية جديدة (SOP)</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddSop(false)}
+                      className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <label className="block font-semibold text-[var(--app-muted)] mb-1">عنوان المرحلة *</label>
+                      <input
+                        type="text"
+                        required
+                        value={newSopTitle}
+                        onChange={(e) => setNewSopTitle(e.target.value)}
+                        placeholder="عنوان المرحلة *"
+                        className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[var(--app-muted)] mb-1">الإدارة المسؤولة</label>
+                      <input
+                        type="text"
+                        value={newSopOwner}
+                        onChange={(e) => setNewSopOwner(e.target.value)}
+                        placeholder="الإدارة المسؤولة"
+                        className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[var(--app-muted)] mb-1">الحالة</label>
+                      <select
+                        value={newSopStatus}
+                        onChange={(e) => setNewSopStatus(e.target.value as SopStageItem['status'])}
+                        className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      >
+                        <option value="لم يبدأ">لم يبدأ</option>
+                        <option value="جاري">جاري</option>
+                        <option value="مكتمل">مكتمل</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[var(--app-muted)] mb-1">تفاصيل الإجراء</label>
+                      <input
+                        type="text"
+                        value={newSopDetail}
+                        onChange={(e) => setNewSopDetail(e.target.value)}
+                        placeholder="تفاصيل الإجراء القياسي..."
+                        className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddSop(false)}
+                      className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+                    >
+                      حفظ المرحلة
+                    </button>
+                  </div>
+                </form>
+              </div>
             )}
 
             {sopViewMode === 'timeline' ? (
@@ -1310,11 +1371,11 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowQuickReqForm((v) => !v)}
+                  onClick={() => setShowQuickReqForm(true)}
                   className="royal-btn-green inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{showQuickReqForm ? 'إغلاق النموذج' : 'رفع طلب تشغيل / اعتماد'}</span>
+                  <span>رفع طلب تشغيل / اعتماد</span>
                 </button>
                 {onNavigateView && (
                   <button
@@ -1329,77 +1390,91 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             </div>
 
             {showQuickReqForm && (
-              <form
-                onSubmit={handleSubmitQuickRequest}
-                className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-3"
+              <div
+                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+                onClick={() => setShowQuickReqForm(false)}
               >
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                  <input
-                    type="text"
-                    required
-                    value={reqTitle}
-                    onChange={(e) => setReqTitle(e.target.value)}
-                    placeholder="عنوان الطلب (مثال: تفعيل خدمة أو شراء تجهيزات) *"
-                    className="md:col-span-2 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                  />
-                  <select
-                    value={reqUnit}
-                    onChange={(e) => setReqUnit(e.target.value as ApprovalBusinessUnit)}
-                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                  >
-                    <option value="إدارة العمليات">إدارة العمليات</option>
-                    <option value="الإدارة العامة">الإدارة العامة</option>
-                    <option value="البنية التحتية والتقنية">البنية التحتية والتقنية</option>
-                    <option value="الشؤون القانونية">الشؤون القانونية</option>
-                    <option value="التسويق والحملات">التسويق والحملات</option>
-                    <option value="إدارة المبيعات">إدارة المبيعات</option>
-                  </select>
-                  <select
-                    value={reqType}
-                    onChange={(e) => setReqType(e.target.value as ApprovalRequestType)}
-                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                  >
-                    <option value="إطلاق / تغيير نطاق">إطلاق / تغيير نطاق</option>
-                    <option value="ميزانية / مصروف">ميزانية / مصروف</option>
-                    <option value="أمر شراء / اشتراك">أمر شراء / اشتراك</option>
-                    <option value="تعيين / عهدة">تعيين / عهدة</option>
-                    <option value="موافقة تعاقدية">موافقة تعاقدية</option>
-                  </select>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                  <input
-                    type="text"
-                    value={reqDesc}
-                    onChange={(e) => setReqDesc(e.target.value)}
-                    placeholder="المبررات وتفاصيل الطلب..."
-                    className="md:col-span-3 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    dir="ltr"
-                    value={reqAmount}
-                    onChange={(e) => setReqAmount(e.target.value)}
-                    placeholder="القيمة ج.م (0 لغير المالي)"
-                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
-                  />
-                </div>
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowQuickReqForm(false)}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] text-xs cursor-pointer"
-                  >
-                    إلغاء
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
-                  >
-                    إرسال الطلب الآن
-                  </button>
-                </div>
-              </form>
+                <form
+                  onSubmit={handleSubmitQuickRequest}
+                  onClick={(e) => e.stopPropagation()}
+                  className="card-2027 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] text-xs shadow-2xl"
+                >
+                  <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+                    <h3 className="text-sm font-bold">رفع طلب تشغيل / اعتماد فوري</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickReqForm(false)}
+                      className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <input
+                      type="text"
+                      required
+                      value={reqTitle}
+                      onChange={(e) => setReqTitle(e.target.value)}
+                      placeholder="عنوان الطلب (مثال: تفعيل خدمة أو شراء تجهيزات) *"
+                      className="md:col-span-2 px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    />
+                    <select
+                      value={reqUnit}
+                      onChange={(e) => setReqUnit(e.target.value as ApprovalBusinessUnit)}
+                      className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    >
+                      <option value="إدارة العمليات">إدارة العمليات</option>
+                      <option value="الإدارة العامة">الإدارة العامة</option>
+                      <option value="البنية التحتية والتقنية">البنية التحتية والتقنية</option>
+                      <option value="الشؤون القانونية">الشؤون القانونية</option>
+                      <option value="التسويق والحملات">التسويق والحملات</option>
+                      <option value="إدارة المبيعات">إدارة المبيعات</option>
+                    </select>
+                    <select
+                      value={reqType}
+                      onChange={(e) => setReqType(e.target.value as ApprovalRequestType)}
+                      className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    >
+                      <option value="إطلاق / تغيير نطاق">إطلاق / تغيير نطاق</option>
+                      <option value="ميزانية / مصروف">ميزانية / مصروف</option>
+                      <option value="أمر شراء / اشتراك">أمر شراء / اشتراك</option>
+                      <option value="تعيين / عهدة">تعيين / عهدة</option>
+                      <option value="موافقة تعاقدية">موافقة تعاقدية</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={reqDesc}
+                      onChange={(e) => setReqDesc(e.target.value)}
+                      placeholder="المبررات وتفاصيل الطلب..."
+                      className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      dir="ltr"
+                      value={reqAmount}
+                      onChange={(e) => setReqAmount(e.target.value)}
+                      placeholder="القيمة ج.م (0 لغير المالي)"
+                      className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickReqForm(false)}
+                      className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
+                    >
+                      إرسال الطلب الآن
+                    </button>
+                  </div>
+                </form>
+              </div>
             )}
 
             {approvals.length === 0 ? (
@@ -1534,7 +1609,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setPartnersViewMode('timeline')}
-                  className={`ui-tab-btn ${partnersViewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                  className={`ui-tab-btn ui-tab-btn-timeline ${partnersViewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
                 >
                   <ListTree className="w-3.5 h-3.5" />
                   <span>تايم لاين</span>
@@ -1555,84 +1630,100 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
           </div>
 
           {showAddSupplier && canManageRoster && (
-            <form
-              onSubmit={handleCreateSupplier}
-              className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 space-y-3 text-xs"
+            <div
+              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setShowAddSupplier(false)}
             >
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <form
+                onSubmit={handleCreateSupplier}
+                onClick={(e) => e.stopPropagation()}
+                className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] text-xs shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+                  <h3 className="text-sm font-bold">إضافة جهة خارجية / مورد متعاقد جديد</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddSupplier(false)}
+                    className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={supName}
+                    onChange={(e) => setSupName(e.target.value)}
+                    placeholder="اسم المكتب / المورد / الجهة *"
+                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                  <select
+                    value={supCategory}
+                    onChange={(e) => setSupCategory(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  >
+                    {SUPPLIER_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={supContact}
+                    onChange={(e) => setSupContact(e.target.value)}
+                    placeholder="اسم مسؤول التواصل"
+                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                  <input
+                    type="text"
+                    value={supPhone}
+                    onChange={(e) => setSupPhone(e.target.value)}
+                    placeholder="رقم الهاتف"
+                    dir="ltr"
+                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                  <input
+                    type="email"
+                    value={supEmail}
+                    onChange={(e) => setSupEmail(e.target.value)}
+                    placeholder="البريد الإلكتروني"
+                    dir="ltr"
+                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                  <input
+                    type="text"
+                    value={supContractRef}
+                    onChange={(e) => setSupContractRef(e.target.value)}
+                    placeholder="مرجع العقد أو الرقم الضريبي"
+                    className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
                 <input
                   type="text"
-                  required
-                  value={supName}
-                  onChange={(e) => setSupName(e.target.value)}
-                  placeholder="اسم المكتب / المورد / الجهة *"
-                  className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  value={supNotes}
+                  onChange={(e) => setSupNotes(e.target.value)}
+                  placeholder="ملاحظات التعاقد ونطاق الخدمة..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
                 />
-                <select
-                  value={supCategory}
-                  onChange={(e) => setSupCategory(e.target.value)}
-                  className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                >
-                  {SUPPLIER_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  value={supContact}
-                  onChange={(e) => setSupContact(e.target.value)}
-                  placeholder="اسم مسؤول التواصل"
-                  className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-                <input
-                  type="text"
-                  value={supPhone}
-                  onChange={(e) => setSupPhone(e.target.value)}
-                  placeholder="رقم الهاتف"
-                  dir="ltr"
-                  className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-                <input
-                  type="email"
-                  value={supEmail}
-                  onChange={(e) => setSupEmail(e.target.value)}
-                  placeholder="البريد الإلكتروني"
-                  dir="ltr"
-                  className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-                <input
-                  type="text"
-                  value={supContractRef}
-                  onChange={(e) => setSupContractRef(e.target.value)}
-                  placeholder="مرجع العقد أو الرقم الضريبي"
-                  className="px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <input
-                type="text"
-                value={supNotes}
-                onChange={(e) => setSupNotes(e.target.value)}
-                placeholder="ملاحظات التعاقد ونطاق الخدمة..."
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddSupplier(false)}
-                  className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
-                >
-                  حفظ الجهة الخارجية
-                </button>
-              </div>
-            </form>
+                <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddSupplier(false)}
+                    className="px-4 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+                  >
+                    حفظ الجهة الخارجية
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
 
           {partnersTimelineItems.length === 0 ? (
@@ -1646,7 +1737,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
               items={partnersTimelineItems}
             />
           ) : partnersViewMode === 'table' ? (
-            <div className="overflow-x-auto border border-[var(--app-border)] rounded-xl">
+            <div className="table-responsive-container border border-[var(--app-border)]">
               <table className="w-full text-right ui-table-compact">
                 <thead>
                   <tr className="border-b border-[var(--app-border)]">

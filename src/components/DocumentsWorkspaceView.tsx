@@ -716,7 +716,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewMode('timeline')}
-                  className={`ui-tab-btn ${viewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                  className={`ui-tab-btn ui-tab-btn-timeline ${viewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
                 >
                   <ListTree className="w-3.5 h-3.5" />
                   <span>تايم لاين</span>
@@ -726,177 +726,195 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
               {canAdd && (
                 <button
                   type="button"
-                  onClick={() => setShowUploadForm((v) => !v)}
+                  onClick={() => setShowUploadForm(true)}
                   className="royal-btn-green inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
                 >
                   <FilePlus2 className="w-3.5 h-3.5" />
-                  <span>{showUploadForm ? 'إغلاق نموذج الرفع' : 'رفع وأرشفة مستند جديد'}</span>
+                  <span>رفع وأرشفة مستند جديد</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Upload Form */}
+          {/* Upload Popup Modal */}
           {showUploadForm && canAdd && (
-            <form onSubmit={handleSaveNewDoc} className="card-2027 p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
-                <h3 className="text-sm font-bold flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-[var(--app-accent)]" />
-                  <span>إيداع مستند جديد في مركز الوثائق</span>
-                </h3>
-                <span className="text-[11px] text-[var(--app-muted)]">
-                  الرافع: {stripJobTitleSuffix(currentUser.displayLabel)}
-                </span>
-              </div>
+            <div
+              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setShowUploadForm(false)}
+            >
+              <form
+                onSubmit={handleSaveNewDoc}
+                onClick={(e) => e.stopPropagation()}
+                className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+                  <div>
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Upload className="w-4 h-4 text-[var(--app-accent)]" />
+                      <span>إيداع مستند جديد في مركز الوثائق</span>
+                    </h3>
+                    <span className="text-[11px] text-[var(--app-muted)]">
+                      الرافع: {stripJobTitleSuffix(currentUser.displayLabel)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadForm(false)}
+                    className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    عنوان المستند *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="مثال: ملحق عقد شركة..."
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    التصنيف
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as DocumentItem['category'])}
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  >
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    الإدارة المالكة
-                  </label>
-                  <select
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  >
-                    {DEPARTMENTS.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    درجة السرية
-                  </label>
-                  <select
-                    value={confidentiality}
-                    onChange={(e) => setConfidentiality(e.target.value as DocumentConfidentiality)}
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  >
-                    {CONFIDENTIALITY_LEVELS.map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    ربط بسجل بالنظام
-                  </label>
-                  <select
-                    value={linkedEntityType}
-                    onChange={(e) =>
-                      setLinkedEntityType(
-                        e.target.value as NonNullable<DocumentItem['linkedEntityType']>
-                      )
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  >
-                    <option value="none">بدون ربط محدد</option>
-                    <option value="request">طلب اعتماد</option>
-                    <option value="task">مهمة</option>
-                    <option value="invoice">فاتورة</option>
-                    <option value="contract">عقد</option>
-                    <option value="project">تطبيق / مشروع</option>
-                    <option value="user">ملف موظف</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    رقم المرجع أو رابط خارجي
-                  </label>
-                  <input
-                    type="text"
-                    value={linkedEntityRef}
-                    onChange={(e) => setLinkedEntityRef(e.target.value)}
-                    placeholder="مثال: REQ-2026-001 أو رابط https://..."
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    ملخص أو محتوى الوثيقة
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={contentPreview}
-                    onChange={(e) => setContentPreview(e.target.value)}
-                    placeholder="ملخص تنفيذي لمحتوى الملف..."
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                    إرفاق ملف من الجهاز (PDF / Word / Excel / صورة)
-                  </label>
-                  <input
-                    type="file"
-                    onChange={handleFileInput}
-                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-                  />
-                  {uploadedFileName && (
-                    <p
-                      className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-mono"
-                      dir="ltr"
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      عنوان المستند *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="مثال: ملحق عقد شركة..."
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      التصنيف
+                    </label>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value as DocumentItem['category'])}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
                     >
-                      {uploadedFileName} ({uploadedSize})
-                    </p>
-                  )}
+                      {CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      الإدارة المالكة
+                    </label>
+                    <select
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    >
+                      {DEPARTMENTS.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      درجة السرية
+                    </label>
+                    <select
+                      value={confidentiality}
+                      onChange={(e) => setConfidentiality(e.target.value as DocumentConfidentiality)}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    >
+                      {CONFIDENTIALITY_LEVELS.map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {lvl}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      ربط بسجل بالنظام
+                    </label>
+                    <select
+                      value={linkedEntityType}
+                      onChange={(e) =>
+                        setLinkedEntityType(
+                          e.target.value as NonNullable<DocumentItem['linkedEntityType']>
+                        )
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    >
+                      <option value="none">بدون ربط محدد</option>
+                      <option value="request">طلب اعتماد</option>
+                      <option value="task">مهمة</option>
+                      <option value="invoice">فاتورة</option>
+                      <option value="contract">عقد</option>
+                      <option value="project">تطبيق / مشروع</option>
+                      <option value="user">ملف موظف</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      رقم المرجع أو رابط خارجي
+                    </label>
+                    <input
+                      type="text"
+                      value={linkedEntityRef}
+                      onChange={(e) => setLinkedEntityRef(e.target.value)}
+                      placeholder="مثال: REQ-2026-001 أو رابط https://..."
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowUploadForm(false)}
-                  className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
-                >
-                  {saving ? 'جاري الحفظ...' : 'اعتماد الرفع والأرشفة'}
-                </button>
-              </div>
-            </form>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      ملخص أو محتوى الوثيقة
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={contentPreview}
+                      onChange={(e) => setContentPreview(e.target.value)}
+                      placeholder="ملخص تنفيذي لمحتوى الملف..."
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                      إرفاق ملف من الجهاز (PDF / Word / Excel / صورة)
+                    </label>
+                    <input
+                      type="file"
+                      onChange={handleFileInput}
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                    />
+                    {uploadedFileName && (
+                      <p
+                        className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-mono"
+                        dir="ltr"
+                      >
+                        {uploadedFileName} ({uploadedSize})
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadForm(false)}
+                    className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {saving ? 'جاري الحفظ...' : 'اعتماد الرفع والأرشفة'}
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
 
           {viewMode === 'timeline' ? (
@@ -909,7 +927,7 @@ export const DocumentsWorkspaceView: React.FC<DocumentsWorkspaceViewProps> = ({
             />
           ) : viewMode === 'table' ? (
             <div className="card-2027 overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="table-responsive-container">
                 <table className="w-full text-right ui-table-compact">
                   <thead>
                     <tr className="border-b border-[var(--app-border)]">

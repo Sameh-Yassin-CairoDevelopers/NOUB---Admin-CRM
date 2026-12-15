@@ -3,7 +3,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Users,
   CheckSquare,
   RefreshCw,
   AlertTriangle,
@@ -11,19 +10,36 @@ import {
   List,
   GitCommitHorizontal,
   ArrowLeftRight,
+  Lock,
+  Unlock,
+  Copy,
+  ArrowUpRight,
   X,
 } from 'lucide-react';
-import { DELIVERABLE_STATUSES, STAGES, TABLES, TEAM_LEVELS } from '../data/tables';
+import { DELIVERABLE_STATUSES, STAGES, TABLES } from '../data/tables';
 import {
   convertDeliverableToTaskApi,
   deleteTableRow,
   insertTableRow,
   listTableRows,
+  loadHandoverMeta,
+  saveHandoverMeta,
   subscribeLocalDataChanged,
   updateTableRow,
 } from '../lib/dataService';
-import { loadAppUsersFromSupabase, stripJobTitleSuffix } from '../lib/authPermissions';
-import type { AnyRecord, AppRecord, AppUserAccount, DeliverableRecord, TableId, TeamRecord } from '../types/crm';
+import {
+  canUserAccess4BSection,
+  loadAppUsersFromSupabase,
+  stripJobTitleSuffix,
+} from '../lib/authPermissions';
+import type {
+  AnyRecord,
+  AppRecord,
+  AppUserAccount,
+  DeliverableRecord,
+  HandoverPhaseMeta,
+  TableId,
+} from '../types/crm';
 import { RecordModal } from './RecordModal';
 import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 import { IconActionButton } from './IconActionButton';
@@ -51,20 +67,9 @@ function getDeliverableHeaderClass(stage?: string | null, status?: string | null
   return WORKSPACE_HEADER_ROTATION[index % WORKSPACE_HEADER_ROTATION.length];
 }
 
-function getTeamLevelHeaderClass(level?: string | null, index = 0): string {
-  const l = level || '';
-  if (/تنفيذ|إدارة|مؤسس/.test(l)) return 'royal-card-header-navy';
-  if (/تقن|تطوير|برمج|بنية/.test(l)) return 'royal-card-header-blue';
-  if (/تشغيل|ميدان|أسطول/.test(l)) return 'royal-card-header-teal';
-  if (/مال|محاسب/.test(l)) return 'royal-card-header-indigo';
-  if (/تسويق|نمو/.test(l)) return 'royal-card-header-amber';
-  if (/تصميم|واجهة/.test(l)) return 'royal-card-header-plum';
-  return WORKSPACE_HEADER_ROTATION[index % WORKSPACE_HEADER_ROTATION.length];
-}
-
 function getDeliverablePct(d: DeliverableRecord): number {
-  if (typeof d.progress_pct === 'number' && Number.isFinite(d.progress_pct)) {
-    return Math.max(0, Math.min(100, Math.round(d.progress_pct)));
+  if (typeof d.progress_pct === 'number' && !Number.isNaN(d.progress_pct)) {
+    return Math.max(0, Math.min(100, d.progress_pct));
   }
   if (d.status === 'تم الاستلام') return 100;
   if (d.status === 'جاري' || d.status === 'قيد التنفيذ' || d.status === 'جاري التنفيذ') return 50;
@@ -73,33 +78,41 @@ function getDeliverablePct(d: DeliverableRecord): number {
 
 interface AppWorkspaceViewProps {
   initialAppId: string | null;
+  currentUser?: AppUserAccount;
   canAdd?: boolean;
   canEdit?: boolean;
   canConvertToTask?: boolean;
   canViewAdminDetails?: boolean;
   refreshTick?: number;
+  onNavigateTo4BManagement?: () => void;
 }
 
 export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
   initialAppId,
+  currentUser,
   canAdd = true,
   canEdit = true,
   canConvertToTask = false,
-  canViewAdminDetails = false,
   refreshTick = 0,
+  onNavigateTo4BManagement,
 }) => {
   const [apps, setApps] = useState<AppRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
-  const [team, setTeam] = useState<TeamRecord[]>([]);
   const [assignableUsers, setAssignableUsers] = useState<AppUserAccount[]>([]);
   const [selectedAppId, setSelectedAppId] = useState<string>(initialAppId || '');
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [viewLayout, setViewLayout] = useState<'cards' | 'table' | 'timeline'>('cards');
-  const [activeTab, setActiveTab] = useState<'deliverables' | 'metrics' | 'team'>('deliverables');
+  const [activeTab, setActiveTab] = useState<'deliverables' | 'metrics'>('deliverables');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
+  const [handoverMeta, setHandoverMeta] = useState<HandoverPhaseMeta | null>(null);
+  const [sealModal, setSealModal] = useState<{
+    mode: 'close' | 'reopen';
+    note: string;
+    busy: boolean;
+  } | null>(null);
 
   const [convertModal, setConvertModal] = useState<{
     deliverable: DeliverableRecord;
@@ -134,14 +147,12 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
     if (!silent) setLoading(true);
     setError(null);
     try {
-      const [appList, dlList, teamList] = await Promise.all([
+      const [appList, dlList] = await Promise.all([
         listTableRows('apps') as Promise<AppRecord[]>,
         listTableRows('deliverables') as Promise<DeliverableRecord[]>,
-        listTableRows('team') as Promise<TeamRecord[]>,
       ]);
       setApps(appList);
       setDeliverables(dlList);
-      setTeam(teamList);
 
       if (appList.length > 0) {
         setSelectedAppId((prev) => {
@@ -152,7 +163,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
       }
     } catch (err: any) {
       if (!silent) {
-        setError(err?.message || 'تعذر تحميل بيانات التطبيقات.');
+        setError(err?.message || 'تعذر تحميل بيانات مسار الاستلام.');
       }
     } finally {
       if (!silent) setLoading(false);
@@ -180,7 +191,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
 
   useEffect(() => {
     return subscribeLocalDataChanged((tbl) => {
-      if (tbl === '*' || tbl === 'apps' || tbl === 'deliverables' || tbl === 'team') {
+      if (tbl === '*' || tbl === 'apps' || tbl === 'deliverables' || tbl === 'fourb_handover_meta') {
         fetchAll(true);
       }
     });
@@ -197,14 +208,22 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
     [apps, selectedAppId]
   );
 
+  useEffect(() => {
+    if (!currentApp?.id) return;
+    loadHandoverMeta(currentApp.id)
+      .then((meta) => setHandoverMeta(meta))
+      .catch(() => {});
+  }, [currentApp?.id, refreshTick]);
+
+  const isHandoverClosed = Boolean(handoverMeta?.isClosed);
+  const canLockHandover = canUserAccess4BSection(currentUser || null, '4b_handover_lock', 'approve');
+  const effectiveCanAdd = canAdd && !isHandoverClosed;
+  const effectiveCanEdit = canEdit && !isHandoverClosed;
+  const effectiveCanConvert = canConvertToTask && !isHandoverClosed;
+
   const appDeliverables = useMemo(
     () => (currentApp ? deliverables.filter((d) => d.app_id === currentApp.id) : []),
     [deliverables, currentApp]
-  );
-
-  const appTeam = useMemo(
-    () => (currentApp ? team.filter((t) => t.app_id === currentApp.id) : []),
-    [team, currentApp]
   );
 
   const filteredDeliverables = useMemo(() => {
@@ -260,21 +279,8 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
     return { counts, total };
   }, [appDeliverables]);
 
-  const teamGrouped = useMemo(() => {
-    const groups: Array<{ level: string; members: TeamRecord[] }> = [];
-    TEAM_LEVELS.forEach((lvl) => {
-      const members = appTeam.filter((m) => m.level === lvl);
-      if (members.length > 0) groups.push({ level: lvl, members });
-    });
-    const uncategorized = appTeam.filter((m) => !m.level || !TEAM_LEVELS.includes(m.level));
-    if (uncategorized.length > 0) {
-      groups.push({ level: 'إدارات أخرى', members: uncategorized });
-    }
-    return groups;
-  }, [appTeam]);
-
   const handleQuickStatusChange = async (deliverableId: string, newStatus: string) => {
-    if (!canEdit) return;
+    if (!effectiveCanEdit) return;
     try {
       const current = deliverables.find((d) => d.id === deliverableId);
       const currentPct = current ? getDeliverablePct(current) : 0;
@@ -314,7 +320,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
   };
 
   const handleQuickProgressChange = async (deliverableId: string, rawPct: number) => {
-    if (!canEdit) return;
+    if (!effectiveCanEdit) return;
     const pct = Math.max(0, Math.min(100, Math.round(Number(rawPct) || 0)));
     const current = deliverables.find((d) => d.id === deliverableId);
     const derivedStatus =
@@ -405,12 +411,69 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
   };
 
   const handleDeleteRecord = async (tableId: TableId, id: string) => {
-    if (!canEdit) return;
+    if (!effectiveCanEdit) return;
     try {
       await deleteTableRow(tableId, id);
       await fetchAll();
     } catch (err: any) {
       setError(err?.message || 'تعذر حذف السجل.');
+    }
+  };
+
+  const copyBriefText = async (text: string, label: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      setActionBanner(`تم نسخ ${label} إلى الحافظة للمشاركة أو الاستشهاد.`);
+      setTimeout(() => setActionBanner(null), 4500);
+    } catch {
+      setActionBanner(`تعذر النسخ التلقائي — يمكنك نسخ البيانات يدوياً.`);
+      setTimeout(() => setActionBanner(null), 4500);
+    }
+  };
+
+  const handleToggleHandoverSeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sealModal || !currentApp || !canLockHandover) return;
+    setSealModal((prev) => (prev ? { ...prev, busy: true } : prev));
+    try {
+      const actorName = stripJobTitleSuffix(currentUser?.displayLabel || 'الإدارة');
+      const now = new Date().toISOString();
+      const nextMeta: HandoverPhaseMeta =
+        sealModal.mode === 'close'
+          ? {
+              id: `handover-meta-${currentApp.id}`,
+              appId: currentApp.id,
+              isClosed: true,
+              closedBy: actorName,
+              closedAt: now,
+              closureNote:
+                sealModal.note.trim() || 'تم اعتماد استلام التطبيق وإغلاق ملف التسليم كمرجع ثابت.',
+              updated_at: now,
+            }
+          : {
+              id: `handover-meta-${currentApp.id}`,
+              appId: currentApp.id,
+              isClosed: false,
+              closedBy: handoverMeta?.closedBy,
+              closedAt: handoverMeta?.closedAt,
+              closureNote: sealModal.note.trim() || handoverMeta?.closureNote,
+              reopenedBy: actorName,
+              reopenedAt: now,
+              updated_at: now,
+            };
+      const saved = await saveHandoverMeta(nextMeta);
+      setHandoverMeta(saved);
+      setSealModal(null);
+      setActionBanner(
+        saved.isClosed
+          ? 'تم اعتماد وإغلاق ملف الاستلام كسجل مرجعي للقراءة فقط.'
+          : 'تمت إعادة فتح ملف الاستلام لإتاحة التعديلات الاستثنائية.'
+      );
+      setTimeout(() => setActionBanner(null), 5000);
+    } finally {
+      setSealModal((prev) => (prev ? { ...prev, busy: false } : prev));
     }
   };
 
@@ -439,7 +502,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         { label: 'تاريخ الاستلام الفعلي', value: d.received_on || '—', dir: 'ltr' },
         { label: 'ملاحظات', value: d.notes || 'لا توجد ملاحظات', fullWidth: true },
       ],
-      onEdit: canEdit
+      onEdit: effectiveCanEdit
         ? () => setModalState({ open: true, tableId: 'deliverables', record: d })
         : undefined,
     });
@@ -506,47 +569,134 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
   const ringR = 52;
   const ringC = 2 * Math.PI * ringR;
 
+  const receivedCount = appDeliverables.filter((d) => d.status === 'تم الاستلام').length;
+  const handoverReportText = [
+    `محضر مسار الاستلام — ${currentApp.name}`,
+    `الحالة العامة: ${isHandoverClosed ? 'ملف استلام مغلق ومُعتمد كمرجع' : 'مرحلة الاستلام قيد التنفيذ'}`,
+    `الإنجاز الإجمالي: ${overallPct}% (${receivedCount} من ${appDeliverables.length} بند مستلم)`,
+    ...stageProgress.map((sp) => `• ${sp.stage}: ${sp.done}/${sp.total} مستلم (${sp.pct}%)`),
+    handoverMeta?.closureNote ? `ملاحظة الاعتماد: ${handoverMeta.closureNote}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {actionBanner && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
           {actionBanner}
         </div>
       )}
-      {/* Strictly 3 Apps Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="ui-tab-bar overflow-x-auto">
-          {apps.map((app) => (
-            <button
-              key={app.id}
-              type="button"
-              onClick={() => setSelectedAppId(app.id)}
-              className={`ui-tab-btn ${app.id === currentApp.id ? 'ui-tab-btn-active' : ''}`}
-            >
-              {app.name}
-            </button>
-          ))}
+
+      {/* Handover Phase Lifecycle Banner (Active Handover vs Sealed Archive Reference) */}
+      <section
+        className={`card-2027 p-4 flex flex-wrap items-center justify-between gap-3 ${
+          isHandoverClosed
+            ? 'border-amber-500/40 bg-amber-500/5'
+            : 'border-[var(--app-border)]'
+        }`}
+      >
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-xs font-bold">
+            {isHandoverClosed ? (
+              <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+            ) : (
+              <CheckSquare className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
+            )}
+            <span className={isHandoverClosed ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--app-text)]'}>
+              {isHandoverClosed
+                ? `ملف استلام مُغلق ومُعتمد كمرجع (${currentApp.name})`
+                : `مرحلة استلام التطبيق والتشليم (${currentApp.name}) — ${overallPct}% مستلم`}
+            </span>
+          </div>
+          <p className="text-xs text-[var(--app-muted)]">
+            {isHandoverClosed
+              ? `تم إغلاق هذا الملف بواسطة ${handoverMeta?.closedBy || 'الإدارة'}${
+                  handoverMeta?.closedAt ? ` بتاريخ ${handoverMeta.closedAt.slice(0, 10)}` : ''
+                } للرجوع والاستشهاد المرجعي فقط.${
+                  handoverMeta?.closureNote ? ` — ${handoverMeta.closureNote}` : ''
+                }`
+              : 'مخصص لمتابعة بنود الاستلام الخمس من الجهة المنفذة فقط؛ وتُدار المكونات والمتطلبات الدائمة وفريق التطبيق من شاشة «إدارة تطبيق 4B والتشغيل».'}
+          </p>
         </div>
 
-        {canAdd && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onNavigateTo4BManagement && (
+            <button
+              type="button"
+              onClick={onNavigateTo4BManagement}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap cursor-pointer"
+            >
+              <span>إدارة 4B والفريق</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--app-accent)]" />
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setModalState({ open: true, tableId: 'apps', record: null })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[var(--app-surface)] border border-[var(--app-border)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => copyBriefText(handoverReportText, 'محضر مسار الاستلام')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>تطبيق جديد</span>
+            <Copy className="w-3.5 h-3.5 text-[var(--app-accent)]" />
+            <span>نسخ المحضر المرجعي</span>
           </button>
-        )}
-      </div>
+          {canLockHandover && (
+            <button
+              type="button"
+              onClick={() =>
+                setSealModal({
+                  mode: isHandoverClosed ? 'reopen' : 'close',
+                  note: handoverMeta?.closureNote || '',
+                  busy: false,
+                })
+              }
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg whitespace-nowrap cursor-pointer ${
+                isHandoverClosed
+                  ? 'border border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                  : 'bg-[var(--app-accent)] text-white'
+              }`}
+            >
+              {isHandoverClosed ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+              <span>{isHandoverClosed ? 'إعادة فتح للاستثناء' : 'اعتماد وإغلاق ملف الاستلام'}</span>
+            </button>
+          )}
+        </div>
+      </section>
 
-      {/* Internal Workspace Tabs */}
+      {/* Apps Selector (only shown if multiple apps exist or user can add) */}
+      {(apps.length > 1 || effectiveCanAdd) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="ui-tab-bar overflow-x-auto">
+            {apps.map((app) => (
+              <button
+                key={app.id}
+                type="button"
+                onClick={() => setSelectedAppId(app.id)}
+                className={`ui-tab-btn ${app.id === currentApp.id ? 'ui-tab-btn-active' : ''}`}
+              >
+                {app.name}
+              </button>
+            ))}
+          </div>
+
+          {effectiveCanAdd && (
+            <button
+              type="button"
+              onClick={() => setModalState({ open: true, tableId: 'apps', record: null })}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[var(--app-surface)] border border-[var(--app-border)] hover:bg-[var(--app-surface-2)] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>تطبيق جديد</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 2 Non-Overlapping Handover Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="ui-tab-bar overflow-x-auto">
           {[
-            { id: 'deliverables' as const, label: `التسليمات (${appDeliverables.length})` },
-            { id: 'metrics' as const, label: `المؤشرات والتقدم (${overallPct}%)` },
-            { id: 'team' as const, label: `فريق التطبيق (${appTeam.length})` },
+            { id: 'deliverables' as const, label: `بنود مسار الاستلام (${appDeliverables.length})` },
+            { id: 'metrics' as const, label: `تقرير المراحل الخمس والنسب (${overallPct}%)` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -560,11 +710,12 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         </div>
 
         <span className="text-xs text-[var(--app-muted)] font-medium">
-          {currentApp.name} · <strong className="font-mono text-[var(--app-accent)]">{overallPct}%</strong> جاهزية
+          {receivedCount}/{appDeliverables.length} بند مستلم ·{' '}
+          <strong className="font-mono tabular-nums text-[var(--app-accent)]">{overallPct}%</strong>
         </span>
       </div>
 
-      {/* App Overview Header + Charts */}
+      {/* App Overview Header + 5-Stage Breakdown */}
       {activeTab === 'metrics' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <section className="lg:col-span-7 card-2027 p-6 space-y-5">
@@ -580,7 +731,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                 {currentApp.description || 'لا يوجد وصف مسجل لهذا التطبيق بعد.'}
               </p>
             </div>
-            {canEdit && (
+            {effectiveCanEdit && (
               <button
                 type="button"
                 onClick={() => setModalState({ open: true, tableId: 'apps', record: currentApp })}
@@ -752,7 +903,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewLayout('timeline')}
-                className={`ui-tab-btn ${viewLayout === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                className={`ui-tab-btn ui-tab-btn-timeline ${viewLayout === 'timeline' ? 'ui-tab-btn-active' : ''}`}
               >
                 <GitCommitHorizontal className="w-3.5 h-3.5" />
                 <span>تايم لاين بياني</span>
@@ -787,7 +938,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
               ))}
             </select>
 
-            {canAdd && (
+            {effectiveCanAdd && (
               <button
                 type="button"
                 onClick={() =>
@@ -816,12 +967,12 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
             onStageFilterChange={setStageFilter}
             onInspectDeliverable={openDeliverableInspector}
             onEditDeliverable={
-              canEdit
+              effectiveCanEdit
                 ? (d) => setModalState({ open: true, tableId: 'deliverables', record: d })
                 : undefined
             }
             onQuickStatusChange={handleQuickStatusChange}
-            canEdit={canEdit}
+            canEdit={effectiveCanEdit}
           />
         ) : viewLayout === 'cards' ? (
           <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -878,7 +1029,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                           {itemPct}%
                         </span>
                       </div>
-                      {canEdit ? (
+                      {effectiveCanEdit ? (
                         <input
                           type="range"
                           min={0}
@@ -905,7 +1056,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                     >
                       <select
                         aria-label={`حالة ${d.item}`}
-                        disabled={!canEdit}
+                        disabled={!effectiveCanEdit}
                         value={d.status || 'لم يبدأ'}
                         onChange={(e) => handleQuickStatusChange(d.id, e.target.value)}
                         className={`px-2.5 py-1.5 text-xs font-bold border border-[var(--app-border)] rounded-xl bg-[var(--app-surface)] cursor-pointer disabled:cursor-default ${
@@ -925,7 +1076,19 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                         ))}
                       </select>
                       <div className="inline-flex items-center gap-1.5">
-                        {canConvertToTask && (
+                        <IconActionButton
+                          icon={Copy}
+                          label="نسخ بيانات البند"
+                          tone="neutral"
+                          size="sm"
+                          onClick={() =>
+                            copyBriefText(
+                              `بند استلام (${d.stage || 'عام'}): ${d.item}\nالمسؤول: ${d.owner || '—'} · الحالة: ${d.status || 'لم يبدأ'} (${itemPct}%)`,
+                              `بند "${d.item}"`
+                            )
+                          }
+                        />
+                        {effectiveCanConvert && (
                           <IconActionButton
                             icon={ArrowLeftRight}
                             label="تحويل إلى مهمة"
@@ -934,7 +1097,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                             onClick={() => openConvertToTaskModal(d)}
                           />
                         )}
-                        {canEdit && (
+                        {effectiveCanEdit && (
                           <>
                             <IconActionButton
                               icon={Pencil}
@@ -961,7 +1124,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-responsive-container">
             <table className="w-full ui-table-compact border-collapse">
               <thead>
                 <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
@@ -1005,7 +1168,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                       <td onClick={(e) => e.stopPropagation()}>
                         <select
                           aria-label={`حالة ${d.item}`}
-                          disabled={!canEdit}
+                          disabled={!effectiveCanEdit}
                           value={d.status || 'لم يبدأ'}
                           onChange={(e) => handleQuickStatusChange(d.id, e.target.value)}
                           className={`px-2 py-1 text-xs font-bold border border-[var(--app-border)] rounded-md bg-[var(--app-surface)] cursor-pointer disabled:cursor-default ${
@@ -1029,47 +1192,56 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                         {d.acceptance || 'لم يُختبر'}
                       </td>
                       <td className="py-2.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        {(canEdit || canConvertToTask) ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            {canConvertToTask && (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyBriefText(
+                                `بند استلام (${d.stage || 'عام'}): ${d.item} — المسؤول: ${d.owner || '—'} · الحالة: ${d.status || 'لم يبدأ'} (${rowPct}%)`,
+                                `بند "${d.item}"`
+                              )
+                            }
+                            className="p-1.5 text-[var(--app-muted)] hover:text-[var(--app-accent)] rounded cursor-pointer"
+                            title="نسخ بيانات البند"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          {effectiveCanConvert && (
+                            <button
+                              type="button"
+                              onClick={() => openConvertToTaskModal(d)}
+                              className="p-1.5 text-blue-600 hover:bg-blue-500/10 rounded cursor-pointer"
+                              title="تحويل إلى مهمة"
+                              aria-label="تحويل إلى مهمة"
+                            >
+                              <ArrowLeftRight className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {effectiveCanEdit && (
+                            <>
                               <button
                                 type="button"
-                                onClick={() => openConvertToTaskModal(d)}
-                                className="p-1.5 text-blue-600 hover:bg-blue-500/10 rounded cursor-pointer"
-                                title="تحويل إلى مهمة"
-                                aria-label="تحويل إلى مهمة"
+                                onClick={() =>
+                                  setModalState({ open: true, tableId: 'deliverables', record: d })
+                                }
+                                className="p-1.5 text-[var(--app-muted)] hover:text-blue-600 rounded cursor-pointer"
+                                title="تعديل"
+                                aria-label="تعديل"
                               >
-                                <ArrowLeftRight className="w-3.5 h-3.5" />
+                                <Pencil className="w-3.5 h-3.5" />
                               </button>
-                            )}
-                            {canEdit && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setModalState({ open: true, tableId: 'deliverables', record: d })
-                                  }
-                                  className="p-1.5 text-[var(--app-muted)] hover:text-blue-600 rounded cursor-pointer"
-                                  title="تعديل"
-                                  aria-label="تعديل"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteRecord('deliverables', d.id)}
-                                  className="p-1.5 text-[var(--app-muted)] hover:text-red-600 rounded cursor-pointer"
-                                  title="حذف"
-                                  aria-label="حذف"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-[var(--app-muted)]">—</span>
-                        )}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteRecord('deliverables', d.id)}
+                                className="p-1.5 text-[var(--app-muted)] hover:text-red-600 rounded cursor-pointer"
+                                title="حذف"
+                                aria-label="حذف"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                     );
@@ -1077,131 +1249,6 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                 )}
               </tbody>
             </table>
-          </div>
-        )}
-        </section>
-      )}
-
-      {/* Team & Org Structure Section */}
-      {activeTab === 'team' && (
-        <section className="card-2027 p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--app-border)]">
-          <div className="flex items-center gap-2.5">
-            <Users className="w-4 h-4 text-[var(--app-accent)]" />
-            <div>
-              <h3 className="text-base font-bold">
-                فريق التطبيق — {currentApp.name} ({appTeam.length})
-              </h3>
-              <p className="text-xs text-[var(--app-muted)]">
-                عرض الأسماء والإدارات المرتبطة بالتطبيق
-              </p>
-            </div>
-          </div>
-
-          {canAdd && (
-            <button
-              type="button"
-              onClick={() =>
-                setModalState({
-                  open: true,
-                  tableId: 'team',
-                  record: null,
-                  prefill: { app_id: currentApp.id, party: 'شركتنا' },
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[var(--app-accent)] hover:opacity-90 text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>إضافة عضو</span>
-            </button>
-          )}
-        </div>
-
-        {teamGrouped.length === 0 ? (
-          <div className="py-8 text-center space-y-2">
-            <p className="text-sm text-[var(--app-muted)]">لم يُضف أعضاء لهذا التطبيق بعد.</p>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {teamGrouped.map((grp, grpIdx) => (
-              <div key={grp.level} className="space-y-3">
-                <h4 className="text-xs font-bold text-[var(--app-muted)] border-b border-[var(--app-border)] pb-1.5">
-                  {grp.level}
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {grp.members.map((m, mIdx) => {
-                    const headerTheme = getTeamLevelHeaderClass(m.level || grp.level, grpIdx + mIdx);
-                    const serial = String(mIdx + 1).padStart(2, '0');
-                    return (
-                    <div
-                      key={m.id}
-                      onClick={() =>
-                        setInspected({
-                          title: m.person || '—',
-                          subtitle: m.level || grp.level,
-                          fields: [
-                            { label: 'الاسم', value: m.person || '—' },
-                            { label: 'الإدارة', value: m.level || grp.level },
-                          ],
-                          onEdit: canEdit
-                            ? () => setModalState({ open: true, tableId: 'team', record: m })
-                            : undefined,
-                        })
-                      }
-                      className="royal-task-card flex flex-col justify-between cursor-pointer"
-                    >
-                      <div>
-                        <div
-                          className={`rounded-t-[15px] px-4 py-2.5 flex items-center justify-between gap-2 ${headerTheme}`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="px-2 py-0.5 rounded-full font-mono text-[11px] font-extrabold tabular-nums royal-dept-num-badge shrink-0">
-                              {serial}
-                            </span>
-                            <span className="text-xs font-bold truncate">
-                              {m.level || grp.level}
-                            </span>
-                          </div>
-                          <Users className="w-3.5 h-3.5 text-[var(--app-gold)] shrink-0" />
-                        </div>
-
-                        <div className="p-4">
-                          <p className="text-sm font-bold text-[var(--app-text)]">
-                            {m.person || '—'}
-                          </p>
-                          <p className="text-xs font-semibold text-[var(--app-muted)] mt-1">
-                            {m.level || grp.level}
-                          </p>
-                        </div>
-                      </div>
-
-                      {canEdit && (
-                        <div
-                          className="px-4 py-2.5 border-t border-[var(--app-border)] flex items-center justify-end gap-1.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <IconActionButton
-                            icon={Pencil}
-                            label="تعديل بيانات العضو"
-                            tone="amber"
-                            size="sm"
-                            onClick={() => setModalState({ open: true, tableId: 'team', record: m })}
-                          />
-                          <IconActionButton
-                            icon={Trash2}
-                            label="حذف العضو"
-                            tone="red"
-                            size="sm"
-                            onClick={() => handleDeleteRecord('team', m.id)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
           </div>
         )}
         </section>
@@ -1380,6 +1427,93 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
           </form>
         </div>
       )}
+
+      {sealModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !sealModal.busy && setSealModal(null)}
+        >
+          <form
+            onSubmit={handleToggleHandoverSeal}
+            onClick={(e) => e.stopPropagation()}
+            className="card-2027 w-full max-w-md p-5 space-y-4 text-xs bg-[var(--app-surface)]"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--app-border)]">
+              <div className="flex items-center gap-2 font-bold text-sm">
+                {sealModal.mode === 'close' ? (
+                  <Lock className="w-4 h-4 text-[var(--app-accent)]" />
+                ) : (
+                  <Unlock className="w-4 h-4 text-amber-600" />
+                )}
+                <span>
+                  {sealModal.mode === 'close'
+                    ? 'اعتماد وإغلاق ملف الاستلام كمرجع'
+                    : 'إعادة فتح ملف الاستلام'}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={sealModal.busy}
+                onClick={() => setSealModal(null)}
+                className="p-1 rounded hover:bg-[var(--app-surface-2)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-[var(--app-muted)] leading-relaxed">
+              {sealModal.mode === 'close'
+                ? 'عند الإغلاق سيتحول مسار الاستلام إلى سجل مرجعي مغلق للقراءة والاستشهاد فقط، وتستمر إدارة التطبيق والتشغيل اليومي عبر شاشة «إدارة تطبيق 4B والتشغيل».'
+                : 'سيتم فتح التعديل على بنود مسار الاستلام مؤقتاً لإضافة أو تعديل أي بند استثنائي.'}
+            </p>
+
+            <div>
+              <label className="block font-semibold text-[var(--app-muted)] mb-1">
+                مذكرة الاعتماد / المرجع
+              </label>
+              <textarea
+                rows={3}
+                value={sealModal.note}
+                onChange={(e) =>
+                  setSealModal((prev) => (prev ? { ...prev, note: e.target.value } : prev))
+                }
+                placeholder="مثال: تم استلام كافة مراحل التطبيق من الجهة المنفذة واعتماد النسخة التشغيلية."
+                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--app-border)]">
+              <button
+                type="button"
+                disabled={sealModal.busy}
+                onClick={() => setSealModal(null)}
+                className="px-3.5 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={sealModal.busy}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+              >
+                {sealModal.mode === 'close' ? (
+                  <Lock className="w-3.5 h-3.5" />
+                ) : (
+                  <Unlock className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {sealModal.busy
+                    ? 'جاري الحفظ...'
+                    : sealModal.mode === 'close'
+                      ? 'تأكيد إغلاق الملف'
+                      : 'تأكيد إعادة الفتح'}
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };
+

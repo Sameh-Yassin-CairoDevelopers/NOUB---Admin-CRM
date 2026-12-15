@@ -169,7 +169,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         loadPaymentSchedule(),
         loadDecisionsLog(),
       ]);
-      setCompanySettings(settingsData);
+      if (settingsData) setCompanySettings(settingsData);
       setDueRows(dueData);
       setApps(appsData as AppRecord[]);
       setDeliverables(dlData as DeliverableRecord[]);
@@ -204,7 +204,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     }
   }, [refreshTick]);
 
-  const currency = companySettings.currencyCode || 'EGP';
+  const currency = companySettings?.currencyCode || 'EGP';
 
   const metrics = useMemo(() => {
     const late = dueRows.filter((r) => r.days_left < 0);
@@ -217,7 +217,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       return left === null || left >= 0;
     });
     const activeDomainEntriesOnly = activeDomains.filter((d) => d.kind === 'دومين').length;
-    const totalPaymentsAmount = payments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
+    const approvedPayments = payments.filter((p) => p.ownerApprovalStatus === 'approved_by_owner');
+    const totalPaymentsAmount = approvedPayments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
     const pendingProjectCount = projectTasks.filter(
       (t) => normalizeUnifiedTaskStatus(t.status) !== 'مكتمل' && normalizeUnifiedTaskStatus(t.status) !== 'ملغي'
     ).length;
@@ -234,7 +235,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       totalDomainsCount: domains.length,
       activeDomainEntriesOnly,
       totalPaymentsAmount,
-      paymentsCount: payments.length,
+      paymentsCount: approvedPayments.length,
+      unapprovedPaymentsCount: payments.length - approvedPayments.length,
       pendingTasksCount: pendingProjectCount + pendingJointCount,
       pendingProjectCount,
       pendingJointCount,
@@ -706,7 +708,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <div className="p-5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
-                      إجمالي المدفوعات المسجلة
+                      المدفوعات المعتمدة من المالك
                     </p>
                     <Receipt className="w-5 h-5 royal-kpi-icon shrink-0" />
                   </div>
@@ -714,7 +716,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     {formatMoney(metrics.totalPaymentsAmount)}
                   </p>
                   <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
-                    {currency} · عبر {metrics.paymentsCount} عملية سداد
+                    {currency} · {metrics.paymentsCount} دفعة معتمدة
+                    {metrics.unapprovedPaymentsCount > 0
+                      ? ` (${metrics.unapprovedPaymentsCount} بانتظار الاعتماد)`
+                      : ''}
                   </p>
                 </div>
                 <div className="royal-kpi-bar" />

@@ -44,11 +44,6 @@ import {
   Headphones,
   Smartphone,
   ChevronDown,
-  Car,
-  Compass,
-  Plane,
-  Hotel,
-  Bus,
   Sparkles,
   ClipboardCheck,
   Handshake,
@@ -103,7 +98,6 @@ import { ExecutiveDashboard } from './components/ExecutiveDashboard';
 import { AppWorkspaceView } from './components/AppWorkspaceView';
 import { DataGridView } from './components/DataGridView';
 import { HandoverView } from './components/HandoverView';
-import { MasterRegistryView } from './components/MasterRegistryView';
 import { InteractiveRackView } from './components/InteractiveRackView';
 import { OfficeFloorPlanView } from './components/OfficeFloorPlanView';
 import { EcosystemWorkspaceView } from './components/EcosystemWorkspaceView';
@@ -118,12 +112,12 @@ import { OperationsWorkspaceView } from './components/OperationsWorkspaceView';
 import { BroadNetSmsView } from './components/BroadNetSmsView';
 import { PartnersManagementView } from './components/PartnersManagementView';
 import { PartnerPortalView } from './components/PartnerPortalView';
-import { TourismManagementView } from './components/TourismManagementView';
 import { PermissionsView } from './components/PermissionsView';
 import { ArchiveOriginalDataView } from './components/ArchiveOriginalDataView';
 import { SuperAdminQuestionBankView } from './components/SuperAdminQuestionBankView';
 import { CompanySetupView } from './components/CompanySetupView';
 import { FutureProjectsView } from './components/FutureProjectsView';
+import { B2BPackagesWorkspace } from './components/B2BPackagesWorkspace';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode; onResetHome?: () => void },
@@ -194,11 +188,8 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   'broadnet-sms': <Smartphone className="w-4 h-4 shrink-0" />,
   hardware_assets: <HardDrive className="w-4 h-4 shrink-0" />,
   handover: <ShieldCheck className="w-4 h-4 shrink-0" />,
-  'eco-overview': <Network className="w-4 h-4 shrink-0" />,
   'eco-4b': <AppWindow className="w-4 h-4 shrink-0" />,
   'eco-4b-b2b': <Building2 className="w-4 h-4 shrink-0" />,
-  'eco-4b-stages': <ClipboardCheck className="w-4 h-4 shrink-0" />,
-  'eco-wikala-daro': <Ticket className="w-4 h-4 shrink-0" />,
   'future-projects': <Sparkles className="w-4 h-4 shrink-0" />,
   'eco-infra': <Server className="w-4 h-4 shrink-0" />,
   'eco-finance': <Receipt className="w-4 h-4 shrink-0" />,
@@ -216,7 +207,6 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   apps: <AppWindow className="w-4 h-4 shrink-0" />,
   deliverables: <CheckSquare className="w-4 h-4 shrink-0" />,
   team: <Users className="w-4 h-4 shrink-0" />,
-  'master-registry': <Archive className="w-4 h-4 shrink-0" />,
   permissions: <UserCog className="w-4 h-4 shrink-0" />,
   settings: <Settings className="w-4 h-4 shrink-0" />,
   'settings-alerts': <BellRing className="w-4 h-4 shrink-0" />,
@@ -225,13 +215,6 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   partners: <Handshake className="w-4 h-4 shrink-0" />,
   'partner-inspections': <ClipboardCheck className="w-4 h-4 shrink-0" />,
   'partner-accounts': <KeyRound className="w-4 h-4 shrink-0" />,
-  tourism: <Compass className="w-4 h-4 shrink-0" />,
-  'tourism-car-rental': <Car className="w-4 h-4 shrink-0" />,
-  'tourism-agencies': <Compass className="w-4 h-4 shrink-0" />,
-  'tourism-airlines': <Plane className="w-4 h-4 shrink-0" />,
-  'tourism-hotels': <Hotel className="w-4 h-4 shrink-0" />,
-  'tourism-transport': <Bus className="w-4 h-4 shrink-0" />,
-  'tourism-concierge': <Sparkles className="w-4 h-4 shrink-0" />,
 };
 
 interface NavHubDef {
@@ -280,14 +263,11 @@ const NAV_HUBS: NavHubDef[] = [
   },
   {
     id: 'hub-apps',
-    label: 'التطبيقات والمشاريع',
+    label: 'منظومة 4B والمشاريع',
     icon: <AppWindow className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'eco-overview', label: 'ملخص 4B والمقر' },
-      { id: 'eco-4b', label: 'إدارة تطبيق 4B الموحد' },
-      { id: 'eco-4b-b2b', label: 'باقات الشركات B2B' },
-      { id: 'eco-4b-stages', label: 'مراحل التسليم والتشغيل' },
-      { id: 'app-workspace', label: 'مسار استلام 4B والفرق' },
+      { id: 'eco-4b', label: 'إدارة تطبيق 4B والتشغيل' },
+      { id: 'app-workspace', label: 'مسار استلام التطبيق (التسليم)' },
       { id: 'future-projects', label: 'المشاريع المستقبلية والأفكار' },
     ],
   },
@@ -299,6 +279,7 @@ const NAV_HUBS: NavHubDef[] = [
       { id: 'partners', label: 'دليل الشركاء والعقود والفروع' },
       { id: 'partner-inspections', label: 'كشوفات وفحص المركبات' },
       { id: 'partner-accounts', label: 'حسابات بوابة الشركاء' },
+      { id: 'eco-4b-b2b', label: 'باقات الشركات B2B' },
     ],
   },
   {
@@ -435,61 +416,21 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     title: 'حسابات الشركاء الميدانيين (بوابة معزولة)',
     subtitle: 'إدارة صلاحية الشاشة الواحدة المعزولة للشركاء وتحديث كلمات المرور',
   },
-  tourism: {
-    title: 'شركاء قطاع السياحة والسفر والخدمات',
-    subtitle: 'الدليل الشامل لجميع مزودي السياحة وتأجير السيارات والطيران والفنادق',
-  },
-  'tourism-car-rental': {
-    title: 'شركات تأجير السيارات',
-    subtitle: 'تعاقدات تأجير السيارات والأساطيل ومعدلات العمولات',
-  },
-  'tourism-agencies': {
-    title: 'شركات السياحة والبرامج',
-    subtitle: 'الوكالات السياحية ومنظمو الرحلات والبرامج المتكاملة',
-  },
-  'tourism-airlines': {
-    title: 'الطيران و GDS / IATA',
-    subtitle: 'شركات الطيران ومزودو التذاكر والربط البرمجي',
-  },
-  'tourism-hotels': {
-    title: 'الفنادق والمنتجعات',
-    subtitle: 'التعاقدات الفندقية المباشرة وإدارات الحجز والإقامات',
-  },
-  'tourism-transport': {
-    title: 'النقل السياحي والأفواج',
-    subtitle: 'شركات النقل السياحي والحافلات وتنقلات الأفواج',
-  },
-  'tourism-concierge': {
-    title: 'الكونسيرج والخدمات المساندة',
-    subtitle: 'خدمات الضيافة والاستقبال والأنشطة المساندة',
-  },
   handover: {
     title: 'حزمة تسليم البنية التحتية',
     subtitle: 'توثيق تسليم الأجهزة والشبكات والخدمات التقنية للشركة',
   },
-  'eco-overview': {
-    title: 'نبذة عن المشاريع والأصول',
-    subtitle: 'ملخص المشاريع والمنصات والفرق والأصول المعتمدة للشركة',
-  },
   'eco-4b': {
-    title: 'إدارة المنصة والتطبيق الأساسي',
-    subtitle: 'مواصفات المنصة التشغيلية وقواعد العمل وباقات الشركات',
+    title: 'إدارة تطبيق 4B والتشغيل',
+    subtitle: 'المركز الدائم لإدارة مكونات المنظومة، المتطلبات والمهام، فريق التطبيق، وسجل القرارات والاستفسارات',
   },
   'eco-4b-b2b': {
-    title: 'باقات الشركات والعقود (B2B)',
-    subtitle: 'باقات الخدمات المؤسسية وعقود الشركات وأنظمة الشحن المسبق',
-  },
-  'eco-4b-stages': {
-    title: 'مراحل التسليم التقنية',
-    subtitle: 'اعتماد المراحل والتطبيقات والبنية البرمجية والتكاملات',
-  },
-  'eco-wikala-daro': {
-    title: 'المشاريع المستقبلية والأفكار (خارج نطاق 4B)',
-    subtitle: 'سجل معزول بالكامل لمشاريع دارو ووكالة والشركة المصرية الكويتية والأفكار التوسعية المستقبلية',
+    title: 'باقات الشركات والعقود (B2B) — الشركاء الميدانيون',
+    subtitle: 'تصميم وحفظ ومشاركة عروض باقات الشركات والكوبونات مسبقة الدفع وربطها بالشركاء والفرق',
   },
   'future-projects': {
-    title: 'المشاريع المستقبلية والأفكار (خارج نطاق 4B)',
-    subtitle: 'سجل معزول بالكامل لمشاريع دارو ووكالة والشركة المصرية الكويتية والأفكار التوسعية المستقبلية',
+    title: 'المشاريع المستقبلية والأفكار (مرجع قراءة فقط)',
+    subtitle: 'سجل معلوماتي مرجعي معزول لمشاريع دارو ووكالة والشركة المصرية الكويتية والأفكار التوسعية المستقبلية',
   },
   'eco-infra': {
     title: 'السحابة والشبكات والعتاد والمزودون',
@@ -504,8 +445,8 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'قيود الإيرادات والمصروفات وتسويات المزودين والالتزامات',
   },
   'app-workspace': {
-    title: 'مسار استلام التطبيقات والفرق',
-    subtitle: 'متابعة تسليمات المشاريع والفرق المرتبطة بها',
+    title: 'مسار استلام تطبيق 4B — مرحلة التسليم',
+    subtitle: 'متابعة مراحل وبنود الاستلام الخمس، نسب الإنجاز، وإغلاق ملف الاستلام كمرجع بعد الاكتمال',
   },
   marketing: {
     title: 'إدارة التسويق والحملات',
@@ -514,10 +455,6 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   'marketing-budget': {
     title: 'ميزانية وتكاليف الدعاية',
     subtitle: 'توزيع الميزانيات التسويقية ومتابعة المصروفات المعتمدة',
-  },
-  'master-registry': {
-    title: 'السجل المرجعي المعتمد للشركة',
-    subtitle: 'البنود والمعلومات التي اعتمدها المشرف العام كجزء من تعريف الشركة',
   },
   permissions: {
     title: 'إدارة الصلاحيات وحسابات المستخدمين',
@@ -751,18 +688,8 @@ function MainApp() {
   }, [activeHub.id]);
 
   const navigate = (view: ViewId) => {
-    const normalizedView: ViewId =
-      view === 'questions-100'
-        ? 'dash-alerts'
-        : view === 'eco-verification'
-          ? 'dash'
-          : view === 'joint-tasks'
-            ? 'task-routing'
-            : view === 'eco-wikala-daro'
-              ? 'future-projects'
-              : view;
-    if (!canUserAccessView(currentUser, normalizedView)) return;
-    setActiveView(normalizedView);
+    if (!canUserAccessView(currentUser, view)) return;
+    setActiveView(view);
     setMobileNavOpen(false);
     setNotifOpen(false);
   };
@@ -1415,6 +1342,7 @@ function MainApp() {
               canAdd={access.add}
               canEdit={access.edit}
               canExport={canExport}
+              onNavigateView={navigate}
             />
           )}
 
@@ -1484,73 +1412,29 @@ function MainApp() {
               />
             )}
 
-          {(activeView === 'tourism' ||
-            activeView === 'tourism-car-rental' ||
-            activeView === 'tourism-agencies' ||
-            activeView === 'tourism-airlines' ||
-            activeView === 'tourism-hotels' ||
-            activeView === 'tourism-transport' ||
-            activeView === 'tourism-concierge') &&
-            canUserAccessView(currentUser, activeView) && (
-              <TourismManagementView
-                currentUser={currentUser}
-                canEdit={access.edit}
-                sectorMode={
-                  activeView === 'tourism-car-rental'
-                    ? 'car_rental'
-                    : activeView === 'tourism-agencies'
-                      ? 'tourism_agency'
-                      : activeView === 'tourism-airlines'
-                        ? 'airline'
-                        : activeView === 'tourism-hotels'
-                          ? 'hotel'
-                          : activeView === 'tourism-transport'
-                            ? 'tourist_transport'
-                            : activeView === 'tourism-concierge'
-                              ? 'concierge_other'
-                              : 'all'
-                }
-              />
-            )}
-
-          {activeView === 'eco-overview' && canUserAccessView(currentUser, 'eco-overview') && (
+          {activeView === 'eco-4b' && canUserAccessView(currentUser, 'eco-4b') && (
             <EcosystemWorkspaceView
-              sectionMode="overview"
+              sectionMode="4b"
+              currentUser={currentUser}
               canViewAdminDetails={canViewAdminDetails}
               canViewCosts={canViewCosts}
               canEdit={access.edit}
               isSuperAdmin={isSuperAdmin}
+              onNavigateView={navigate}
             />
           )}
 
-          {(activeView === 'eco-4b' ||
-            activeView === 'eco-4b-b2b' ||
-            activeView === 'eco-4b-stages') &&
-            canUserAccessView(currentUser, activeView) && (
-              <EcosystemWorkspaceView
-                sectionMode={
-                  activeView === 'eco-4b-b2b'
-                    ? '4b-b2b'
-                    : activeView === 'eco-4b-stages'
-                      ? '4b-stages'
-                      : '4b'
-                }
-                canViewAdminDetails={canViewAdminDetails}
-                canViewCosts={canViewCosts}
-                canEdit={access.edit}
-                isSuperAdmin={isSuperAdmin}
-              />
-            )}
+          {activeView === 'eco-4b-b2b' && canUserAccessView(currentUser, 'eco-4b-b2b') && (
+            <B2BPackagesWorkspace
+              currentUser={currentUser}
+              canEdit={access.edit}
+              canViewCosts={canViewCosts}
+            />
+          )}
 
-          {(activeView === 'future-projects' || activeView === 'eco-wikala-daro') &&
-            (canUserAccessView(currentUser, 'future-projects') ||
-              canUserAccessView(currentUser, 'eco-wikala-daro')) && (
-              <FutureProjectsView
-                canAdd={access.add}
-                canEdit={access.edit}
-                isSuperAdmin={isSuperAdmin}
-              />
-            )}
+          {activeView === 'future-projects' && canUserAccessView(currentUser, 'future-projects') && (
+            <FutureProjectsView />
+          )}
 
           {activeView === 'eco-infra' && canUserAccessView(currentUser, 'eco-infra') && (
             <EcosystemWorkspaceView
@@ -1576,11 +1460,15 @@ function MainApp() {
           {activeView === 'app-workspace' && canUserAccessView(currentUser, 'app-workspace') && (
             <AppWorkspaceView
               initialAppId={selectedAppId}
+              currentUser={currentUser}
               canAdd={access.add}
               canEdit={access.edit}
               canConvertToTask={isSuperAdmin || currentUser.roleCategory === 'admin'}
               canViewAdminDetails={canViewAdminDetails}
               refreshTick={refreshTick}
+              onNavigateTo4BManagement={
+                canUserAccessView(currentUser, 'eco-4b') ? () => navigate('eco-4b') : undefined
+              }
             />
           )}
 
@@ -1601,17 +1489,6 @@ function MainApp() {
               canViewCosts={canViewCosts}
               currentUser={currentUser}
               onNavigateView={navigate}
-            />
-          )}
-
-          {activeView === 'master-registry' && canUserAccessView(currentUser, 'master-registry') && (
-            <MasterRegistryView
-              canExport={canExport}
-              canEdit={access.edit}
-              actorName={currentUser.displayLabel}
-              currentUser={currentUser}
-              onAssignmentsChanged={setTaskAssignments}
-              refreshTick={refreshTick}
             />
           )}
 

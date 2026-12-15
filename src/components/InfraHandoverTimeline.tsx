@@ -389,133 +389,147 @@ export const InfraHandoverTimeline: React.FC<InfraHandoverTimelineProps> = ({
           </div>
         </div>
 
-        {/* Add Form */}
+        {/* Add Form Modal */}
         {showAddForm && canEdit && (
-          <form
-            onSubmit={handleCreate}
-            className="p-4 rounded-2xl border border-[var(--app-accent)]/40 bg-[var(--app-surface-2)]/50 space-y-3 text-xs"
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowAddForm(false);
+            }}
           >
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-[var(--app-heading)]">إضافة خطوة جديدة لمسار تجهيز المقر والبنية التحتية</span>
-              <button type="button" onClick={() => setShowAddForm(false)} className="cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold mb-1">عنوان المرحلة / البند *</label>
-                <input
-                  type="text"
-                  required
-                  value={addTitle}
-                  onChange={(e) => setAddTitle(e.target.value)}
-                  placeholder="مثال: توريد سماعات هيدفون إضافية للكول سنتر"
-                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">التوقيت / الوصف الزمني</label>
-                <input
-                  type="text"
-                  value={addPhaseTag}
-                  onChange={(e) => setAddPhaseTag(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">التصنيف</label>
-                <select
-                  value={addCategory}
-                  onChange={(e) => setAddCategory(e.target.value as InfraHandoverCategory)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+            <form
+              onSubmit={handleCreate}
+              className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 rounded-2xl border border-[var(--app-accent)]/40 bg-[var(--app-surface)] shadow-2xl space-y-4 text-xs"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--app-border)]">
+                <span className="text-sm font-bold text-[var(--app-heading)]">
+                  إضافة خطوة جديدة لمسار تجهيز المقر والبنية التحتية
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm(false)}
+                  className="p-1.5 rounded-lg border border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                  aria-label="إغلاق"
                 >
-                  {Object.entries(INFRA_CATEGORY_META).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">المسؤول</label>
-                <input
-                  type="text"
-                  value={addOwner}
-                  onChange={(e) => setAddOwner(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold mb-1">عنوان المرحلة / البند *</label>
+                  <input
+                    type="text"
+                    required
+                    value={addTitle}
+                    onChange={(e) => setAddTitle(e.target.value)}
+                    placeholder="مثال: توريد سماعات هيدفون إضافية للكول سنتر"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">التوقيت / الوصف الزمني</label>
+                  <input
+                    type="text"
+                    value={addPhaseTag}
+                    onChange={(e) => setAddPhaseTag(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">التصنيف</label>
+                  <select
+                    value={addCategory}
+                    onChange={(e) => setAddCategory(e.target.value as InfraHandoverCategory)}
+                    className="w-full px-2.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  >
+                    {Object.entries(INFRA_CATEGORY_META).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">المسؤول</label>
+                  <input
+                    type="text"
+                    value={addOwner}
+                    onChange={(e) => setAddOwner(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">الحالة</label>
+                  <select
+                    value={addStatus}
+                    onChange={(e) => setAddStatus(e.target.value as InfraHandoverStatus)}
+                    className="w-full px-2.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  >
+                    <option value="مكتمل">مكتمل</option>
+                    <option value="جاري">جاري</option>
+                    <option value="يحتاج متابعة">يحتاج متابعة</option>
+                    <option value="لم يبدأ">لم يبدأ</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">نسبة الإنجاز (%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={addPct}
+                    onChange={(e) => setAddPct(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">التاريخ المستهدف</label>
+                  <input
+                    type="date"
+                    value={addTargetDate}
+                    onChange={(e) => setAddTargetDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold mb-1">الأصل / المرجع المرتبط</label>
+                  <input
+                    type="text"
+                    value={addRelatedAsset}
+                    onChange={(e) => setAddRelatedAsset(e.target.value)}
+                    placeholder="مثال: فاتورة أو جهاز في الراك أو خطوط فودافون"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold mb-1">التفاصيل</label>
+                  <input
+                    type="text"
+                    value={addDetails}
+                    onChange={(e) => setAddDetails(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">الحالة</label>
-                <select
-                  value={addStatus}
-                  onChange={(e) => setAddStatus(e.target.value as InfraHandoverStatus)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm(false)}
+                  className="px-3.5 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
                 >
-                  <option value="مكتمل">مكتمل</option>
-                  <option value="جاري">جاري</option>
-                  <option value="يحتاج متابعة">يحتاج متابعة</option>
-                  <option value="لم يبدأ">لم يبدأ</option>
-                </select>
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingAdd}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{submittingAdd ? 'جاري الإضافة...' : 'إضافة للتايم لاين'}</span>
+                </button>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">نسبة الإنجاز (%)</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={addPct}
-                  onChange={(e) => setAddPct(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-1">التاريخ المستهدف</label>
-                <input
-                  type="date"
-                  value={addTargetDate}
-                  onChange={(e) => setAddTargetDate(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold mb-1">الأصل / المرجع المرتبط</label>
-                <input
-                  type="text"
-                  value={addRelatedAsset}
-                  onChange={(e) => setAddRelatedAsset(e.target.value)}
-                  placeholder="مثال: فاتورة أو جهاز في الراك أو خطوط فودافون"
-                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold mb-1">التفاصيل</label>
-                <input
-                  type="text"
-                  value={addDetails}
-                  onChange={(e) => setAddDetails(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAddForm(false)}
-                className="px-3 py-1.5 rounded-lg border border-[var(--app-border)] cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="submit"
-                disabled={submittingAdd}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{submittingAdd ? 'جاري الإضافة...' : 'إضافة للتايم لاين'}</span>
-              </button>
-            </div>
-          </form>
+            </form>
+          </div>
         )}
 
         {/* Filters Row */}

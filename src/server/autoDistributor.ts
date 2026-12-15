@@ -41,7 +41,6 @@ import {
   MESHAWIR_LEASED_LINES,
   MESHAWIR_LEGAL_DOSSIERS,
   MESHAWIR_PROVIDERS,
-  MESHAWIR_QUOTATIONS,
   MESHAWIR_RACK_DEVICES,
   MESHAWIR_RACK_PORTS,
 } from '../data/meshawirMasterData';
@@ -910,39 +909,8 @@ export function cleanAndRenumberTopics(topics: MarketingTopicItem[]): MarketingT
 }
 
 function seedInvoicesAndOperationalTables(db: CrmRuntimeDatabase) {
-  // 1. تسجيل كافة الفواتير كما هي دون حذف أو تجاهل
-  const existingInvNos = new Set<string>();
-  const invoices: Array<Record<string, any>> = [];
-  for (const inv of INVOICES_SEED) {
-    invoices.push({ ...inv });
-    existingInvNos.add(normalizeTextKey(inv.invoice_no));
-  }
-  for (const q of MESHAWIR_QUOTATIONS) {
-    const cleanedNo = q.quote_number.replace(/^#/, '');
-    const key = normalizeTextKey(cleanedNo);
-    const alreadyExists =
-      existingInvNos.has(key) ||
-      invoices.some((x) => String(x.invoice_no || '').includes(cleanedNo) || String(x.title || '').includes(cleanedNo));
-    if (!alreadyExists) {
-      invoices.push({
-        id: q.id,
-        supplier_id: q.provider_id,
-        invoice_no: q.quote_number,
-        eta_uuid: q.eta_uuid,
-        issue_date: q.submission_date,
-        subtotal: q.subtotal_egp,
-        vat: q.vat_egp,
-        total: q.total_egp,
-        is_tax_invoice: q.is_tax_invoice,
-        delivery_status: 'قيد المراجعة',
-        title: q.title,
-        notes: `مسجلة تلقائياً كما هي من سجل عروض الأسعار والفواتير (${q.status})`,
-        last_verified_at: q.submission_date,
-      });
-      existingInvNos.add(key);
-    }
-  }
-  db.tables.invoices = invoices;
+  // 1. تسجيل الفواتير المعتمدة وقيد المراجعة دون تكرار عروض الأسعار أو أوامر الشراء المنسوخة
+  db.tables.invoices = INVOICES_SEED.map((inv) => ({ ...inv }));
 
   // 2. الدفتر العام (بما فيه الإيجارات 02-12/2026 = 550,000 + الفواتير المرحلة)
   db.tables.ledger_entries = LEDGER_ENTRIES_SEED.map((e) => ({ ...e }));

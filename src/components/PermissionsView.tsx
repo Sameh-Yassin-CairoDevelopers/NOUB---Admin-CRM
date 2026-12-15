@@ -12,6 +12,7 @@ import {
 import {
   ALL_VIEW_DEFS,
   ALL_VIEW_IDS,
+  FOURB_SECTION_DEFS,
   ROLE_CATEGORY_LABELS,
   getActiveUser,
   getAppUsers,
@@ -19,11 +20,13 @@ import {
   loadAppUsersFromSupabase,
   saveAppUser,
   toggleUserActiveStatus,
+  type FourBSectionKey,
   type ViewPermissionDef,
 } from '../lib/authPermissions';
 import { fetchCompanySettings } from '../lib/dataService';
 import type {
   AppUserAccount,
+  PermissionOverrideRule,
   UserRoleCategory,
   ViewActionAccess,
   ViewId,
@@ -54,7 +57,7 @@ const GROUP_ORDER: ViewPermissionDef['group'][] = [
   'الملخص والمتابعة',
   'إدارات العمل والتوثيق',
   'المقر والبنية التحتية',
-  'التطبيقات والمشاريع',
+  'منظومة 4B والمشاريع',
   'الشركاء والموردون',
   'الدعاية والتسويق',
   'الاشتراكات والمالية',
@@ -133,6 +136,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         password: '',
         allowedViews: [...selectedUser.allowedViews],
         viewPermissions: { ...(selectedUser.viewPermissions || {}) },
+        permissionOverrides: [...(selectedUser.permissionOverrides || [])],
         exportableViews: [...(selectedUser.exportableViews || [])],
       });
       setFeedback(null);
@@ -244,6 +248,49 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     });
   };
 
+  const getSectionMode = (sectionKey: Exclude<FourBSectionKey, '4b_handover_lock'>): 'hidden' | 'read' | 'edit' => {
+    if (!draft) return 'read';
+    const overrides = draft.permissionOverrides || [];
+    const viewRule = overrides.find((r) => r.module === sectionKey && r.action === 'view');
+    const editRule = overrides.find((r) => r.module === sectionKey && r.action === 'edit');
+    if (viewRule && !viewRule.granted) return 'hidden';
+    const baseEdit = draft.viewPermissions?.['eco-4b']?.edit ?? draft.canEdit;
+    if (editRule ? editRule.granted : baseEdit) return 'edit';
+    return 'read';
+  };
+
+  const handleSectionModeChange = (
+    sectionKey: Exclude<FourBSectionKey, '4b_handover_lock'>,
+    mode: 'hidden' | 'read' | 'edit'
+  ) => {
+    if (!draft || isTargetSuperAdmin || isFieldPartner) return;
+    const filtered = (draft.permissionOverrides || []).filter((r) => r.module !== sectionKey);
+    const nextRules: PermissionOverrideRule[] = [
+      ...filtered,
+      { module: sectionKey, action: 'view', granted: mode !== 'hidden' },
+      { module: sectionKey, action: 'edit', granted: mode === 'edit' },
+    ];
+    setDraft({ ...draft, permissionOverrides: nextRules });
+  };
+
+  const isHandoverLockAllowed = (): boolean => {
+    if (!draft) return false;
+    const rule = (draft.permissionOverrides || []).find(
+      (r) => r.module === '4b_handover_lock' && r.action === 'approve'
+    );
+    if (rule) return rule.granted;
+    return draft.roleCategory === 'admin';
+  };
+
+  const handleToggleHandoverLock = (granted: boolean) => {
+    if (!draft || isTargetSuperAdmin || isFieldPartner) return;
+    const filtered = (draft.permissionOverrides || []).filter((r) => r.module !== '4b_handover_lock');
+    setDraft({
+      ...draft,
+      permissionOverrides: [...filtered, { module: '4b_handover_lock', action: 'approve', granted }],
+    });
+  };
+
   const handleRoleCategoryChange = (nextCategory: UserRoleCategory) => {
     if (!draft) return;
     if (nextCategory === 'super_admin' && !actorIsSuperAdmin) return;
@@ -317,6 +364,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         allowedViews: sanitizedViews.length > 0 ? sanitizedViews : ['dash', 'task-routing'],
         exportableViews: isPartnerPreset ? [] : draft.exportableViews || [],
         viewPermissions: draft.viewPermissions || {},
+        permissionOverrides: isPartnerPreset ? [] : draft.permissionOverrides || [],
         active: isTargetSuperAdmin ? true : draft.active,
         canAdd: isTargetSuperAdmin ? true : draft.canAdd,
         canEdit: isTargetSuperAdmin ? true : draft.canEdit,
@@ -838,6 +886,45 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                           );
                         })}
                       </div>
+
+                      {group === 'منظومة 4B والمشاريع' && !isTargetSuperAdmin && !isFieldPartner && (
+                        <div className="mt-3 pt-3 border-t border-[var(--app-border)] space-y-2">
+                          <p className="text-[11px] font-bold text-[var(--app-accent)]">
+                            صلاحيات الأقسام الداخلية لشاشة 4B (دون تعدد التابات)
+                          </p>
+                          <div className="space-y-1.5">
+                            {FOURB_SECTION_DEFS.map((sec) => (
+                              <div key={sec.key} className="flex items-center justify-between gap-2 text-[11px]">
+                                <span className="text-[var(--app-text)] truncate" title={sec.description}>
+                                  {sec.label}
+                                </span>
+                                <select
+                                  value={getSectionMode(sec.key)}
+                                  onChange={(e) =>
+                                    handleSectionModeChange(sec.key, e.target.value as 'hidden' | 'read' | 'edit')
+                                  }
+                                  className="px-2 py-0.5 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-[10px] font-semibold shrink-0"
+                                >
+                                  <option value="hidden">مخفي</option>
+                                  <option value="read">رؤية فقط</option>
+                                  <option value="edit">رؤية وتعديل</option>
+                                </select>
+                              </div>
+                            ))}
+                            <label className="flex items-center justify-between gap-2 text-[11px] pt-1 cursor-pointer">
+                              <span className="text-[var(--app-text)]">
+                                إغلاق / إعادة فتح ملف الاستلام كمرجع
+                              </span>
+                              <input
+                                type="checkbox"
+                                checked={isHandoverLockAllowed()}
+                                onChange={(e) => handleToggleHandoverLock(e.target.checked)}
+                                className="rounded border-[var(--app-border)]"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

@@ -13,6 +13,7 @@ import {
 } from './src/server/cryptoAuth';
 import {
   answerArchiveQuestion,
+  approveOwnerFinancialRecord,
   authenticateUser,
   buildPopulatedCleanSql,
   changeOwnAccountPassword,
@@ -35,9 +36,9 @@ import {
   needsInitialAdminSetup,
   renumberCompanyApprovedRecords,
   reorderCompanyApprovedRecords,
+  resolveInvoiceCategory,
   resolveSessionUser,
   restoreFromRuntimeBackup,
-  restoreFutureProjectToApprovedRecord,
   revokeSession,
   sanitizeUser,
   saveStore,
@@ -1072,8 +1073,12 @@ async function startServer() {
       res.status(400).json({ error: 'اسم جدول غير صالح.' });
       return;
     }
-    if (['historical_archive_items', 'archive_question_bank', 'archive_decision_logs', 'app_users'].includes(table)) {
+    if (['historical_archive_items', 'archive_question_bank', 'archive_decision_logs', 'app_users', 'tourism_suppliers'].includes(table)) {
       res.status(403).json({ error: 'التعديل المباشر لهذا الجدول غير مسموح.' });
+      return;
+    }
+    if (table === 'future_projects' && !isSuperAdminUser(actor) && actor.roleCategory !== 'admin') {
+      res.status(403).json({ error: 'سجل المشاريع المستقبلية للقراءة فقط.' });
       return;
     }
 
@@ -1153,10 +1158,25 @@ async function startServer() {
       payload.progress_pct = Number.isFinite(pctNum) ? Math.max(0, Math.min(100, Math.round(pctNum))) : 0;
     }
 
+    const isOwnerFinancialTable = table === 'invoices' || table === 'ledger_entries' || table === 'payments';
+    if (isOwnerFinancialTable) {
+      delete payload.ownerApprovalStatus;
+      delete payload.ownerApprovedBy;
+      delete payload.ownerApprovedAt;
+      delete payload.ownerApprovalNote;
+      if (table === 'invoices' && !payload.invoiceCategory) {
+        payload.invoiceCategory = resolveInvoiceCategory(payload);
+      }
+    }
+
     const targetId = payload.id || `${table}-${crypto.randomUUID().slice(0, 8)}`;
     if (!db.tables[table]) db.tables[table] = [];
     const existingIdx = db.tables[table].findIndex((r) => String(r.id) === String(targetId));
     if (existingIdx >= 0) {
+      if (table === 'future_projects') {
+        res.status(403).json({ error: 'سجل المشاريع المستقبلية مرجعي للقراءة فقط ولا يسمح بتعديل بنوده.' });
+        return;
+      }
       db.tables[table][existingIdx] = {
         ...db.tables[table][existingIdx],
         ...payload,
@@ -1171,6 +1191,14 @@ async function startServer() {
     }
     const record: Record<string, any> = {
       ...payload,
+      ...(isOwnerFinancialTable
+        ? {
+            ownerApprovalStatus: 'pending_owner_approval',
+            ownerApprovedBy: null,
+            ownerApprovedAt: null,
+            ownerApprovalNote: null,
+          }
+        : {}),
       id: targetId,
       company_id: companyId,
       created_at: payload.created_at || now,
@@ -1207,6 +1235,10 @@ async function startServer() {
       return;
     }
     const table = String(req.params.table || '').trim();
+    if (table === 'future_projects' || table === 'tourism_suppliers') {
+      res.status(403).json({ error: 'هذا السجل مرجعي للقراءة فقط ولا يدعم التعديل التشغيلي في المرحلة الحالية.' });
+      return;
+    }
     if (actor.rolePreset === 'field_partner') {
       res.status(403).json({ error: 'التعديل متاح فقط عبر تحديث ملف الشريك المعتمد.' });
       return;
@@ -1219,6 +1251,12 @@ async function startServer() {
     }
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
     const sanitizedBody = { ...body };
+    if (table === 'invoices' || table === 'ledger_entries' || table === 'payments') {
+      delete sanitizedBody.ownerApprovalStatus;
+      delete sanitizedBody.ownerApprovedBy;
+      delete sanitizedBody.ownerApprovedAt;
+      delete sanitizedBody.ownerApprovalNote;
+    }
     if (table === 'deliverables' && sanitizedBody.progress_pct !== undefined) {
       const pctNum = Number(sanitizedBody.progress_pct);
       sanitizedBody.progress_pct = Number.isFinite(pctNum) ? Math.max(0, Math.min(100, Math.round(pctNum))) : 0;
@@ -1229,9 +1267,29 @@ async function startServer() {
     res.json({ ok: true, row: rows[idx] });
   });
 
+  app.post('/api/finance/owner-approve', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+      const result = approveOwnerFinancialRecord(req.authUser!, {
+        table: body.table,
+        id: body.id,
+        decision: body.decision,
+        note: body.note,
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: any) {
+      const code = Number(err?.statusCode) || 400;
+      res.status(code).json({ error: err?.message || 'تعذر تنفيذ الاعتماد المالي للمالك.' });
+    }
+  });
+
   app.delete('/api/records/:table/:id', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
     const db = getStore();
     const table = String(req.params.table || '').trim();
+    if (table === 'future_projects' || table === 'tourism_suppliers') {
+      res.status(403).json({ error: 'هذا السجل مرجعي للقراءة فقط ولا يدعم الحذف التشغيلي.' });
+      return;
+    }
     const rows = db.tables[table] || [];
     db.tables[table] = rows.filter((r) => String(r.id) !== req.params.id);
     saveStore();
@@ -1248,13 +1306,10 @@ async function startServer() {
     }
   });
 
-  app.post('/api/future-projects/:id/restore-to-approved', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const result = restoreFutureProjectToApprovedRecord(req.authUser!, sanitizeLine(req.params.id, 140));
-      res.json({ ok: true, ...result });
-    } catch (err: any) {
-      res.status(400).json({ error: err?.message || 'تعذر استعادة البند إلى بيانات الشركة.' });
-    }
+  app.post('/api/future-projects/:id/restore-to-approved', requireAuth, requireAdminOrSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
+    res.status(403).json({
+      error: 'المشاريع المستقبلية سجل معلوماتي للقراءة فقط في المرحلة الحالية، ولا يُسمح باستعادتها إلى مسارات العمل النشطة.',
+    });
   });
 
   app.post('/api/deliverables/from-task', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {

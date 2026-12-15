@@ -212,17 +212,6 @@
     transform: translateY(-2px);
   }
 
-  .floorplan-3d-stage {
-    perspective: 1400px;
-  }
-
-  .floorplan-3d-surface {
-    transform: rotateX(46deg) rotateZ(-22deg) scale(0.92);
-    transform-style: preserve-3d;
-    box-shadow: 0 28px 50px -18px rgba(15, 23, 42, 0.55);
-    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
   /* Refined custom horizontal & vertical scrollbars */
   * {
     scrollbar-width: thin;
@@ -490,15 +479,19 @@
 }
 
 /* ==========================================================================
-   Unified Interactive Royal Tabs (Warm Sand Inactive · Elevated Egyptian Green Active)
+   Unified Interactive Royal Tabs (Distinct Inactive Surfaces · Elevated Emerald Active · Glowing Timeline)
    ========================================================================== */
 .ui-tab-bar {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-  padding: 0.35rem 0.25rem 0.4rem;
-  border-radius: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 0.95rem;
+  background-color: color-mix(in srgb, var(--app-surface-2) 80%, var(--app-bg) 20%);
+  border: 1px solid var(--app-border-strong);
+  box-shadow: inset 0 1px 2px rgba(6, 47, 74, 0.06);
   overflow-x: auto;
+  max-width: 100%;
 }
 
 .ui-tab-btn {
@@ -514,11 +507,23 @@
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
-  background-color: var(--app-surface);
-  color: var(--app-heading, var(--app-text));
-  border: 1px solid var(--app-border-strong);
+  background-color: #ffffff;
+  color: #1e293b;
+  border: 1.5px solid var(--app-border-strong);
   box-shadow: 0 1px 3px rgba(6, 47, 74, 0.08);
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+[data-theme="royal"] .ui-tab-btn:not(.ui-tab-btn-active) {
+  background-color: #FFFDF7 !important;
+  color: #1E293B !important;
+  border: 1.5px solid #CDBFA8 !important;
+}
+
+[data-theme="dark"] .ui-tab-btn:not(.ui-tab-btn-active) {
+  background-color: #1E293B !important;
+  color: #F1F5F9 !important;
+  border: 1.5px solid #475569 !important;
 }
 
 .ui-tab-btn:hover:not(:disabled):not(.ui-tab-btn-active) {
@@ -529,19 +534,40 @@
 }
 
 .ui-tab-btn-active {
-  min-height: 43px;
-  padding: 0.58rem 1.15rem;
-  background-color: var(--app-success, var(--app-accent));
-  color: var(--ivory-sand, #ffffff);
-  border: 1px solid var(--app-gold, var(--app-accent));
-  border-bottom: 3px solid var(--app-gold, #D9A441);
-  font-weight: 700;
+  min-height: 40px;
+  padding: 0.52rem 1.15rem;
+  background-color: #08734A !important;
+  color: #FFFDF7 !important;
+  border: 1.5px solid #D9A441 !important;
+  border-bottom: 3px solid #D9A441 !important;
+  font-weight: 800;
   transform: translateY(-2px);
-  box-shadow: 0 6px 14px -4px rgba(6, 47, 74, 0.26);
+  box-shadow: 0 6px 14px -4px rgba(8, 115, 74, 0.36);
 }
 
 .ui-tab-btn-active:hover {
-  color: var(--ivory-sand, #ffffff);
+  color: #FFFDF7 !important;
+}
+
+/* Distinctive Timeline Infographic Button Highlight */
+.ui-tab-btn-timeline {
+  border-color: rgba(217, 164, 65, 0.7) !important;
+  background: linear-gradient(135deg, var(--app-surface) 65%, rgba(217, 164, 65, 0.16) 100%) !important;
+  color: var(--app-heading) !important;
+  box-shadow: 0 2px 5px rgba(217, 164, 65, 0.15) !important;
+}
+
+[data-theme="royal"] .ui-tab-btn-timeline:not(.ui-tab-btn-active) {
+  background: linear-gradient(135deg, #FFFDF7 65%, #FBF3E2 100%) !important;
+  border: 1.5px solid #D9A441 !important;
+  color: #062F4A !important;
+}
+
+.ui-tab-btn-timeline.ui-tab-btn-active {
+  background: linear-gradient(135deg, #08734A 0%, #065436 100%) !important;
+  border-color: #D9A441 !important;
+  border-bottom: 3.5px solid #F59E0B !important;
+  box-shadow: 0 6px 16px -3px rgba(8, 115, 74, 0.38), 0 0 10px rgba(217, 164, 65, 0.28) !important;
 }
 
 /* ==========================================================================
@@ -744,21 +770,50 @@
   }
 }
 
-/* Compact Fixed-Height Single-Line Tables */
+/* Compact Responsive Self-Resizing Tables */
+.table-responsive-container {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 14px;
+  background-color: var(--app-surface);
+}
+
+.ui-table-compact {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: collapse;
+}
+
 .ui-table-compact th {
-  padding: 0.6rem 0.85rem;
+  padding: 0.5rem 0.65rem;
   white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 700;
+  color: var(--app-muted);
+  border-bottom: 1.5px solid var(--app-border-strong);
 }
 
 .ui-table-compact tbody tr {
-  height: 42px;
+  min-height: 40px;
+  transition: background-color 120ms ease;
+}
+
+.ui-table-compact tbody tr:hover {
+  background-color: color-mix(in srgb, var(--app-surface-2) 65%, transparent);
 }
 
 .ui-table-compact td {
-  padding: 0.45rem 0.85rem;
+  padding: 0.42rem 0.65rem;
   vertical-align: middle;
-  white-space: nowrap;
   font-size: 0.75rem;
+  color: var(--app-text);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.ui-table-cell-truncate {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

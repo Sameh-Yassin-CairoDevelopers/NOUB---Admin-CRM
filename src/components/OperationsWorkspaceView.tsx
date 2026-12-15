@@ -563,7 +563,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
               <button
                 type="button"
                 onClick={() => setViewMode('timeline')}
-                className={`ui-tab-btn ${viewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                className={`ui-tab-btn ui-tab-btn-timeline ${viewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
               >
                 <GitBranch className="w-3.5 h-3.5" />
                 <span>تايم لاين</span>
@@ -700,125 +700,141 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
         </div>
       )}
 
-      {/* Create Form */}
+      {/* Create Popup Modal */}
       {showForm && canAdd && (
-        <form onSubmit={handleCreate} className="card-2027 p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              {isOps ? (
-                <Truck className="w-4 h-4 text-[var(--app-accent)]" />
-              ) : (
-                <Headphones className="w-4 h-4 text-[var(--app-accent)]" />
-              )}
-              <span>{isOps ? 'تسجيل متابعة تشغيلية جديدة' : 'فتح تذكرة شكوى أو دعم عملاء'}</span>
-            </h3>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">الفئة</label>
-              <input
-                type="text"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">الأولوية</label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as OperationsCaseItem['priority'])}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowForm(false)}
+        >
+          <form
+            onSubmit={handleCreate}
+            onClick={(e) => e.stopPropagation()}
+            className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                {isOps ? (
+                  <Truck className="w-4 h-4 text-[var(--app-accent)]" />
+                ) : (
+                  <Headphones className="w-4 h-4 text-[var(--app-accent)]" />
+                )}
+                <span>{isOps ? 'تسجيل متابعة تشغيلية جديدة' : 'فتح تذكرة شكوى أو دعم عملاء'}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
               >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                المسؤول المكلف
-              </label>
-              <select
-                value={assigneeName}
-                onChange={(e) => setAssigneeName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              >
-                {activeUsers.map((u) => {
-                  const nm = stripJobTitleSuffix(u.displayLabel);
-                  return (
-                    <option key={u.id} value={nm}>
-                      {nm}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">الفئة</label>
+                <input
+                  type="text"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">الأولوية</label>
+                <select
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as OperationsCaseItem['priority'])}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                >
+                  {PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
                     </option>
-                  );
-                })}
-              </select>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  المسؤول المكلف
+                </label>
+                <select
+                  value={assigneeName}
+                  onChange={(e) => setAssigneeName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                >
+                  {activeUsers.map((u) => {
+                    const nm = stripJobTitleSuffix(u.displayLabel);
+                    return (
+                      <option key={u.id} value={nm}>
+                        {nm}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  الهدف الزمني SLA (ساعة)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  dir="ltr"
+                  value={slaHours}
+                  onChange={(e) => setSlaHours(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono text-left"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  المُبلّغ / القطاع
+                </label>
+                <input
+                  type="text"
+                  value={reporter}
+                  onChange={(e) => setReporter(e.target.value)}
+                  placeholder="مثال: قطاع التشغيل / راكب..."
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                الهدف الزمني SLA (ساعة)
-              </label>
-              <input
-                type="number"
-                min={1}
-                dir="ltr"
-                value={slaHours}
-                onChange={(e) => setSlaHours(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono text-left"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                المُبلّغ / القطاع
-              </label>
+              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">العنوان *</label>
               <input
                 type="text"
-                value={reporter}
-                onChange={(e) => setReporter(e.target.value)}
-                placeholder="مثال: قطاع التشغيل / راكب..."
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
               />
             </div>
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">العنوان *</label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-              التفاصيل والإجراء المطلوب
-            </label>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
-            >
-              تسجيل البند
-            </button>
-          </div>
-        </form>
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                التفاصيل والإجراء المطلوب
+              </label>
+              <textarea
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+              >
+                تسجيل البند
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Timeline Mode */}
@@ -832,7 +848,7 @@ export const OperationsWorkspaceView: React.FC<OperationsWorkspaceViewProps> = (
         />
       ) : viewMode === 'table' ? (
         <div className="card-2027 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="table-responsive-container">
             <table className="w-full ui-table-compact border-collapse text-xs">
               <thead>
                 <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">

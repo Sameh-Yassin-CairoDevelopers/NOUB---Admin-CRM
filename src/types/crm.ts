@@ -96,22 +96,16 @@ export type ViewId =
   | 'documents'
   | 'floorplan'
   | 'rack'
-  | 'joint-tasks'
   | 'handover'
-  | 'eco-overview'
   | 'eco-4b'
   | 'eco-4b-b2b'
-  | 'eco-4b-stages'
-  | 'eco-wikala-daro'
   | 'future-projects'
   | 'eco-infra'
   | 'eco-finance'
   | 'eco-ledger'
-  | 'eco-verification'
   | 'legal-workspace'
   | 'ops-workspace'
   | 'cs-workspace'
-  | 'questions-100'
   | 'app-workspace'
   | 'approvals'
   | 'org-hub'
@@ -119,7 +113,6 @@ export type ViewId =
   | 'org-external'
   | 'marketing'
   | 'marketing-budget'
-  | 'master-registry'
   | 'permissions'
   | 'settings'
   | 'settings-sync'
@@ -130,13 +123,6 @@ export type ViewId =
   | 'partner-inspections'
   | 'partner-accounts'
   | 'partner-portal'
-  | 'tourism'
-  | 'tourism-car-rental'
-  | 'tourism-agencies'
-  | 'tourism-airlines'
-  | 'tourism-hotels'
-  | 'tourism-transport'
-  | 'tourism-concierge'
   | 'archive-c'
   | 'archive-questions'
   | 'company-setup'
@@ -150,8 +136,6 @@ export type RolePreset =
   | 'accounting'
   | 'app_4b_lead'
   | 'app_4b_ops'
-  | 'app_wikala_lead'
-  | 'app_daro_lead'
   | 'marketing_head'
   | 'marketing_sub'
   | 'it'
@@ -491,6 +475,17 @@ export interface SupplierRecord {
 
 export type InvoiceDeliveryStatus = 'قيد التسليم' | 'قيد المراجعة' | 'مؤكد ومعتمد' | 'مستبعد / خطأ';
 
+export type OwnerFinancialApprovalStatus =
+  | 'pending_owner_approval'
+  | 'approved_by_owner'
+  | 'rejected_by_owner';
+
+export type InvoiceCategory =
+  | 'hardware_equipment'
+  | 'service_cloud'
+  | 'annual_contract_po'
+  | 'other';
+
 export interface InvoiceRecord {
   id: string;
   supplier_id: string | null;
@@ -502,9 +497,30 @@ export interface InvoiceRecord {
   total: number;
   is_tax_invoice: boolean;
   delivery_status: InvoiceDeliveryStatus;
+  invoiceCategory?: InvoiceCategory;
+  ownerApprovalStatus?: OwnerFinancialApprovalStatus;
+  ownerApprovedBy?: string | null;
+  ownerApprovedAt?: string | null;
+  ownerApprovalNote?: string | null;
   title: string;
   notes: string | null;
   last_verified_at?: string | null;
+}
+
+export interface PaymentRecord {
+  id: string;
+  paid_on: string;
+  item: string;
+  amount: number;
+  method: string;
+  ref: string;
+  notes: string | null;
+  company_id?: string;
+  ownerApprovalStatus?: OwnerFinancialApprovalStatus;
+  ownerApprovedBy?: string | null;
+  ownerApprovedAt?: string | null;
+  ownerApprovalNote?: string | null;
+  updated_at?: string;
 }
 
 export interface PaymentScheduleRecord {
@@ -746,6 +762,10 @@ export interface LedgerEntryItem {
   invoiceRef?: string;
   status: 'مرحّل' | 'مراجعة';
   recordedBy: string;
+  ownerApprovalStatus?: OwnerFinancialApprovalStatus;
+  ownerApprovedBy?: string | null;
+  ownerApprovedAt?: string | null;
+  ownerApprovalNote?: string | null;
 }
 
 export interface PartnerBranchRecord {
@@ -863,61 +883,6 @@ export interface PartnerInspectionItem {
   adminReviewNote?: string;
   reviewedBy?: string;
   reviewedAt?: string;
-  createdAt: string;
-  updatedAt?: string;
-}
-
-export type TourismSectorType =
-  | 'tourism_agency'
-  | 'car_rental'
-  | 'airline'
-  | 'hotel'
-  | 'tourist_transport'
-  | 'concierge_other';
-
-export type TourismRelationshipType =
-  | 'hotel_direct'
-  | 'agency_b2b'
-  | 'airline_iata'
-  | 'car_rental_fleet'
-  | 'broker_affiliate'
-  | 'exclusive_allotment';
-
-export interface TourismCommunicationChannels {
-  bookingContactName: string;
-  bookingPhone: string;
-  bookingEmail: string;
-  whatsappBusiness: string;
-  contractsContactName: string;
-  contractsPhone: string;
-  contractsEmail: string;
-  financePhone: string;
-  financeEmail: string;
-  portalUrl: string;
-  gdsOrSystemCode: string;
-}
-
-export interface TourismSupplierRecord {
-  id: string;
-  supplierCode: string;
-  supplierType: TourismSectorType;
-  relationshipType: TourismRelationshipType;
-  subServices: string[];
-  nameAr: string;
-  nameEn: string;
-  managerName: string;
-  managerTitle?: string;
-  phone: string;
-  email: string;
-  governorate: string;
-  address: string;
-  licenseNumber: string;
-  licenseExpiryDate: string;
-  status: 'active' | 'suspended' | 'expired_license';
-  bankAccountInfo: string;
-  commissionOrTerms?: string;
-  channels: TourismCommunicationChannels;
-  notes?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -1156,6 +1121,7 @@ export interface FutureProjectRecord {
     | 'ledger_entry'
     | 'approval_request'
     | 'sop_stage'
+    | 'marketing_tranche'
     | 'manual_idea';
   sourceId: string;
   title: string;
@@ -1165,6 +1131,32 @@ export interface FutureProjectRecord {
   isolatedAt: string;
   originalPayload?: Record<string, any>;
   updated_at?: string;
+}
+
+export interface MarketingTrancheAllocation {
+  id: string;
+  channel: string;
+  sharePct: number;
+  amount: number;
+  targetKpi: string;
+  notes?: string;
+}
+
+export interface MarketingTrancheItem {
+  id: string;
+  trancheNumber: number;
+  title: string;
+  targetApp: string;
+  plannedDate: string;
+  totalAmount: number;
+  status: 'مخطط' | 'معتمد للصرف' | 'جاري الصرف' | 'منصرف بالكامل' | 'مؤجل';
+  summary: string;
+  notes?: string;
+  allocations: MarketingTrancheAllocation[];
+  disbursedAmount?: number;
+  approvalRequestId?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type InfraHandoverStatus = 'مكتمل' | 'جاري' | 'لم يبدأ' | 'يحتاج متابعة';
@@ -1191,5 +1183,57 @@ export interface InfraHandoverStep {
   completedDate?: string;
   relatedAsset?: string;
   company_id?: string;
+  updated_at?: string;
+}
+
+export type B2BPackageStatus =
+  | 'مسودة'
+  | 'عرض مرسل'
+  | 'قيد التفاوض'
+  | 'معتمد ومفعل'
+  | 'مؤرشف';
+
+export interface B2BPackageRecord {
+  id: string;
+  packageCode: string;
+  title: string;
+  clientName: string;
+  partnerId?: string | null;
+  partnerName?: string | null;
+  packageType: 'كوبونات مسبقة الدفع' | 'اشتراك شهري للشركات' | 'نقل موظفين ومدارس' | 'أسطول ميداني';
+  budget: number;
+  couponsCount: number;
+  issuancePct: number;
+  discountPct: number;
+  redeemPct: number;
+  validityDays: number;
+  status: B2BPackageStatus;
+  ownerName: string;
+  terms: string;
+  notes?: string;
+  updated_at?: string;
+}
+
+export interface FourBModuleRecord {
+  id: string;
+  name: string;
+  category: 'تطبيق الراكب' | 'تطبيق الكابتن' | 'الخوادم والربط' | 'المدفوعات' | 'البنية والمقر' | 'الامتثال والتراخيص' | 'تشغيل';
+  owner: string;
+  progressPct: number;
+  status: 'مكتمل' | 'متقدم' | 'قيد التطوير' | 'قيد الربط' | 'قيد الاعتماد' | 'مخطط';
+  description: string;
+  notes?: string;
+  updated_at?: string;
+}
+
+export interface HandoverPhaseMeta {
+  id: string;
+  appId: string;
+  isClosed: boolean;
+  closedBy?: string;
+  closedAt?: string;
+  closureNote?: string;
+  reopenedBy?: string;
+  reopenedAt?: string;
   updated_at?: string;
 }

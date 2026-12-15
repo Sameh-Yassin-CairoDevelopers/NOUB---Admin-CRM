@@ -42,6 +42,8 @@ export interface CrmRuntimeDatabase {
   rbacVersion?: number;
   deliverablesMigrated4BVersion?: number;
   fourBOnlyIsolationVersion?: number;
+  phase1ScopeCleanupVersion?: number;
+  phase1Memo2OwnerApprovalVersion?: number;
   infraTimelineSeedVersion?: number;
   legacyQuestionsPurged?: boolean;
   companySettings: CompanySettings;
@@ -132,10 +134,16 @@ export const ALL_STANDARD_VIEWS: ViewId[] = [
   'cs-workspace',
   'approvals',
   'app-workspace',
+  'eco-4b',
+  'eco-4b-b2b',
   'org-hub',
+  'org-sop',
+  'org-external',
   'marketing',
+  'marketing-budget',
   'partners',
-  'tourism',
+  'partner-inspections',
+  'partner-accounts',
   'apps',
   'deliverables',
   'team',
@@ -157,17 +165,13 @@ export const ALL_SUPERADMIN_VIEWS: ViewId[] = [
   'settings-sync',
   'settings-alerts',
   'settings-audit',
-  'master-registry',
-  'questions-100',
-  'joint-tasks',
   'handover',
   'floorplan',
   'rack',
   'broadnet-sms',
-  'eco-overview',
+  'eco-infra',
   'eco-finance',
   'eco-ledger',
-  'eco-verification',
   'future-projects',
   'api_keys',
   'wanted_domains',
@@ -202,6 +206,7 @@ function createEmptyDb(): CrmRuntimeDatabase {
   const extracted = extractAllHistoricalArchive('default-company');
   return {
     schemaVersion: 2,
+    phase1Memo2OwnerApprovalVersion: 1,
     companySettings: buildCleanCompanySettings(),
     users: [],
     sessions: {},
@@ -245,6 +250,7 @@ function createEmptyDb(): CrmRuntimeDatabase {
       future_projects: [],
       infra_handover_timeline: [],
       sop_stages: [],
+      marketing_tranches: [],
     },
     archiveExtractedAt: new Date().toISOString(),
   };
@@ -346,6 +352,57 @@ export function getStore(): CrmRuntimeDatabase {
 
       if ((parsed.fourBOnlyIsolationVersion || 0) < 1) {
         isolateNon4BToFutureProjects(parsed);
+      }
+
+      // Phase 1 Cleanup: strip excluded view IDs, legacy duplicate/placeholder invoices, and excluded tourism table data
+      const excludedViewIds = new Set<string>([
+        'tourism',
+        'tourism-car-rental',
+        'tourism-agencies',
+        'tourism-airlines',
+        'tourism-hotels',
+        'tourism-transport',
+        'tourism-concierge',
+        'master-registry',
+        'questions-100',
+        'joint-tasks',
+        'eco-verification',
+        'eco-overview',
+        'eco-4b-stages',
+        'eco-wikala-daro',
+      ]);
+      for (const u of parsed.users || []) {
+        if (Array.isArray(u.allowedViews)) {
+          const next = new Set<string>();
+          for (const v of u.allowedViews as string[]) {
+            if (v === 'eco-overview') next.add('eco-4b');
+            else if (v === 'eco-4b-stages') next.add('app-workspace');
+            else if (!excludedViewIds.has(v)) next.add(v);
+          }
+          u.allowedViews = Array.from(next) as ViewId[];
+        }
+        if (Array.isArray(u.exportableViews)) {
+          u.exportableViews = (u.exportableViews as string[]).filter((v) => !excludedViewIds.has(v)) as ViewId[];
+        }
+      }
+      parsed.tables.tourism_suppliers = [];
+      if ((parsed.phase1ScopeCleanupVersion || 0) < 1) {
+        const confirmedDuplicateOrPlaceholderInvoiceIds = new Set([
+          'inv-vodafone-5g',
+          'qt-we-l3vpn',
+          'qt-we-cloud-waf',
+          'qt-we-ssl-vpn-po',
+        ]);
+        if (Array.isArray(parsed.tables.invoices)) {
+          parsed.tables.invoices = parsed.tables.invoices.filter(
+            (inv) => !confirmedDuplicateOrPlaceholderInvoiceIds.has(String(inv.id || ''))
+          );
+        }
+        parsed.phase1ScopeCleanupVersion = 1;
+      }
+
+      if ((parsed.phase1Memo2OwnerApprovalVersion || 0) < 1) {
+        applyPhase1Memo2OwnerApprovalNormalization(parsed);
       }
 
       syncScheduledTaskTransitions(parsed);
@@ -775,6 +832,9 @@ export function createOrUpdateUserAccount(
     canViewCosts: payload.canViewCosts ?? (requestedCategory === 'super_admin' || requestedCategory === 'admin'),
     canViewAdminDetails: requestedCategory === 'super_admin' || requestedCategory === 'admin',
     canApproveFinancials: payload.canApproveFinancials ?? false,
+    viewPermissions: payload.viewPermissions || {},
+    permissionOverrides: Array.isArray(payload.permissionOverrides) ? payload.permissionOverrides : [],
+    granularActions: Array.isArray(payload.granularActions) ? payload.granularActions : undefined,
     passwordHash: hash,
     passwordSalt: salt,
     updated_at: now,
@@ -2351,6 +2411,154 @@ function sqlBool(val: unknown): string {
 function sqlTs(val: unknown): string {
   if (!val || typeof val !== 'string' || !val.trim()) return 'NULL';
   return `${sqlStr(val)}::timestamptz`;
+}
+
+export const HARDWARE_INVOICE_IDS = new Set<string>([
+  'inv-digital-dreams-4310',
+  'inv-qts-1169',
+  'inv-qts-1172',
+  'inv-qts-1219',
+  'inv-qts-1226',
+  'inv-qts-1227',
+  'inv-redline-15947',
+  'inv-redline-126',
+  'inv-redline-134',
+  'inv-redline-140',
+  'inv-techno-1660',
+  'inv-techno-5355',
+  'inv-raneen-40',
+  'inv-tiba-0076',
+  'inv-menshawy-1096',
+  'inv-vodafone-748994',
+  'inv-friends-cctv',
+]);
+
+export const SERVICE_CLOUD_INVOICE_IDS = new Set<string>([
+  'inv-we-e2359364',
+  'inv-broadnet-2026-668',
+  'inv-ec-host1',
+  'inv-ec-domain',
+]);
+
+export const ANNUAL_CONTRACT_INVOICE_IDS = new Set<string>([
+  'inv-we-l3vpn',
+  'inv-we-cloud-waf',
+]);
+
+export function resolveInvoiceCategory(inv: Record<string, any>): 'hardware_equipment' | 'service_cloud' | 'annual_contract_po' | 'other' {
+  const id = String(inv?.id || '');
+  if (HARDWARE_INVOICE_IDS.has(id)) return 'hardware_equipment';
+  if (SERVICE_CLOUD_INVOICE_IDS.has(id)) return 'service_cloud';
+  if (ANNUAL_CONTRACT_INVOICE_IDS.has(id)) return 'annual_contract_po';
+  if (inv?.invoiceCategory) return inv.invoiceCategory;
+  const txt = `${inv?.title || ''} ${inv?.notes || ''} ${inv?.invoice_no || ''}`.toLowerCase();
+  if (/(سنوي|contract|أمر توريد|l3vpn|waf|po-we)/.test(txt)) return 'annual_contract_po';
+  if (/(سيرفر|كابين|باتش|سويتش|شاش|لابتوب|كمبيوتر|ماك|كاميرا|سنترال|طابع|مكتبي|سبوت|تجهيز|خشب|ستائر|كهربا|نجار|ألوميتال|راوتر|cctv|dell|hp|cisco|mikrotik|grandstream|hikvision|rack|laptop|workstation)/.test(txt)) {
+    return 'hardware_equipment';
+  }
+  if (/(استضاف|دومين|نطاق|إنترنت|فايبر|اتصالات|سحاب|cloud|domain|host|broadnet|we )/.test(txt)) {
+    return 'service_cloud';
+  }
+  return 'other';
+}
+
+export function applyPhase1Memo2OwnerApprovalNormalization(db: CrmRuntimeDatabase): void {
+  db.tables = db.tables || {};
+  const resetApprovalFields = (row: Record<string, any>) => ({
+    ...row,
+    ownerApprovalStatus: 'pending_owner_approval',
+    ownerApprovedBy: null,
+    ownerApprovedAt: null,
+    ownerApprovalNote: null,
+  });
+
+  if (Array.isArray(db.tables.invoices)) {
+    db.tables.invoices = db.tables.invoices.map((inv) => ({
+      ...resetApprovalFields(inv),
+      invoiceCategory: resolveInvoiceCategory(inv),
+    }));
+  }
+  if (Array.isArray(db.tables.ledger_entries)) {
+    db.tables.ledger_entries = db.tables.ledger_entries.map((entry) => resetApprovalFields(entry));
+  }
+  if (Array.isArray(db.tables.payments)) {
+    db.tables.payments = db.tables.payments.map((pay) => resetApprovalFields(pay));
+  }
+
+  db.phase1Memo2OwnerApprovalVersion = 1;
+}
+
+export type OwnerApprovalTable = 'invoices' | 'ledger_entries' | 'payments';
+
+export function approveOwnerFinancialRecord(
+  actor: StoredUser,
+  input: {
+    table?: string;
+    id?: string;
+    decision?: 'approve' | 'reject' | 'reset';
+    note?: string;
+  }
+): { table: OwnerApprovalTable; row: Record<string, any> } {
+  if (!isSuperAdminUser(actor) && actor.roleCategory !== 'admin') {
+    const err = new Error('فقط المالك أو الإدارة العليا يملك صلاحية اعتماد البنود المالية.');
+    (err as any).statusCode = 403;
+    throw err;
+  }
+
+  const table = String(input.table || '').trim() as OwnerApprovalTable;
+  if (table !== 'invoices' && table !== 'ledger_entries' && table !== 'payments') {
+    const err = new Error('الجدول المستهدف للاعتماد المالي غير مدعوم.');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  const recordId = String(input.id || '').trim();
+  if (!recordId) {
+    const err = new Error('معرّف السجل المالي مطلوب.');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  const decision = input.decision === 'reject' || input.decision === 'reset' ? input.decision : 'approve';
+  const cleanNote = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 500) : null;
+
+  const db = getStore();
+  const companyId = actor.companyId || db.companySettings.companyId || 'default-company';
+  const rows = db.tables[table] || [];
+  const idx = rows.findIndex(
+    (r) => String(r.id) === recordId && (r.company_id || r.companyId || 'default-company') === companyId
+  );
+
+  if (idx < 0) {
+    const err = new Error('السجل المالي المطلوب اعتماده غير موجود.');
+    (err as any).statusCode = 404;
+    throw err;
+  }
+
+  const prev = rows[idx];
+  const now = new Date().toISOString();
+  const nextStatus =
+    decision === 'approve'
+      ? 'approved_by_owner'
+      : decision === 'reject'
+        ? 'rejected_by_owner'
+        : 'pending_owner_approval';
+
+  const updated: Record<string, any> = {
+    ...prev,
+    ownerApprovalStatus: nextStatus,
+    ownerApprovedBy: decision === 'reset' ? null : actor.displayLabel,
+    ownerApprovedAt: decision === 'reset' ? null : now,
+    ownerApprovalNote: cleanNote ?? (decision === 'reset' ? null : prev.ownerApprovalNote ?? null),
+    updated_at: now,
+  };
+
+  rows[idx] = updated;
+  appendAudit(db, table, recordId, 'UPDATE', prev, updated, actor.displayLabel);
+  persistStore(db);
+  emitRealtimeEvent('update', table, companyId);
+
+  return { table, row: updated };
 }
 
 export function buildPopulatedCleanSql(actor: StoredUser): { filename: string; sql: string; stats: Record<string, number> } {

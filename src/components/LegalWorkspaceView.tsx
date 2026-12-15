@@ -8,6 +8,7 @@ import {
   Columns2,
   Download,
   Edit3,
+  ExternalLink,
   FilePlus2,
   FolderOutput,
   GitBranch,
@@ -48,6 +49,7 @@ import type {
   LegalRecordItem,
   LegalRecordKind,
   TaskAssignmentRecord,
+  ViewId,
 } from '../types/crm';
 import { IconActionButton } from './IconActionButton';
 import {
@@ -60,6 +62,7 @@ interface LegalWorkspaceViewProps {
   canAdd: boolean;
   canEdit: boolean;
   canExport: boolean;
+  onNavigateView?: (view: ViewId) => void;
 }
 
 const KINDS: LegalRecordKind[] = [
@@ -200,6 +203,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
   canAdd,
   canEdit,
   canExport,
+  onNavigateView,
 }) => {
   const [records, setRecords] = useState<LegalRecordItem[]>(() =>
     getLegalRecordsLocal().map((r, idx) => normalizeLegalRecord(r, idx))
@@ -689,7 +693,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('timeline')}
-                className={`ui-tab-btn ${viewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
+                className={`ui-tab-btn ui-tab-btn-timeline ${viewMode === 'timeline' ? 'ui-tab-btn-active' : ''}`}
               >
                 <GitBranch className="w-3.5 h-3.5" />
                 <span>تايم لاين</span>
@@ -755,115 +759,133 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
         </div>
       </div>
 
-      {/* Create Form */}
+      {/* Create Popup Modal */}
       {showForm && canAdd && (
-        <form onSubmit={handleCreate} className="card-2027 p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
-            <h3 className="text-sm font-bold">إنشاء {kind}</h3>
-            <span className="text-[11px] text-[var(--app-muted)]">
-              المسؤول: {stripJobTitleSuffix(currentUser.displayLabel)}
-            </span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">النوع</label>
-              <select
-                value={kind}
-                onChange={(e) => setKind(e.target.value as LegalRecordKind)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowForm(false)}
+        >
+          <form
+            onSubmit={handleCreate}
+            onClick={(e) => e.stopPropagation()}
+            className="card-2027 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4 bg-[var(--app-surface)] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+              <div>
+                <h3 className="text-sm font-bold">إنشاء {kind}</h3>
+                <span className="text-[11px] text-[var(--app-muted)]">
+                  المسؤول: {stripJobTitleSuffix(currentUser.displayLabel)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="p-1 rounded-lg hover:bg-[var(--app-surface-2)] text-[var(--app-muted)] cursor-pointer"
               >
-                {KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">العنوان *</label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">النوع</label>
+                <select
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value as LegalRecordKind)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                >
+                  {KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">العنوان *</label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  الجهة / الطرف المقابل
+                </label>
+                <input
+                  type="text"
+                  value={counterparty}
+                  onChange={(e) => setCounterparty(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  تاريخ الانتهاء / التجديد
+                </label>
+                <input
+                  type="date"
+                  dir="ltr"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  الملخص التنفيذي
+                </label>
+                <input
+                  type="text"
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  النطاق / الإدارة
+                </label>
+                <input
+                  type="text"
+                  value={departmentScope}
+                  onChange={(e) => setDepartmentScope(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                الجهة / الطرف المقابل
+                صياغة البنود / نص المذكرة
               </label>
-              <input
-                type="text"
-                value={counterparty}
-                onChange={(e) => setCounterparty(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
+              <textarea
+                rows={4}
+                value={bodyText}
+                onChange={(e) => setBodyText(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs leading-relaxed"
               />
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                تاريخ الانتهاء / التجديد
-              </label>
-              <input
-                type="date"
-                dir="ltr"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-mono"
-              />
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+              >
+                حفظ في السجل القانوني
+              </button>
             </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                الملخص التنفيذي
-              </label>
-              <input
-                type="text"
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-                النطاق / الإدارة
-              </label>
-              <input
-                type="text"
-                value={departmentScope}
-                onChange={(e) => setDepartmentScope(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
-              صياغة البنود / نص المذكرة
-            </label>
-            <textarea
-              rows={4}
-              value={bodyText}
-              onChange={(e) => setBodyText(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-xs leading-relaxed"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="px-4 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
-            >
-              حفظ في السجل القانوني
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
       )}
 
       {/* Timeline Mode */}
@@ -877,7 +899,7 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
         />
       ) : viewMode === 'table' ? (
         <div className="card-2027 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="table-responsive-container">
             <table className="w-full ui-table-compact border-collapse text-xs">
               <thead>
                 <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-muted)]">
@@ -1143,6 +1165,174 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
                       <span>{selected.summary}</span>
                     </p>
                     <p className="text-[var(--app-text)] whitespace-pre-line">{selected.bodyText}</p>
+                  </div>
+
+                  {/* Legal Drafting & Execution Lifecycle Timeline */}
+                  <div className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/30 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <GitBranch className="w-4 h-4 text-[var(--app-accent)]" />
+                        <h4 className="text-xs font-extrabold text-[var(--app-heading,var(--app-text))]">
+                          مسار دورة حياة المسودة والاعتماد (Drafting Lifecycle Timeline)
+                        </h4>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold text-[var(--app-muted)]">
+                          المرحلة الحالية:{' '}
+                          <strong className="text-[var(--app-accent)] font-bold">
+                            {selected.status === 'قيد المراجعة'
+                              ? 'المرحلة ٢ — مراجعة قانونية'
+                              : selected.status === 'بانتظار التوقيع'
+                              ? 'المرحلة ٣ — بانتظار التوقيع'
+                              : selected.status === 'ساري'
+                              ? 'المرحلة ٤ — ساري ومؤرشف'
+                              : selected.status === 'قريب الانتهاء'
+                              ? 'المرحلة ٥ — تنبيه انتهاء وتجديد'
+                              : 'المرحلة ١ — مسودة أولية'}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Timeline 5-Stage Stepper */}
+                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-1">
+                      {[
+                        {
+                          num: '01',
+                          title: 'مسودة أولية',
+                          desc: 'صياغة بنود العقد',
+                          isDone: true,
+                          isActive: false,
+                          badge: 'تمت الصياغة',
+                        },
+                        {
+                          num: '02',
+                          title: 'مراجعة قانونية',
+                          desc: 'تدقيق الامتثال لـ 4B',
+                          isDone: selected.status !== 'قيد المراجعة',
+                          isActive: selected.status === 'قيد المراجعة',
+                          badge: selected.status === 'قيد المراجعة' ? 'جاري التدقيق' : 'معتمد قانونياً',
+                        },
+                        {
+                          num: '03',
+                          title: 'اعتماد التوقيع',
+                          desc: 'موافقة ومجلس الإدارة',
+                          isDone:
+                            selected.status === 'ساري' ||
+                            selected.status === 'قريب الانتهاء' ||
+                            selected.status === 'مغلق',
+                          isActive: selected.status === 'بانتظار التوقيع',
+                          badge:
+                            selected.status === 'بانتظار التوقيع'
+                              ? 'بانتظار التوقيع'
+                              : selected.status === 'ساري'
+                              ? 'موقّع'
+                              : 'قيد الانتظار',
+                        },
+                        {
+                          num: '04',
+                          title: 'أرشفة بـ DMS',
+                          desc: 'حفظ إلكتروني موثق',
+                          isDone: selected.status === 'ساري' || selected.status === 'مغلق',
+                          isActive: false,
+                          badge: selected.status === 'ساري' ? 'مؤرشف بالوثائق' : 'جاهز للأرشفة',
+                        },
+                        {
+                          num: '05',
+                          title: 'متابعة الالتزام',
+                          desc: 'مهام تنفيذية للفرق',
+                          isDone: selected.status === 'مغلق',
+                          isActive: selected.status === 'ساري' || selected.status === 'قريب الانتهاء',
+                          badge:
+                            selected.status === 'ساري'
+                              ? 'جاري المتابعة'
+                              : selected.status === 'قريب الانتهاء'
+                              ? 'تجديد مطلوب'
+                              : 'مكتمل',
+                        },
+                      ].map((step) => {
+                        const bgClass = step.isActive
+                          ? 'border-[var(--app-accent)] bg-[var(--app-accent)]/10 ring-1 ring-[var(--app-accent)]'
+                          : step.isDone
+                          ? 'border-emerald-500/30 bg-emerald-500/10'
+                          : 'border-[var(--app-border)] bg-[var(--app-surface)] opacity-70';
+                        const numClass = step.isActive
+                          ? 'bg-[var(--app-accent)] text-white'
+                          : step.isDone
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[var(--app-surface-2)] text-[var(--app-muted)]';
+                        return (
+                          <div
+                            key={step.num}
+                            className={`p-2.5 rounded-xl border ${bgClass} space-y-1.5 transition-all`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span
+                                className={`w-5 h-5 rounded-full flex items-center justify-center font-mono text-[10px] font-extrabold ${numClass}`}
+                              >
+                                {step.num}
+                              </span>
+                              <span className="text-[10px] font-bold text-[var(--app-muted)]">
+                                {step.badge}
+                              </span>
+                            </div>
+                            <div>
+                              <p className="text-xs font-bold text-[var(--app-text)]">{step.title}</p>
+                              <p className="text-[10px] text-[var(--app-muted)] leading-tight mt-0.5">
+                                {step.desc}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Stage Advancer and Deep Links Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--app-border)] text-xs">
+                      <div className="flex items-center gap-1.5">
+                        {canEdit && selected.status === 'قيد المراجعة' && (
+                          <button
+                            type="button"
+                            onClick={() => handleStatusChange(selected, 'بانتظار التوقيع')}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer hover:opacity-95"
+                          >
+                            <span>اعتماد المراجعة وتمرير للتوقيع ←</span>
+                          </button>
+                        )}
+                        {canEdit && selected.status === 'بانتظار التوقيع' && (
+                          <button
+                            type="button"
+                            onClick={() => handleStatusChange(selected, 'ساري')}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer hover:bg-emerald-700"
+                          >
+                            <span>تأكيد التوقيع وتفعيل السريان والأرشفة ←</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {onNavigateView && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onNavigateView('documents')}
+                              className="px-2.5 py-1 rounded-lg border border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-accent)] hover:bg-[var(--app-surface-2)] cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <span>مركز الوثائق DMS</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onNavigateView('approvals')}
+                              className="px-2.5 py-1 rounded-lg border border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-accent)] hover:bg-[var(--app-surface-2)] cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <span>الاعتمادات</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Quick Operational Actions */}

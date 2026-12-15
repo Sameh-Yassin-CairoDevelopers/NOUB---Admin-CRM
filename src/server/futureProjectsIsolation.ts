@@ -220,8 +220,8 @@ export function isolateNon4BToFutureProjects(db: CrmRuntimeDatabase): {
       const isNon4BUser =
         u.id === 'tourism-karim' ||
         u.username.toLowerCase() === 'karim' ||
-        u.rolePreset === 'app_daro_lead' ||
-        u.rolePreset === 'app_wikala_lead' ||
+        String(u.rolePreset) === 'app_daro_lead' ||
+        String(u.rolePreset) === 'app_wikala_lead' ||
         (!u.isSuperAdmin && isNon4BProjectText(text));
 
       if (isNon4BUser) {

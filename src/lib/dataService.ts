@@ -10,6 +10,7 @@ import type {
   ArchiveDecisionLogItem,
   ArchiveQuestionItem,
   AuditLogRecord,
+  B2BPackageRecord,
   BackupJobRecord,
   CompanyApprovedRecord,
   CompanySettings,
@@ -17,8 +18,10 @@ import type {
   DocumentItem,
   DueRow,
   FloorPlanState,
+  FourBModuleRecord,
   FutureProjectGroup,
   FutureProjectRecord,
+  HandoverPhaseMeta,
   HistoricalArchiveItem,
   InfraHandoverStep,
   InvoiceRecord,
@@ -26,9 +29,11 @@ import type {
   LegalRecordItem,
   MarketingAppProgressRecord,
   MarketingTopicItem,
+  MarketingTrancheItem,
   OperationsCaseItem,
   PartnerInspectionItem,
   PartnerRecord,
+  PaymentRecord,
   PaymentScheduleRecord,
   Question100Item,
   SlaAgreementRecord,
@@ -36,7 +41,6 @@ import type {
   TableId,
   TaskAssignmentRecord,
   TaskChecklistItem,
-  TourismSupplierRecord,
   UnifiedTaskStatus,
   UserWorkspaceResetItem,
   VehicleInspectionAdminStatus,
@@ -47,7 +51,6 @@ export const APPROVAL_REQUESTS_SEED: ApprovalRequestRecord[] = [];
 export const MARKETING_APP_PROGRESS_SEED: MarketingAppProgressRecord[] = [];
 export const PARTNERS_INITIAL_SEED: PartnerRecord[] = [];
 export const PARTNER_INSPECTIONS_SEED: PartnerInspectionItem[] = [];
-export const TOURISM_SUPPLIERS_SEED: TourismSupplierRecord[] = [];
 
 export interface CompanyInfoEntry {
   id: string;
@@ -132,6 +135,23 @@ const DEFAULT_COMPANY_FALLBACK: CompanySettings = {
   updatedAt: new Date().toISOString(),
 };
 
+export function normalizeCompanySettings(raw?: Partial<CompanySettings> | null): CompanySettings {
+  const base = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ...DEFAULT_COMPANY_FALLBACK,
+    ...base,
+    companyId: typeof base.companyId === 'string' && base.companyId ? base.companyId : DEFAULT_COMPANY_FALLBACK.companyId,
+    companyName: typeof base.companyName === 'string' && base.companyName ? base.companyName : DEFAULT_COMPANY_FALLBACK.companyName,
+    hqLabel: typeof base.hqLabel === 'string' && base.hqLabel ? base.hqLabel : DEFAULT_COMPANY_FALLBACK.hqLabel,
+    currencyCode: typeof base.currencyCode === 'string' && base.currencyCode.trim() ? base.currencyCode.trim() : 'EGP',
+    timezone: typeof base.timezone === 'string' && base.timezone ? base.timezone : 'Africa/Cairo',
+    logoUrl: typeof base.logoUrl === 'string' ? base.logoUrl : '',
+    departments: Array.isArray(base.departments) ? base.departments : [],
+    branches: Array.isArray(base.branches) ? base.branches : [],
+    projects: Array.isArray(base.projects) ? base.projects : [],
+  };
+}
+
 const mem = {
   companySettings: null as CompanySettings | null,
   approvedRecords: [] as CompanyApprovedRecord[],
@@ -153,6 +173,10 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
       ...(init?.headers || {}),
     },
   });
+  const contentType = res.headers.get('content-type') || '';
+  if (url.startsWith('/api/') && contentType && !contentType.includes('application/json')) {
+    throw new Error(`استجابة غير صالحة من الخادم (${res.status})`);
+  }
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
     throw new Error(data.error || `HTTP ${res.status}`);
@@ -237,8 +261,8 @@ export async function ensureFallbackClientDataLoaded(): Promise<void> {
       if (res.ok) {
         const seed = await res.json();
         if (seed && typeof seed === 'object') {
-          if (!mem.companySettings && seed.companySettings) {
-            mem.companySettings = seed.companySettings;
+          if (!mem.companySettings && seed.companySettings && typeof seed.companySettings === 'object') {
+            mem.companySettings = normalizeCompanySettings(seed.companySettings);
           }
           if ((!mem.approvedRecords || mem.approvedRecords.length === 0) && Array.isArray(seed.companyApprovedRecords)) {
             mem.approvedRecords = seed.companyApprovedRecords;
@@ -268,12 +292,18 @@ export async function ensureFallbackClientDataLoaded(): Promise<void> {
 // =============================================================================
 export async function fetchCompanySettings(): Promise<CompanySettings> {
   try {
-    const data = await apiJson<{ companySettings: CompanySettings }>('/api/company/settings');
-    mem.companySettings = data.companySettings;
-    return data.companySettings;
+    const data = await apiJson<{ companySettings?: CompanySettings }>('/api/company/settings');
+    if (data && data.companySettings && typeof data.companySettings === 'object') {
+      const normalized = normalizeCompanySettings(data.companySettings);
+      mem.companySettings = normalized;
+      return normalized;
+    }
+    throw new Error('بيانات الشركة غير مكتملة');
   } catch {
     await ensureFallbackClientDataLoaded();
-    return mem.companySettings || DEFAULT_COMPANY_FALLBACK;
+    const fallback = normalizeCompanySettings(mem.companySettings);
+    mem.companySettings = fallback;
+    return fallback;
   }
 }
 
@@ -282,7 +312,7 @@ export function getCachedCompanySettings(): CompanySettings | null {
 }
 
 export function getCompanySettingsLocal(): CompanySettings {
-  return mem.companySettings || DEFAULT_COMPANY_FALLBACK;
+  return normalizeCompanySettings(mem.companySettings);
 }
 
 export { normalizeUnifiedTaskStatus } from '../data/qbitOperationalSeeds';
@@ -291,21 +321,27 @@ export async function saveCompanySettings(
   payload: Partial<CompanySettings>
 ): Promise<CompanySettings> {
   try {
-    const data = await apiJson<{ companySettings: CompanySettings }>('/api/company/settings', {
+    const data = await apiJson<{ companySettings?: CompanySettings }>('/api/company/settings', {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
-    mem.companySettings = data.companySettings;
+    const normalized = normalizeCompanySettings(
+      data?.companySettings && typeof data.companySettings === 'object'
+        ? data.companySettings
+        : { ...(mem.companySettings || DEFAULT_COMPANY_FALLBACK), ...payload }
+    );
+    mem.companySettings = normalized;
     notifyLocalDataChanged();
-    return data.companySettings;
+    return normalized;
   } catch {
-    mem.companySettings = {
+    const normalized = normalizeCompanySettings({
       ...(mem.companySettings || DEFAULT_COMPANY_FALLBACK),
       ...payload,
       updatedAt: new Date().toISOString(),
-    };
+    });
+    mem.companySettings = normalized;
     notifyLocalDataChanged();
-    return mem.companySettings;
+    return normalized;
   }
 }
 
@@ -1261,6 +1297,41 @@ export async function deleteInvoice(id: string): Promise<InvoiceRecord[]> {
   return deleteGenericRecord('invoices', id);
 }
 
+export function getPaymentsLocal(): PaymentRecord[] {
+  return (mem.tables.payments || []) as PaymentRecord[];
+}
+export async function loadPayments(): Promise<PaymentRecord[]> {
+  return fetchGenericTable<PaymentRecord>('payments');
+}
+export async function savePaymentRecord(item: PaymentRecord): Promise<PaymentRecord[]> {
+  return saveGenericRecord('payments', item);
+}
+
+export async function approveOwnerFinancialRecordApi(params: {
+  table: 'invoices' | 'ledger_entries' | 'payments';
+  id: string;
+  decision: 'approve' | 'reject' | 'reset';
+  note?: string;
+}): Promise<{ ok: boolean; table: string; row: AnyRecord }> {
+  const data = await apiJson<{ ok: boolean; table: string; row: AnyRecord }>(
+    '/api/finance/owner-approve',
+    {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }
+  );
+  const current = Array.isArray(mem.tables[params.table]) ? [...mem.tables[params.table]] : [];
+  const idx = current.findIndex((r) => String(r.id) === String(params.id));
+  if (idx >= 0) {
+    current[idx] = data.row;
+  } else {
+    current.unshift(data.row);
+  }
+  mem.tables[params.table] = current;
+  notifyLocalDataChanged(params.table);
+  return data;
+}
+
 export function getPaymentScheduleLocal(): PaymentScheduleRecord[] {
   return (mem.tables.payment_schedule || []) as PaymentScheduleRecord[];
 }
@@ -1344,16 +1415,6 @@ export async function reviewPartnerInspection(
     reviewedBy,
     reviewedAt: new Date().toISOString(),
   });
-}
-
-export function getTourismSuppliersLocal(): TourismSupplierRecord[] {
-  return (mem.tables.tourism_suppliers || []) as TourismSupplierRecord[];
-}
-export async function loadTourismSuppliers(): Promise<TourismSupplierRecord[]> {
-  return fetchGenericTable<TourismSupplierRecord>('tourism_suppliers');
-}
-export async function saveTourismSupplier(item: TourismSupplierRecord): Promise<TourismSupplierRecord[]> {
-  return saveGenericRecord('tourism_suppliers', item);
 }
 
 export async function loadFutureProjects(): Promise<FutureProjectRecord[]> {
@@ -1461,27 +1522,6 @@ export async function moveApprovedCompanyRecordsToFutureApi(
   }
 }
 
-export async function restoreFutureProjectToApprovedRecordApi(futureId: string): Promise<{
-  records: CompanyApprovedRecord[];
-  futureProjects: FutureProjectRecord[];
-}> {
-  const data = await apiJson<{
-    ok: boolean;
-    records: CompanyApprovedRecord[];
-    futureProjects: FutureProjectRecord[];
-  }>(`/api/future-projects/${encodeURIComponent(futureId)}/restore-to-approved`, {
-    method: 'POST',
-  });
-  mem.approvedRecords = data.records || [];
-  mem.tables.future_projects = data.futureProjects || [];
-  notifyLocalDataChanged('company_approved_records');
-  notifyLocalDataChanged('future_projects');
-  return {
-    records: [...mem.approvedRecords],
-    futureProjects: [...(mem.tables.future_projects as FutureProjectRecord[])],
-  };
-}
-
 export async function loadMarketingTopics(): Promise<MarketingTopicItem[]> {
   return fetchGenericTable<MarketingTopicItem>('marketing_topics');
 }
@@ -1528,6 +1568,16 @@ export async function saveMarketingAppProgress(
 }
 export async function deleteMarketingAppProgress(id: string): Promise<MarketingAppProgressRecord[]> {
   return deleteGenericRecord('marketing_app_progress', id);
+}
+
+export async function loadMarketingTranches(): Promise<MarketingTrancheItem[]> {
+  return fetchGenericTable<MarketingTrancheItem>('marketing_tranches');
+}
+export async function saveMarketingTranche(item: MarketingTrancheItem): Promise<MarketingTrancheItem[]> {
+  return saveGenericRecord('marketing_tranches', item);
+}
+export async function deleteMarketingTranche(id: string): Promise<MarketingTrancheItem[]> {
+  return deleteGenericRecord('marketing_tranches', id);
 }
 
 export interface SopStageItem {
@@ -1664,6 +1714,12 @@ export async function saveRackDeviceUpdate(device: any): Promise<any[]> {
 export async function loadProjectTasks(): Promise<any[]> {
   return fetchGenericTable('project_tasks');
 }
+export async function saveProjectTask(task: AnyRecord): Promise<any[]> {
+  return saveGenericRecord('project_tasks', task);
+}
+export async function deleteProjectTask(id: string): Promise<any[]> {
+  return deleteGenericRecord('project_tasks', id);
+}
 export async function updateProjectTaskStatus(id: string, status: string): Promise<any[]> {
   const rows = await loadProjectTasks();
   const target = rows.find((r) => String(r.id) === id);
@@ -1674,11 +1730,27 @@ export async function updateProjectTaskStatus(id: string, status: string): Promi
 export async function loadSystemInquiries(): Promise<any[]> {
   return fetchGenericTable('system_inquiries');
 }
+export async function saveSystemInquiry(item: AnyRecord): Promise<any[]> {
+  return saveGenericRecord('system_inquiries', item);
+}
+export async function deleteSystemInquiry(id: string): Promise<any[]> {
+  return deleteGenericRecord('system_inquiries', id);
+}
 export async function answerSystemInquiry(id: string, answer: string): Promise<any[]> {
   const rows = await loadSystemInquiries();
   const target = rows.find((r) => String(r.id) === id);
   if (!target) return rows;
-  return saveGenericRecord('system_inquiries', { ...target, answer });
+  return saveGenericRecord('system_inquiries', { ...target, answer, answered: Boolean(answer.trim()) });
+}
+
+export async function loadB2BPackages(): Promise<B2BPackageRecord[]> {
+  return fetchGenericTable<B2BPackageRecord>('b2b_packages');
+}
+export async function saveB2BPackage(pkg: B2BPackageRecord): Promise<B2BPackageRecord[]> {
+  return saveGenericRecord('b2b_packages', pkg);
+}
+export async function deleteB2BPackage(id: string): Promise<B2BPackageRecord[]> {
+  return deleteGenericRecord('b2b_packages', id);
 }
 
 export async function loadVerificationMatrix(): Promise<any[]> {
@@ -1800,3 +1872,109 @@ export async function convertDeliverableToTaskApi(
   return data;
 }
 
+export const DEFAULT_FOURB_MODULES: FourBModuleRecord[] = [
+  {
+    id: '4b-mod-rider',
+    name: 'تطبيق الراكب (Rider App)',
+    category: 'تطبيق الراكب',
+    owner: 'فريق الموبايل والتشغيل',
+    progressPct: 88,
+    status: 'متقدم',
+    description: 'حجز الرحلات، الخرائط، التسعيرة اللحظية، وتتبع الكابتن المباشر',
+  },
+  {
+    id: '4b-mod-driver',
+    name: 'تطبيق الكابتن (Driver App)',
+    category: 'تطبيق الكابتن',
+    owner: 'قائد تشغيل الأسطول',
+    progressPct: 82,
+    status: 'متقدم',
+    description: 'استقبال الطلبات، العداد الذكي، الكشوفات الميدانية، ومحفظة الكابتن',
+  },
+  {
+    id: '4b-mod-dispatch',
+    name: 'خادم الإرسال والـ API (Dispatch Backend)',
+    category: 'الخوادم والربط',
+    owner: 'الإدارة التقنية',
+    progressPct: 90,
+    status: 'متقدم',
+    description: 'محرك مطابقة الرحلات السحابي، الإشعارات، وحساب التسعيرة',
+  },
+  {
+    id: '4b-mod-payment',
+    name: 'بوابة الدفع والمحافظ الإلكترونية',
+    category: 'المدفوعات',
+    owner: 'المالية والتقنية',
+    progressPct: 75,
+    status: 'قيد الربط',
+    description: 'ربط فوري، البطاقات البنكية، ومحافظ المحمول والتحصيل الآلي',
+  },
+  {
+    id: '4b-mod-hq-pbx',
+    name: 'بنية المقر والسنترال والدعم الفني',
+    category: 'البنية والمقر',
+    owner: 'الإدارة التقنية',
+    progressPct: 94,
+    status: 'مكتمل',
+    description: 'راك السيرفرات، شبكة الألياف، الكاميرات، وسنترال المكالمات الموحد',
+  },
+  {
+    id: '4b-mod-ltra',
+    name: 'تراخيص LTRA والامتثال التنظيمي',
+    category: 'الامتثال والتراخيص',
+    owner: 'الشؤون القانونية',
+    progressPct: 70,
+    status: 'قيد الاعتماد',
+    description: 'ملف جهاز تنظيم النقل البري والاشتراطات القانونية والتشغيلية',
+  },
+];
+
+export async function loadFourBModules(): Promise<FourBModuleRecord[]> {
+  const rows = await fetchGenericTable<FourBModuleRecord>('fourb_modules');
+  if (rows.length === 0) {
+    return [...DEFAULT_FOURB_MODULES];
+  }
+  return rows;
+}
+
+export async function saveFourBModule(mod: FourBModuleRecord): Promise<FourBModuleRecord[]> {
+  const existing = await fetchGenericTable<FourBModuleRecord>('fourb_modules');
+  if (existing.length === 0) {
+    for (const seed of DEFAULT_FOURB_MODULES) {
+      if (seed.id !== mod.id) {
+        await saveGenericRecord('fourb_modules', seed);
+      }
+    }
+  }
+  return saveGenericRecord<FourBModuleRecord>('fourb_modules', mod);
+}
+
+export async function deleteFourBModule(id: string): Promise<FourBModuleRecord[]> {
+  const existing = await fetchGenericTable<FourBModuleRecord>('fourb_modules');
+  if (existing.length === 0) {
+    for (const seed of DEFAULT_FOURB_MODULES) {
+      if (seed.id !== id) {
+        await saveGenericRecord('fourb_modules', seed);
+      }
+    }
+    return DEFAULT_FOURB_MODULES.filter((m) => m.id !== id);
+  }
+  return deleteGenericRecord('fourb_modules', id);
+}
+
+export async function loadHandoverMeta(appId: string): Promise<HandoverPhaseMeta> {
+  const rows = await fetchGenericTable<HandoverPhaseMeta>('fourb_handover_meta');
+  const match = rows.find((r) => r.appId === appId || r.id === `handover-meta-${appId}`);
+  return (
+    match || {
+      id: `handover-meta-${appId}`,
+      appId,
+      isClosed: false,
+    }
+  );
+}
+
+export async function saveHandoverMeta(meta: HandoverPhaseMeta): Promise<HandoverPhaseMeta> {
+  await saveGenericRecord<HandoverPhaseMeta>('fourb_handover_meta', meta);
+  return meta;
+}
