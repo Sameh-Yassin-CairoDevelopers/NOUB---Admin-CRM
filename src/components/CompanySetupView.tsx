@@ -5,8 +5,6 @@ import {
   ArrowUp,
   Building2,
   CheckCircle2,
-  Copy,
-  Database,
   Download,
   Edit3,
   FolderOutput,
@@ -26,7 +24,6 @@ import { isSuperAdminAccount } from '../lib/authPermissions';
 import {
   deleteApprovedCompanyRecord,
   fetchApprovedCompanyRecords,
-  fetchCleanSupabaseSql,
   fetchCompanySettings,
   fetchFullBackupExport,
   fetchWorkspaceResets,
@@ -80,9 +77,6 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [confirmZeroOpen, setConfirmZeroOpen] = useState(false);
-  const [showGuideSql, setShowGuideSql] = useState(false);
-  const [cleanSqlText, setCleanSqlText] = useState('');
-  const [sqlCopied, setSqlCopied] = useState(false);
 
   // Approved Company Records filtering, inline editing, adding & auto-renumber
   const [recSearch, setRecSearch] = useState('');
@@ -490,11 +484,8 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <Building2 className="w-5 h-5 text-[var(--app-accent)]" />
-            <h2 className="text-lg font-bold">إعدادات تأسيس الشركة والهوية المؤسسية</h2>
+            <h2 className="text-lg font-bold">هوية الشركة والإعدادات المؤسسية</h2>
           </div>
-          <p className="text-xs text-[var(--app-muted)] mt-1">
-            نموذج NOUB-CRM العام: لا يحتوي على أي بيانات ثابتة لشركة سابقة. أدخل اسم شركتك وأقسامها ومشاريعها أو اعتمد السجلات من الأرشيف المركزي.
-          </p>
         </div>
 
         {isSuperAdmin && (
@@ -509,131 +500,12 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
             </button>
             <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
-              <span>استعادة واختبار نسخة</span>
+              <span>استعادة نسخة (JSON)</span>
               <input type="file" accept="application/json" onChange={handleRestoreUpload} className="hidden" />
             </label>
           </div>
         )}
       </div>
-
-      {isSuperAdmin && (
-        <div className="card-2027 p-4 space-y-3 border border-[var(--app-border)] bg-[var(--app-surface-2)]/40">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2 text-[var(--app-accent)]">
-                <Database className="w-4 h-4" />
-                <h3 className="text-sm font-bold">
-                  منهجية العمل الصحيحة + ملف SQL النظيف لـ Supabase
-                </h3>
-              </div>
-              <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                إرشادات النسخ الاحتياطي وتأسيس قاعدة بيانات Supabase النظيفة من الصفر (بدون أي بقايا من بنك الأسئلة القديم):
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                const next = !showGuideSql;
-                setShowGuideSql(next);
-                if (next && !cleanSqlText) {
-                  try {
-                    const res = await fetchCleanSupabaseSql();
-                    setCleanSqlText(res.sql);
-                  } catch (err: unknown) {
-                    setMsg({
-                      tone: 'err',
-                      text: err instanceof Error ? err.message : 'تعذر تحميل ملف SQL النظيف.',
-                    });
-                  }
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>{showGuideSql ? 'إخفاء خطة العمل و SQL' : 'عرض خطة العمل وملف SQL النظيف'}</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
-            <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-              <p className="font-bold text-[var(--app-accent)]">1. حفظ نسخة أمان (JSON)</p>
-              <p className="text-[var(--app-muted)] mt-1">
-                زر <strong>نسخة احتياطية كاملة (JSON)</strong> بالأعلى يحفظ نسخة أمان لاستعادتها داخل البرنامج فقط (وليس لرفعه في Supabase SQL Editor).
-              </p>
-            </div>
-            <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-              <p className="font-bold text-[var(--app-accent)]">2. تجهيز Supabase من الصفر</p>
-              <p className="text-[var(--app-muted)] mt-1">
-                ملف <strong>clean_noub_crm_supabase.sql</strong> يتضمن تلقائياً تصفير المخطط (<span className="font-mono" dir="ltr">DROP SCHEMA public CASCADE</span>) وإعادة بناء الجداول والبيانات النظيفة بالكامل.
-              </p>
-            </div>
-            <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-              <p className="font-bold text-[var(--app-accent)]">3. تعديل وترتيب سجل الشركة</p>
-              <p className="text-[var(--app-muted)] mt-1">
-                عدّل هوية الشركة وبنود السجل الـ 81 وموضوعات التسويق مباشرة من الجداول المرقمة أدناه قبل التصدير أو التشغيل.
-              </p>
-            </div>
-            <div className="p-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]">
-              <p className="font-bold text-[var(--app-accent)]">4. تشغيل ومتابعة المهام</p>
-              <p className="text-[var(--app-muted)] mt-1">
-                من لوحة المهام يمكنك تحديد تواريخ البدء والتأجيل تلقائياً، ومتابعة نسب التنفيذ وردود الموظفين دون الحاجة لأي خطوة إضافية.
-              </p>
-            </div>
-          </div>
-
-          {showGuideSql && (
-            <div className="space-y-2 pt-2 border-t border-[var(--app-border)]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold font-mono" dir="ltr">
-                  clean_noub_crm_supabase.sql
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!cleanSqlText}
-                    onClick={async () => {
-                      if (!cleanSqlText) return;
-                      await navigator.clipboard.writeText(cleanSqlText);
-                      setSqlCopied(true);
-                      setTimeout(() => setSqlCopied(false), 2000);
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-semibold cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>{sqlCopied ? 'تم النسخ!' : 'نسخ كود SQL'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!cleanSqlText}
-                    onClick={() => {
-                      if (!cleanSqlText) return;
-                      const blob = new Blob([cleanSqlText], { type: 'text/sql;charset=utf-8' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = 'clean_noub_crm_supabase.sql';
-                      document.body.appendChild(a);
-                      a.click();
-                      document.body.removeChild(a);
-                      URL.revokeObjectURL(url);
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>تحميل .sql</span>
-                  </button>
-                </div>
-              </div>
-              <pre
-                dir="ltr"
-                className="max-h-64 overflow-auto p-3 rounded-lg bg-slate-950 text-slate-100 text-[11px] font-mono leading-relaxed text-left"
-              >
-                {cleanSqlText || '-- جاري تحميل ملف SQL النظيف...'}
-              </pre>
-            </div>
-          )}
-        </div>
-      )}
 
       {msg && (
         <div
@@ -1387,10 +1259,10 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
             <div>
               <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
                 <ShieldAlert className="w-4 h-4" />
-                <h3 className="text-sm font-bold">تصفير مساحات المستخدمين ومديري المبيعات ومديري الفرق</h3>
+                <h3 className="text-sm font-bold">أرشفة مهام المستخدمين وإعادة تهيئة مساحات العمل</h3>
               </div>
               <p className="text-xs text-[var(--app-muted)] mt-1">
-                ينقل أي مهام قديمة مرتبطة بالمستخدمين العاديين ومديري المبيعات ومديري الفرق إلى الأرشيف المركزي (Class C) بحيث تبدأ حساباتهم نظيفة وفارغة تماماً.
+                ينقل المهام المسندة لحسابات المستخدمين إلى السجل المرجعي لإعادة تنظيم مهام الفرق.
               </p>
             </div>
             {!confirmZeroOpen ? (
@@ -1400,7 +1272,7 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>تصفير مساحات المستخدمين</span>
+                <span>أرشفة وإعادة تهيئة</span>
               </button>
             ) : (
               <div className="flex items-center gap-2">
@@ -1409,7 +1281,7 @@ export const CompanySetupView: React.FC<CompanySetupViewProps> = ({
                   onClick={handleZeroWorkspaces}
                   className="px-3 py-1.5 rounded bg-rose-600 text-white text-xs font-bold cursor-pointer"
                 >
-                  تأكيد التصفير ونقل المهام للأرشيف
+                  تأكيد الأرشفة
                 </button>
                 <button
                   type="button"

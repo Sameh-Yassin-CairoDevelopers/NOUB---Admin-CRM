@@ -609,15 +609,13 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
                 : `مرحلة استلام التطبيق والتشليم (${currentApp.name}) — ${overallPct}% مستلم`}
             </span>
           </div>
-          <p className="text-xs text-[var(--app-muted)]">
-            {isHandoverClosed
-              ? `تم إغلاق هذا الملف بواسطة ${handoverMeta?.closedBy || 'الإدارة'}${
-                  handoverMeta?.closedAt ? ` بتاريخ ${handoverMeta.closedAt.slice(0, 10)}` : ''
-                } للرجوع والاستشهاد المرجعي فقط.${
-                  handoverMeta?.closureNote ? ` — ${handoverMeta.closureNote}` : ''
-                }`
-              : 'مخصص لمتابعة بنود الاستلام الخمس من الجهة المنفذة فقط؛ وتُدار المكونات والمتطلبات الدائمة وفريق التطبيق من شاشة «إدارة تطبيق 4B والتشغيل».'}
-          </p>
+          {isHandoverClosed && (
+            <p className="text-xs text-[var(--app-muted)]">
+              {handoverMeta?.closedBy || 'الإدارة'}
+              {handoverMeta?.closedAt ? ` · ${handoverMeta.closedAt.slice(0, 10)}` : ''}
+              {handoverMeta?.closureNote ? ` — ${handoverMeta.closureNote}` : ''}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -695,8 +693,8 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="ui-tab-bar overflow-x-auto">
           {[
-            { id: 'deliverables' as const, label: `بنود مسار الاستلام (${appDeliverables.length})` },
-            { id: 'metrics' as const, label: `تقرير المراحل الخمس والنسب (${overallPct}%)` },
+            { id: 'deliverables' as const, label: `بنود الاستلام (${appDeliverables.length})` },
+            { id: 'metrics' as const, label: `تقرير المراحل (${overallPct}%)` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -745,7 +743,7 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
 
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span>تقدم مراحل الاستلام الخمس</span>
+              <span>تقدم مراحل الاستلام</span>
               <span className="font-mono tabular-nums text-[var(--app-accent)]">
                 {overallPct}% مستلم
                 {statusBreakdown.counts[1].count > 0
@@ -795,9 +793,6 @@ export const AppWorkspaceView: React.FC<AppWorkspaceViewProps> = ({
         <section className="lg:col-span-5 card-2027 p-6 flex flex-col justify-between">
           <div>
             <h3 className="text-base font-bold">توزيع حالات الاستلام</h3>
-            <p className="text-xs text-[var(--app-muted)] mt-0.5">
-              متابعة فورية لوضع بنود {currentApp.name}
-            </p>
           </div>
 
           <div className="my-5 flex flex-col sm:flex-row items-center gap-6">

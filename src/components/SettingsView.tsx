@@ -21,40 +21,6 @@ import { changeOwnPassword, isSuperAdminAccount } from '../lib/authPermissions';
 import { PermissionsView } from './PermissionsView';
 import type { AppUserAccount, AuditLogRecord } from '../types/crm';
 import { THEME_OPTIONS, type ThemeId } from '../lib/theme';
-const GENERIC_OPEN_SOURCE_SQL = `-- NOUB-CRM Open-Source Core Schema (PostgreSQL / Supabase)
-CREATE TABLE IF NOT EXISTS public.company_settings (
-  id TEXT PRIMARY KEY DEFAULT 'default',
-  company_id TEXT NOT NULL UNIQUE DEFAULT 'default-company',
-  company_name TEXT NOT NULL DEFAULT 'NOUB-CRM',
-  company_tagline TEXT NOT NULL DEFAULT 'Open-Source Modular CRM',
-  legal_name TEXT DEFAULT '',
-  tax_id TEXT DEFAULT '',
-  commercial_register TEXT DEFAULT '',
-  primary_domain TEXT DEFAULT '',
-  hq_label TEXT DEFAULT '',
-  currency_code TEXT NOT NULL DEFAULT 'EGP',
-  timezone TEXT NOT NULL DEFAULT 'UTC',
-  departments JSONB NOT NULL DEFAULT '[]'::jsonb,
-  branches JSONB NOT NULL DEFAULT '[]'::jsonb,
-  projects JSONB NOT NULL DEFAULT '[]'::jsonb,
-  initialized BOOLEAN NOT NULL DEFAULT FALSE,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS public.app_users (
-  id TEXT PRIMARY KEY,
-  company_id TEXT NOT NULL DEFAULT 'default-company',
-  username TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  password_salt TEXT NOT NULL,
-  display_label TEXT NOT NULL,
-  department TEXT DEFAULT '',
-  role_category TEXT NOT NULL DEFAULT 'employee',
-  is_super_admin BOOLEAN NOT NULL DEFAULT FALSE,
-  active BOOLEAN NOT NULL DEFAULT TRUE,
-  allowed_views JSONB NOT NULL DEFAULT '[]'::jsonb,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);`;
 import {
   fetchFullBackupExport,
   forceSyncCachesWithLatestSeed,
@@ -143,8 +109,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [savingPwd, setSavingPwd] = useState(false);
 
-  const [copiedSql, setCopiedSql] = useState(false);
-  const [showSqlPreview, setShowSqlPreview] = useState(false);
   const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [syncedMsg, setSyncedMsg] = useState(false);
   const [dbTestResult, setDbTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -231,24 +195,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return filterDigestItemsBySettings(list, emailSettings);
   }, [leadDays, emailSettings, isSuperAdmin, currentUser?.id]);
 
-  const handleCopySql = async () => {
-    await navigator.clipboard.writeText(GENERIC_OPEN_SOURCE_SQL);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 2500);
-  };
-
-  const handleDownloadSql = () => {
-    const blob = new Blob([GENERIC_OPEN_SOURCE_SQL], { type: 'text/sql;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'noub_crm_open_source_schema.sql';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
-
   const handleDownloadBackupJson = async () => {
     setDownloadingBackup(true);
     try {
@@ -257,7 +203,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `noub_crm_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `meshawir_4b_backup_${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -403,9 +349,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-base font-bold">إعدادات النظام والمظهر والأمان</h3>
-            <p className="text-xs text-[var(--app-muted)] mt-1">
-              سمات الواجهة، تحديث كلمة المرور، النسخ الاحتياطي، وإعدادات التنبيهات.
-            </p>
           </div>
           <div className="ui-tab-bar">
             <button
@@ -469,9 +412,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="card-2027 p-6 space-y-4">
           <div>
             <h4 className="text-sm font-bold">مظهر لوحة التحكم وأنماط الإضاءة</h4>
-            <p className="text-xs text-[var(--app-muted)] mt-0.5">
-              اختر السمة المريحة للعمل عبر جميع الشاشات.
-            </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {THEME_OPTIONS.map((t) => {
@@ -513,9 +453,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <h4 className="text-sm font-bold">
                     تغيير كلمة المرور لحسابك ({currentUser.username})
                   </h4>
-                  <p className="text-xs text-[var(--app-muted)]">
-                    تُخزّن كلمات المرور بتجزئة مشفرة وآمنة (8 أحرف على الأقل).
-                  </p>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
@@ -580,14 +517,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <Cloud className="w-5 h-5 text-[var(--app-accent)]" />
                 <div>
                   <h4 className="text-sm font-bold flex items-center gap-2">
-                    <span>الاتصال المباشر بقاعدة بيانات Supabase الحية</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono font-bold">
-                      Direct Browser Sync
-                    </span>
+                    <span>الاتصال المباشر بقاعدة بيانات Supabase</span>
                   </h4>
-                  <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                    يمكّن موقعك على GitHub Pages من الاتصال بقاعدة بيانات Supabase الخاصة بك وحفظ البيانات حياً من المتصفح بدون وسيط.
-                  </p>
                 </div>
               </div>
             </div>
@@ -673,59 +604,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </div>
 
-          <div className="card-2027 p-5 space-y-3">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <Database className="w-4 h-4 text-[var(--app-accent)]" />
-                <h4 className="text-sm font-bold">هيكلة قاعدة البيانات SQL</h4>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopySql}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{copiedSql ? 'تم نسخ SQL' : 'نسخ SQL'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadSql}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>تحميل .sql</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSqlPreview((v) => !v)}
-                  className="px-3 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold text-[var(--app-muted)] cursor-pointer"
-                >
-                  {showSqlPreview ? 'إخفاء المعاينة' : 'معاينة'}
-                </button>
-              </div>
-            </div>
-            {showSqlPreview && (
-              <textarea
-                readOnly
-                dir="ltr"
-                value={GENERIC_OPEN_SOURCE_SQL}
-                onFocus={(e) => e.currentTarget.select()}
-                className="w-full h-56 p-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-mono"
-              />
-            )}
-          </div>
-
           {isSuperAdmin && (
             <div className="card-2027 p-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h4 className="text-sm font-bold flex items-center gap-2">
                   <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                  <span>النسخة الاحتياطية الكاملة لقاعدة البيانات (JSON Backup)</span>
+                  <span>النسخة الاحتياطية الكاملة لقاعدة البيانات (JSON)</span>
                 </h4>
-                <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                  تصدير كافة الجداول والأرشيف المركزي وسجل القرارات والمستخدمين بصيغة JSON.
-                </p>
               </div>
               <button
                 type="button"
@@ -900,7 +785,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] text-xs font-semibold cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{sendingDigest ? 'جاري الإرسال...' : 'إرسال ملخص تجريبي'}</span>
+                <span>{sendingDigest ? 'جاري الإرسال...' : 'إرسال ملخص فوري'}</span>
               </button>
               {isValidEmailAddress(emailSettings.recipientEmail) && (
                 <a

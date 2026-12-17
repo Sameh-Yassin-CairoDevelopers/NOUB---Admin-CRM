@@ -116,16 +116,16 @@ export function subscribeLocalDataChanged(listener: (entity?: string) => void): 
 const DEFAULT_COMPANY_FALLBACK: CompanySettings = {
   id: '',
   companyId: 'default',
-  companyName: 'NOUB-CRM',
-  companyTagline: '',
-  legalName: '',
+  companyName: 'مشاوير للمنصات الرقمية',
+  companyTagline: 'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي',
+  legalName: 'مشاوير للمنصات الرقمية',
   taxId: '',
   commercialRegister: '',
   primaryDomain: '',
   hqLabel: 'المقر الرئيسي',
   currencyCode: 'EGP',
   timezone: 'UTC',
-  logoUrl: '',
+  logoUrl: '/assets/aistudio/4B_2b153a4a.png',
   departments: [],
   branches: [],
   projects: [],
@@ -137,15 +137,17 @@ const DEFAULT_COMPANY_FALLBACK: CompanySettings = {
 
 export function normalizeCompanySettings(raw?: Partial<CompanySettings> | null): CompanySettings {
   const base = raw && typeof raw === 'object' ? raw : {};
+  const rawName = typeof base.companyName === 'string' ? base.companyName.trim() : '';
+  const rawLogo = typeof base.logoUrl === 'string' ? base.logoUrl.trim() : '';
   return {
     ...DEFAULT_COMPANY_FALLBACK,
     ...base,
     companyId: typeof base.companyId === 'string' && base.companyId ? base.companyId : DEFAULT_COMPANY_FALLBACK.companyId,
-    companyName: typeof base.companyName === 'string' && base.companyName ? base.companyName : DEFAULT_COMPANY_FALLBACK.companyName,
+    companyName: rawName && rawName !== 'NOUB-CRM' ? rawName : DEFAULT_COMPANY_FALLBACK.companyName,
     hqLabel: typeof base.hqLabel === 'string' && base.hqLabel ? base.hqLabel : DEFAULT_COMPANY_FALLBACK.hqLabel,
     currencyCode: typeof base.currencyCode === 'string' && base.currencyCode.trim() ? base.currencyCode.trim() : 'EGP',
     timezone: typeof base.timezone === 'string' && base.timezone ? base.timezone : 'Africa/Cairo',
-    logoUrl: typeof base.logoUrl === 'string' ? base.logoUrl : '',
+    logoUrl: rawLogo || DEFAULT_COMPANY_FALLBACK.logoUrl,
     departments: Array.isArray(base.departments) ? base.departments : [],
     branches: Array.isArray(base.branches) ? base.branches : [],
     projects: Array.isArray(base.projects) ? base.projects : [],
@@ -869,6 +871,7 @@ export async function listDueRows(): Promise<DueRow[]> {
       const dl = daysLeft(dateStr);
       if (dl !== null && dl <= 30) {
         dues.push({
+          tableId: t.id,
           cat: t.name,
           item: String(r.name || r.item || r.key_label || r.asset_code || '-'),
           amount: r.amount ?? r.price ?? r.purchase_cost ?? null,
@@ -1643,6 +1646,10 @@ export async function transferUserDepartmentApi(payload: {
   username: string;
   department: string;
   jobTitle?: string;
+  voipExt?: string;
+  phone?: string;
+  zohoEmail?: string;
+  assignedDevice?: string;
 }): Promise<void> {
   await apiJson('/api/users', {
     method: 'POST',
@@ -1977,4 +1984,73 @@ export async function loadHandoverMeta(appId: string): Promise<HandoverPhaseMeta
 export async function saveHandoverMeta(meta: HandoverPhaseMeta): Promise<HandoverPhaseMeta> {
   await saveGenericRecord<HandoverPhaseMeta>('fourb_handover_meta', meta);
   return meta;
+}
+
+const BRIEFING_LOCAL_FALLBACK_KEY = 'noub_owner_briefing_overrides_v1';
+
+function readLocalBriefingOverrides(): Record<string, string> {
+  try {
+    const raw =
+      typeof window !== 'undefined' ? window.localStorage.getItem(BRIEFING_LOCAL_FALLBACK_KEY) : null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed as Record<string, string>;
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return {};
+}
+
+export async function fetchOwnerBriefingOverrides(): Promise<Record<string, string>> {
+  const localOverrides = readLocalBriefingOverrides();
+  try {
+    const data = await apiJson<{ overrides?: Record<string, string> }>('/api/briefing/overrides');
+    if (data && data.overrides && typeof data.overrides === 'object') {
+      const serverOverrides = data.overrides;
+      if (Object.keys(serverOverrides).length === 0 && Object.keys(localOverrides).length > 0) {
+        await saveOwnerBriefingOverrides(localOverrides);
+        return localOverrides;
+      }
+      const merged = { ...localOverrides, ...serverOverrides };
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(BRIEFING_LOCAL_FALLBACK_KEY, JSON.stringify(merged));
+        } catch {
+          // ignore storage quota error
+        }
+      }
+      if (Object.keys(merged).length > Object.keys(serverOverrides).length) {
+        void saveOwnerBriefingOverrides(merged);
+      }
+      return merged;
+    }
+  } catch {
+    // static offline fallback below
+  }
+  return localOverrides;
+}
+
+export async function saveOwnerBriefingOverrides(
+  overrides: Record<string, string>
+): Promise<Record<string, string>> {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(BRIEFING_LOCAL_FALLBACK_KEY, JSON.stringify(overrides));
+    }
+  } catch {
+    // ignore storage write error
+  }
+  try {
+    const data = await apiJson<{ ok?: boolean; overrides?: Record<string, string> }>('/api/briefing/overrides', {
+      method: 'PUT',
+      body: JSON.stringify({ overrides }),
+    });
+    if (data && data.overrides && typeof data.overrides === 'object') {
+      return data.overrides;
+    }
+  } catch {
+    // static host offline fallback keeps local copy
+  }
+  return { ...overrides };
 }

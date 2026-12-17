@@ -145,14 +145,9 @@ export function resolveAssignees(
       names.add('موفق');
       matched = true;
     }
-    if (/هاني/.test(s)) {
+    if (/هاني|مالي|فاتورة|فواتير/.test(s)) {
       ids.add('admin-hany');
       names.add('هاني');
-      matched = true;
-    }
-    if (/أشرف|اشرف/.test(s)) {
-      ids.add('admin-ashraf');
-      names.add('أشرف');
       matched = true;
     }
     if (/مصطفى/.test(s)) {
@@ -175,19 +170,14 @@ export function resolveAssignees(
       names.add('أحمد عبيد');
       matched = true;
     }
-    if (/بسام|كول سنتر|خدمة العملاء/.test(s)) {
-      ids.add('support-team-5');
-      names.add('بسام');
-      matched = true;
-    }
     if (/سامح/.test(s)) {
       ids.add('eng-sameh');
-      names.add('م/ سامح');
+      names.add('سامح');
       matched = true;
     }
     if (/قيمة تك|المطور|برودنت/.test(s) && !matched) {
       ids.add('eng-sameh');
-      names.add('م/ سامح');
+      names.add('سامح');
       matched = true;
     }
   }

@@ -1470,7 +1470,6 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             <p className="text-2xl font-bold mt-1.5 font-mono tabular-nums royal-kpi-value">
               {marketingMembers.length}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">من سجل المستخدمين النشطين</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -1501,7 +1500,6 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
             <p className="text-2xl font-bold mt-1.5 font-mono tabular-nums royal-kpi-value">
               {appProgress.length}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">مؤشرات الإنجاز والمشتركين</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -1549,9 +1547,6 @@ export const MarketingWorkspaceView: React.FC<MarketingWorkspaceViewProps> = ({
               <TrendingUp className="w-4 h-4 text-[var(--app-accent)]" />
               <div>
                 <h2 className="text-sm font-bold">تقرير تقدم الحملات والمشاريع</h2>
-                <p className="text-[11px] text-[var(--app-muted)]">
-                  تحديث نسبة التنفيذ وعدد المواد المنشورة والعملاء المحتملين لكل مشروع.
-                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">

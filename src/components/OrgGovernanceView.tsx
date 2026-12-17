@@ -126,16 +126,16 @@ const DEFAULT_SOP_SEED: Omit<SopStageItem, 'id'>[] = [
 const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   id: '',
   companyId: 'default',
-  companyName: 'NOUB-CRM',
-  companyTagline: '',
-  legalName: '',
+  companyName: 'مشاوير للمنصات الرقمية',
+  companyTagline: 'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي',
+  legalName: 'مشاوير للمنصات الرقمية',
   taxId: '',
   commercialRegister: '',
   primaryDomain: '',
   hqLabel: 'المقر الرئيسي',
   currencyCode: 'EGP',
   timezone: 'UTC',
-  logoUrl: '',
+  logoUrl: '/assets/aistudio/4B_2b153a4a.png',
   departments: [],
   branches: [],
   projects: [],
@@ -190,6 +190,10 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
     user: AppUserAccount;
     targetDept: string;
     targetJobTitle: string;
+    targetVoipExt: string;
+    targetPhone: string;
+    targetEmail: string;
+    targetDevice: string;
   } | null>(null);
   const [savingDeptAction, setSavingDeptAction] = useState(false);
 
@@ -290,7 +294,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
     ['cfo', 'accounting', 'owner_exec', 'gm'].includes(currentUser.rolePreset);
 
   const internalUsers = useMemo(
-    () => users.filter((u) => u.accountType !== 'external_partner'),
+    () => users.filter((u) => u.accountType !== 'external_partner' && !isSuperAdminAccount(u)),
     [users]
   );
 
@@ -313,8 +317,9 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
 
     const seen = new Set(configured.map((d) => normalizeDepartmentName(d.title)));
     users.forEach((u) => {
+      if (isSuperAdminAccount(u) || u.accountType === 'external_partner') return;
       const deptName = normalizeDepartmentName(u.department);
-      if (deptName && !seen.has(deptName) && u.accountType !== 'external_partner') {
+      if (deptName && !seen.has(deptName)) {
         seen.add(deptName);
         configured.push({
           id: `dept-user-${configured.length + 1}`,
@@ -419,6 +424,10 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
         username: transferringUser.user.username,
         department: transferringUser.targetDept,
         jobTitle: transferringUser.targetJobTitle.trim() || transferringUser.user.jobTitle,
+        voipExt: transferringUser.targetVoipExt.trim(),
+        phone: transferringUser.targetPhone.trim(),
+        zohoEmail: transferringUser.targetEmail.trim(),
+        assignedDevice: transferringUser.targetDevice.trim(),
       });
       const reloaded = await loadAppUsersFromSupabase();
       setUsers(reloaded);
@@ -773,9 +782,6 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
               {dynamicDepartments.length}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)]">
-              {companySettings.companyName || 'تُدار مباشرة من هنا'}
-            </p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -791,7 +797,6 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
               {internalUsers.length}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)]">قابل للنقل بين الأقسام فوراً</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -807,7 +812,6 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
               {externalPartnerUsers.length + suppliers.length}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)]">معزولون عن الهيكل الداخلي</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -819,9 +823,8 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
               <Clock className="w-6 h-6 royal-kpi-icon shrink-0" />
             </div>
             <p className="text-2xl font-extrabold font-mono tabular-nums royal-kpi-value">
-              {activeDeptsCount} من {dynamicDepartments.length}
+              {activeDeptsCount} / {dynamicDepartments.length}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)]">حسب توزيع الموظفين الفعلي</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -890,10 +893,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
       {activeSubTab === 'depts' && (
         <div className="space-y-4">
           {canManageRoster && (
-            <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-[var(--app-muted)]">
-                يمكنك ترتيب أولوية الإدارات باستخدام أسهم الصعود/النزول أو النقر على الرقم للتثبيت الفوري، ونقل أي موظف بين الإدارات مباشرة.
-              </div>
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowAddDept(true)}
@@ -1092,10 +1092,8 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
 
                       <div className="p-4 space-y-3">
                         <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--app-border)]">
-                          <p className="text-xs text-[var(--app-muted)]">
-                            {hasMembers
-                              ? `إدارة نشطة تضم ${members.length} موظف/عضو ضمن الهيكل المعتمد.`
-                              : 'إدارة بحاجة لتسكين أو نقل موظف لتفعيلها تشغيلياً.'}
+                          <p className="text-xs text-[var(--app-muted)] tabular-nums">
+                            {hasMembers ? `${members.length} عضو` : 'بدون أعضاء حالياً'}
                           </p>
                           {onNavigateView && (
                             <button
@@ -1112,36 +1110,76 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                         <div className="divide-y divide-[var(--app-border)]">
                           {members.length === 0 ? (
                             <p className="py-1.5 text-xs text-[var(--app-muted)]">
-                              لا يوجد موظفون مسكنون هنا بعد — يمكنك نقل موظف من أي إدارة أخرى باستخدام زر النقل بجانب اسمه.
+                              لا يوجد أعضاء مسكنون
                             </p>
                           ) : (
                             members.map((member) => (
                               <div
                                 key={member.id}
-                                className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                                className="py-2 first:pt-0 last:pb-0 flex items-start justify-between gap-2"
                               >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <UserCheck className="w-3.5 h-3.5 text-[var(--app-success)] shrink-0" />
-                                  <div className="min-w-0">
-                                    <span className="text-xs font-bold text-[var(--app-heading,var(--app-text))] truncate block">
-                                      {stripJobTitleSuffix(member.displayLabel)}
-                                    </span>
-                                    <span className="text-[11px] text-[var(--app-accent)] font-semibold">
+                                <div className="flex items-start gap-2 min-w-0">
+                                  <UserCheck
+                                    className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                      member.active ? 'text-[var(--app-success)]' : 'text-amber-500'
+                                    }`}
+                                  />
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-xs font-bold text-[var(--app-heading,var(--app-text))] truncate">
+                                        {stripJobTitleSuffix(member.displayLabel)}
+                                      </span>
+                                      {member.voipExt && (
+                                        <span
+                                          dir="ltr"
+                                          className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] font-mono text-[10px] font-bold text-[var(--app-accent)]"
+                                        >
+                                          Wave {member.voipExt}
+                                        </span>
+                                      )}
+                                      {!member.active && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                                          قيد التعيين
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="text-[11px] text-[var(--app-accent)] font-semibold block">
                                       {member.jobTitle || dept.title}
                                     </span>
+                                    {(member.phone || member.zohoEmail || member.assignedDevice) && (
+                                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-[var(--app-muted)]">
+                                        {member.phone && (
+                                          <span dir="ltr" className="font-mono">
+                                            {member.phone}
+                                          </span>
+                                        )}
+                                        {member.zohoEmail && (
+                                          <span dir="ltr" className="font-mono">
+                                            {member.zohoEmail}
+                                          </span>
+                                        )}
+                                        {member.assignedDevice && (
+                                          <span>العهدة: {member.assignedDevice}</span>
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
 
                                 {canManageRoster && (
                                   <IconActionButton
                                     icon={ArrowRightLeft}
-                                    label="نقل لإدارة أخرى أو تعديل المسمى"
+                                    label="تعديل بيانات الموظف أو نقله"
                                     tone="purple"
                                     onClick={() =>
                                       setTransferringUser({
                                         user: member,
                                         targetDept: dept.title,
                                         targetJobTitle: member.jobTitle || '',
+                                        targetVoipExt: member.voipExt || '',
+                                        targetPhone: member.phone || '',
+                                        targetEmail: member.zohoEmail || '',
+                                        targetDevice: member.assignedDevice || '',
                                       })
                                     }
                                   />
@@ -1299,7 +1337,6 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
             {sopViewMode === 'timeline' ? (
               <UniversalTimelineInfographic
                 title="مراحل دورة التشغيل القياسية (SOP)"
-                subtitle="تسلسل الإجراءات والرقابة وفصل المهام من تقديم الطلب حتى الإغلاق"
                 items={sopTimelineItems}
               />
             ) : (
@@ -1733,7 +1770,6 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
           ) : partnersViewMode === 'timeline' ? (
             <UniversalTimelineInfographic
               title="تايم لاين الجهات الخارجية المتعاقدة"
-              subtitle="متابعة وتوثيق العقود والمكاتب الخارجية وإمكانية تحويلها لمهام أو مشاريع"
               items={partnersTimelineItems}
             />
           ) : partnersViewMode === 'table' ? (
@@ -1943,6 +1979,67 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                   className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    تحويلة Wave
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={transferringUser.targetVoipExt}
+                    onChange={(e) =>
+                      setTransferringUser({ ...transferringUser, targetVoipExt: e.target.value })
+                    }
+                    placeholder="400"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                    رقم الهاتف / الموبايل
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={transferringUser.targetPhone}
+                    onChange={(e) =>
+                      setTransferringUser({ ...transferringUser, targetPhone: e.target.value })
+                    }
+                    placeholder="01xxxxxxxxx"
+                    className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  البريد الإلكتروني الرسمي
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={transferringUser.targetEmail}
+                  onChange={(e) =>
+                    setTransferringUser({ ...transferringUser, targetEmail: e.target.value })
+                  }
+                  placeholder="name@mashawer.com.eg"
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] font-mono text-left"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--app-muted)] mb-1">
+                  العهدة والأجهزة المسلمة
+                </label>
+                <input
+                  type="text"
+                  value={transferringUser.targetDevice}
+                  onChange={(e) =>
+                    setTransferringUser({ ...transferringUser, targetDevice: e.target.value })
+                  }
+                  placeholder="لابتوب Dell 3550"
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
+                />
+              </div>
             </div>
             <div className="flex justify-end gap-2">
               <button
@@ -1958,7 +2055,7 @@ export const OrgGovernanceView: React.FC<OrgGovernanceViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold cursor-pointer"
               >
                 <ArrowRightLeft className="w-3.5 h-3.5" />
-                <span>تأكيد النقل الآن</span>
+                <span>حفظ وتحديث البيانات</span>
               </button>
             </div>
           </form>

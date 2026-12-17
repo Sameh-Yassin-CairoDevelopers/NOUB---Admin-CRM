@@ -74,6 +74,7 @@ interface TeamSeedSpec {
   voipExt?: string;
   phone?: string;
   zohoEmail?: string;
+  assignedDevice?: string;
   adminNote?: string;
 }
 
@@ -93,35 +94,7 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canViewAdminDetails: true,
     canApproveFinancials: true,
     voipExt: '100',
-  },
-  {
-    id: 'eng-emad',
-    username: 'emad',
-    displayLabel: 'عماد',
-    department: 'إدارة التكنولوجيا',
-    jobTitle: 'مهندس النظم والبنية التحتية',
-    rolePreset: 'it',
-    roleCategory: 'team_lead',
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-  },
-  {
-    id: 'ops-mowaffaq',
-    username: 'mowaffaq',
-    displayLabel: 'موفق',
-    department: 'إدارة العمليات',
-    jobTitle: 'إدارة العمليات والتنفيذ الميداني',
-    rolePreset: 'ops',
-    roleCategory: 'team_lead',
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
-    voipExt: '701',
+    adminNote: 'الإدارة التنفيذية والاعتمادات العليا للمجموعة · Wave 100',
   },
   {
     id: 'admin-hany',
@@ -137,20 +110,10 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canViewCosts: true,
     canViewAdminDetails: false,
     canApproveFinancials: true,
-  },
-  {
-    id: 'admin-ashraf',
-    username: 'ashraf',
-    displayLabel: 'أشرف',
-    department: 'الإدارة المالية',
-    jobTitle: 'المحاسبة والمراجعة المالية',
-    rolePreset: 'accounting',
-    roleCategory: 'employee',
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
-    canViewCosts: true,
-    canViewAdminDetails: false,
+    voipExt: '200',
+    zohoEmail: 'finance@mashawer.com.eg',
+    assignedDevice: 'لابتوب Dell 3550',
+    adminNote: 'المدير المالي واعتماد الفواتير والضرائب والتسويات · نطاق Wave 200، 201–202+',
   },
   {
     id: 'lawyer-mostafa',
@@ -166,13 +129,32 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canViewCosts: false,
     canViewAdminDetails: false,
     voipExt: '300',
+    adminNote: 'مكتب أ/ محمد مصطفى — المستشار القانوني والتراخيص (مكتب معيّن بأجر ثابت) · Wave 300',
+  },
+  {
+    id: 'ops-mowaffaq',
+    username: 'mowaffaq',
+    displayLabel: 'موفق',
+    department: 'إدارة العمليات',
+    jobTitle: 'قائد التشغيل الميداني',
+    rolePreset: 'ops',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    voipExt: '701',
+    zohoEmail: 'support@mashawer.com.eg',
+    assignedDevice: 'لابتوب Dell 3550',
+    adminNote: 'قائد التشغيل الميداني واستقطاب الكباتن والدعم · Wave 701',
   },
   {
     id: 'ops-amr',
     username: 'amr',
     displayLabel: 'عمرو',
     department: 'إدارة العمليات',
-    jobTitle: 'قائد تشغيل الأسطول و4B',
+    jobTitle: 'قائد أسطول 4B',
     rolePreset: 'app_4b_ops',
     roleCategory: 'team_lead',
     canAdd: true,
@@ -181,6 +163,9 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canViewCosts: false,
     canViewAdminDetails: false,
     voipExt: '700',
+    zohoEmail: 'operations@mashawer.com.eg',
+    assignedDevice: 'لابتوب Dell 3550',
+    adminNote: 'قائد أسطول 4B وتشغيل التطبيق والشركاء · Wave 700',
   },
   {
     id: 'mkt-mohsen',
@@ -195,42 +180,29 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
+    adminNote: 'إدارة التسويق والحملات والدعاية',
   },
   {
-    id: 'eng-obeid',
-    username: 'a.obeid',
-    displayLabel: 'أحمد عبيد',
-    department: 'إدارة التكنولوجيا',
-    jobTitle: 'الدعم التقني والأنظمة',
-    rolePreset: 'it',
+    id: 'mkt-m-ashraf',
+    username: 'm.ashraf',
+    displayLabel: 'محمد أشرف',
+    department: 'التسويق والدعاية',
+    jobTitle: 'مسؤول الدعاية والإعلان',
+    rolePreset: 'marketing_sub',
     roleCategory: 'employee',
     canAdd: true,
-    canEdit: true,
+    canEdit: false,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
-    voipExt: '401',
-  },
-  {
-    id: 'support-team-5',
-    username: 'bassam',
-    displayLabel: 'بسام',
-    department: 'خدمة العملاء',
-    jobTitle: 'إدارة خدمة العملاء والكول سنتر',
-    rolePreset: 'cs',
-    roleCategory: 'employee',
-    canAdd: true,
-    canEdit: true,
-    canExport: false,
-    canViewCosts: false,
-    canViewAdminDetails: false,
+    adminNote: 'مسؤول الدعاية والإعلان والحملات',
   },
   {
     id: 'eng-sameh',
     username: 'sameh',
-    displayLabel: 'م/ سامح',
-    department: 'إدارة التكنولوجيا والأنظمة',
-    jobTitle: 'الاستشاري الهندسي والمشرف التقني',
+    displayLabel: 'سامح',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'إدارة التكنولوجيا',
     rolePreset: 'it',
     roleCategory: 'team_lead',
     canAdd: true,
@@ -239,13 +211,50 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canViewCosts: false,
     canViewAdminDetails: false,
     voipExt: '400',
+    zohoEmail: 'admin@mashawer.com.eg, info@mashawer.com.eg',
+    assignedDevice: 'لابتوب HP ZBook + محطة عمل HP Z440 #2 (بمكتب التكنولوجيا)',
+    adminNote: 'إدارة التكنولوجيا والأنظمة وبريد الإدارة الرسمي · Wave 400',
+  },
+  {
+    id: 'eng-emad',
+    username: 'emad',
+    displayLabel: 'عماد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'مهندس النظم والبنية التحتية والشبكات والسنترال',
+    rolePreset: 'it',
+    roleCategory: 'team_lead',
+    canAdd: true,
+    canEdit: true,
+    canExport: true,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    voipExt: '401',
+    assignedDevice: 'محطة عمل HP Z440 #1 (بمكتب التكنولوجيا — Proxmox VE)',
+    adminNote: 'إدارة الراك 27U والشبكة والفايروول ER8411 والسنترال 604A · Wave 401',
+  },
+  {
+    id: 'eng-obeid',
+    username: 'a.obeid',
+    displayLabel: 'أحمد عبيد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'الدعم التقني وفحص النسخ والتجارب الميدانية',
+    rolePreset: 'it',
+    roleCategory: 'employee',
+    canAdd: true,
+    canEdit: true,
+    canExport: false,
+    canViewCosts: false,
+    canViewAdminDetails: false,
+    voipExt: '402',
+    assignedDevice: 'جهاز مكتبي Dell OptiPlex',
+    adminNote: 'الدعم التقني وفحص النسخ والتجارب الميدانية · Wave 402',
   },
   {
     id: 'eng-mohanad',
     username: 'mohanad',
     displayLabel: 'مهند هشام رشاد',
-    department: 'إدارة التكنولوجيا والأنظمة',
-    jobTitle: 'مهندس برمجيات React / Next.js وتكنولوجيا المعلومات',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'مهندس برمجيات React.js / Next.js وتكنولوجيا المعلومات',
     rolePreset: 'it',
     roleCategory: 'employee',
     canAdd: true,
@@ -253,9 +262,10 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     canExport: true,
     canViewCosts: false,
     canViewAdminDetails: false,
+    voipExt: '403',
     phone: '01141842910',
     zohoEmail: 'mohandhisham4@gmail.com',
-    adminNote: 'بكالوريوس علوم الحاسب جامعة عين شمس 2025 · مواليد 2002-06-29 · React.js / Next.js / Tailwind CSS / REST APIs (من ملف السيرة الذاتية Mohanad Hisham.pdf).',
+    adminNote: 'على قائمة التعيينات · بكالوريوس علوم الحاسب جامعة عين شمس 2025 · Wave 403',
   },
 ];
 
@@ -293,6 +303,9 @@ export function resolveStrictRoleAccessForAccount(params: {
         : 'cs';
   const tpl = ROLE_PRESET_TEMPLATES[tplKey];
   let baseViews = tpl ? [...tpl.allowedViews] : (['dash', 'task-routing', 'settings'] as ViewId[]);
+  if (params.id === 'eng-sameh' || params.username.toLowerCase() === 'sameh') {
+    baseViews.push('owner-briefing');
+  }
   if (params.username.toLowerCase() === 'a.obeid') {
     baseViews = baseViews.filter(
       (v) => v !== 'api_keys' && v !== 'settings-sync' && v !== 'handover' && v !== 'eco-infra'
@@ -308,15 +321,19 @@ export function resolveStrictRoleAccessForAccount(params: {
     canViewAdminDetails: params.canViewAdminDetails ?? tpl?.canViewAdminDetails,
     canExport: params.canExport ?? tpl?.canExport,
   });
-  const exportableViews =
+  const baseExportable =
     params.username.toLowerCase() === 'a.obeid' || params.canExport === false
       ? []
       : (tpl?.exportableViews || []).filter((v) => allowedViews.includes(v));
+  const exportableViews =
+    params.id === 'eng-sameh' || params.username.toLowerCase() === 'sameh'
+      ? Array.from(new Set<ViewId>([...baseExportable, 'owner-briefing']))
+      : baseExportable;
   return { allowedViews, exportableViews };
 }
 
 export function applyStrictLeastPrivilegeRbacMigration(db: CrmRuntimeDatabase): boolean {
-  if ((db.rbacVersion || 0) >= 3 || !Array.isArray(db.users) || db.users.length === 0) {
+  if ((db.rbacVersion || 0) >= 4 || !Array.isArray(db.users) || db.users.length === 0) {
     return false;
   }
   const companyId = db.companySettings?.companyId || 'default-company';
@@ -361,8 +378,10 @@ export function applyStrictLeastPrivilegeRbacMigration(db: CrmRuntimeDatabase): 
       user.canViewCosts = spec.canViewCosts;
       user.canViewAdminDetails = spec.canViewAdminDetails;
       user.canApproveFinancials = Boolean(spec.canApproveFinancials);
+      if (spec.voipExt) user.voipExt = spec.voipExt;
       if (spec.phone && !user.phone) user.phone = spec.phone;
       if (spec.zohoEmail && !user.zohoEmail) user.zohoEmail = spec.zohoEmail;
+      if (spec.assignedDevice && !user.assignedDevice) user.assignedDevice = spec.assignedDevice;
       if (spec.adminNote) user.adminNote = spec.adminNote;
       const resolved = resolveStrictRoleAccessForAccount({
         id: user.id,
@@ -394,7 +413,7 @@ export function applyStrictLeastPrivilegeRbacMigration(db: CrmRuntimeDatabase): 
       user.updated_at = now;
     }
   }
-  db.rbacVersion = 3;
+  db.rbacVersion = 4;
   return true;
 }
 
@@ -460,6 +479,7 @@ function ensureTeamRoster(db: CrmRuntimeDatabase, companyId: string): Map<string
       voipExt: spec.voipExt,
       phone: spec.phone,
       zohoEmail: spec.zohoEmail,
+      assignedDevice: spec.assignedDevice,
       rolePreset: spec.rolePreset,
       roleCategory: spec.roleCategory,
       isSuperAdmin: false,
@@ -586,7 +606,9 @@ function seedCompanyStructureAndApprovedRecords(
 ) {
   const companyId = db.companySettings.companyId || 'default-company';
   const currentName =
-    db.companySettings.companyName && db.companySettings.companyName !== 'NOUB-CRM'
+    db.companySettings.companyName &&
+    db.companySettings.companyName !== 'NOUB-CRM' &&
+    db.companySettings.companyName !== 'شركة 4B للمشاوير للمنصات الرقمية'
       ? db.companySettings.companyName
       : MESHAWIR_ENTERPRISE.name;
 
@@ -602,13 +624,14 @@ function seedCompanyStructureAndApprovedRecords(
     hqLabel: MESHAWIR_ENTERPRISE.headquarters_address,
     currencyCode: 'EGP',
     timezone: 'Africa/Cairo',
+    logoUrl: db.companySettings.logoUrl || '/assets/aistudio/4B_2b153a4a.png',
     departments: [
       { id: 'dept-exec', name: 'الإدارة التنفيذية' },
-      { id: 'dept-tech', name: 'إدارة التكنولوجيا' },
       { id: 'dept-fin', name: 'الإدارة المالية' },
       { id: 'dept-legal', name: 'الشؤون القانونية' },
       { id: 'dept-ops', name: 'إدارة العمليات' },
       { id: 'dept-mkt', name: 'التسويق والدعاية' },
+      { id: 'dept-tech', name: 'إدارة التكنولوجيا' },
       { id: 'dept-cs', name: 'خدمة العملاء' },
     ],
     projects: [
@@ -639,8 +662,8 @@ function seedCompanyStructureAndApprovedRecords(
       start_date: '2026-06-01',
       launch_date: '2026-12-20',
       status: 'في الفترة التجريبية',
-      design_pct: 95,
-      build_pct: 80,
+      design_pct: 90,
+      build_pct: 85,
     },
   ];
 

@@ -35,6 +35,7 @@ export type TableId =
   | 'team';
 
 export interface DueRow {
+  tableId?: TableId;
   cat: string;
   item: string;
   amount: number | null;
@@ -92,6 +93,7 @@ export type ViewId =
   | 'dash'
   | 'dash-alerts'
   | 'dash-charts'
+  | 'owner-briefing'
   | 'task-routing'
   | 'documents'
   | 'floorplan'

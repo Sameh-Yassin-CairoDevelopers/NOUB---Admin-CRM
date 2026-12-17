@@ -56,7 +56,7 @@ export const RACK_EXTRA_SPECS = {
       label: 'PSU-A (PWR-C1-715WAC)',
       watts: 715,
       status: 'active',
-      conflictNote: 'غير مؤكد — برجاء مراجعة إدارة التكنولوجيا (سامح ياسين): فاتورة QTS #1172 تثبت Dual 715W (-48P-S) مقابل جدول أقدم ذكر 435W (-48P-L).',
+      conflictNote: 'غير مؤكد — برجاء مراجعة إدارة التكنولوجيا (سامح): فاتورة QTS #1172 تثبت Dual 715W (-48P-S) مقابل جدول أقدم ذكر 435W (-48P-L).',
     },
     {
       id: 'psu-2',
@@ -80,7 +80,7 @@ export const RACK_EXTRA_SPECS = {
     resolution: '128×32 Monochrome Backlit LCD',
     displayLine1: 'UCM6304A · IP: 192.168.30.1',
     displayLine2: 'EXT: 100 | 300 | 400-401 | 700-701 | FXO-1: 0225177224',
-    conflictNote: 'غير مؤكد — برجاء مراجعة إدارة التكنولوجيا (سامح ياسين): تأكيد عنوان الإدارة النهائي (192.168.30.1 أم 192.168.10.50).',
+    conflictNote: 'غير مؤكد — برجاء مراجعة إدارة التكنولوجيا (سامح): تأكيد عنوان الإدارة النهائي (192.168.30.1 أم 192.168.10.50).',
   },
   directAdminLinks: [
     { deviceId: 'tplink-er8411-fw', label: 'دخول مباشر ER8411', url: 'https://192.168.10.1', username: 'admin', protocolNote: 'Omada / Standalone HTTPS' },

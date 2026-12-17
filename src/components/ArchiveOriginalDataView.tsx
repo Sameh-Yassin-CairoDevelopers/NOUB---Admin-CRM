@@ -4,7 +4,6 @@ import {
   Archive,
   CheckCircle2,
   ClipboardCheck,
-  Database,
   Eye,
   FileWarning,
   GitMerge,
@@ -24,7 +23,6 @@ import {
   fetchArchiveDecisions,
   fetchArchiveItems,
   fetchArchiveSummary,
-  fetchCleanSupabaseSql,
   reextractArchiveSources,
   subscribeLocalDataChanged,
   type ArchiveSummaryResponse,
@@ -104,9 +102,6 @@ export const ArchiveOriginalDataView: React.FC = () => {
   const [conflictOnly, setConflictOnly] = useState(false);
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const [hideExcelDuplicates, setHideExcelDuplicates] = useState(true);
-  const [showGuideSql, setShowGuideSql] = useState(false);
-  const [cleanSqlText, setCleanSqlText] = useState('');
-  const [sqlCopied, setSqlCopied] = useState(false);
   const [pageOffset, setPageOffset] = useState(0);
   const pageLimit = 40;
 
@@ -273,25 +268,6 @@ export const ArchiveOriginalDataView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={async () => {
-              const next = !showGuideSql;
-              setShowGuideSql(next);
-              if (next && !cleanSqlText) {
-                try {
-                  const res = await fetchCleanSupabaseSql();
-                  setCleanSqlText(res.sql);
-                } catch {
-                  // ignore
-                }
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--app-accent)]/40 bg-[var(--app-accent)]/10 text-[var(--app-accent)] hover:opacity-90 cursor-pointer"
-          >
-            <Database className="w-3.5 h-3.5" />
-            <span>خطة العمل + ملف SQL النظيف</span>
-          </button>
-          <button
-            type="button"
             onClick={handleReextract}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] hover:opacity-90 cursor-pointer"
           >
@@ -300,60 +276,6 @@ export const ArchiveOriginalDataView: React.FC = () => {
           </button>
         </div>
       </div>
-
-      {showGuideSql && (
-        <div className="card-2027 p-5 space-y-3 border border-[var(--app-accent)]/35 bg-[var(--app-accent)]/5 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-bold text-sm text-[var(--app-text)]">
-              منهجية العمل الصحيحة (4 خطوات) + ملف Supabase SQL النظيف
-            </h3>
-            {cleanSqlText && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(cleanSqlText);
-                    setSqlCopied(true);
-                    setTimeout(() => setSqlCopied(false), 2500);
-                  }}
-                  className="px-3 py-1 rounded bg-[var(--app-accent)] text-white font-bold cursor-pointer"
-                >
-                  {sqlCopied ? 'تم النسخ ✓' : 'نسخ SQL النظيف'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const blob = new Blob([cleanSqlText], { type: 'text/sql;charset=utf-8;' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = 'clean_noub_crm_supabase.sql';
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                  className="px-3 py-1 rounded border border-[var(--app-border)] bg-[var(--app-surface)] font-semibold cursor-pointer"
-                >
-                  تحميل ملف .sql
-                </button>
-              </div>
-            )}
-          </div>
-          <ol className="list-decimal list-inside space-y-1 text-[var(--app-muted)] leading-relaxed">
-            <li><strong>أين بياناتنا؟</strong> كل البيانات القديمة محفوظة هنا في الأرشيف وبنك الأسئلة (لم يضِع أي سجل). واجهات الموظفين فقط فُرّغت لتبدأ الشركة بنظافة.</li>
-            <li><strong>الخطوة 1 (Supabase SQL):</strong> انسخ ملف <span className="font-mono">clean_noub_crm_supabase.sql</span> أدناه ونفّذه في Supabase SQL Editor لإصلاح الجداول بدون أخطاء ترحيل.</li>
-            <li><strong>الخطوة 2 (تعريف الشركة):</strong> أدخل اسم الشركة وأقسامها ومشاريعها من شاشة «تأسيس الشركة».</li>
-            <li><strong>الخطوة 3 و4 (المراجعة والتوزيع):</strong> راجع «بنك الأسئلة الأصلي» والبنود المتعارضة هنا، ثم اعتمد لملف الشركة أو وزّع كمهام على الموظفين.</li>
-          </ol>
-          {cleanSqlText && (
-            <pre
-              dir="ltr"
-              className="max-h-56 overflow-auto p-3 rounded-lg bg-slate-950 text-slate-200 text-[11px] font-mono border border-slate-800"
-            >
-              {cleanSqlText}
-            </pre>
-          )}
-        </div>
-      )}
 
       {/* Summary KPI Strip */}
       {summary && (
@@ -834,7 +756,7 @@ export const ArchiveOriginalDataView: React.FC = () => {
               {/* Raw Payload Accordion */}
               <details className="text-xs border border-[var(--app-border)] rounded-lg p-2.5 bg-[var(--app-surface)]">
                 <summary className="cursor-pointer font-semibold flex items-center gap-1.5">
-                  <Database className="w-3.5 h-3.5" />
+                  <Layers className="w-3.5 h-3.5" />
                   <span>عرض البيانات الخام الأصلية (Raw Payload)</span>
                 </summary>
                 <pre

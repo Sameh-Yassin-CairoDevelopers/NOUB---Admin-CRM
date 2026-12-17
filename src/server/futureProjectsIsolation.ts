@@ -458,7 +458,7 @@ export function isolateNon4BToFutureProjects(db: CrmRuntimeDatabase): {
           sourceId: `${id}-figma-links`,
           title: 'ملفات Figma الخاصة بتطبيقات Wikala و Daro (3214-2)',
           details: `${prov.name} — ${prov.notes}`,
-          owner: String(prov.owner || 'م/ سامح ياسين'),
+          owner: String(prov.owner || 'سامح'),
           status: 'تصاميم مستقبلية محفوظة',
           originalPayload: { id, originalName: prov.name, originalNotes: prov.notes },
         });

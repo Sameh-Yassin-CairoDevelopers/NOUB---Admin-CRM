@@ -25,6 +25,7 @@ import {
   exportFullRuntimeBackup,
   exportQuestionBankAnswers,
   getCairoTodayIso,
+  getOwnerBriefingOverrides,
   getStore,
   getTasksForUser,
   importQuestionBankAnswers,
@@ -41,6 +42,7 @@ import {
   restoreFromRuntimeBackup,
   revokeSession,
   sanitizeUser,
+  saveOwnerBriefingOverrides,
   saveStore,
   setupInitialSuperAdmin,
   splitTaskAssignment,
@@ -1032,6 +1034,10 @@ async function startServer() {
       res.status(403).json({ error: 'مفاتيح الربط التقني محصورة على المشرف العام وإدارة التكنولوجيا فقط.' });
       return;
     }
+    if (table === 'future_projects' && !isSuperAdminUser(actor)) {
+      res.status(403).json({ error: 'سجل المشاريع المستقبلية والأفكار محصور داخل منطقة المشرف العام فقط.' });
+      return;
+    }
     const companyId = actor.companyId || 'default-company';
     let rows = (db.tables[table] || []).filter((r) => (r.company_id || r.companyId || 'default-company') === companyId);
 
@@ -1297,7 +1303,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post('/api/future-projects/isolate-scan', requireAuth, requireAdminOrSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/future-projects/isolate-scan', requireAuth, requireSuperAdmin, (req: AuthenticatedRequest, res: Response) => {
     try {
       const result = triggerFutureProjectsIsolationScan(req.authUser!);
       res.json({ ok: true, ...result });
@@ -1306,7 +1312,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/future-projects/:id/restore-to-approved', requireAuth, requireAdminOrSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/future-projects/:id/restore-to-approved', requireAuth, requireSuperAdmin, (_req: AuthenticatedRequest, res: Response) => {
     res.status(403).json({
       error: 'المشاريع المستقبلية سجل معلوماتي للقراءة فقط في المرحلة الحالية، ولا يُسمح باستعادتها إلى مسارات العمل النشطة.',
     });
@@ -1601,13 +1607,47 @@ async function startServer() {
     res.json({ logs: [] });
   });
 
+  app.get('/api/briefing/overrides', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.authUser!;
+    const allowed =
+      isSuperAdminUser(actor) ||
+      actor.roleCategory === 'admin' ||
+      actor.id === 'eng-sameh' ||
+      actor.username.toLowerCase() === 'sameh' ||
+      (Array.isArray(actor.allowedViews) && actor.allowedViews.includes('owner-briefing'));
+    if (!allowed) {
+      res.status(403).json({ error: 'ليست لديك صلاحية استعراض العرض التنفيذي.' });
+      return;
+    }
+    res.json({ overrides: getOwnerBriefingOverrides() });
+  });
+
+  app.put('/api/briefing/overrides', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.authUser!;
+    const allowed =
+      isSuperAdminUser(actor) ||
+      actor.roleCategory === 'admin' ||
+      actor.id === 'eng-sameh' ||
+      actor.username.toLowerCase() === 'sameh' ||
+      (Array.isArray(actor.allowedViews) && actor.allowedViews.includes('owner-briefing'));
+    if (!allowed) {
+      res.status(403).json({ error: 'ليست لديك صلاحية تعديل نصوص العرض التنفيذي.' });
+      return;
+    }
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const rawOverrides =
+      body.overrides && typeof body.overrides === 'object' ? (body.overrides as Record<string, unknown>) : {};
+    const saved = saveOwnerBriefingOverrides(rawOverrides, actor.displayLabel);
+    res.json({ ok: true, overrides: saved });
+  });
+
   // =========================================================================
   // BROADNET SMS GATEWAY PROXY (ENV VARS ONLY — ZERO HARDCODED SECRETS)
   // =========================================================================
   app.post('/api/sms/send', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.authUser!;
-    if (!isSuperAdminUser(actor) && actor.rolePreset !== 'it') {
-      res.status(403).json({ error: 'بوابة إرسال الرسائل محصورة على المشرف العام وإدارة التكنولوجيا (IT) فقط.' });
+    if (!isSuperAdminUser(actor)) {
+      res.status(403).json({ error: 'بوابة إرسال الرسائل محصورة داخل منطقة المشرف العام فقط.' });
       return;
     }
     if (!checkRateLimit(req, 30, 60_000)) {
@@ -1681,8 +1721,8 @@ async function startServer() {
 
   app.get('/api/sms/logs', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.authUser!;
-    if (!isSuperAdminUser(actor) && actor.rolePreset !== 'it') {
-      res.status(403).json({ error: 'سجل الرسائل متاح للمشرف العام وإدارة التكنولوجيا (IT) فقط.' });
+    if (!isSuperAdminUser(actor)) {
+      res.status(403).json({ error: 'سجل الرسائل متاح داخل منطقة المشرف العام فقط.' });
       return;
     }
     res.json({ logs: smsLogsStore, totalCount: totalSmsSentCount });
@@ -1690,8 +1730,8 @@ async function startServer() {
 
   app.get('/api/sms/stats', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.authUser!;
-    if (!isSuperAdminUser(actor) && actor.rolePreset !== 'it') {
-      res.status(403).json({ error: 'إحصائيات الرسائل متاحة للمشرف العام وإدارة التكنولوجيا (IT) فقط.' });
+    if (!isSuperAdminUser(actor)) {
+      res.status(403).json({ error: 'إحصائيات الرسائل متاحة داخل منطقة المشرف العام فقط.' });
       return;
     }
     const successCount = smsLogsStore.filter((l) => l.success).length;

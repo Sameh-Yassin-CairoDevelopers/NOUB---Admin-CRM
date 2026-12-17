@@ -11,6 +11,7 @@ import {
   GitBranch,
   KeyRound,
   Link2,
+  Megaphone,
   Plus,
   RefreshCw,
   Search,
@@ -21,6 +22,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { ADVERTISING_PARTNERS_SEED } from '../data/partnersSeedData';
 import type {
   AppUserAccount,
   PartnerBranchRecord,
@@ -746,15 +748,8 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
     activeTab === 'inspections'
       ? 'كشوفات وفحص المركبات الواردة'
       : activeTab === 'accounts'
-        ? 'حسابات الشركاء الميدانيين ذات الشاشة الواحدة'
-        : 'دليل الشركاء والعقود والفروع (Partner Platform)';
-
-  const headerDesc =
-    activeTab === 'inspections'
-      ? 'مراجعة تقارير الفحص الميداني وصور المركبات الواردة من الورش والمغاسل واعتمادها للتشغيل.'
-      : activeTab === 'accounts'
-        ? 'إصدار وإدارة حسابات الشركاء الخارجية المعزولة بشاشة بوابة واحدة فقط لرفع فحص وصور المركبات دون أي وصول لبيانات موظفي الشركة.'
-        : 'ملفات الشركاء الشاملة (من استقطب وتعاقد وتاريخ انتهاء العقد، تعدد الفروع، وربط فريق الشريك بموظفي الشركة).';
+        ? 'حسابات الشركاء الميدانيين'
+        : 'دليل الشركاء والعقود والفروع';
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
@@ -780,7 +775,6 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
             )}
             <h2 className="text-base font-bold text-[var(--app-text)]">{headerTitle}</h2>
           </div>
-          <p className="text-xs text-[var(--app-muted)] max-w-3xl">{headerDesc}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -873,10 +867,14 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
           </div>
 
           <div className="card-2027 p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">ملفات الشركاء والعقود وحسابات الشاشة الواحدة</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[var(--app-text)]">
+                  الشركاء الميدانيون (فحص وتجهيز المركبات)
+                </h3>
+              </div>
               <span className="text-xs font-semibold text-[var(--app-muted)] tabular-nums">
-                {filteredPartners.length} شريك
+                {filteredPartners.length} شريك ميداني
               </span>
             </div>
 
@@ -1025,6 +1023,49 @@ export const PartnersManagementView: React.FC<PartnersManagementViewProps> = ({
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          <div className="card-2027 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--app-border)]">
+              <div className="flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
+                <div>
+                  <h3 className="text-sm font-bold text-[var(--app-text)]">
+                    النوع الثاني: شركاء الإعلان والترويج المشترك (قيد التمهيد والفتح قريباً)
+                  </h3>
+                  <p className="text-[11px] text-[var(--app-muted)] mt-0.5">
+                    شراكات تسويقية وترويجية لنشر تطبيق 4B عبر العلامات التجارية وسلاسل التجزئة الكبرى (مستقلة عن فحص المركبات)
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-[var(--app-accent)] tabular-nums">
+                {ADVERTISING_PARTNERS_SEED.length} شركاء إعلان
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {ADVERTISING_PARTNERS_SEED.map((adv) => (
+                <div
+                  key={adv.id}
+                  className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/60 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-[var(--app-text)]">{adv.nameAr}</p>
+                      <p className="text-[11px] font-semibold text-[var(--app-accent)] mt-0.5">
+                        {adv.productOrScale}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 shrink-0">
+                      {adv.statusLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--app-muted)] leading-relaxed">
+                    {adv.proposalSummary}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </div>

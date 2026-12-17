@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getStore } from '../src/server/dbStore';
+import { applyPhase11MasterConsolidation, getStore, persistStore } from '../src/server/dbStore';
 import {
   applyAutomatedCrmDistribution,
   cleanAndRenumberTopics,
@@ -74,15 +74,18 @@ function run() {
 
   ensureAllOperationalSeeds(db, db.companySettings?.companyId || 'default-company');
   migrate4BTasksAndFactualApps(db);
+  applyPhase11MasterConsolidation(db);
+  db.auditLogs = [];
+  persistStore(db);
 
   const cs = db.companySettings;
   const lines: string[] = [];
 
   lines.push(`-- ============================================================================`);
-  lines.push(`-- NOUB-CRM — Clean Start-From-Zero Database Export (PostgreSQL / Supabase)`);
+  lines.push(`-- مشاوير للمنصات الرقمية (4B Unified CRM) — Clean Database Export (PostgreSQL / Supabase)`);
   lines.push(`-- Generated: ${new Date().toISOString()}`);
-  lines.push(`-- Active Tasks: ${db.taskAssignments.length} | Approved Company Records: ${db.companyApprovedRecords.length} | Topics: ${(db.tables.marketing_topics || []).length}`);
-  lines.push(`-- Legacy/Dismissed/Duplicate Question Bank: Permanently Purged (0 clutter)`);
+  lines.push(`-- Tasks (Super Admin): ${db.taskAssignments.length} | Approved Records: ${db.companyApprovedRecords.length} | Deliverables: ${(db.tables.deliverables || []).length} | Infra Steps: ${(db.tables.infra_handover_timeline || []).length}`);
+  lines.push(`-- Consolidated Clean Export (0 duplicates, 0 legacy question bank clutter)`);
   lines.push(`-- ============================================================================`);
   lines.push(``);
   lines.push(`-- WARNING: This permanently deletes everything inside public schema.`);
@@ -114,7 +117,7 @@ function run() {
   lines.push(`CREATE TABLE public.company_settings (`);
   lines.push(`  id TEXT PRIMARY KEY DEFAULT 'default',`);
   lines.push(`  company_id TEXT NOT NULL UNIQUE DEFAULT 'default-company',`);
-  lines.push(`  company_name TEXT NOT NULL DEFAULT 'NOUB-CRM',`);
+  lines.push(`  company_name TEXT NOT NULL DEFAULT 'مشاوير للمنصات الرقمية',`);
   lines.push(`  company_tagline TEXT NOT NULL DEFAULT '',`);
   lines.push(`  legal_name TEXT DEFAULT '',`);
   lines.push(`  tax_id TEXT DEFAULT '',`);
@@ -138,7 +141,7 @@ function run() {
   lines.push(`  id, company_id, company_name, company_tagline, legal_name, tax_id, commercial_register, primary_domain, hq_label, currency_code, timezone, logo_url, departments, branches, projects, initialized, updated_by`);
   lines.push(`) VALUES (`);
   lines.push(
-    `  ${sqlEscape(cs.id || 'default')}, ${sqlEscape(cs.companyId || 'default-company')}, ${sqlEscape(cs.companyName || 'شركة مشاوير للنظم الرقمية والتقنية')}, ${sqlEscape(cs.companyTagline || '')}, ${sqlEscape(cs.legalName || '')}, ${sqlEscape(cs.taxId || '')}, ${sqlEscape(cs.commercialRegister || '')}, ${sqlEscape(cs.primaryDomain || '')}, ${sqlEscape(cs.hqLabel || '')}, ${sqlEscape(cs.currencyCode || 'EGP')}, ${sqlEscape(cs.timezone || 'Africa/Cairo')}, ${sqlEscape(cs.logoUrl || '')}, ${sqlEscape(cs.departments || [])}, ${sqlEscape(cs.branches || [])}, ${sqlEscape(cs.projects || [])}, ${sqlEscape(Boolean(cs.initialized))}, ${sqlEscape(cs.updatedBy || '')}`
+    `  ${sqlEscape(cs.id || 'default')}, ${sqlEscape(cs.companyId || 'default-company')}, ${sqlEscape(cs.companyName || 'مشاوير للمنصات الرقمية')}, ${sqlEscape(cs.companyTagline || '')}, ${sqlEscape(cs.legalName || '')}, ${sqlEscape(cs.taxId || '')}, ${sqlEscape(cs.commercialRegister || '')}, ${sqlEscape(cs.primaryDomain || '')}, ${sqlEscape(cs.hqLabel || '')}, ${sqlEscape(cs.currencyCode || 'EGP')}, ${sqlEscape(cs.timezone || 'Africa/Cairo')}, ${sqlEscape(cs.logoUrl || '')}, ${sqlEscape(cs.departments || [])}, ${sqlEscape(cs.branches || [])}, ${sqlEscape(cs.projects || [])}, ${sqlEscape(Boolean(cs.initialized))}, ${sqlEscape(cs.updatedBy || '')}`
   );
   lines.push(`);`);
   lines.push(``);
@@ -423,14 +426,14 @@ function run() {
   lines.push(`  username TEXT DEFAULT '',`);
   lines.push(`  owner TEXT DEFAULT '',`);
   lines.push(`  status TEXT DEFAULT '',`);
-  lines.push(`  cost NUMERIC(14,2) DEFAULT 0,`);
+  lines.push(`  cost TEXT DEFAULT '',`);
   lines.push(`  notes TEXT DEFAULT ''`);
   lines.push(`);`);
   lines.push(``);
   for (const pr of providers) {
     lines.push(`INSERT INTO public.providers (id, name, category, url, username, owner, status, cost, notes) VALUES (`);
     lines.push(
-      `  ${sqlEscape(pr.id)}, ${sqlEscape(pr.name || '')}, ${sqlEscape(pr.category || '')}, ${sqlEscape(pr.url || '')}, ${sqlEscape(pr.username || '')}, ${sqlEscape(pr.owner || '')}, ${sqlEscape(pr.status || '')}, ${sqlNum(pr.cost, 0)}, ${sqlEscape(pr.notes || '')}`
+      `  ${sqlEscape(pr.id)}, ${sqlEscape(pr.name || '')}, ${sqlEscape(pr.category || '')}, ${sqlEscape(pr.url || '')}, ${sqlEscape(pr.username || '')}, ${sqlEscape(pr.owner || '')}, ${sqlEscape(pr.status || '')}, ${sqlEscape(String(pr.cost ?? ''))}, ${sqlEscape(pr.notes || '')}`
     );
     lines.push(`);`);
   }
@@ -1061,13 +1064,45 @@ function run() {
   lines.push(`  party TEXT DEFAULT '',`);
   lines.push(`  level TEXT DEFAULT '',`);
   lines.push(`  person TEXT NOT NULL,`);
-  lines.push(`  role TEXT DEFAULT '',`);
+  lines.push(`  title TEXT DEFAULT '',`);
+  lines.push(`  job_status TEXT DEFAULT '',`);
+  lines.push(`  voip_ext TEXT DEFAULT '',`);
+  lines.push(`  contact TEXT DEFAULT '',`);
+  lines.push(`  assigned_device TEXT DEFAULT '',`);
+  lines.push(`  duties TEXT DEFAULT '',`);
   lines.push(`  company_id TEXT DEFAULT 'default-company'`);
   lines.push(`);`);
   lines.push(``);
   for (const tm of teamRoster) {
-    lines.push(`INSERT INTO public.team (id, app_id, party, level, person, role, company_id) VALUES (`);
-    lines.push(`  ${sqlEscape(tm.id)}, ${sqlEscape(tm.app_id || '')}, ${sqlEscape(tm.party || '')}, ${sqlEscape(tm.level || '')}, ${sqlEscape(tm.person || '')}, ${sqlEscape(tm.role || '')}, ${sqlEscape(tm.company_id || 'default-company')}`);
+    lines.push(`INSERT INTO public.team (id, app_id, party, level, person, title, job_status, voip_ext, contact, assigned_device, duties, company_id) VALUES (`);
+    lines.push(`  ${sqlEscape(tm.id)}, ${sqlEscape(tm.app_id || '')}, ${sqlEscape(tm.party || '')}, ${sqlEscape(tm.level || '')}, ${sqlEscape(tm.person || '')}, ${sqlEscape(tm.title || tm.role || '')}, ${sqlEscape(tm.job_status || '')}, ${sqlEscape(tm.voip_ext || '')}, ${sqlEscape(tm.contact || '')}, ${sqlEscape(tm.assigned_device || '')}, ${sqlEscape(tm.duties || '')}, ${sqlEscape(tm.company_id || 'default-company')}`);
+    lines.push(`);`);
+  }
+  lines.push(``);
+
+  // 27. Infrastructure Handover Timeline
+  const infraTimeline = (db.tables.infra_handover_timeline || []) as any[];
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`-- 27. INFRASTRUCTURE HANDOVER TIMELINE (${infraTimeline.length})`);
+  lines.push(`-- ----------------------------------------------------------------------------`);
+  lines.push(`CREATE TABLE public.infra_handover_timeline (`);
+  lines.push(`  id TEXT PRIMARY KEY,`);
+  lines.push(`  order_num INTEGER NOT NULL DEFAULT 1,`);
+  lines.push(`  phase_tag TEXT DEFAULT '',`);
+  lines.push(`  title TEXT NOT NULL,`);
+  lines.push(`  details TEXT DEFAULT '',`);
+  lines.push(`  category TEXT DEFAULT '',`);
+  lines.push(`  owner TEXT DEFAULT '',`);
+  lines.push(`  status TEXT DEFAULT 'لم يبدأ',`);
+  lines.push(`  progress_pct INTEGER NOT NULL DEFAULT 0,`);
+  lines.push(`  related_asset TEXT DEFAULT '',`);
+  lines.push(`  company_id TEXT DEFAULT 'default-company',`);
+  lines.push(`  updated_at TEXT DEFAULT ''`);
+  lines.push(`);`);
+  lines.push(``);
+  for (const step of infraTimeline) {
+    lines.push(`INSERT INTO public.infra_handover_timeline (id, order_num, phase_tag, title, details, category, owner, status, progress_pct, related_asset, company_id, updated_at) VALUES (`);
+    lines.push(`  ${sqlEscape(step.id)}, ${sqlNum(step.orderNum, 1)}, ${sqlEscape(step.phaseTag || '')}, ${sqlEscape(step.title || '')}, ${sqlEscape(step.details || '')}, ${sqlEscape(step.category || '')}, ${sqlEscape(step.owner || '')}, ${sqlEscape(step.status || 'لم يبدأ')}, ${sqlNum(step.progressPct, 0)}, ${sqlEscape(step.relatedAsset || '')}, ${sqlEscape(step.company_id || 'default-company')}, ${sqlEscape(step.updated_at || '')}`);
     lines.push(`);`);
   }
   lines.push(``);
@@ -1085,19 +1120,22 @@ function run() {
   const fullSql = lines.join('\n');
 
   const targetPath1 = path.resolve(process.cwd(), 'database/clean_noub_crm_supabase.sql');
-  const targetPath2 = path.resolve(process.cwd(), 'public/exports/clean_noub_crm_answers.sql');
-  const targetPath3 = path.resolve(process.cwd(), 'public/exports/meshawir_noub_crm_latest.sql');
+  const targetPath2 = path.resolve(process.cwd(), 'database/meshawir_4b_final_clean.sql');
+  const targetPath3 = path.resolve(process.cwd(), 'public/exports/clean_noub_crm_answers.sql');
+  const targetPath4 = path.resolve(process.cwd(), 'public/exports/meshawir_noub_crm_latest.sql');
 
   fs.mkdirSync(path.dirname(targetPath1), { recursive: true });
-  fs.mkdirSync(path.dirname(targetPath2), { recursive: true });
+  fs.mkdirSync(path.dirname(targetPath3), { recursive: true });
   fs.writeFileSync(targetPath1, fullSql, 'utf8');
   fs.writeFileSync(targetPath2, fullSql, 'utf8');
   fs.writeFileSync(targetPath3, fullSql, 'utf8');
+  fs.writeFileSync(targetPath4, fullSql, 'utf8');
 
   console.log('Generated clean Start-From-Zero SQL files:');
   console.log(`- ${targetPath1} (${(fullSql.length / 1024).toFixed(1)} KB)`);
   console.log(`- ${targetPath2} (${(fullSql.length / 1024).toFixed(1)} KB)`);
   console.log(`- ${targetPath3} (${(fullSql.length / 1024).toFixed(1)} KB)`);
+  console.log(`- ${targetPath4} (${(fullSql.length / 1024).toFixed(1)} KB)`);
 }
 
 run();

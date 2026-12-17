@@ -56,7 +56,9 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [viewLayout, setViewLayout] = useState<'cards' | 'table'>('table');
+  const [viewLayout, setViewLayout] = useState<'cards' | 'table'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'cards' : 'table'
+  );
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AnyRecord | null>(null);
@@ -500,7 +502,14 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--app-muted)]">
-                          {row.location && <span>الموقع: {row.location}</span>}
+                          {row.assigned_to && (
+                            <span className="font-semibold text-[var(--app-accent)]">
+                              العهدة: {row.assigned_to}
+                            </span>
+                          )}
+                          {(row.location || row.location_room) && (
+                            <span>الموقع: {row.location || row.location_room}</span>
+                          )}
                           {row.vendor && <span>المورد: {row.vendor}</span>}
                           {row.invoice_ref && <span>الفاتورة: {row.invoice_ref}</span>}
                           {row.status && <span>الحالة: {row.status}</span>}
@@ -552,9 +561,9 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
       )}
 
       {/* Toolbar */}
-      <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
-          <div className="relative flex-1 min-w-[200px] max-w-xs">
+      <div className="card-2027 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0 w-full sm:w-auto">
+          <div className="relative flex-1 min-w-[180px] w-full sm:w-auto sm:max-w-xs">
             <Search className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -572,7 +581,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
               aria-label={`تصفية حسب ${f.label}`}
               value={filters[f.key] || ''}
               onChange={(e) => setFilters((prev) => ({ ...prev, [f.key]: e.target.value }))}
-              className="px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+              className="w-full sm:w-auto px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
             >
               <option value="">كل {f.label}</option>
               {f.type === 'ref'
@@ -590,7 +599,7 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end shrink-0">
           <div className="ui-tab-bar">
             <button
               type="button"
@@ -837,9 +846,9 @@ export const DataGridView: React.FC<DataGridViewProps> = ({
             </table>
           </div>
           <div className="px-4 py-2.5 bg-[var(--app-surface-2)] border-t border-[var(--app-border)] flex items-center justify-between text-xs text-[var(--app-muted)]">
-            <span>عدد السجلات المعروضة · اضغط على أي صف لفتح البطاقة المنبثقة</span>
+            <span>السجلات</span>
             <span className="font-mono tabular-nums font-bold text-[var(--app-text)]">
-              {filteredAndSortedRows.length} من {rows.length}
+              {filteredAndSortedRows.length} / {rows.length}
             </span>
           </div>
         </div>

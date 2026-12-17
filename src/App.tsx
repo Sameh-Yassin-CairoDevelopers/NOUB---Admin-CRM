@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard,
   Layers,
@@ -22,7 +22,6 @@ import {
   Users,
   ShieldCheck,
   Archive,
-  Network,
   PanelRightClose,
   PanelRightOpen,
   Megaphone,
@@ -32,7 +31,6 @@ import {
   BarChart3,
   Send,
   Settings,
-  Ticket,
   CheckCircle2,
   Clock,
   HardDrive,
@@ -53,6 +51,8 @@ import {
   History,
   Workflow,
   HelpCircle,
+  ArrowUp,
+  Presentation,
 } from 'lucide-react';
 import { TABLES } from './data/tables';
 import {
@@ -95,29 +95,96 @@ import type {
 import { LoginView } from './components/LoginView';
 import { NoubBrandLogo } from './components/NoubBrandLogo';
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
-import { AppWorkspaceView } from './components/AppWorkspaceView';
-import { DataGridView } from './components/DataGridView';
-import { HandoverView } from './components/HandoverView';
-import { InteractiveRackView } from './components/InteractiveRackView';
-import { OfficeFloorPlanView } from './components/OfficeFloorPlanView';
-import { EcosystemWorkspaceView } from './components/EcosystemWorkspaceView';
-import { MarketingWorkspaceView } from './components/MarketingWorkspaceView';
-import { SettingsView } from './components/SettingsView';
-import { TaskRoutingView } from './components/TaskRoutingView';
-import { ApprovalsWorkspaceView } from './components/ApprovalsWorkspaceView';
-import { OrgGovernanceView } from './components/OrgGovernanceView';
-import { DocumentsWorkspaceView } from './components/DocumentsWorkspaceView';
-import { LegalWorkspaceView } from './components/LegalWorkspaceView';
-import { OperationsWorkspaceView } from './components/OperationsWorkspaceView';
-import { BroadNetSmsView } from './components/BroadNetSmsView';
-import { PartnersManagementView } from './components/PartnersManagementView';
-import { PartnerPortalView } from './components/PartnerPortalView';
-import { PermissionsView } from './components/PermissionsView';
-import { ArchiveOriginalDataView } from './components/ArchiveOriginalDataView';
-import { SuperAdminQuestionBankView } from './components/SuperAdminQuestionBankView';
-import { CompanySetupView } from './components/CompanySetupView';
-import { FutureProjectsView } from './components/FutureProjectsView';
-import { B2BPackagesWorkspace } from './components/B2BPackagesWorkspace';
+
+const DataGridView = lazy(() =>
+  import('./components/DataGridView').then((m) => ({ default: m.DataGridView }))
+);
+const HandoverView = lazy(() =>
+  import('./components/HandoverView').then((m) => ({ default: m.HandoverView }))
+);
+const InteractiveRackView = lazy(() =>
+  import('./components/InteractiveRackView').then((m) => ({ default: m.InteractiveRackView }))
+);
+const OfficeFloorPlanView = lazy(() =>
+  import('./components/OfficeFloorPlanView').then((m) => ({ default: m.OfficeFloorPlanView }))
+);
+const EcosystemWorkspaceView = lazy(() =>
+  import('./components/EcosystemWorkspaceView').then((m) => ({ default: m.EcosystemWorkspaceView }))
+);
+const MarketingWorkspaceView = lazy(() =>
+  import('./components/MarketingWorkspaceView').then((m) => ({ default: m.MarketingWorkspaceView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const TaskRoutingView = lazy(() =>
+  import('./components/TaskRoutingView').then((m) => ({ default: m.TaskRoutingView }))
+);
+const ApprovalsWorkspaceView = lazy(() =>
+  import('./components/ApprovalsWorkspaceView').then((m) => ({ default: m.ApprovalsWorkspaceView }))
+);
+const OrgGovernanceView = lazy(() =>
+  import('./components/OrgGovernanceView').then((m) => ({ default: m.OrgGovernanceView }))
+);
+const DocumentsWorkspaceView = lazy(() =>
+  import('./components/DocumentsWorkspaceView').then((m) => ({ default: m.DocumentsWorkspaceView }))
+);
+const LegalWorkspaceView = lazy(() =>
+  import('./components/LegalWorkspaceView').then((m) => ({ default: m.LegalWorkspaceView }))
+);
+const OperationsWorkspaceView = lazy(() =>
+  import('./components/OperationsWorkspaceView').then((m) => ({ default: m.OperationsWorkspaceView }))
+);
+const BroadNetSmsView = lazy(() =>
+  import('./components/BroadNetSmsView').then((m) => ({ default: m.BroadNetSmsView }))
+);
+const PartnersManagementView = lazy(() =>
+  import('./components/PartnersManagementView').then((m) => ({ default: m.PartnersManagementView }))
+);
+const PartnerPortalView = lazy(() =>
+  import('./components/PartnerPortalView').then((m) => ({ default: m.PartnerPortalView }))
+);
+const PermissionsView = lazy(() =>
+  import('./components/PermissionsView').then((m) => ({ default: m.PermissionsView }))
+);
+const ArchiveOriginalDataView = lazy(() =>
+  import('./components/ArchiveOriginalDataView').then((m) => ({
+    default: m.ArchiveOriginalDataView,
+  }))
+);
+const SuperAdminQuestionBankView = lazy(() =>
+  import('./components/SuperAdminQuestionBankView').then((m) => ({
+    default: m.SuperAdminQuestionBankView,
+  }))
+);
+const CompanySetupView = lazy(() =>
+  import('./components/CompanySetupView').then((m) => ({ default: m.CompanySetupView }))
+);
+const FutureProjectsView = lazy(() =>
+  import('./components/FutureProjectsView').then((m) => ({ default: m.FutureProjectsView }))
+);
+const B2BPackagesWorkspace = lazy(() =>
+  import('./components/B2BPackagesWorkspace').then((m) => ({ default: m.B2BPackagesWorkspace }))
+);
+const TechSubscriptionsWorkspace = lazy(() =>
+  import('./components/TechSubscriptionsWorkspace').then((m) => ({
+    default: m.TechSubscriptionsWorkspace,
+  }))
+);
+const ExecutivePresentationView = lazy(() =>
+  import('./components/ExecutivePresentationView').then((m) => ({
+    default: m.ExecutivePresentationView,
+  }))
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div className="min-h-[38vh] flex items-center justify-center p-6">
+    <div className="card-2027 px-5 py-4 flex items-center gap-3 text-xs font-semibold text-[var(--app-muted)]">
+      <span className="w-4 h-4 rounded-full border-2 border-[var(--app-accent)] border-t-transparent animate-spin" />
+      <span>جاري الفتح...</span>
+    </div>
+  </div>
+);
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode; onResetHome?: () => void },
@@ -178,6 +245,7 @@ const VIEW_ICONS: Partial<Record<ViewId, React.ReactNode>> = {
   'org-external': <Handshake className="w-4 h-4 shrink-0" />,
   'dash-alerts': <Bell className="w-4 h-4 shrink-0" />,
   'dash-charts': <BarChart3 className="w-4 h-4 shrink-0" />,
+  'owner-briefing': <Presentation className="w-4 h-4 shrink-0" />,
   'task-routing': <Send className="w-4 h-4 shrink-0" />,
   documents: <FolderOpen className="w-4 h-4 shrink-0" />,
   'legal-workspace': <Scale className="w-4 h-4 shrink-0" />,
@@ -228,21 +296,14 @@ interface NavHubDef {
 const NAV_HUBS: NavHubDef[] = [
   {
     id: 'hub-dashboard',
-    label: 'لوحة القيادة',
+    label: 'لوحة القيادة والمهام',
     icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'dash', label: 'نظرة عامة KPIs' },
-      { id: 'dash-alerts', label: 'التنبيهات والقرارات' },
-      { id: 'dash-charts', label: 'الرسوم البيانية' },
-    ],
-  },
-  {
-    id: 'hub-tasks',
-    label: 'المهام والاعتمادات',
-    icon: <BadgeCheck className="w-4 h-4 shrink-0" />,
-    tabs: [
+      { id: 'dash', label: 'نظرة عامة KPIs والتحليلات' },
+      { id: 'dash-alerts', label: 'التنبيهات والاستحقاقات' },
       { id: 'task-routing', label: 'مهامي وتوزيع المهام' },
       { id: 'approvals', label: 'الطلبات والاعتماد المالي' },
+      { id: 'owner-briefing', label: 'العرض التنفيذي (PDF)' },
     ],
   },
   {
@@ -259,70 +320,47 @@ const NAV_HUBS: NavHubDef[] = [
       { id: 'legal-workspace', label: 'الشؤون القانونية' },
       { id: 'marketing', label: 'التسويق والحملات' },
       { id: 'marketing-budget', label: 'ميزانية التسويق' },
+      { id: 'eco-finance', label: 'المالية: الفواتير والموردون' },
+      { id: 'eco-ledger', label: 'المالية: الدفتر العام والتسويات' },
+      { id: 'payments', label: 'المالية: سجل السداد والعقود' },
+      { id: 'eco-infra', label: 'التكنولوجيا: السحابة والشبكات' },
+      { id: 'domains', label: 'التكنولوجيا: الدومينات والاشتراكات' },
     ],
   },
   {
     id: 'hub-apps',
-    label: 'منظومة 4B والمشاريع',
+    label: 'منظومة 4B',
     icon: <AppWindow className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'eco-4b', label: 'إدارة تطبيق 4B والتشغيل' },
-      { id: 'app-workspace', label: 'مسار استلام التطبيق (التسليم)' },
-      { id: 'future-projects', label: 'المشاريع المستقبلية والأفكار' },
-    ],
-  },
-  {
-    id: 'hub-partners',
-    label: 'الشركاء الميدانيون',
-    icon: <Handshake className="w-4 h-4 shrink-0" />,
-    tabs: [
-      { id: 'partners', label: 'دليل الشركاء والعقود والفروع' },
+      { id: 'eco-4b', label: 'إدارة تطبيق 4B والاستلام' },
+      { id: 'partners', label: 'الشركاء الميدانيون والعقود' },
       { id: 'partner-inspections', label: 'كشوفات وفحص المركبات' },
       { id: 'partner-accounts', label: 'حسابات بوابة الشركاء' },
       { id: 'eco-4b-b2b', label: 'باقات الشركات B2B' },
     ],
   },
   {
-    id: 'hub-sms',
-    label: 'بوابة الرسائل (SMS)',
-    icon: <Smartphone className="w-4 h-4 shrink-0" />,
-    tabs: [{ id: 'broadnet-sms', label: 'إرسال الرسائل (SMS)' }],
-  },
-  {
     id: 'hub-infra',
-    label: 'المقر والبنية التحتية',
+    label: 'المقر والتجهيزات',
     icon: <Server className="w-4 h-4 shrink-0" />,
     tabs: [
-      { id: 'rack', label: 'الراك التفاعلي والشبكة' },
       { id: 'floorplan', label: 'مخطط المقر التفاعلي (2D)' },
-      { id: 'eco-infra', label: 'السحابة والشبكات' },
+      { id: 'rack', label: 'الراك التفاعلي والشبكة' },
       { id: 'hardware_assets', label: 'حصر الأجهزة والعُهد' },
-      { id: 'handover', label: 'حزمة تسليم البنية التحتية' },
-    ],
-  },
-  {
-    id: 'hub-finance',
-    label: 'المالية والاشتراكات',
-    icon: <Receipt className="w-4 h-4 shrink-0" />,
-    tabs: [
-      { id: 'eco-finance', label: 'الفواتير والموردون' },
-      { id: 'eco-ledger', label: 'الدفتر العام والتسويات' },
-      { id: 'payments', label: 'سجل السداد والعقود' },
-      { id: 'domains', label: 'الدومينات والاستضافة' },
-      { id: 'wanted_domains', label: 'دومينات مطلوبة' },
-      { id: 'telecom_lines', label: 'خطوط الاتصالات' },
-      { id: 'providers', label: 'المزودون والاشتراكات' },
-      { id: 'sites', label: 'المواقع والروابط' },
-      { id: 'api_keys', label: 'مفاتيح API' },
     ],
   },
   {
     id: 'hub-system',
-    label: 'النظام والإعدادات',
+    label: 'الإعدادات وإدارة النظام (سامح)',
     icon: <Settings className="w-4 h-4 shrink-0" />,
+    superAdminOnly: true,
     tabs: [
-      { id: 'company-setup', label: 'تأسيس وإعدادات الشركة' },
+      { id: 'company-setup', label: 'هوية الشركة والسجلات' },
       { id: 'permissions', label: 'الصلاحيات والمستخدمون' },
+      { id: 'handover', label: 'ملف تسليم البنية التحتية' },
+      { id: 'broadnet-sms', label: 'بوابة الرسائل (SMS)' },
+      { id: 'archive-c', label: 'الأرشيف المركزي (C)' },
+      { id: 'archive-questions', label: 'بنك القرارات المرجعي' },
       { id: 'settings', label: 'المظهر وكلمة المرور' },
       { id: 'settings-alerts', label: 'تنبيهات المهام والبريد' },
       { id: 'settings-sync', label: 'المزامنة والنسخ الاحتياطي' },
@@ -333,20 +371,20 @@ const NAV_HUBS: NavHubDef[] = [
 
 const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>> = {
   'archive-c': {
-    title: 'الأرشيف المركزي الشامل — البيانات الأصلية (تصنيف C)',
-    subtitle: 'مراجعة جميع السجلات والملفات والفواتير والمتعارضات التاريخية واعتمادها أو إعادة توزيعها عبر المشرف العام فقط',
+    title: 'الأرشيف المركزي للبيانات (C)',
+    subtitle: 'السجل المرجعي التاريخي الخاص بالمشرف العام',
   },
   'archive-questions': {
-    title: 'بنك أسئلة المشرف العام التفاعلي',
-    subtitle: 'أسئلة حسم وتصنيف مستخرجة مباشرة من الأرشيف وتتحول إجاباتها فوراً إلى بيانات معتمدة أو مهام',
+    title: 'بنك القرارات المرجعي',
+    subtitle: 'سجل القرارات المعتمدة الخاص بالمشرف العام',
   },
   'company-setup': {
-    title: 'تأسيس وإعدادات الشركة',
-    subtitle: 'تحديد اسم الشركة والأقسام والمشاريع وإدارة السجلات المعتمدة والنسخ الاحتياطي وتصفير مساحات العمل',
+    title: 'هوية الشركة والسجلات المعتمدة',
+    subtitle: 'إدارة بيانات شركة مشاوير والأقسام والسجلات المعتمدة والنسخ الاحتياطي',
   },
   dash: {
-    title: 'مؤشرات الأداء (KPIs)',
-    subtitle: 'ملخص الحالة التشغيلية والمالية والمهام النشطة للشركة',
+    title: 'لوحة القيادة ومؤشرات الأداء (KPIs)',
+    subtitle: 'ملخص الحالة التشغيلية والمالية وجاهزية تطبيق 4B وتوزيع الالتزامات',
   },
   approvals: {
     title: 'دورة الطلبات والاعتماد المالي',
@@ -371,6 +409,10 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   'dash-charts': {
     title: 'الرسوم البيانية والتحليلات',
     subtitle: 'توزيع الالتزامات ومؤشرات الإنجاز وتقدم الأعمال',
+  },
+  'owner-briefing': {
+    title: 'العرض التنفيذي لصاحب الشركة (PDF)',
+    subtitle: 'عرض شرائح مستقل ومختصر لجاهزية تطبيق 4B والمقر وفريق العمل والشركاء',
   },
   'task-routing': {
     title: 'مهامي وتوزيع المهام',
@@ -421,20 +463,20 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'توثيق تسليم الأجهزة والشبكات والخدمات التقنية للشركة',
   },
   'eco-4b': {
-    title: 'إدارة تطبيق 4B والتشغيل',
-    subtitle: 'المركز الدائم لإدارة مكونات المنظومة، المتطلبات والمهام، فريق التطبيق، وسجل القرارات والاستفسارات',
+    title: 'إدارة تطبيق 4B ومسار الاستلام',
+    subtitle: 'مكونات المنظومة، مسار استلام البنود، المتطلبات الفنية، والقرارات المعتمدة',
   },
   'eco-4b-b2b': {
-    title: 'باقات الشركات والعقود (B2B) — الشركاء الميدانيون',
-    subtitle: 'تصميم وحفظ ومشاركة عروض باقات الشركات والكوبونات مسبقة الدفع وربطها بالشركاء والفرق',
+    title: 'باقات الشركات والعقود (B2B)',
+    subtitle: 'باقات الكوبونات مسبقة الدفع وعقود الشركات والمؤسسات',
   },
   'future-projects': {
-    title: 'المشاريع المستقبلية والأفكار (مرجع قراءة فقط)',
-    subtitle: 'سجل معلوماتي مرجعي معزول لمشاريع دارو ووكالة والشركة المصرية الكويتية والأفكار التوسعية المستقبلية',
+    title: 'المشاريع المؤجلة (مرجع)',
+    subtitle: 'سجل مرجعي معزول خارج التشغيل النشط لتطبيق 4B',
   },
   'eco-infra': {
     title: 'السحابة والشبكات والعتاد والمزودون',
-    subtitle: 'الشبكات وبروتوكولات الربط واتفاقيات SLA والنسخ الاحتياطي',
+    subtitle: 'الشبكات واتفاقيات مستوى الخدمة والنسخ الاحتياطي',
   },
   'eco-finance': {
     title: 'الفواتير الضريبية والموردون',
@@ -445,12 +487,12 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'قيود الإيرادات والمصروفات وتسويات المزودين والالتزامات',
   },
   'app-workspace': {
-    title: 'مسار استلام تطبيق 4B — مرحلة التسليم',
-    subtitle: 'متابعة مراحل وبنود الاستلام الخمس، نسب الإنجاز، وإغلاق ملف الاستلام كمرجع بعد الاكتمال',
+    title: 'مسار استلام تطبيق 4B',
+    subtitle: 'متابعة مراحل الاستلام ونسب الإنجاز واعتماد التسليم النهائي',
   },
   marketing: {
     title: 'إدارة التسويق والحملات',
-    subtitle: 'خطط النشر والمبادرات التسويقية للشركة',
+    subtitle: 'خطط الإطلاق والمبادرات التسويقية لتطبيق 4B',
   },
   'marketing-budget': {
     title: 'ميزانية وتكاليف الدعاية',
@@ -458,7 +500,7 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
   },
   permissions: {
     title: 'إدارة الصلاحيات وحسابات المستخدمين',
-    subtitle: 'تحديد الأدوار (مدير مبيعات، مدير فريق، موظف، مشرف) والشاشات المسموحة لكل حساب',
+    subtitle: 'تحديد الأدوار الوظيفية وصلاحيات الشاشات لكل حساب',
   },
   settings: {
     title: 'إعدادات المظهر وكلمة المرور',
@@ -469,12 +511,12 @@ const VIEW_HEADERS: Partial<Record<ViewId, { title: string; subtitle: string }>>
     subtitle: 'إعداد نافذة التنبيهات والتقارير الدورية التلقائية',
   },
   'settings-sync': {
-    title: 'المزامنة والنسخ الاحتياطي SQL / Excel',
-    subtitle: 'مزامنة البيانات وتصدير قواعد البيانات والملفات',
+    title: 'المزامنة والنسخ الاحتياطي',
+    subtitle: 'مزامنة البيانات وحفظ النسخ الاحتياطية (JSON / Excel)',
   },
   'settings-audit': {
     title: 'سجل المراجعة والتدقيق (Audit Log)',
-    subtitle: 'سجل الحركات الإدارية والتعديلات عبر كافة أقسام المنظومة',
+    subtitle: 'سجل الحركات الإدارية والتعديلات عبر أقسام المنظومة',
   },
 };
 
@@ -501,6 +543,16 @@ function MainApp() {
   const [firstLoginConfirm, setFirstLoginConfirm] = useState('');
   const [firstLoginErr, setFirstLoginErr] = useState<string | null>(null);
   const [firstLoginSaving, setFirstLoginSaving] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 320);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     applyTheme(theme);
@@ -655,6 +707,36 @@ function MainApp() {
     [approvalRequests]
   );
 
+  const mobileBottomTabs = useMemo(() => {
+    if (!currentUser) return [];
+    const candidates: Array<{
+      id: ViewId;
+      label: string;
+      icon: React.ReactNode;
+      badge?: number;
+    }> = [
+      { id: 'dash', label: 'الرئيسية', icon: <LayoutDashboard className="w-5 h-5" /> },
+      {
+        id: 'task-routing',
+        label: 'مهامي',
+        icon: <CheckSquare className="w-5 h-5" />,
+        badge: myUnreadCount > 0 ? myUnreadCount : undefined,
+      },
+      { id: 'eco-4b', label: 'تطبيق 4B', icon: <AppWindow className="w-5 h-5" /> },
+      {
+        id: 'approvals',
+        label: 'الاعتمادات',
+        icon: <BadgeCheck className="w-5 h-5" />,
+        badge: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
+      },
+      { id: 'partners', label: 'الشركاء', icon: <Handshake className="w-5 h-5" /> },
+      { id: 'ops-workspace', label: 'التشغيل', icon: <Truck className="w-5 h-5" /> },
+      { id: 'org-hub', label: 'الإدارات', icon: <Building2 className="w-5 h-5" /> },
+      { id: 'documents', label: 'الوثائق', icon: <FolderOpen className="w-5 h-5" /> },
+    ];
+    return candidates.filter((c) => canUserAccessView(currentUser, c.id)).slice(0, 4);
+  }, [currentUser, myUnreadCount, pendingApprovalsCount]);
+
   const handleNotificationStatus = async (
     id: string,
     status: TaskAssignmentRecord['status']
@@ -664,6 +746,20 @@ function MainApp() {
   };
 
   const headerInfo = useMemo(() => {
+    if (
+      activeView === 'domains' ||
+      activeView === 'wanted_domains' ||
+      activeView === 'telecom_lines' ||
+      activeView === 'providers' ||
+      activeView === 'sites' ||
+      activeView === 'api_keys'
+    ) {
+      return {
+        title: 'إدارة التكنولوجيا: الدومينات والاشتراكات الرقمية',
+        subtitle:
+          'الدومينات النشطة والمطلوبة، الاستضافة وشهادات SSL، خطوط الاتصالات، المزودون، المواقع ومفاتيح API في شاشة واحدة',
+      };
+    }
     const preset = VIEW_HEADERS[activeView];
     if (preset) return preset;
     return {
@@ -673,11 +769,28 @@ function MainApp() {
   }, [activeView, activeTable]);
 
   const activeHub = useMemo(() => {
+    if (activeView === 'settings' && !isSuperAdminAccount(currentUser)) {
+      return {
+        id: 'personal-settings',
+        label: 'إعدادات الحساب الشخصي',
+        icon: <Settings className="w-4 h-4 shrink-0" />,
+        tabs: [{ id: 'settings' as ViewId, label: 'المظهر وكلمة المرور' }],
+      };
+    }
+    if (
+      activeView === 'wanted_domains' ||
+      activeView === 'telecom_lines' ||
+      activeView === 'providers' ||
+      activeView === 'sites' ||
+      activeView === 'api_keys'
+    ) {
+      return NAV_HUBS.find((h) => h.id === 'hub-org') || NAV_HUBS[0];
+    }
     return (
       NAV_HUBS.find((hub) => hub.tabs.some((t) => t.id === activeView)) ||
       NAV_HUBS[0]
     );
-  }, [activeView]);
+  }, [activeView, currentUser]);
 
   const [expandedHubs, setExpandedHubs] = useState<Record<string, boolean>>(() => ({
     [activeHub.id]: true,
@@ -827,12 +940,14 @@ function MainApp() {
 
   if (currentUser.rolePreset === 'field_partner') {
     return (
-      <PartnerPortalView
-        currentUser={currentUser}
-        onSignOut={handleLockOut}
-        onUserUpdated={setCurrentUser}
-        refreshTick={refreshTick}
-      />
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <PartnerPortalView
+          currentUser={currentUser}
+          onSignOut={handleLockOut}
+          onUserUpdated={setCurrentUser}
+          refreshTick={refreshTick}
+        />
+      </Suspense>
     );
   }
 
@@ -887,10 +1002,17 @@ function MainApp() {
           const permittedTabs = hub.tabs.filter((t) => canUserAccessView(currentUser, t.id));
           if (permittedTabs.length === 0) return null;
 
-          const isHubActive = permittedTabs.some((t) => t.id === activeView);
+          const isTechAssetActive =
+            hub.id === 'hub-org' &&
+            (activeView === 'wanted_domains' ||
+              activeView === 'telecom_lines' ||
+              activeView === 'providers' ||
+              activeView === 'sites' ||
+              activeView === 'api_keys');
+          const isHubActive = isTechAssetActive || permittedTabs.some((t) => t.id === activeView);
           const isOpen = Boolean(expandedHubs[hub.id]);
           const showPendingBadge =
-            hub.id === 'hub-tasks' &&
+            hub.id === 'hub-dashboard' &&
             canUserAccessView(currentUser, 'approvals') &&
             pendingApprovalsCount > 0;
 
@@ -935,7 +1057,15 @@ function MainApp() {
               {!collapsed && permittedTabs.length > 1 && isOpen && (
                 <div className="mr-3.5 pr-2.5 border-r border-[var(--app-gold)]/30 space-y-0.5 py-0.5">
                   {permittedTabs.map((tab) => {
-                    const isTabActive = activeView === tab.id;
+                    const isTechGroupTab =
+                      tab.id === 'domains' &&
+                      (activeView === 'domains' ||
+                        activeView === 'wanted_domains' ||
+                        activeView === 'telecom_lines' ||
+                        activeView === 'providers' ||
+                        activeView === 'sites' ||
+                        activeView === 'api_keys');
+                    const isTabActive = isTechGroupTab || activeView === tab.id;
                     const showSubBadge = tab.id === 'approvals' && pendingApprovalsCount > 0;
                     const tabLabel =
                       tab.id === 'dash-alerts' && !isSuperAdmin
@@ -947,7 +1077,7 @@ function MainApp() {
                         key={tab.id}
                         type="button"
                         onClick={() => navigate(tab.id)}
-                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[12px] transition-colors cursor-pointer text-right ${
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 lg:px-2.5 lg:py-1.5 rounded-lg text-[13px] lg:text-[12px] transition-colors cursor-pointer text-right ${
                           isTabActive
                             ? 'bg-[var(--app-gold)] text-[#03263B] font-bold shadow-xs'
                             : 'text-[var(--app-sidebar-text)]/80 hover:bg-white/10 hover:text-[var(--app-sidebar-text)]'
@@ -995,7 +1125,7 @@ function MainApp() {
           onClick={handleLockOut}
           title={collapsed ? 'تسجيل الخروج' : undefined}
           className={`w-full flex items-center justify-center gap-2 ${
-            collapsed ? 'px-2 py-2.5' : 'px-3 py-2'
+            collapsed ? 'px-2 py-2.5' : 'px-3 py-2.5 lg:py-2'
           } text-xs font-medium text-[var(--app-sidebar-text)] hover:bg-white/10 rounded-xl transition-colors whitespace-nowrap cursor-pointer`}
         >
           <LogOut className="w-4 h-4 shrink-0 text-[var(--app-gold)]" />
@@ -1007,24 +1137,37 @@ function MainApp() {
 
   return (
     <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)] flex flex-col lg:flex-row">
-      {/* Mobile Header */}
-      <div className="lg:hidden bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-b border-[var(--app-border)] px-4 py-3 flex items-center justify-between sticky top-0 z-30">
-        <NoubBrandLogo
-          compact
-          inverted
-          companyName={companySettings?.companyName}
-          logoUrl={companySettings?.logoUrl}
-        />
-        <div className="flex items-center gap-2">
+      {/* Telegram-Style Compact Mobile Top App Bar (56px) */}
+      <div className="lg:hidden print:hidden h-14 bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-b border-[var(--app-border)] px-3 flex items-center justify-between gap-2 sticky top-0 z-30">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen((v) => !v)}
+            aria-label="القائمة الرئيسية"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-xl bg-white/10 active:bg-white/20 cursor-pointer shrink-0"
+          >
+            {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+          <div className="min-w-0 flex-1 leading-tight">
+            <span className="block text-[10px] font-semibold text-[var(--app-gold)] truncate">
+              {activeHub.label}
+            </span>
+            <h1 className="text-sm font-bold text-[var(--app-sidebar-text)] truncate">
+              {headerInfo.title}
+            </h1>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setNotifOpen((v) => !v)}
             aria-label="إشعارات المهام"
-            className="relative p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+            className="relative w-10 h-10 inline-flex items-center justify-center rounded-xl bg-white/10 active:bg-white/20 cursor-pointer"
           >
             <Bell className="w-4 h-4 text-[var(--app-gold)]" />
             {myUnreadCount > 0 && (
-              <span className="absolute -top-1 -left-1 px-1.5 py-0.2 rounded-full bg-[var(--app-danger)] text-[10px] font-mono font-bold text-white">
+              <span className="absolute top-1 left-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--app-danger)] text-[10px] font-mono font-bold text-white flex items-center justify-center tabular-nums">
                 {myUnreadCount}
               </span>
             )}
@@ -1033,39 +1176,130 @@ function MainApp() {
             type="button"
             onClick={() => navigate('settings')}
             aria-label="الإعدادات"
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-xl bg-white/10 active:bg-white/20 cursor-pointer"
           >
             <Settings className="w-4 h-4 text-[var(--app-gold)]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen((v) => !v)}
-            aria-label="القائمة"
-            className="p-1.5 rounded-md hover:bg-white/10 cursor-pointer"
-          >
-            {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Hamburger Drawer */}
       {mobileNavOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 flex">
-          <div className="w-72 bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-l border-[var(--app-border)] p-4 h-full overflow-y-auto sidebar-scroll">
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div className="w-[84vw] max-w-xs bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-l border-[var(--app-border)] p-4 pb-8 h-full overflow-y-auto sidebar-scroll shadow-2xl">
             {renderNavContent(false)}
           </div>
           <button
             type="button"
             aria-label="إغلاق القائمة"
-            className="flex-1 bg-slate-950/45 cursor-pointer"
+            className="flex-1 bg-slate-950/55 backdrop-blur-[2px] cursor-pointer"
             onClick={() => setMobileNavOpen(false)}
           />
         </div>
       )}
 
+      {/* Shared Responsive Notifications Dropdown / Sheet */}
+      {notifOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="إغلاق قائمة الإشعارات"
+            className="fixed inset-0 z-40 bg-slate-950/25 lg:bg-transparent cursor-default"
+            onClick={() => setNotifOpen(false)}
+          />
+          <div className="fixed inset-x-3 top-16 lg:inset-x-auto lg:left-6 lg:top-16 lg:w-96 card-2027 shadow-2xl z-50 overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--app-text)]">
+                مهامي وإشعاراتي ({myAssignments.length})
+              </span>
+              <div className="flex items-center gap-3">
+                {canUserAccessView(currentUser, 'task-routing') && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('task-routing')}
+                    className="text-xs font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
+                  >
+                    فتح جميع المهام
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(false)}
+                  aria-label="إغلاق"
+                  className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+                >
+                  <X className="w-4 h-4 text-[var(--app-muted)]" />
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[65dvh] lg:max-h-80 overflow-y-auto divide-y divide-[var(--app-border)]">
+              {myAssignments.length === 0 ? (
+                <div className="p-5 text-center text-xs text-[var(--app-muted)]">
+                  لا توجد مهام مسندة لحسابك حالياً.
+                </div>
+              ) : (
+                [...myAssignments]
+                  .sort((a, b) => {
+                    const rank = (s: TaskAssignmentRecord['status']) => {
+                      const n = normalizeUnifiedTaskStatus(s);
+                      if (n === 'لم يبدأ') return 0;
+                      if (n === 'جاري') return 1;
+                      if (n === 'متوقف') return 2;
+                      if (n === 'مكتمل') return 3;
+                      return 4;
+                    };
+                    return rank(a.status) - rank(b.status);
+                  })
+                  .slice(0, 40)
+                  .map((item) => {
+                    const normStatus = normalizeUnifiedTaskStatus(item.status);
+                    return (
+                      <div key={item.id} className="p-3.5 space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-bold text-[var(--app-accent)]">
+                            {item.sourceRegistryId ? `#${item.sourceRegistryId} · ` : ''}
+                            {item.priority} · {item.category}
+                          </span>
+                          <span className="text-[10px] font-semibold text-[var(--app-muted)]">
+                            {normStatus}
+                          </span>
+                        </div>
+                        <p className="font-bold text-[var(--app-text)] leading-snug">{item.taskTitle}</p>
+                        <div className="flex items-center gap-2 pt-1">
+                          {normStatus !== 'جاري' && normStatus !== 'مكتمل' && (
+                            <button
+                              type="button"
+                              onClick={() => handleNotificationStatus(item.id, 'جاري')}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                            >
+                              <Clock className="w-3.5 h-3.5 text-amber-600" />
+                              <span>بدء التنفيذ</span>
+                            </button>
+                          )}
+                          {normStatus !== 'مكتمل' && (
+                            <button
+                              type="button"
+                              onClick={() => handleNotificationStatus(item.id, 'مكتمل')}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>إكمال</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden lg:block bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-l border-[var(--app-border)] sticky top-0 h-screen shrink-0 transition-[width] duration-200 ease-out ${
+        className={`hidden lg:block print:hidden bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-l border-[var(--app-border)] sticky top-0 h-screen shrink-0 transition-[width] duration-200 ease-out ${
           sidebarCollapsed ? 'w-[76px] p-2.5' : 'w-68 p-4'
         }`}
       >
@@ -1073,15 +1307,15 @@ function MainApp() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:px-6 lg:py-4 max-w-[1540px]">
-        <header className="pb-3.5 mb-4 border-b border-[var(--app-border)] flex flex-wrap items-center justify-between gap-4">
+      <main className="flex-1 min-w-0 p-3 pb-24 sm:p-4 sm:pb-24 lg:px-6 lg:py-4 lg:pb-6 max-w-[1540px] print:p-0 print:max-w-none">
+        <header className="hidden lg:flex print:hidden pb-3.5 mb-4 border-b border-[var(--app-border)] flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
             <button
               type="button"
               onClick={toggleSidebarCollapse}
               title={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
               aria-label={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
-              className="hidden lg:inline-flex mt-1 p-2 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-heading)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer shrink-0"
+              className="mt-1 p-2 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-muted)] hover:text-[var(--app-heading)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer shrink-0"
             >
               {sidebarCollapsed ? (
                 <PanelRightOpen className="w-4 h-4" />
@@ -1094,118 +1328,23 @@ function MainApp() {
                 <span>{activeHub.label}</span>
               </div>
               <h1 className="text-xl sm:text-2xl font-bold text-[var(--app-heading,var(--app-text))]">{headerInfo.title}</h1>
-              <p className="text-xs sm:text-sm text-[var(--app-muted)] mt-1">{headerInfo.subtitle}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            {/* Live Notification Bell */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setNotifOpen((v) => !v)}
-                className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-[var(--app-surface)] border border-[var(--app-border)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] rounded-xl whitespace-nowrap cursor-pointer"
-              >
-                <Bell className="w-4 h-4 text-[var(--app-accent)]" />
-                <span>الإشعارات</span>
-                {myUnreadCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-[10px] font-mono font-bold text-white tabular-nums">
-                    {myUnreadCount}
-                  </span>
-                )}
-              </button>
-
-              {notifOpen && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="إغلاق قائمة الإشعارات"
-                    className="fixed inset-0 z-30 cursor-default"
-                    onClick={() => setNotifOpen(false)}
-                  />
-                  <div className="absolute left-0 mt-2 w-80 sm:w-96 card-2027 shadow-2xl z-40 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[var(--app-text)]">
-                        مهامي وإشعاراتي ({myAssignments.length})
-                      </span>
-                      {canUserAccessView(currentUser, 'task-routing') && (
-                        <button
-                          type="button"
-                          onClick={() => navigate('task-routing')}
-                          className="text-[11px] font-semibold text-[var(--app-accent)] hover:underline cursor-pointer"
-                        >
-                          فتح جميع المهام
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="max-h-80 overflow-y-auto divide-y divide-[var(--app-border)]">
-                      {myAssignments.length === 0 ? (
-                        <div className="p-5 text-center text-xs text-[var(--app-muted)]">
-                          لا توجد مهام مسندة لحسابك حالياً.
-                        </div>
-                      ) : (
-                        [...myAssignments]
-                          .sort((a, b) => {
-                            const rank = (s: TaskAssignmentRecord['status']) => {
-                              const n = normalizeUnifiedTaskStatus(s);
-                              if (n === 'لم يبدأ') return 0;
-                              if (n === 'جاري') return 1;
-                              if (n === 'متوقف') return 2;
-                              if (n === 'مكتمل') return 3;
-                              return 4;
-                            };
-                            return rank(a.status) - rank(b.status);
-                          })
-                          .slice(0, 40)
-                          .map((item) => {
-                            const normStatus = normalizeUnifiedTaskStatus(item.status);
-                            return (
-                              <div key={item.id} className="p-3.5 space-y-2 text-xs">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-mono text-[10px] font-bold text-[var(--app-accent)]">
-                                    {item.sourceRegistryId ? `#${item.sourceRegistryId} · ` : ''}
-                                    {item.priority} · {item.category}
-                                  </span>
-                                  <span className="text-[10px] font-semibold text-[var(--app-muted)]">
-                                    {normStatus}
-                                  </span>
-                                </div>
-                                <p className="font-bold text-[var(--app-text)] leading-snug">{item.taskTitle}</p>
-                                {item.notificationNote && (
-                                  <p className="text-[11px] text-[var(--app-muted)]">{item.notificationNote}</p>
-                                )}
-                                <div className="flex items-center gap-1.5 pt-1">
-                                  {normStatus !== 'جاري' && normStatus !== 'مكتمل' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleNotificationStatus(item.id, 'جاري')}
-                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
-                                    >
-                                      <Clock className="w-3 h-3 text-amber-600" />
-                                      <span>بدء التنفيذ</span>
-                                    </button>
-                                  )}
-                                  {normStatus !== 'مكتمل' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleNotificationStatus(item.id, 'مكتمل')}
-                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--app-accent)] text-white text-[11px] font-semibold cursor-pointer"
-                                    >
-                                      <CheckCircle2 className="w-3 h-3" />
-                                      <span>إكمال</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })
-                      )}
-                    </div>
-                  </div>
-                </>
+            <button
+              type="button"
+              onClick={() => setNotifOpen((v) => !v)}
+              className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-[var(--app-surface)] border border-[var(--app-border)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] rounded-xl whitespace-nowrap cursor-pointer"
+            >
+              <Bell className="w-4 h-4 text-[var(--app-accent)]" />
+              <span>الإشعارات</span>
+              {myUnreadCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-[10px] font-mono font-bold text-white tabular-nums">
+                  {myUnreadCount}
+                </span>
               )}
-            </div>
+            </button>
 
             <button
               type="button"
@@ -1226,6 +1365,7 @@ function MainApp() {
           key={`${currentUser.id}:${activeView}`}
           onResetHome={() => setActiveView(getDefaultViewForUser(currentUser))}
         >
+        <Suspense fallback={<ViewLoadingFallback />}>
         <div key={currentUser.id}>
           {activeView === 'archive-c' && isSuperAdmin && <ArchiveOriginalDataView />}
 
@@ -1238,7 +1378,7 @@ function MainApp() {
             />
           )}
 
-          {activeView === 'dash' && canUserAccessView(currentUser, 'dash') && (
+          {(activeView === 'dash' || activeView === 'dash-charts') && canUserAccessView(currentUser, 'dash') && (
             <ExecutiveDashboard
               sectionMode="overview"
               currentUser={currentUser}
@@ -1251,6 +1391,13 @@ function MainApp() {
               refreshTick={refreshTick}
               onOpenSettings={() => navigate('settings')}
               onNavigateView={navigate}
+            />
+          )}
+
+          {activeView === 'owner-briefing' && canUserAccessView(currentUser, 'owner-briefing') && (
+            <ExecutivePresentationView
+              currentUser={currentUser}
+              onExit={() => setActiveView('dash')}
             />
           )}
 
@@ -1283,22 +1430,6 @@ function MainApp() {
           {activeView === 'dash-alerts' && canUserAccessView(currentUser, 'dash-alerts') && (
             <ExecutiveDashboard
               sectionMode="alerts"
-              currentUser={currentUser}
-              onSelectApp={handleSelectAppFromDashboard}
-              canAccessView={(v) => canUserAccessView(currentUser, v)}
-              canViewAdminDetails={canViewAdminDetails}
-              canViewCosts={canViewCosts}
-              canEdit={access.edit}
-              canExport={canExport}
-              refreshTick={refreshTick}
-              onOpenSettings={() => navigate('settings')}
-              onNavigateView={navigate}
-            />
-          )}
-
-          {activeView === 'dash-charts' && canUserAccessView(currentUser, 'dash-charts') && (
-            <ExecutiveDashboard
-              sectionMode="charts"
               currentUser={currentUser}
               onSelectApp={handleSelectAppFromDashboard}
               canAccessView={(v) => canUserAccessView(currentUser, v)}
@@ -1412,17 +1543,23 @@ function MainApp() {
               />
             )}
 
-          {activeView === 'eco-4b' && canUserAccessView(currentUser, 'eco-4b') && (
-            <EcosystemWorkspaceView
-              sectionMode="4b"
-              currentUser={currentUser}
-              canViewAdminDetails={canViewAdminDetails}
-              canViewCosts={canViewCosts}
-              canEdit={access.edit}
-              isSuperAdmin={isSuperAdmin}
-              onNavigateView={navigate}
-            />
-          )}
+          {(activeView === 'eco-4b' || activeView === 'app-workspace') &&
+            (canUserAccessView(currentUser, 'eco-4b') ||
+              canUserAccessView(currentUser, 'app-workspace')) && (
+              <EcosystemWorkspaceView
+                sectionMode="4b"
+                initial4BSubTab={activeView === 'app-workspace' ? 'deliverables' : 'modules'}
+                selectedAppId={selectedAppId}
+                currentUser={currentUser}
+                canViewAdminDetails={canViewAdminDetails}
+                canViewCosts={canViewCosts}
+                canAdd={access.add}
+                canEdit={access.edit}
+                isSuperAdmin={isSuperAdmin}
+                refreshTick={refreshTick}
+                onNavigateView={navigate}
+              />
+            )}
 
           {activeView === 'eco-4b-b2b' && canUserAccessView(currentUser, 'eco-4b-b2b') && (
             <B2BPackagesWorkspace
@@ -1456,21 +1593,6 @@ function MainApp() {
                 isSuperAdmin={isSuperAdmin}
               />
             )}
-
-          {activeView === 'app-workspace' && canUserAccessView(currentUser, 'app-workspace') && (
-            <AppWorkspaceView
-              initialAppId={selectedAppId}
-              currentUser={currentUser}
-              canAdd={access.add}
-              canEdit={access.edit}
-              canConvertToTask={isSuperAdmin || currentUser.roleCategory === 'admin'}
-              canViewAdminDetails={canViewAdminDetails}
-              refreshTick={refreshTick}
-              onNavigateTo4BManagement={
-                canUserAccessView(currentUser, 'eco-4b') ? () => navigate('eco-4b') : undefined
-              }
-            />
-          )}
 
           {activeView === 'marketing' && canUserAccessView(currentUser, 'marketing') && (
             <MarketingWorkspaceView
@@ -1527,20 +1649,105 @@ function MainApp() {
               />
             )}
 
-          {activeTable && canUserAccessView(currentUser, activeTable.id) && (
-            <DataGridView
-              table={activeTable}
-              canAdd={access.add}
-              canEdit={access.edit}
-              canExport={canExport}
-              canViewCosts={canViewCosts}
-              canViewAdminDetails={canViewAdminDetails}
-              refreshTick={refreshTick}
-            />
-          )}
+          {(activeView === 'domains' ||
+            activeView === 'wanted_domains' ||
+            activeView === 'telecom_lines' ||
+            activeView === 'providers' ||
+            activeView === 'sites' ||
+            activeView === 'api_keys') &&
+            canUserAccessView(currentUser, activeView) && (
+              <TechSubscriptionsWorkspace
+                initialTab={activeView}
+                currentUser={currentUser}
+                canViewCosts={canViewCosts}
+                canViewAdminDetails={canViewAdminDetails}
+                refreshTick={refreshTick}
+              />
+            )}
+
+          {activeTable &&
+            activeTable.id !== 'domains' &&
+            activeTable.id !== 'wanted_domains' &&
+            activeTable.id !== 'telecom_lines' &&
+            activeTable.id !== 'providers' &&
+            activeTable.id !== 'sites' &&
+            activeTable.id !== 'api_keys' &&
+            canUserAccessView(currentUser, activeTable.id) && (
+              <DataGridView
+                table={activeTable}
+                canAdd={access.add}
+                canEdit={access.edit}
+                canExport={canExport}
+                canViewCosts={canViewCosts}
+                canViewAdminDetails={canViewAdminDetails}
+                refreshTick={refreshTick}
+              />
+            )}
         </div>
+        </Suspense>
         </AppErrorBoundary>
       </main>
+
+      {/* Telegram-Style Fixed Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="التنقل السريع"
+        className="lg:hidden print:hidden fixed bottom-0 inset-x-0 z-30 h-14 mobile-bottom-nav px-1"
+      >
+        <div className="h-full grid grid-flow-col auto-cols-fr items-center">
+          {mobileBottomTabs.map((item) => {
+            const isActive =
+              activeView === item.id ||
+              (item.id === 'dash' && activeView === 'dash-charts') ||
+              (item.id === 'eco-4b' && activeView === 'app-workspace');
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigate(item.id)}
+                className={`relative h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-1 cursor-pointer transition-colors ${
+                  isActive ? 'text-[var(--app-accent)] font-bold' : 'text-[var(--app-muted)]'
+                }`}
+              >
+                {isActive && (
+                  <span className="absolute top-0 w-7 h-0.5 rounded-full bg-[var(--app-accent)]" />
+                )}
+                <span className="relative">
+                  {item.icon}
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="absolute -top-1.5 -left-2 min-w-[16px] h-4 px-1 rounded-full bg-[var(--app-danger)] text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[10px] leading-none truncate max-w-full">{item.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className={`relative h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-1 cursor-pointer transition-colors ${
+              mobileNavOpen ? 'text-[var(--app-accent)] font-bold' : 'text-[var(--app-muted)]'
+            }`}
+          >
+            <Menu className="w-5 h-5" />
+            <span className="text-[10px] leading-none">القائمة</span>
+          </button>
+        </div>
+      </nav>
+
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="العودة لأعلى الصفحة"
+          title="العودة لأعلى الصفحة"
+          className="print:hidden fixed bottom-20 left-4 lg:bottom-6 lg:left-6 z-20 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[var(--app-sidebar)] text-[var(--app-gold)] border-[1.5px] border-[var(--app-gold)] shadow-lg hover:opacity-95 transition-all text-xs font-bold cursor-pointer"
+        >
+          <ArrowUp className="w-4 h-4" />
+          <span className="hidden sm:inline">العودة للأعلى</span>
+        </button>
+      )}
     </div>
   );
 }

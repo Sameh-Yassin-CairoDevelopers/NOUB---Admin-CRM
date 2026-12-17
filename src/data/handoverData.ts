@@ -38,9 +38,9 @@ export interface HandoverChecklistStep {
 export const HANDOVER_PHASES = [
   {
     phase: 'المرحلة الأولى',
-    title: 'تسليم مفاتيح الوصول والمصادقة الثنائية 2FA لـ عماد (تحت إشراف سامح ياسين)',
+    title: 'تسليم مفاتيح الوصول والمصادقة الثنائية 2FA لـ عماد (تحت إشراف سامح)',
     detail:
-      'إضافة رقم هاتف عماد وبريده المؤسسي كصلاحية تشغيل ثانوية وتفعيل 2FA ومشاركة مفاتيح الوصول عبر خزنة مشفرة (Bitwarden / 1Password) تحت إشراف إدارة التكنولوجيا (سامح ياسين).',
+      'إضافة رقم هاتف عماد وبريده المؤسسي كصلاحية تشغيل ثانوية وتفعيل 2FA ومشاركة مفاتيح الوصول عبر خزنة مشفرة (Bitwarden / 1Password) تحت إشراف إدارة التكنولوجيا (سامح).',
   },
   {
     phase: 'المرحلة الثانية',
@@ -52,13 +52,13 @@ export const HANDOVER_PHASES = [
     phase: 'المرحلة الثالثة',
     title: 'تسليم صلاحيات الشبكة والسحابة مع WE والمزودين',
     detail:
-      'تفعيل حساب SSL VPN الخاص بـ عماد وتجربة الدخول الفعلي على سيرفرات السحابة وTP-Link ER8411 وProxmox وiDRAC9 وإبلاغ جهات الاتصال الرسمية بالتنسيق مع سامح ياسين.',
+      'تفعيل حساب SSL VPN الخاص بـ عماد وتجربة الدخول الفعلي على سيرفرات السحابة وTP-Link ER8411 وProxmox وiDRAC9 وإبلاغ جهات الاتصال الرسمية بالتنسيق مع سامح.',
   },
   {
     phase: 'المرحلة الرابعة',
     title: 'اختبار التشغيل لمدة 48 ساعة + محضر استلام مفاتيح الوصول',
     detail:
-      'متابعة تشغيل المقر والاتصالات والدعم والسنترال لمدة يومين كاملين مع إدارة التكنولوجيا (سامح ياسين)، وإغلاق أي ثغرة صلاحيات قبل توقيع محضر استلام المفاتيح.',
+      'متابعة تشغيل المقر والاتصالات والدعم والسنترال لمدة يومين كاملين مع إدارة التكنولوجيا (سامح)، وإغلاق أي ثغرة صلاحيات قبل توقيع محضر استلام المفاتيح.',
   },
 ];
 
@@ -116,7 +116,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'بوابة الرسائل الاحتياطية والدولية (Twilio)',
     url: 'https://console.twilio.com',
     username: 'الحساب المسجل بشريحة تويليو (لوكالة ودارو)',
-    contact: 'سامح ياسين وعماد',
+    contact: 'سامح وعماد',
     handoverDetails: 'البريد والباسورد + تغيير رقم 2FA + Account SID وAuth Token',
   },
   {
@@ -156,15 +156,15 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'مستودعات الأكواد البرمجية والأصول الـ 12 (GitHub & Signing)',
     url: 'https://github.com/mashweer',
     username: 'منظمة mashweer (4B عملاء، كابتن مشاوير، Daro، WIKALA، Maadi Infra)',
-    contact: 'المطورون وسامح ياسين',
-    handoverDetails: 'صلاحية تشغيل لـ عماد تحت إشراف سامح ياسين + التأكد من استلام الكود الفعلي ومفاتيح Android Keystore وiOS APNs .p8 (ممنوع رفع .p8 على GitHub)',
+    contact: 'المطورون وسامح',
+    handoverDetails: 'صلاحية تشغيل لـ عماد تحت إشراف سامح + التأكد من استلام الكود الفعلي ومفاتيح Android Keystore وiOS APNs .p8 (ممنوع رفع .p8 على GitHub)',
   },
   {
     id: 13,
     service: 'تصاميم واجهات التطبيقات (Figma)',
     url: 'https://figma.com (4B - كابتن مشاوير - Daro - WIKALA)',
     username: 'حساب المكتب الهندسي (Daro: node-id=3214-2)',
-    contact: 'سامح ياسين وشركة قيمة تك',
+    contact: 'سامح وشركة قيمة تك',
     handoverDetails: 'صلاحية Edit / Admin على ملفات فيجما؛ مع التمييز الصريح بأن اكتمال Figma لا يعني جاهزية كود الإنتاج الحي',
   },
   {
@@ -172,7 +172,7 @@ export const PORTAL_ACCOUNTS: PortalAccount[] = [
     service: 'الشبكات وخطوط المقر (TP-Link ER8411: Static IP + WireGuard + 604A)',
     url: 'http://192.168.10.1',
     username: 'خط أرضي 1 WE ADSL (Static Public IP) + Vodafone 5G (WAN2) + WireGuard لـ Wave',
-    contact: 'WE / فودافون صقر قريش / سامح ياسين وعماد',
+    contact: 'WE / فودافون صقر قريش / سامح وعماد',
     handoverDetails: 'باسورد ER8411 + تفعيل Static Public IP + تهيئة WireGuard VPN لربط 25–30 مستخدم Grandstream Wave على VLAN 30 فقط',
   },
 ];
@@ -218,7 +218,7 @@ export const ZOHO_EMAILS: EmailAccountItem[] = [
 export const PBX_EXTENSIONS: PbxExtension[] = [
   { ext: '100', department: 'فهد — الإدارة التنفيذية', location: 'مكتب 1 — فهد', notes: 'قطاع 1xx · Grandstream Wave' },
   { ext: '300', department: 'محمد مصطفى — الشؤون القانونية', location: 'مكتب 3 — محمد مصطفى', notes: 'قطاع 3xx · Grandstream Wave / UCM6304A' },
-  { ext: '400', department: 'سامح ياسين — إدارة التكنولوجيا', location: 'مكتب 5 — سامح ياسين', notes: 'قطاع 4xx · Grandstream Wave Desktop/Mobile' },
+  { ext: '400', department: 'سامح — إدارة التكنولوجيا', location: 'مكتب 5 — سامح', notes: 'قطاع 4xx · Grandstream Wave Desktop/Mobile' },
   { ext: '401', department: 'أحمد عبيد — إدارة التكنولوجيا', location: 'مكتب 5 — أحمد عبيد', notes: 'قطاع 4xx · Grandstream Wave / UCM6304A' },
   { ext: '700', department: 'عمرو — إدارة العمليات', location: 'مكتب 4 — عمرو', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },
   { ext: '701', department: 'موفق — إدارة العمليات', location: 'مكتب 4 — موفق', notes: 'قطاع 7xx · Grandstream Wave / UCM6304A' },

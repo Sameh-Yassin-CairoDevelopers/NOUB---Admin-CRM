@@ -30,80 +30,76 @@ export interface ViewPermissionDef {
   id: ViewId;
   label: string;
   group:
-    | 'الأرشيف وتأسيس الشركة (المشرف العام)'
-    | 'الملخص والمتابعة'
-    | 'إدارات العمل والتوثيق'
-    | 'المقر والبنية التحتية'
-    | 'منظومة 4B والمشاريع'
-    | 'الشركاء والموردون'
-    | 'الدعاية والتسويق'
-    | 'الاشتراكات والمالية'
-    | 'الإدارة والنظام';
+    | 'لوحة القيادة والمهام والاعتمادات'
+    | 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)'
+    | 'الإدارة المالية (ضمن الإدارات والتشغيل)'
+    | 'إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)'
+    | 'منظومة 4B (التطبيق والشركاء وB2B)'
+    | 'المقر والتجهيزات المادية'
+    | 'بوابة الشريك الميداني'
+    | 'الإعدادات وإدارة النظام (سامح)';
 }
 
 export const ALL_VIEW_DEFS: ViewPermissionDef[] = [
-  // المشرف العام
-  { id: 'archive-c', label: 'الأرشيف المركزي (البيانات الأصلية C)', group: 'الأرشيف وتأسيس الشركة (المشرف العام)' },
-  { id: 'archive-questions', label: 'بنك أسئلة المشرف العام', group: 'الأرشيف وتأسيس الشركة (المشرف العام)' },
-  { id: 'company-setup', label: 'إعدادات تأسيس الشركة', group: 'الأرشيف وتأسيس الشركة (المشرف العام)' },
+  // لوحة القيادة والمهام والاعتمادات
+  { id: 'dash', label: 'مؤشرات الأداء والرسوم البيانية (KPIs)', group: 'لوحة القيادة والمهام والاعتمادات' },
+  { id: 'dash-alerts', label: 'الإشعارات والتنبيهات وسجل القرارات', group: 'لوحة القيادة والمهام والاعتمادات' },
+  { id: 'owner-briefing', label: 'العرض التنفيذي لصاحب الشركة (PDF)', group: 'لوحة القيادة والمهام والاعتمادات' },
+  { id: 'task-routing', label: 'مهامي وتوزيع المهام', group: 'لوحة القيادة والمهام والاعتمادات' },
+  { id: 'approvals', label: 'دورة الطلبات والاعتماد المالي', group: 'لوحة القيادة والمهام والاعتمادات' },
 
-  // الملخص والمتابعة
-  { id: 'dash', label: 'مؤشرات الأداء (KPIs)', group: 'الملخص والمتابعة' },
-  { id: 'approvals', label: 'دورة الطلبات والاعتماد المالي', group: 'الملخص والمتابعة' },
-  { id: 'org-hub', label: 'الهيكل التنظيمي والأقسام', group: 'الملخص والمتابعة' },
-  { id: 'org-sop', label: 'دورة التشغيل الموحدة', group: 'الملخص والمتابعة' },
-  { id: 'org-external', label: 'الجهات الخارجية المتعاقدة', group: 'الملخص والمتابعة' },
-  { id: 'task-routing', label: 'مهامي وتوزيع المهام', group: 'الملخص والمتابعة' },
-  { id: 'dash-alerts', label: 'الإشعارات والتنبيهات وسجل القرارات', group: 'الملخص والمتابعة' },
-  { id: 'dash-charts', label: 'الرسوم البيانية والتحليلات', group: 'الملخص والمتابعة' },
+  // الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)
+  { id: 'org-hub', label: 'الهيكل التنظيمي والأقسام', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
+  { id: 'org-sop', label: 'دورة التشغيل الموحدة', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
+  { id: 'org-external', label: 'الجهات الخارجية المتعاقدة', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
+  { id: 'documents', label: 'مركز الوثائق والأرشفة (DMS)', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
+  { id: 'ops-workspace', label: 'إدارة العمليات ومتابعة الأسطول', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
+  { id: 'cs-workspace', label: 'خدمة العملاء والشكاوى (SLA)', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
+  { id: 'legal-workspace', label: 'الشؤون القانونية والتراخيص', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
+  { id: 'marketing', label: 'إدارة الحملات والتسويق', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
+  { id: 'marketing-budget', label: 'ميزانية وتكاليف الدعاية', group: 'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)' },
 
-  // إدارات العمل والتوثيق
-  { id: 'documents', label: 'مركز الوثائق والأرشيف (DMS)', group: 'إدارات العمل والتوثيق' },
-  { id: 'legal-workspace', label: 'الشؤون القانونية والتراخيص', group: 'إدارات العمل والتوثيق' },
-  { id: 'ops-workspace', label: 'إدارة العمليات ومتابعة الأسطول', group: 'إدارات العمل والتوثيق' },
-  { id: 'cs-workspace', label: 'خدمة العملاء والشكاوى (SLA)', group: 'إدارات العمل والتوثيق' },
+  // الإدارة المالية (ضمن الإدارات والتشغيل)
+  { id: 'eco-finance', label: 'الفواتير والموردون', group: 'الإدارة المالية (ضمن الإدارات والتشغيل)' },
+  { id: 'eco-ledger', label: 'الدفتر العام والتسويات المالية', group: 'الإدارة المالية (ضمن الإدارات والتشغيل)' },
+  { id: 'payments', label: 'سجل السداد والعقود', group: 'الإدارة المالية (ضمن الإدارات والتشغيل)' },
 
-  // المقر والبنية التحتية
-  { id: 'floorplan', label: 'مخطط المقر التفاعلي (2D)', group: 'المقر والبنية التحتية' },
-  { id: 'rack', label: 'الراك التفاعلي والشبكة', group: 'المقر والبنية التحتية' },
-  { id: 'broadnet-sms', label: 'إرسال الرسائل (SMS)', group: 'المقر والبنية التحتية' },
-  { id: 'hardware_assets', label: 'حصر الأجهزة والعُهد', group: 'المقر والبنية التحتية' },
-  { id: 'handover', label: 'حزمة تسليم البنية التحتية', group: 'المقر والبنية التحتية' },
+  // إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)
+  { id: 'eco-infra', label: 'السحابة والشبكات', group: 'إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)' },
+  { id: 'domains', label: 'الدومينات والاستضافة (+ الدومينات المطلوبة)', group: 'إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)' },
+  { id: 'telecom_lines', label: 'خطوط الاتصالات', group: 'إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)' },
+  { id: 'providers', label: 'مزودو الخدمات والاشتراكات', group: 'إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)' },
+  { id: 'sites', label: 'المواقع والروابط التقنية', group: 'إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)' },
+  { id: 'api_keys', label: 'مفاتيح API', group: 'إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)' },
 
-  // منظومة 4B والمشاريع
-  { id: 'eco-4b', label: 'إدارة تطبيق 4B والتشغيل (المكونات، المتطلبات، الفريق، القرارات)', group: 'منظومة 4B والمشاريع' },
-  { id: 'app-workspace', label: 'مسار استلام التطبيق (مرحلة التسليم — قابل للإغلاق)', group: 'منظومة 4B والمشاريع' },
-  { id: 'future-projects', label: 'المشاريع المستقبلية والأفكار', group: 'منظومة 4B والمشاريع' },
-  { id: 'eco-infra', label: 'السحابة والشبكات', group: 'منظومة 4B والمشاريع' },
+  // منظومة 4B (التطبيق والشركاء وB2B)
+  { id: 'eco-4b', label: 'إدارة تطبيق 4B ومسار الاستلام', group: 'منظومة 4B (التطبيق والشركاء وB2B)' },
+  { id: 'app-workspace', label: 'مسار استلام التطبيق (مدمج ضمن 4B)', group: 'منظومة 4B (التطبيق والشركاء وB2B)' },
+  { id: 'partners', label: 'دليل الشركاء والعقود والفروع', group: 'منظومة 4B (التطبيق والشركاء وB2B)' },
+  { id: 'partner-inspections', label: 'كشوفات وفحص المركبات', group: 'منظومة 4B (التطبيق والشركاء وB2B)' },
+  { id: 'partner-accounts', label: 'حسابات الشركاء الميدانيين', group: 'منظومة 4B (التطبيق والشركاء وB2B)' },
+  { id: 'eco-4b-b2b', label: 'باقات الشركات B2B', group: 'منظومة 4B (التطبيق والشركاء وB2B)' },
 
-  // الشركاء والموردون
-  { id: 'partners', label: 'دليل الشركاء والعقود والفروع', group: 'الشركاء والموردون' },
-  { id: 'partner-inspections', label: 'كشوفات وفحص المركبات', group: 'الشركاء والموردون' },
-  { id: 'partner-accounts', label: 'حسابات الشركاء الميدانيين', group: 'الشركاء والموردون' },
-  { id: 'eco-4b-b2b', label: 'باقات الشركات B2B', group: 'الشركاء والموردون' },
-  { id: 'partner-portal', label: 'بوابة الشريك الميداني', group: 'الشركاء والموردون' },
+  // المقر والتجهيزات المادية
+  { id: 'floorplan', label: 'مخطط المقر التفاعلي (2D)', group: 'المقر والتجهيزات المادية' },
+  { id: 'rack', label: 'الراك التفاعلي والشبكة', group: 'المقر والتجهيزات المادية' },
+  { id: 'hardware_assets', label: 'حصر الأجهزة والعُهد', group: 'المقر والتجهيزات المادية' },
 
-  // الدعاية والتسويق
-  { id: 'marketing', label: 'إدارة الحملات والتسويق', group: 'الدعاية والتسويق' },
-  { id: 'marketing-budget', label: 'ميزانية وتكاليف الدعاية', group: 'الدعاية والتسويق' },
+  // بوابة الشريك الميداني
+  { id: 'partner-portal', label: 'بوابة الشريك الميداني (شاشة خارجية معزولة)', group: 'بوابة الشريك الميداني' },
 
-  // الاشتراكات والمالية
-  { id: 'telecom_lines', label: 'خطوط الاتصالات', group: 'الاشتراكات والمالية' },
-  { id: 'domains', label: 'الدومينات والاستضافة', group: 'الاشتراكات والمالية' },
-  { id: 'wanted_domains', label: 'دومينات مطلوبة', group: 'الاشتراكات والمالية' },
-  { id: 'providers', label: 'مزودو الخدمات والاشتراكات', group: 'الاشتراكات والمالية' },
-  { id: 'api_keys', label: 'مفاتيح API', group: 'الاشتراكات والمالية' },
-  { id: 'sites', label: 'المواقع والروابط التقنية', group: 'الاشتراكات والمالية' },
-  { id: 'payments', label: 'سجل السداد والعقود', group: 'الاشتراكات والمالية' },
-  { id: 'eco-finance', label: 'الفواتير والموردون', group: 'الاشتراكات والمالية' },
-  { id: 'eco-ledger', label: 'الدفتر العام والتسويات المالية', group: 'الاشتراكات والمالية' },
-
-  // الإدارة والنظام
-  { id: 'permissions', label: 'إدارة الصلاحيات والمستخدمين', group: 'الإدارة والنظام' },
-  { id: 'settings', label: 'إعدادات المظهر والحساب', group: 'الإدارة والنظام' },
-  { id: 'settings-sync', label: 'النسخ الاحتياطي والتصدير', group: 'الإدارة والنظام' },
-  { id: 'settings-alerts', label: 'إعدادات التنبيهات المسبقة', group: 'الإدارة والنظام' },
-  { id: 'settings-audit', label: 'سجل المراجعة والتدقيق', group: 'الإدارة والنظام' },
+  // منطقة المشرف العام والإعدادات (حصرية — سامح)
+  { id: 'company-setup', label: 'هوية الشركة والسجلات المعتمدة', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'permissions', label: 'إدارة الصلاحيات والمستخدمين', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'handover', label: 'ملف تسليم البنية التحتية', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'broadnet-sms', label: 'بوابة الرسائل (SMS)', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'archive-c', label: 'الأرشيف المركزي (C)', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'archive-questions', label: 'بنك القرارات المرجعي', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'future-projects', label: 'المشاريع المؤجلة (مرجع)', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'settings', label: 'إعدادات المظهر والحساب', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'settings-alerts', label: 'إعدادات التنبيهات المسبقة', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'settings-sync', label: 'المزامنة والنسخ الاحتياطي', group: 'الإعدادات وإدارة النظام (سامح)' },
+  { id: 'settings-audit', label: 'سجل المراجعة والتدقيق', group: 'الإعدادات وإدارة النظام (سامح)' },
 ];
 
 export const ALL_VIEW_IDS: ViewId[] = ALL_VIEW_DEFS.map((v) => v.id);
@@ -151,6 +147,7 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'dash',
       'dash-alerts',
       'dash-charts',
+      'owner-briefing',
       'approvals',
       'org-hub',
       'org-sop',
@@ -164,7 +161,6 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'marketing-budget',
       'eco-4b',
       'eco-4b-b2b',
-      'future-projects',
       'app-workspace',
       'partners',
       'partner-inspections',
@@ -172,14 +168,11 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'payments',
       'eco-finance',
       'eco-ledger',
-      'company-setup',
-      'permissions',
       'settings',
-      'settings-alerts',
-      'settings-audit',
     ],
     exportableViews: [
       'dash',
+      'owner-briefing',
       'approvals',
       'documents',
       'partners',
@@ -292,7 +285,6 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'documents',
       'floorplan',
       'rack',
-      'broadnet-sms',
       'hardware_assets',
       'handover',
       'eco-infra',
@@ -305,7 +297,6 @@ export const ROLE_PRESET_TEMPLATES: Record<
       'sites',
       'api_keys',
       'settings',
-      'settings-sync',
     ],
     exportableViews: ['hardware_assets', 'telecom_lines', 'domains', 'providers', 'sites'],
     canAdd: true,
@@ -397,7 +388,6 @@ export const ROLE_PRESET_TEMPLATES: Record<
 export const INFRA_AND_SMS_ONLY_VIEWS = new Set<ViewId>([
   'floorplan',
   'rack',
-  'broadnet-sms',
   'hardware_assets',
   'handover',
   'eco-infra',
@@ -407,6 +397,18 @@ export const INFRA_AND_SMS_ONLY_VIEWS = new Set<ViewId>([
   'providers',
   'sites',
   'api_keys',
+]);
+
+export const SUPER_ADMIN_ONLY_SYSTEM_VIEWS = new Set<ViewId>([
+  'archive-c',
+  'archive-questions',
+  'company-setup',
+  'permissions',
+  'future-projects',
+  'broadnet-sms',
+  'settings-alerts',
+  'settings-sync',
+  'settings-audit',
 ]);
 
 export function expandDerivedAllowedViews(
@@ -428,11 +430,12 @@ export function expandDerivedAllowedViews(
   }
   const validIds = new Set<string>(ALL_VIEW_IDS);
   const set = new Set<ViewId>(views.filter((v) => validIds.has(v)));
-  // Strict enforcement: non-SuperAdmin can NEVER expand into Super Admin Archive views
-  set.delete('archive-c');
-  set.delete('archive-questions');
+  // Strict enforcement: System & Settings zone and Archive views belong exclusively to Super Admin
+  for (const saView of SUPER_ADMIN_ONLY_SYSTEM_VIEWS) {
+    set.delete(saView);
+  }
 
-  // Strict domain walls: Infrastructure & SMS gateway are ONLY for Super Admin or IT
+  // Strict domain walls: Infrastructure is ONLY for Super Admin or IT
   if (context.rolePreset !== 'it') {
     for (const v of INFRA_AND_SMS_ONLY_VIEWS) {
       set.delete(v);
@@ -444,9 +447,6 @@ export function expandDerivedAllowedViews(
     set.add('partner-accounts');
   } else if (set.has('partners') && context.rolePreset === 'ops') {
     set.add('partner-inspections');
-  }
-  if (set.has('settings') && context.roleCategory === 'admin' && context.canViewAdminDetails) {
-    set.add('permissions');
   }
   return Array.from(set);
 }
@@ -473,18 +473,7 @@ let inMemoryUsersCache: AppUserAccount[] = [];
 let inMemoryAuthToken: string | null = null;
 
 export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
-  // 1. المشرف العام والقيادة
-  {
-    id: 'usr-sa-zzz',
-    username: 'zzz',
-    displayLabel: 'المشرف العام للنظام',
-    department: 'الإدارة العليا',
-    jobTitle: 'المشرف العام',
-    rolePreset: 'owner_exec',
-    roleCategory: 'super_admin',
-    isSuperAdmin: true,
-    accountType: 'internal',
-  },
+  // 1. فريق العمل والإدارات وفق الترتيب المؤسسي المعتمد
   {
     id: 'investor-abu-khaled',
     username: 'fahd',
@@ -507,87 +496,7 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
     roleCategory: 'team_lead',
     isSuperAdmin: false,
     accountType: 'internal',
-  },
-  {
-    id: 'admin-ashraf',
-    username: 'ashraf',
-    displayLabel: 'أشرف',
-    department: 'الإدارة المالية',
-    jobTitle: 'المحاسبة والمراجعة المالية',
-    rolePreset: 'accounting',
-    roleCategory: 'employee',
-    isSuperAdmin: false,
-    accountType: 'internal',
-  },
-  {
-    id: 'eng-emad',
-    username: 'emad',
-    displayLabel: 'عماد',
-    department: 'إدارة التكنولوجيا',
-    jobTitle: 'مهندس النظم والبنية التحتية',
-    rolePreset: 'it',
-    roleCategory: 'team_lead',
-    isSuperAdmin: false,
-    accountType: 'internal',
-  },
-  {
-    id: 'eng-sameh',
-    username: 'sameh',
-    displayLabel: 'م/ سامح',
-    department: 'إدارة التكنولوجيا والأنظمة',
-    jobTitle: 'الاستشاري الهندسي والمشرف التقني',
-    rolePreset: 'it',
-    roleCategory: 'team_lead',
-    isSuperAdmin: false,
-    accountType: 'internal',
-    voipExt: '400',
-  },
-  {
-    id: 'eng-obeid',
-    username: 'a.obeid',
-    displayLabel: 'أحمد عبيد',
-    department: 'إدارة التكنولوجيا',
-    jobTitle: 'الدعم التقني والأنظمة',
-    rolePreset: 'it',
-    roleCategory: 'employee',
-    isSuperAdmin: false,
-    accountType: 'internal',
-    voipExt: '401',
-  },
-  {
-    id: 'eng-mohanad',
-    username: 'mohanad',
-    displayLabel: 'مهند هشام رشاد',
-    department: 'إدارة التكنولوجيا والأنظمة',
-    jobTitle: 'مهندس برمجيات React / Next.js وتكنولوجيا المعلومات',
-    rolePreset: 'it',
-    roleCategory: 'employee',
-    isSuperAdmin: false,
-    accountType: 'internal',
-  },
-  {
-    id: 'ops-mowaffaq',
-    username: 'mowaffaq',
-    displayLabel: 'موفق',
-    department: 'إدارة العمليات',
-    jobTitle: 'إدارة العمليات والتنفيذ الميداني',
-    rolePreset: 'ops',
-    roleCategory: 'team_lead',
-    isSuperAdmin: false,
-    accountType: 'internal',
-    voipExt: '701',
-  },
-  {
-    id: 'ops-amr',
-    username: 'amr',
-    displayLabel: 'عمرو',
-    department: 'إدارة العمليات',
-    jobTitle: 'قائد تشغيل الأسطول و4B',
-    rolePreset: 'app_4b_ops',
-    roleCategory: 'team_lead',
-    isSuperAdmin: false,
-    accountType: 'internal',
-    voipExt: '700',
+    voipExt: '200',
   },
   {
     id: 'lawyer-mostafa',
@@ -602,6 +511,30 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
     voipExt: '300',
   },
   {
+    id: 'ops-mowaffaq',
+    username: 'mowaffaq',
+    displayLabel: 'موفق',
+    department: 'إدارة العمليات',
+    jobTitle: 'قائد التشغيل الميداني',
+    rolePreset: 'ops',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '701',
+  },
+  {
+    id: 'ops-amr',
+    username: 'amr',
+    displayLabel: 'عمرو',
+    department: 'إدارة العمليات',
+    jobTitle: 'قائد أسطول 4B',
+    rolePreset: 'app_4b_ops',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '700',
+  },
+  {
     id: 'mkt-mohsen',
     username: 'm.mohsen',
     displayLabel: 'محمد محسن',
@@ -613,14 +546,74 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
     accountType: 'internal',
   },
   {
-    id: 'support-team-5',
-    username: 'bassam',
-    displayLabel: 'بسام',
-    department: 'خدمة العملاء',
-    jobTitle: 'إدارة خدمة العملاء والكول سنتر',
-    rolePreset: 'cs',
+    id: 'mkt-m-ashraf',
+    username: 'm.ashraf',
+    displayLabel: 'محمد أشرف',
+    department: 'التسويق والدعاية',
+    jobTitle: 'مسؤول الدعاية والإعلان',
+    rolePreset: 'marketing_sub',
     roleCategory: 'employee',
     isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'eng-sameh',
+    username: 'sameh',
+    displayLabel: 'سامح',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'إدارة التكنولوجيا',
+    rolePreset: 'it',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '400',
+  },
+  {
+    id: 'eng-emad',
+    username: 'emad',
+    displayLabel: 'عماد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'مهندس النظم والبنية التحتية',
+    rolePreset: 'it',
+    roleCategory: 'team_lead',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '401',
+  },
+  {
+    id: 'eng-obeid',
+    username: 'a.obeid',
+    displayLabel: 'أحمد عبيد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'الدعم التقني والأنظمة',
+    rolePreset: 'it',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '402',
+  },
+  {
+    id: 'eng-mohanad',
+    username: 'mohanad',
+    displayLabel: 'مهند هشام رشاد',
+    department: 'إدارة التكنولوجيا',
+    jobTitle: 'مهندس برمجيات React / Next.js وتكنولوجيا المعلومات',
+    rolePreset: 'it',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+    voipExt: '403',
+  },
+  // حساب النظام الاعتباري (بعيداً عن الترتيب الإداري البشري)
+  {
+    id: 'usr-sa-zzz',
+    username: 'zzz',
+    displayLabel: 'مشرف عام (النظام)',
+    department: 'إدارة النظام',
+    jobTitle: 'حساب النظام الاعتباري',
+    rolePreset: 'owner_exec',
+    roleCategory: 'super_admin',
+    isSuperAdmin: true,
     accountType: 'internal',
   },
 
@@ -650,45 +643,6 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
     accountType: 'external_partner',
     linkedPartnerId: 'prt-perfect-002',
     linkedPartnerCode: 'PRT-PRF-002',
-  },
-  {
-    id: 'acc-partner-alqasr',
-    username: 'prt_alqasr',
-    displayLabel: 'مركز القصر السريع للإطارات والميكانيكا',
-    department: 'شركاء الميدان',
-    jobTitle: 'شريك ميداني خارجي',
-    rolePreset: 'field_partner',
-    roleCategory: 'employee',
-    isSuperAdmin: false,
-    accountType: 'external_partner',
-    linkedPartnerId: 'prt-alqasr-003',
-    linkedPartnerCode: 'PRT-KSR-003',
-  },
-  {
-    id: 'acc-partner-nilewash',
-    username: 'prt_nilewash',
-    displayLabel: 'محطة النيل الذكية للعناية بالسيارات',
-    department: 'شركاء الميدان',
-    jobTitle: 'شريك ميداني خارجي',
-    rolePreset: 'field_partner',
-    roleCategory: 'employee',
-    isSuperAdmin: false,
-    accountType: 'external_partner',
-    linkedPartnerId: 'prt-nilewash-004',
-    linkedPartnerCode: 'PRT-NIL-004',
-  },
-  {
-    id: 'acc-partner-alrowad',
-    username: 'prt_alrowad',
-    displayLabel: 'مركز الرواد لفحص وتجهيز الأساطيل',
-    department: 'شركاء الميدان',
-    jobTitle: 'شريك ميداني خارجي',
-    rolePreset: 'field_partner',
-    roleCategory: 'employee',
-    isSuperAdmin: false,
-    accountType: 'external_partner',
-    linkedPartnerId: 'prt-alrowad-005',
-    linkedPartnerCode: 'PRT-RWD-005',
   },
 ];
 
@@ -728,6 +682,9 @@ function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount 
     const tpl = ROLE_PRESET_TEMPLATES[item.rolePreset as keyof typeof ROLE_PRESET_TEMPLATES];
     if (tpl) {
       let baseViews = [...tpl.allowedViews];
+      if (item.username === 'sameh') {
+        baseViews.push('owner-briefing');
+      }
       if (item.username === 'a.obeid') {
         baseViews = baseViews.filter(
           (v) => v !== 'api_keys' && v !== 'settings-sync' && v !== 'handover' && v !== 'eco-infra'
@@ -740,7 +697,12 @@ function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount 
         department: item.department,
         canViewCosts: tpl.canViewCosts,
       });
-      exportableViews = item.username === 'a.obeid' ? [] : tpl.exportableViews;
+      exportableViews =
+        item.username === 'a.obeid'
+          ? []
+          : item.username === 'sameh'
+            ? [...(tpl.exportableViews || []), 'owner-briefing']
+            : tpl.exportableViews;
       canAdd = tpl.canAdd;
       canEdit = tpl.canEdit;
       canExport = item.username === 'a.obeid' ? false : tpl.canExport;
@@ -999,7 +961,10 @@ export async function restoreServerSession(): Promise<{
             user: parsed,
             needsInitialSetup: false,
             companySettings: {
-              companyName: 'NOUB CRM — مشاوير للمنصات الرقمية',
+              companyName: 'مشاوير للمنصات الرقمية',
+              legalName: 'مشاوير للمنصات الرقمية',
+              companyTagline: 'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي',
+              logoUrl: '/assets/aistudio/4B_2b153a4a.png',
               companyId: 'default-company',
               currencyCode: 'EGP',
               timezone: 'Africa/Cairo',
@@ -1021,7 +986,10 @@ export async function restoreServerSession(): Promise<{
     user: inMemoryActiveUser,
     needsInitialSetup: false,
     companySettings: {
-      companyName: 'NOUB CRM — مشاوير للمنصات الرقمية',
+      companyName: 'مشاوير للمنصات الرقمية',
+      legalName: 'مشاوير للمنصات الرقمية',
+      companyTagline: 'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي',
+      logoUrl: '/assets/aistudio/4B_2b153a4a.png',
       companyId: 'default-company',
       currencyCode: 'EGP',
       timezone: 'Africa/Cairo',
@@ -1237,48 +1205,50 @@ export function getDefaultViewForUser(user: AppUserAccount): ViewId {
   return user.allowedViews[0] || 'dash';
 }
 
+export function normalizeMergedViewId(viewId: ViewId): ViewId {
+  if (viewId === 'dash-charts') return 'dash';
+  if (viewId === 'wanted_domains') return 'domains';
+  return viewId;
+}
+
 export function canUserAccessView(user: AppUserAccount | null, viewId: ViewId): boolean {
   if (!user || !user.active) return false;
   if (user.rolePreset === 'field_partner') {
     return viewId === 'partner-portal';
   }
-  if (viewId === 'archive-c' || viewId === 'archive-questions') {
+  const normalizedView = normalizeMergedViewId(viewId);
+  if (SUPER_ADMIN_ONLY_SYSTEM_VIEWS.has(normalizedView)) {
     return isSuperAdminAccount(user);
   }
   if (isSuperAdminAccount(user)) return true;
 
-  // Hard domain firewall: Infrastructure & SMS gateway ONLY for Super Admin or IT role
-  if (INFRA_AND_SMS_ONLY_VIEWS.has(viewId) && user.rolePreset !== 'it') {
+  // Hard domain firewall: Infrastructure ONLY for Super Admin or IT role
+  if (INFRA_AND_SMS_ONLY_VIEWS.has(normalizedView) && user.rolePreset !== 'it') {
     return false;
   }
 
   if (
-    (viewId === 'marketing-budget' || viewId === 'eco-finance' || viewId === 'eco-ledger') &&
+    (normalizedView === 'marketing-budget' || normalizedView === 'eco-finance' || normalizedView === 'eco-ledger') &&
     !user.canViewCosts
   ) {
     return false;
   }
-  if (
-    (viewId === 'permissions' || viewId === 'company-setup') &&
-    !(user.roleCategory === 'admin' && (user.canViewAdminDetails || user.allowedViews.includes(viewId)))
-  ) {
-    return false;
-  }
-  const override = user.viewPermissions?.[viewId];
+  const override = user.viewPermissions?.[normalizedView];
   if (override && override.view === false) return false;
-  if (viewId === 'settings' || viewId === 'task-routing') {
+  if (normalizedView === 'settings' || normalizedView === 'task-routing') {
     return true;
   }
-  return user.allowedViews.includes(viewId);
+  return user.allowedViews.includes(normalizedView);
 }
 
 export function canUserExportView(user: AppUserAccount | null, viewId: ViewId): boolean {
   if (!user || !user.active) return false;
   if (isSuperAdminAccount(user)) return true;
   if (!user.canExport) return false;
-  if (!canUserAccessView(user, viewId)) return false;
+  const normalizedView = normalizeMergedViewId(viewId);
+  if (!canUserAccessView(user, normalizedView)) return false;
   if (Array.isArray(user.exportableViews) && user.exportableViews.length > 0) {
-    return user.exportableViews.includes(viewId);
+    return user.exportableViews.includes(normalizedView);
   }
   return true;
 }
@@ -1289,9 +1259,10 @@ export function getUserViewAccess(
 ): ViewActionAccess {
   if (!user || !user.active) return { view: false, add: false, edit: false };
   if (isSuperAdminAccount(user)) return { view: true, add: true, edit: true };
-  const canView = canUserAccessView(user, viewId);
+  const normalizedView = normalizeMergedViewId(viewId);
+  const canView = canUserAccessView(user, normalizedView);
   if (!canView) return { view: false, add: false, edit: false };
-  const override = user.viewPermissions?.[viewId];
+  const override = user.viewPermissions?.[normalizedView];
   return {
     view: true,
     add: override?.add !== undefined ? override.add : user.canAdd,

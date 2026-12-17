@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
-  Database,
   Download,
   HelpCircle,
   ListChecks,
@@ -16,7 +15,6 @@ import {
   answerArchiveQuestionApi,
   exportQuestionBankAnswersApi,
   fetchArchiveQuestions,
-  fetchPopulatedQuestionBankSql,
   importQuestionBankAnswersApi,
   subscribeLocalDataChanged,
 } from '../lib/dataService';
@@ -227,23 +225,6 @@ export const SuperAdminQuestionBankView: React.FC = () => {
     }
   };
 
-  const handleDownloadPopulatedSql = async () => {
-    setExporting(true);
-    setErrorMsg(null);
-    setStatusMsg(null);
-    try {
-      const res = await fetchPopulatedQuestionBankSql();
-      triggerDownload(res.filename, res.sql, 'text/sql;charset=utf-8');
-      setStatusMsg(
-        `تم توليد وتنزيل ملف SQL الكامل المعبأ بالإجابات (${res.stats.questionsAnswered} سؤال مجاب · ${res.stats.approvedRecords} سجل معتمد · ${res.stats.tasks} مهمة).`
-      );
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'تعذر توليد ملف SQL الكامل.');
-    } finally {
-      setExporting(false);
-    }
-  };
-
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -253,11 +234,11 @@ export const SuperAdminQuestionBankView: React.FC = () => {
             <div className="flex items-center gap-2">
               <HelpCircle className="w-5 h-5 text-[var(--app-accent)]" />
               <h2 className="text-lg font-bold">
-                بنك الأسئلة الأصلي والقرارات المحفوظة (مقيد بالمشرف العام فقط)
+                بنك القرارات والمرجع الإداري (للمشرف العام فقط)
               </h2>
             </div>
             <p className="text-xs text-[var(--app-muted)] max-w-3xl leading-relaxed">
-              لا تقم بحذف أو تعديل قاعدة Supabase القديمة الآن: أجب هنا براحتك، ثم نزّل ملف الإجابات (JSON) في أي وقت كحفظ احتياطي أو أرسله عند الانتهاء لتسليمك قاعدة البيانات الكاملة النظيفة.
+              سجل مرجعي خاص بالمشرف العام لمراجعة القرارات التاريخية وتصدير أو استيراد النسخ الاحتياطية بصيغة JSON.
             </p>
           </div>
 
@@ -268,7 +249,7 @@ export const SuperAdminQuestionBankView: React.FC = () => {
           </div>
         </div>
 
-        {/* Export / Resume / Full SQL Controls */}
+        {/* Export / Resume Controls */}
         <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--app-border)]">
           <button
             type="button"
@@ -277,12 +258,12 @@ export const SuperAdminQuestionBankView: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--app-accent)] hover:opacity-90 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>تنزيل إجابات الأسئلة (JSON) لإرساله وتجهيز القاعدة</span>
+            <span>تنزيل نسخة القرارات (JSON)</span>
           </button>
 
           <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer">
             <Upload className="w-3.5 h-3.5" />
-            <span>استكمال إجابات من ملف (JSON)</span>
+            <span>استيراد ملف قرارات (JSON)</span>
             <input
               type="file"
               accept="application/json"
@@ -291,16 +272,6 @@ export const SuperAdminQuestionBankView: React.FC = () => {
               className="hidden"
             />
           </label>
-
-          <button
-            type="button"
-            disabled={exporting}
-            onClick={handleDownloadPopulatedSql}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:opacity-90 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
-          >
-            <Database className="w-3.5 h-3.5" />
-            <span>تنزيل ملف SQL الكامل المعبأ بالإجابات (.sql)</span>
-          </button>
         </div>
       </div>
 

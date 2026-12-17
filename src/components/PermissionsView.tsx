@@ -14,6 +14,7 @@ import {
   ALL_VIEW_IDS,
   FOURB_SECTION_DEFS,
   ROLE_CATEGORY_LABELS,
+  SUPER_ADMIN_ONLY_SYSTEM_VIEWS,
   getActiveUser,
   getAppUsers,
   isSuperAdminAccount,
@@ -38,30 +39,28 @@ interface PermissionsViewProps {
 }
 
 const GENERIC_DEPARTMENTS = [
-  'الإدارة العليا',
   'الإدارة التنفيذية',
-  'إدارة المبيعات',
-  'إدارة العمليات',
-  'إدارة الفرق',
   'الإدارة المالية',
+  'الشؤون القانونية',
+  'إدارة العمليات',
+  'التسويق والدعاية',
   'إدارة التكنولوجيا',
   'خدمة العملاء',
-  'الشؤون القانونية',
-  'التسويق والحملات',
+  'إدارة المبيعات',
   'الموارد البشرية',
   'جهات خارجية متعاقدة',
+  'إدارة النظام',
 ];
 
 const GROUP_ORDER: ViewPermissionDef['group'][] = [
-  'الأرشيف وتأسيس الشركة (المشرف العام)',
-  'الملخص والمتابعة',
-  'إدارات العمل والتوثيق',
-  'المقر والبنية التحتية',
-  'منظومة 4B والمشاريع',
-  'الشركاء والموردون',
-  'الدعاية والتسويق',
-  'الاشتراكات والمالية',
-  'الإدارة والنظام',
+  'لوحة القيادة والمهام والاعتمادات',
+  'الإدارات والتشغيل (الحوكمة، العمليات، القانونية، التسويق)',
+  'الإدارة المالية (ضمن الإدارات والتشغيل)',
+  'إدارة التكنولوجيا والاشتراكات الرقمية (ضمن الإدارات والتشغيل)',
+  'منظومة 4B (التطبيق والشركاء وB2B)',
+  'المقر والتجهيزات المادية',
+  'بوابة الشريك الميداني',
+  'الإعدادات وإدارة النظام (سامح)',
 ];
 
 export const PermissionsView: React.FC<PermissionsViewProps> = ({
@@ -119,7 +118,11 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       return (
         u.displayLabel.toLowerCase().includes(q) ||
         u.username.toLowerCase().includes(q) ||
-        (u.department || '').toLowerCase().includes(q)
+        (u.department || '').toLowerCase().includes(q) ||
+        (u.jobTitle || '').toLowerCase().includes(q) ||
+        (u.voipExt || '').toLowerCase().includes(q) ||
+        (u.phone || '').toLowerCase().includes(q) ||
+        (u.zohoEmail || '').toLowerCase().includes(q)
       );
     });
   }, [users, userSearch, roleFilter]);
@@ -158,6 +161,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       displayLabel: '',
       adminNote: '',
       jobTitle: '',
+      phone: '',
+      voipExt: '',
+      zohoEmail: '',
+      assignedDevice: '',
       department: departmentOptions[0] || 'إدارة العمليات',
       accountType: 'internal',
       rolePreset: 'custom',
@@ -187,7 +194,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
   const handleToggleView = (viewId: ViewId) => {
     if (!draft || isFieldPartner || isTargetSuperAdmin) return;
-    if (!actorIsSuperAdmin && (viewId === 'archive-c' || viewId === 'archive-questions')) return;
+    if (SUPER_ADMIN_ONLY_SYSTEM_VIEWS.has(viewId)) return;
     const exists = draft.allowedViews.includes(viewId);
     const nextViews = exists
       ? draft.allowedViews.filter((v) => v !== viewId)
@@ -238,7 +245,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     const groupIds = ALL_VIEW_DEFS.filter((v) => v.group === group).map((v) => v.id);
     const currentSet = new Set(draft.allowedViews);
     groupIds.forEach((id) => {
-      if (!actorIsSuperAdmin && (id === 'archive-c' || id === 'archive-questions')) return;
+      if (SUPER_ADMIN_ONLY_SYSTEM_VIEWS.has(id)) return;
       if (selectAll) currentSet.add(id);
       else currentSet.delete(id);
     });
@@ -315,8 +322,8 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         nextCategory === 'super_admin'
           ? [...ALL_VIEW_IDS]
           : nextCategory === 'admin'
-            ? ALL_VIEW_IDS.filter((v) => v !== 'archive-c' && v !== 'archive-questions')
-            : draft.allowedViews.filter((v) => v !== 'archive-c' && v !== 'archive-questions'),
+            ? ALL_VIEW_IDS.filter((v) => !SUPER_ADMIN_ONLY_SYSTEM_VIEWS.has(v))
+            : draft.allowedViews.filter((v) => !SUPER_ADMIN_ONLY_SYSTEM_VIEWS.has(v)),
     });
   };
 
@@ -345,7 +352,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         : isPartnerPreset
           ? (['partner-portal'] as ViewId[])
           : draft.allowedViews
-              .filter((v) => v !== 'archive-c' && v !== 'archive-questions');
+              .filter((v) => !SUPER_ADMIN_ONLY_SYSTEM_VIEWS.has(v));
 
       const payload: Partial<AppUserAccount> & { username: string; password?: string } = {
         ...(draft.id ? { id: draft.id } : {}),
@@ -353,6 +360,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         ...(draft.password.trim().length >= 8 ? { password: draft.password.trim() } : {}),
         mustChangePassword: Boolean(draft.mustChangePassword),
         displayLabel: draft.displayLabel.trim() || draft.username.trim(),
+        jobTitle: (draft.jobTitle || '').trim(),
+        phone: (draft.phone || '').trim(),
+        voipExt: (draft.voipExt || '').trim(),
+        zohoEmail: (draft.zohoEmail || '').trim(),
+        assignedDevice: (draft.assignedDevice || '').trim(),
+        adminNote: (draft.adminNote || '').trim(),
         department: isPartnerPreset
           ? 'شركاء ميدانيون'
           : (draft.department || '').trim() || 'إدارة العمليات',
@@ -422,9 +435,6 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             <h2 className="text-sm font-bold text-[var(--app-text)]">
               إدارة المستخدمين والأدوار والصلاحيات
             </h2>
-            <p className="text-xs text-[var(--app-muted)] mt-0.5">
-              تعريف الموظفين ومديري المبيعات ومديري الفرق وتحديد الشاشات المسموح بالوصول إليها. جميع الحسابات غير المشرف العام تبدأ ببيانات عمل مصفرة حتى يتم توزيع المهام عليها.
-            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -509,22 +519,39 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       <span className="text-xs font-bold text-[var(--app-text)] truncate">
                         {u.displayLabel}
                       </span>
-                      <span
-                        className={`text-[10px] font-bold shrink-0 ${
-                          u.active
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-red-600 dark:text-red-400'
-                        }`}
-                      >
-                        {u.active ? 'نشط' : 'متوقف'}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {u.voipExt && (
+                          <span
+                            dir="ltr"
+                            className="px-1.5 py-0.5 rounded bg-[var(--app-surface)] border border-[var(--app-border)] font-mono text-[10px] font-bold text-[var(--app-accent)]"
+                          >
+                            Wave {u.voipExt}
+                          </span>
+                        )}
+                        <span
+                          className={`text-[10px] font-bold ${
+                            u.active
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }`}
+                        >
+                          {u.active ? 'نشط' : 'قيد التعيين'}
+                        </span>
+                      </div>
                     </div>
                     <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--app-muted)]">
                       <span className="truncate">
-                        {roleLabel} · {u.department || 'الإدارة العامة'}
+                        {u.jobTitle || roleLabel} · {u.department || 'الإدارة العامة'}
                       </span>
                       {isSelf && <span className="shrink-0 text-[var(--app-accent)] font-semibold">الحالي</span>}
                     </div>
+                    {(u.phone || u.zohoEmail || u.assignedDevice) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-[var(--app-muted)]">
+                        {u.phone && <span dir="ltr" className="font-mono">{u.phone}</span>}
+                        {u.zohoEmail && <span dir="ltr" className="font-mono truncate max-w-[170px]">{u.zohoEmail}</span>}
+                        {u.assignedDevice && <span className="truncate">{u.assignedDevice}</span>}
+                      </div>
+                    )}
                   </button>
                 );
               })
@@ -662,6 +689,93 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 />
               </div>
 
+              <div>
+                <label htmlFor="perm-job-title" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                  المسمى الوظيفي
+                </label>
+                <input
+                  id="perm-job-title"
+                  type="text"
+                  value={draft.jobTitle || ''}
+                  onChange={(e) => setDraft({ ...draft, jobTitle: e.target.value })}
+                  placeholder="مثال: قائد التشغيل الميداني"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="perm-voip-ext" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                  تحويلة السنترال (Wave Extension)
+                </label>
+                <input
+                  id="perm-voip-ext"
+                  type="text"
+                  dir="ltr"
+                  value={draft.voipExt || ''}
+                  onChange={(e) => setDraft({ ...draft, voipExt: e.target.value })}
+                  placeholder="مثال: 400"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="perm-phone" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                  رقم الهاتف / الموبايل
+                </label>
+                <input
+                  id="perm-phone"
+                  type="text"
+                  dir="ltr"
+                  value={draft.phone || ''}
+                  onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+                  placeholder="01xxxxxxxxx"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="perm-zoho-email" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                  البريد الإلكتروني الرسمي
+                </label>
+                <input
+                  id="perm-zoho-email"
+                  type="text"
+                  dir="ltr"
+                  value={draft.zohoEmail || ''}
+                  onChange={(e) => setDraft({ ...draft, zohoEmail: e.target.value })}
+                  placeholder="name@mashawer.com.eg"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-left"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="perm-assigned-device" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                  العهدة والأجهزة المسلمة
+                </label>
+                <input
+                  id="perm-assigned-device"
+                  type="text"
+                  value={draft.assignedDevice || ''}
+                  onChange={(e) => setDraft({ ...draft, assignedDevice: e.target.value })}
+                  placeholder="مثال: لابتوب Dell 3550"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="perm-admin-note" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
+                  ملاحظات إدارية وتعاقدية
+                </label>
+                <input
+                  id="perm-admin-note"
+                  type="text"
+                  value={draft.adminNote || ''}
+                  onChange={(e) => setDraft({ ...draft, adminNote: e.target.value })}
+                  placeholder="تفاصيل التكليف أو حالة التعيين"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
+                />
+              </div>
+
               <div className="sm:col-span-2">
                 <label htmlFor="perm-password" className="block text-xs font-semibold text-[var(--app-muted)] mb-1">
                   {draft.isNew
@@ -748,7 +862,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     onChange={(e) => setDraft({ ...draft, canExport: e.target.checked })}
                     className="rounded border-[var(--app-border)]"
                   />
-                  <span>تصدير Excel/SQL</span>
+                  <span>تصدير التقارير والبيانات</span>
                 </label>
 
                 <label className="flex items-center gap-2 text-xs font-medium text-[var(--app-text)] cursor-pointer">
@@ -781,7 +895,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 {GROUP_ORDER.map((group) => {
                   const items = ALL_VIEW_DEFS.filter((v) => {
                     if (v.group !== group) return false;
-                    if (!actorIsSuperAdmin && (v.id === 'archive-c' || v.id === 'archive-questions')) {
+                    if (!actorIsSuperAdmin && SUPER_ADMIN_ONLY_SYSTEM_VIEWS.has(v.id)) {
                       return false;
                     }
                     return true;
@@ -815,15 +929,15 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       </div>
                       <div className="space-y-2">
                         {items.map((viewDef) => {
-                          const isArchiveProtected =
-                            (viewDef.id === 'archive-c' || viewDef.id === 'archive-questions') &&
+                          const isSuperAdminProtected =
+                            SUPER_ADMIN_ONLY_SYSTEM_VIEWS.has(viewDef.id) &&
                             !isTargetSuperAdmin;
                           const checked = isTargetSuperAdmin
                             ? true
                             : isFieldPartner
                               ? viewDef.id === 'partner-portal'
-                              : !isArchiveProtected && draft.allowedViews.includes(viewDef.id);
-                          const locked = isTargetSuperAdmin || isFieldPartner || isArchiveProtected;
+                              : !isSuperAdminProtected && draft.allowedViews.includes(viewDef.id);
+                          const locked = isTargetSuperAdmin || isFieldPartner || isSuperAdminProtected;
                           const override = draft.viewPermissions?.[viewDef.id];
                           const effectiveMode: 'read' | 'add' | 'full' = override
                             ? override.edit
@@ -851,6 +965,9 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                                   className="rounded border-[var(--app-border)] shrink-0"
                                 />
                                 <span className="truncate">{viewDef.label}</span>
+                                {isSuperAdminProtected && (
+                                  <span className="text-[10px] text-[var(--app-muted)] shrink-0">(حصري للمشرف العام)</span>
+                                )}
                               </label>
                               {checked && !isTargetSuperAdmin && !isFieldPartner && (
                                 <div className="flex items-center gap-1.5 shrink-0">
@@ -887,7 +1004,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         })}
                       </div>
 
-                      {group === 'منظومة 4B والمشاريع' && !isTargetSuperAdmin && !isFieldPartner && (
+                      {group === 'منظومة 4B (التطبيق والشركاء وB2B)' && !isTargetSuperAdmin && !isFieldPartner && (
                         <div className="mt-3 pt-3 border-t border-[var(--app-border)] space-y-2">
                           <p className="text-[11px] font-bold text-[var(--app-accent)]">
                             صلاحيات الأقسام الداخلية لشاشة 4B (دون تعدد التابات)

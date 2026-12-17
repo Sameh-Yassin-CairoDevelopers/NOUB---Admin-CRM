@@ -132,7 +132,9 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
   const [assignments, setAssignments] = useState<TaskAssignmentRecord[]>(() =>
     getTaskAssignmentsLocal()
   );
-  const [users, setUsers] = useState<AppUserAccount[]>(() => getAppUsers());
+  const [users, setUsers] = useState<AppUserAccount[]>(() =>
+    getAppUsers().filter((u) => u.active)
+  );
   const [partnerFilterId, setPartnerFilterId] = useState<string>(
     canViewAllUsersTasks ? 'all' : currentUser.id
   );
@@ -1121,7 +1123,6 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
               {scopedForStats.length}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">مربوطة مباشرة بقاعدة البيانات</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -1137,7 +1138,6 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
               {newAlertsCount}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">تظهر تلقائياً في جرس التنبيهات</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -1153,7 +1153,9 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
               {pendingCount}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">ملغاة محفوظة: {cancelledCount}</p>
+            {cancelledCount > 0 && (
+              <p className="text-[11px] text-[var(--app-muted)] mt-1">ملغاة: {cancelledCount}</p>
+            )}
           </div>
           <div className="royal-kpi-bar" />
         </div>
@@ -1169,19 +1171,13 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
             <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 royal-kpi-value">
               {doneCount}
             </p>
-            <p className="text-[11px] text-[var(--app-muted)] mt-1">تُحدّث تلقائياً دون ترحيل يدوي</p>
           </div>
           <div className="royal-kpi-bar" />
         </div>
       </div>
 
       {/* Header Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs text-[var(--app-muted)]">
-          {isSuperAdmin
-            ? 'المهام موزعة حسب الأدوار وتفتح المهام المجدولة تلقائياً عند وصول تاريخ البداية، مع تحرير كامل للبيانات والبنود والتأجيل.'
-            : 'تظهر هنا المهام المسندة لحسابك مع أدوات التنفيذ، تحديث النسب، وتسجيل الردود والعوائق.'}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {canAdd && (
           <button
             type="button"
@@ -1214,11 +1210,8 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
               <HelpCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <div className="min-w-0">
                 <h3 className="text-xs sm:text-sm font-bold text-[var(--app-text)]">
-                  قرارات متبقية للحسم النهائي ({pendingQuestions.length})
+                  قرارات متبقية ({pendingQuestions.length})
                 </h3>
-                <p className="text-[11px] text-[var(--app-muted)]">
-                  هذه فقط النقاط التي لم يُحسم قرارها تلقائياً؛ بمجرد اعتمادها يختفي هذا الصندوق نهائياً.
-                </p>
               </div>
             </div>
             <button
@@ -1872,12 +1865,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
           <div className="col-span-full card-2027 p-10 text-center space-y-2">
             <ShieldCheck className="w-8 h-8 text-[var(--app-muted)] mx-auto opacity-60" />
             <p className="text-sm font-bold text-[var(--app-text)]">
-              لا توجد مهام مسندة أو مطابقة حالياً
-            </p>
-            <p className="text-xs text-[var(--app-muted)] max-w-md mx-auto">
-              {isSuperAdmin
-                ? 'يمكنك إنشاء مهمة جديدة أعلاه أو تعديل توزيع المهام المسندة للفريق في أي وقت.'
-                : 'تظهر هنا جميع المهام المجمعة وبنود المتابعة المسندة لحسابك.'}
+              لا توجد مهام مطابقة
             </p>
           </div>
         ) : (
@@ -3303,7 +3291,7 @@ export const TaskRoutingView: React.FC<TaskRoutingViewProps> = ({
                       )
                     ) : (
                       <div className="p-3 rounded-xl bg-[var(--app-surface-2)]/40 border border-[var(--app-border)] text-[var(--app-muted)]">
-                        عرض للقراءة فقط — يمكنك استعراض المستجدات والبنود من الأعلى.
+                        للقراءة فقط
                       </div>
                     )}
 

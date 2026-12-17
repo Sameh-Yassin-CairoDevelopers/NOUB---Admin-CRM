@@ -348,11 +348,8 @@ export const HandoverView: React.FC<HandoverViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-[var(--app-heading)]">
-                  خطوط الاتصالات والشرائح المسجلة بالمقر ({telecomLines.length})
+                  خطوط الاتصالات والشرائح ({telecomLines.length})
                 </h3>
-                <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                  تشمل خطوط WE الأرضية وراوتر فودافون 5G وثلاثة خطوط فودافون محمولة (شراء أكتوبر — رقم مبدئي 01040000000 قابل للتعديل).
-                </p>
               </div>
             </div>
 

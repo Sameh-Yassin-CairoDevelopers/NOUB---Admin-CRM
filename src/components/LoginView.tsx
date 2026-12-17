@@ -100,10 +100,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
     [quickAccounts]
   );
 
-  const brandName = companySettings?.companyName || 'NOUB-CRM';
+  const rawCompanyName = companySettings?.companyName?.trim();
+  const brandName =
+    rawCompanyName && rawCompanyName !== 'NOUB-CRM'
+      ? rawCompanyName
+      : 'مشاوير للمنصات الرقمية';
   const brandTagline =
     companySettings?.companyTagline ||
-    'نظام إدارة علاقات العملاء والمؤسسات مفتوح المصدر';
+    'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,7 +157,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             inverted
             companyName={brandName}
             subtitle={brandTagline}
-            logoUrl={companySettings?.logoUrl}
+            logoUrl={companySettings?.logoUrl || '/assets/aistudio/4B_2b153a4a.png'}
           />
           <span className="px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/10 border border-white/20 text-slate-200 shrink-0">
             4B · CRM
@@ -165,9 +169,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             ROLE-BASED WORKSPACES · PARTNER FIELD PORTAL
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold leading-snug">
-            {companySettings?.initialized && brandName !== 'NOUB-CRM'
-              ? brandName
-              : 'منصة NOUB-CRM لإدارة العمليات والشركاء'}
+            {brandName}
           </h1>
           <p className="text-sm text-slate-200 leading-relaxed">
             بيئة تشغيل موحدة تربط مهام الإدارات والعمليات والمالية مباشرة ببوابة الشركاء الميدانيين (الورش والمغاسل)، مع عزل كامل لكل حساب وفق صلاحياته الوظيفية.
@@ -263,7 +265,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         type="text"
                         value={companyName}
                         onChange={(e) => setCompanyName(e.target.value)}
-                        placeholder="NOUB-CRM"
+                        placeholder="مشاوير للمنصات الرقمية"
                         className="w-full pr-9 pl-3 py-2 text-sm border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
                       />
                     </div>
@@ -381,11 +383,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   <div className="flex items-center gap-2">
                     <Zap className="w-4 h-4 text-[var(--app-accent)]" />
                     <h3 className="text-sm font-bold text-[var(--app-text)]">
-                      الدخول السريع — حسابات التجربة والمعاينة
+                      الدخول السريع — حسابات فريق العمل والشركاء
                     </h3>
                   </div>
                   <p className="text-[11px] text-[var(--app-muted)]">
-                    انتقل بضغطة واحدة لتجربة صلاحيات أي موظف أو بوابة فحص السيارات لأي شريك (ورشة / مغسلة).
+                    وصول مباشر إلى مساحة عمل الموظفين وبوابات الفحص الميداني للشركاء.
                   </p>
                 </div>
 

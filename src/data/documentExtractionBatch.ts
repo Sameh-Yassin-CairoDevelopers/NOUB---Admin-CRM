@@ -193,11 +193,11 @@ export const EXTRACTED_DOCUMENT_BATCH: DocumentMigrationSummary = {
       fileSizeLabel: 'PDF موثق',
       contentPreview:
         'اتفاقية بتاريخ 2026-11-26 لمدة سنة تتجدد تلقائياً (إخطار 3 أشهر) بإجمالي سنوي 924,421.44 ج.م ربع سنوياً مقدماً · الموكل: محمد مصطفى (توكيل 2891ب/2026 الجيزة) · نسبة التوافر SLA 99.8% · الممثلون عن WE: محمد أبو لبن وشريف سيد العربي.',
-      uploadedBy: 'سامح ياسين',
+      uploadedBy: 'سامح',
       uploadedAt: NOW_ISO,
       updatedAt: NOW_ISO,
       archived: false,
-      accessLog: [{ id: 'log-wec-1', actorName: 'سامح ياسين', action: 'رفع', at: NOW_ISO }],
+      accessLog: [{ id: 'log-wec-1', actorName: 'سامح', action: 'رفع', at: NOW_ISO }],
     },
     {
       id: 'doc-we-inv-e2359364',
@@ -214,11 +214,11 @@ export const EXTRACTED_DOCUMENT_BATCH: DocumentMigrationSummary = {
       fileSizeLabel: 'PDF ضريبي',
       contentPreview:
         'حساب العميل E6248558 · حساب الفوترة BA6020802 · تاريخ 2026-12-01 · الإجمالي 151,004.974 ج.م (أوامر 6835316 و6835361 و6835362 و6835363) · مستحق خلال 15 يوماً · مدير الائتمان Abdelrahman Mahmoud.',
-      uploadedBy: 'سامح ياسين',
+      uploadedBy: 'سامح',
       uploadedAt: NOW_ISO,
       updatedAt: NOW_ISO,
       archived: false,
-      accessLog: [{ id: 'log-wei-1', actorName: 'سامح ياسين', action: 'رفع', at: NOW_ISO }],
+      accessLog: [{ id: 'log-wei-1', actorName: 'سامح', action: 'رفع', at: NOW_ISO }],
     },
     {
       id: 'doc-we-po-sslvpn',
@@ -236,11 +236,11 @@ export const EXTRACTED_DOCUMENT_BATCH: DocumentMigrationSummary = {
       contentPreview:
         'أمر شراء بتاريخ 2026-11-29 لحساب E6248558 (مدير الحساب Ahmed Gharib) لخدمة SSL VPN - 1 Account بقيمة 8,958 ج.م/سنة غير شامل الضرائب (ربع سنوي مقدماً، توريد 4–6 أسابيع) بتوقيع فهد برغش وختم مشاوير س.ت 219197.',
       dataUrl: '/assets/aistudio/WhatsApp_Image_2026-11-29_at_00.40.37_eb6a39be.jpeg',
-      uploadedBy: 'سامح ياسين',
+      uploadedBy: 'سامح',
       uploadedAt: NOW_ISO,
       updatedAt: NOW_ISO,
       archived: false,
-      accessLog: [{ id: 'log-wepo-1', actorName: 'سامح ياسين', action: 'رفع', at: NOW_ISO }],
+      accessLog: [{ id: 'log-wepo-1', actorName: 'سامح', action: 'رفع', at: NOW_ISO }],
     },
     {
       id: 'doc-broadnet-inv-668',
@@ -257,11 +257,11 @@ export const EXTRACTED_DOCUMENT_BATCH: DocumentMigrationSummary = {
       fileSizeLabel: 'PDF + ETA UUID',
       contentPreview:
         'شركة برودنت تكنولوجيز (س.ت 152193 · ب.ض 557-967-759) · UUID: 15XYS9GFWGF1964VCZ4ZH77M10 · تاريخ 2026-11-12 · 20,000 Bulk SMS × 0.2368 ج.م + ض.ق.م 14% (663.04 ج.م) = 5,399.04 ج.م.',
-      uploadedBy: 'سامح ياسين',
+      uploadedBy: 'سامح',
       uploadedAt: NOW_ISO,
       updatedAt: NOW_ISO,
       archived: false,
-      accessLog: [{ id: 'log-bn-1', actorName: 'سامح ياسين', action: 'رفع', at: NOW_ISO }],
+      accessLog: [{ id: 'log-bn-1', actorName: 'سامح', action: 'رفع', at: NOW_ISO }],
     },
     {
       id: 'doc-hr-mohanad-cv',
@@ -278,11 +278,11 @@ export const EXTRACTED_DOCUMENT_BATCH: DocumentMigrationSummary = {
       fileSizeLabel: 'CV PDF',
       contentPreview:
         'مهند هشام رشاد · القاهرة · الهاتف: 01141842910 · البريد: mohandhisham4@gmail.com · بكالوريوس علوم الحاسب جامعة عين شمس 2025 · مواليد 2002-06-29 · المهارات: React.js, Next.js, JavaScript ES6+, Tailwind CSS, Redux, Context API, REST APIs, Git/GitHub.',
-      uploadedBy: 'سامح ياسين',
+      uploadedBy: 'سامح',
       uploadedAt: NOW_ISO,
       updatedAt: NOW_ISO,
       archived: false,
-      accessLog: [{ id: 'log-cv-1', actorName: 'سامح ياسين', action: 'رفع', at: NOW_ISO }],
+      accessLog: [{ id: 'log-cv-1', actorName: 'سامح', action: 'رفع', at: NOW_ISO }],
     },
   ],
   legalRecords: [

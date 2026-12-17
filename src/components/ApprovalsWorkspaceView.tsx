@@ -903,7 +903,6 @@ export const ApprovalsWorkspaceView: React.FC<ApprovalsWorkspaceViewProps> = ({
       {viewMode === 'timeline' ? (
         <UniversalTimelineInfographic
           title="تايم لاين طلبات الاعتماد والموافقات"
-          subtitle="مسار الطلبات المالية والإدارية مع الاعتماد والتعديل والتحويل لمهام والنقل"
           items={timelineNodes}
           onAddNew={canAdd ? () => setShowNewForm(true) : undefined}
           addNewLabel="رفع طلب اعتماد جديد"

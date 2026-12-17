@@ -120,6 +120,9 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
   const [copiedUser, setCopiedUser] = useState<string | null>(null);
   const [hoveredControlLabel, setHoveredControlLabel] = useState<string | null>(null);
 
+  const [rackMode, setRackMode] = useState<'simple' | 'schematic'>('simple');
+  const [simpleDeviceFilter, setSimpleDeviceFilter] = useState<string>('all');
+
   // Filters & selection
   const [searchQuery, setSearchQuery] = useState('');
   const [activeVlanFilter, setActiveVlanFilter] = useState<string>('all');
@@ -261,6 +264,13 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
       deviceCount: devices.length,
     };
   }, [ciscoPorts, ports, devices]);
+
+  const simpleFilteredPorts = useMemo(() => {
+    return ports.filter((p) => {
+      if (simpleDeviceFilter !== 'all' && p.device_id !== simpleDeviceFilter) return false;
+      return matchesFilter(p);
+    });
+  }, [ports, simpleDeviceFilter, activeVlanFilter, searchQuery]);
 
   const handleCopyUsername = (deviceId: string, username: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -423,36 +433,42 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
       : VLAN_DEFINITIONS.find((v) => v.groupKey === activeVlanFilter) || null;
 
   return (
-    <div className="space-y-2.5">
-      {/* Compact Single-Line Rack Header */}
-      <div className="bg-slate-950 text-slate-100 border border-slate-800 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-3">
+      {/* Compact Rack Header + Simple / 2D Toggle */}
+      <div className="card-2027 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Server className="w-4 h-4 text-cyan-400 shrink-0" />
-          <h2 className="text-sm font-bold text-white truncate">
+          <Server className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
+          <h2 className="text-sm font-bold text-[var(--app-heading)] truncate">
             {MESHAWIR_RACK_META.name}
           </h2>
-          <span className="text-[10px] font-mono text-cyan-300 border border-cyan-500/40 bg-cyan-500/10 px-1.5 py-0.5 rounded hidden sm:inline" dir="ltr">
-            1000mm × 19&quot; · 27U
-          </span>
-          <span className="text-[11px] font-mono text-slate-400 hidden lg:inline" dir="ltr">
+          <span className="text-[11px] font-mono text-[var(--app-muted)] hidden lg:inline" dir="ltr">
             · {stats.activePorts}/{stats.totalPorts} Ports · {stats.totalPower}W · {stats.usedU}/{MESHAWIR_RACK_META.total_units}U
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs">
-          {hoveredControlLabel && (
-            <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[11px] font-semibold">
-              {hoveredControlLabel}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="ui-tab-bar">
+            <button
+              type="button"
+              onClick={() => setRackMode('simple')}
+              className={`ui-tab-btn ${rackMode === 'simple' ? 'ui-tab-btn-active' : ''}`}
+            >
+              <span>عرض مبسط</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRackMode('schematic')}
+              className={`ui-tab-btn ${rackMode === 'schematic' ? 'ui-tab-btn-active' : ''}`}
+            >
+              <span>المخطط 2D</span>
+            </button>
+          </div>
 
           {onOpenFloorPlan && (
             <button
               type="button"
               onClick={onOpenFloorPlan}
-              onMouseEnter={() => setHoveredControlLabel('الانتقال للمخطط الهندسي للمقر')}
-              onMouseLeave={() => setHoveredControlLabel(null)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-3 py-2 bg-[var(--app-surface-2)] hover:opacity-90 border border-[var(--app-border)] text-[var(--app-text)] text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
             >
               <span>مخطط المقر</span>
             </button>
@@ -462,42 +478,370 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
             <button
               type="button"
               onClick={() => setAddingDevice(true)}
-              onMouseEnter={() => setHoveredControlLabel('إضافة جهاز جديد للراك')}
-              onMouseLeave={() => setHoveredControlLabel(null)}
               title="إضافة جهاز"
               aria-label="إضافة جهاز"
-              className="w-8 h-8 inline-flex items-center justify-center bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-2 bg-[var(--app-accent)] hover:opacity-90 text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">إضافة جهاز</span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setInspectorCollapsed((v) => !v)}
-            onMouseEnter={() =>
-              setHoveredControlLabel(inspectorCollapsed ? 'إظهار لوحة التحكم الجانبية' : 'توسيع الراك وإخفاء اللوحة')
-            }
-            onMouseLeave={() => setHoveredControlLabel(null)}
-            title={inspectorCollapsed ? 'إظهار لوحة التحكم' : 'توسيع الراك'}
-            aria-label={inspectorCollapsed ? 'إظهار لوحة التحكم' : 'توسيع الراك'}
-            className="w-8 h-8 inline-flex items-center justify-center border border-slate-700 bg-slate-900 hover:bg-slate-800 rounded-lg text-slate-200 cursor-pointer"
-          >
-            {inspectorCollapsed ? (
-              <PanelLeftOpen className="w-3.5 h-3.5" />
-            ) : (
-              <PanelLeftClose className="w-3.5 h-3.5" />
-            )}
-          </button>
+          {rackMode === 'schematic' && (
+            <button
+              type="button"
+              onClick={() => setInspectorCollapsed((v) => !v)}
+              title={inspectorCollapsed ? 'إظهار لوحة التحكم' : 'توسيع الراك'}
+              aria-label={inspectorCollapsed ? 'إظهار لوحة التحكم' : 'توسيع الراك'}
+              className="w-9 h-9 inline-flex items-center justify-center border border-[var(--app-border)] bg-[var(--app-surface-2)] rounded-lg text-[var(--app-text)] cursor-pointer"
+            >
+              {inspectorCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Main Split View: Interactive 2D Rack + Docked Side Controls, Inspector & Network Info Panel */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
-        <div
-          className={`${
-            inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
-          } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden relative select-none flex flex-col`}
+      {quickFlashMsg && (
+        <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{quickFlashMsg}</span>
+          <button
+            type="button"
+            onClick={() => setQuickFlashMsg(null)}
+            className="p-1 text-emerald-700 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {rackMode === 'simple' ? (
+        <div className="space-y-3">
+          {/* Clean Summary KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="royal-kpi-card royal-kpi-blue">
+              <div className="royal-kpi-bar" />
+              <div className="p-3">
+                <p className="text-[11px] font-semibold text-[var(--app-muted)]">الأجهزة المثبتة</p>
+                <p className="text-lg sm:text-xl font-black royal-kpi-value tabular-nums mt-0.5">
+                  {stats.deviceCount}
+                </p>
+              </div>
+            </div>
+            <div className="royal-kpi-card royal-kpi-green">
+              <div className="royal-kpi-bar" />
+              <div className="p-3">
+                <p className="text-[11px] font-semibold text-[var(--app-muted)]">المنافذ النشطة</p>
+                <p className="text-lg sm:text-xl font-black royal-kpi-value tabular-nums mt-0.5" dir="ltr">
+                  {stats.allActivePorts} / {stats.allTotalPorts}
+                </p>
+              </div>
+            </div>
+            <div className="royal-kpi-card royal-kpi-sand">
+              <div className="royal-kpi-bar" />
+              <div className="p-3">
+                <p className="text-[11px] font-semibold text-[var(--app-muted)]">الوحدات المشغولة</p>
+                <p className="text-lg sm:text-xl font-black royal-kpi-value tabular-nums mt-0.5" dir="ltr">
+                  {stats.usedU}U / {MESHAWIR_RACK_META.total_units}U
+                </p>
+              </div>
+            </div>
+            <div className="royal-kpi-card royal-kpi-sand">
+              <div className="royal-kpi-bar" />
+              <div className="p-3">
+                <p className="text-[11px] font-semibold text-[var(--app-muted)]">القدرة الكهربائية</p>
+                <p className="text-lg sm:text-xl font-black royal-kpi-value tabular-nums mt-0.5" dir="ltr">
+                  {stats.totalPower} W
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Search & Filters Bar */}
+          <div className="card-2027 p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[var(--app-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                aria-label="بحث في منافذ وأجهزة الراك"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="بحث بمنفذ، IP، أو جهاز..."
+                className="w-full pr-9 pl-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+              />
+            </div>
+
+            <select
+              aria-label="تصفية حسب الجهاز"
+              value={simpleDeviceFilter}
+              onChange={(e) => setSimpleDeviceFilter(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+            >
+              <option value="all">كل الأجهزة ({devices.length})</option>
+              {devices.map((d) => (
+                <option key={d.id} value={d.id}>
+                  U{d.u_position_start} · {d.arabic_name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="تصفية حسب شبكة VLAN"
+              value={activeVlanFilter}
+              onChange={(e) => setActiveVlanFilter(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+            >
+              <option value="all">كل شبكات VLAN</option>
+              {VLAN_DEFINITIONS.map((v) => (
+                <option key={v.groupKey} value={v.groupKey}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Simplified Devices List */}
+          <div className="card-2027 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs sm:text-sm font-bold text-[var(--app-heading)]">
+                أجهزة الكابينة ({devices.length})
+              </h3>
+              {simpleDeviceFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSimpleDeviceFilter('all')}
+                  className="text-xs font-semibold text-[var(--app-accent)] cursor-pointer"
+                >
+                  عرض كل المنافذ
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {devices.map((dev) => {
+                const devPortsCount = ports.filter((p) => p.device_id === dev.id).length;
+                const isSelectedDev = simpleDeviceFilter === dev.id;
+                return (
+                  <div
+                    key={dev.id}
+                    className={`rounded-xl border p-3 transition-colors space-y-2 ${
+                      isSelectedDev
+                        ? 'border-[var(--app-accent)] bg-[var(--app-surface-2)]'
+                        : 'border-[var(--app-border)] bg-[var(--app-surface)]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-[var(--app-sidebar)] text-[var(--app-gold)] font-mono text-[10px] font-bold" dir="ltr">
+                          U{dev.u_position_start}
+                          {dev.u_height > 1 ? `–U${dev.u_position_start + dev.u_height - 1}` : ''}
+                        </span>
+                        <h4 className="text-xs sm:text-sm font-bold text-[var(--app-heading)] mt-1 truncate">
+                          {dev.arabic_name}
+                        </h4>
+                      </div>
+                      <span className="text-[11px] font-mono font-bold text-emerald-700 shrink-0">
+                        {dev.power_watts}W
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--app-muted)]" dir="ltr">
+                      <span className="truncate">{dev.model}</span>
+                      <span>{dev.ip_management || '—'}</span>
+                    </div>
+
+                    <div className="pt-2 border-t border-[var(--app-border)] flex items-center justify-between gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSimpleDeviceFilter((cur) => (cur === dev.id ? 'all' : dev.id))
+                        }
+                        className="text-xs font-semibold text-[var(--app-accent)] cursor-pointer"
+                      >
+                        {devPortsCount > 0
+                          ? isSelectedDev
+                            ? 'عرض كل المنافذ'
+                            : `منافذ الجهاز (${devPortsCount})`
+                          : 'تفاصيل الجهاز'}
+                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingDevice({ ...dev })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>تعديل</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Simplified Ports Directory: Cards on Mobile, Clean Table on Desktop */}
+          <div className="card-2027 overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[var(--app-border)] bg-[var(--app-surface-2)] flex items-center justify-between gap-2">
+              <h3 className="text-xs sm:text-sm font-bold text-[var(--app-heading)]">
+                دليل المنافذ والوصلات ({simpleFilteredPorts.length})
+              </h3>
+            </div>
+
+            {simpleFilteredPorts.length === 0 ? (
+              <div className="p-8 text-center text-xs text-[var(--app-muted)]">
+                لا توجد منافذ مطابقة للبحث الحالي.
+              </div>
+            ) : (
+              <>
+                {/* Mobile Card List */}
+                <div className="md:hidden divide-y divide-[var(--app-border)]">
+                  {simpleFilteredPorts.map((port) => {
+                    const statusLabel =
+                      port.status === 'active'
+                        ? 'نشط'
+                        : port.status === 'standby'
+                          ? 'احتياطي'
+                          : 'متاح';
+                    return (
+                      <div key={port.id} className="p-3.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[var(--app-accent)]" dir="ltr">
+                            {port.label}
+                          </span>
+                          <span
+                            className={`text-[11px] font-bold ${
+                              port.status === 'active'
+                                ? 'text-emerald-700'
+                                : port.status === 'standby'
+                                  ? 'text-amber-700'
+                                  : 'text-[var(--app-muted)]'
+                            }`}
+                          >
+                            {statusLabel}
+                          </span>
+                        </div>
+                        <p className="text-sm font-bold text-[var(--app-heading)]">
+                          {port.connected_device || 'منفذ متاح'}
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 text-xs text-[var(--app-muted)]">
+                          <span className="truncate">{port.user_endpoint || '—'}</span>
+                          <span className="font-mono text-left" dir="ltr">
+                            {port.ip_address || '—'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                          <span className="font-mono text-[11px] text-[var(--app-muted)]">
+                            {port.vlan_name}
+                          </span>
+                          {canEdit && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleQuickPortPatch(
+                                    {
+                                      ...port,
+                                      status: port.status === 'active' ? 'free' : 'active',
+                                    },
+                                    `تم تحديث ${port.label}`
+                                  )
+                                }
+                                className="px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                              >
+                                {port.status === 'active' ? 'تعطيل' : 'تفعيل'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingPort({ ...port })}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-semibold cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>تعديل</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block table-responsive-container">
+                  <table className="ui-table-compact">
+                    <thead>
+                      <tr className="bg-[var(--app-surface-2)] text-right">
+                        <th>المنفذ</th>
+                        <th>الجهاز المتصل</th>
+                        <th>المستخدم / الموقع</th>
+                        <th>VLAN</th>
+                        <th>IP</th>
+                        <th>الحالة</th>
+                        {canEdit && <th>إجراء</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {simpleFilteredPorts.map((port) => (
+                        <tr key={port.id}>
+                          <td className="font-mono font-bold text-[var(--app-accent)]" dir="ltr">
+                            {port.label}
+                          </td>
+                          <td className="font-semibold">{port.connected_device || '—'}</td>
+                          <td className="text-[var(--app-muted)]">{port.user_endpoint || '—'}</td>
+                          <td className="font-mono text-[11px]">{port.vlan_name}</td>
+                          <td className="font-mono" dir="ltr">
+                            {port.ip_address || '—'}
+                          </td>
+                          <td>
+                            <span
+                              className={`font-bold ${
+                                port.status === 'active'
+                                  ? 'text-emerald-700'
+                                  : port.status === 'standby'
+                                    ? 'text-amber-700'
+                                    : 'text-[var(--app-muted)]'
+                              }`}
+                            >
+                              {port.status === 'active'
+                                ? 'نشط'
+                                : port.status === 'standby'
+                                  ? 'احتياطي'
+                                  : 'متاح'}
+                            </span>
+                          </td>
+                          {canEdit && (
+                            <td className="whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setEditingPort({ ...port })}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-semibold cursor-pointer"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>تعديل</span>
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Main Split View: Interactive 2D Rack + Docked Side Controls, Inspector & Network Info Panel */
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+          <div
+            className={`${
+              inspectorCollapsed ? 'xl:col-span-12' : 'xl:col-span-8'
+            } bg-slate-950 border border-slate-800 rounded-xl overflow-hidden relative select-none flex flex-col`}
           style={{ height: '636px', cursor: dragging ? 'grabbing' : 'grab' }}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
@@ -908,7 +1252,7 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
                 >
                   <div className="flex items-center justify-between text-[11px] mb-2">
                     <span className="font-mono font-bold text-slate-300">U25 · PATCH PANEL #2 (24-PORT CAT6 · 6-6-6-6)</span>
-                    <span className="text-slate-400">16 كاميرا Hikvision · ZKTeco البصمة · UniFi Wi-Fi · السيرفرات</span>
+                    <span className="text-slate-400">الكاميرات · البصمة · Wi-Fi · السيرفرات</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir="ltr">
                     {[0, 6, 12, 18].map((start) => (
@@ -2200,6 +2544,197 @@ export const InteractiveRackView: React.FC<InteractiveRackViewProps> = ({
           </div>
         )}
       </div>
+      )}
+
+      {/* Simple Mode Modals for Port & Device Editing */}
+      {rackMode === 'simple' && editingPort && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSavePortEdit}
+            className="card-2027 w-full max-w-md p-5 space-y-3"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--app-border)]">
+              <h3 className="text-sm font-bold text-[var(--app-heading)]">
+                تعديل منفذ {editingPort.label}
+              </h3>
+              <button
+                type="button"
+                aria-label="إغلاق تعديل المنفذ"
+                onClick={() => setEditingPort(null)}
+                className="p-1 text-[var(--app-muted)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">الجهاز المتصل</label>
+              <input
+                type="text"
+                required
+                value={editingPort.connected_device}
+                onChange={(e) => setEditingPort({ ...editingPort, connected_device: e.target.value })}
+                className="w-full px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">الحالة</label>
+                <select
+                  value={editingPort.status}
+                  onChange={(e) =>
+                    setEditingPort({ ...editingPort, status: e.target.value as RackPort['status'] })
+                  }
+                  className="w-full px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+                >
+                  <option value="active">نشط</option>
+                  <option value="standby">احتياطي</option>
+                  <option value="free">متاح</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">IP Address</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editingPort.ip_address}
+                  onChange={(e) => setEditingPort({ ...editingPort, ip_address: e.target.value })}
+                  className="w-full px-3 py-2 text-xs font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-left"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">الموقع / المستخدم</label>
+              <input
+                type="text"
+                value={editingPort.user_endpoint}
+                onChange={(e) => setEditingPort({ ...editingPort, user_endpoint: e.target.value })}
+                className="w-full px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingPort(null)}
+                className="px-4 py-2 border border-[var(--app-border)] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 bg-[var(--app-accent)] text-white rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {saving ? 'جاري الحفظ...' : 'حفظ المنفذ'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {rackMode === 'simple' && editingDevice && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveDeviceEdit}
+            className="card-2027 w-full max-w-md p-5 space-y-3"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--app-border)]">
+              <h3 className="text-sm font-bold text-[var(--app-heading)]">
+                تعديل جهاز: {editingDevice.arabic_name}
+              </h3>
+              <button
+                type="button"
+                aria-label="إغلاق تعديل الجهاز"
+                onClick={() => setEditingDevice(null)}
+                className="p-1 text-[var(--app-muted)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">الاسم العربي</label>
+              <input
+                type="text"
+                required
+                value={editingDevice.arabic_name}
+                onChange={(e) => setEditingDevice({ ...editingDevice, arabic_name: e.target.value })}
+                className="w-full px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">الموديل</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editingDevice.model}
+                  onChange={(e) => setEditingDevice({ ...editingDevice, model: e.target.value })}
+                  className="w-full px-3 py-2 text-xs border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-left"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">IP الإدارة</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editingDevice.ip_management}
+                  onChange={(e) => setEditingDevice({ ...editingDevice, ip_management: e.target.value })}
+                  className="w-full px-3 py-2 text-xs font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)] text-left"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">بداية U</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={27}
+                  value={editingDevice.u_position_start}
+                  onChange={(e) =>
+                    setEditingDevice({ ...editingDevice, u_position_start: Number(e.target.value) })
+                  }
+                  className="w-full px-3 py-2 text-xs font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--app-muted)] mb-1">القدرة (W)</label>
+                <input
+                  type="number"
+                  value={editingDevice.power_watts}
+                  onChange={(e) =>
+                    setEditingDevice({ ...editingDevice, power_watts: Number(e.target.value) })
+                  }
+                  className="w-full px-3 py-2 text-xs font-mono border border-[var(--app-border)] rounded-lg bg-[var(--app-surface)]"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingDevice(null)}
+                className="px-4 py-2 border border-[var(--app-border)] rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 bg-[var(--app-accent)] text-white rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {saving ? 'جاري الحفظ...' : 'حفظ الجهاز'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Add Device Modal */}
       {addingDevice && (

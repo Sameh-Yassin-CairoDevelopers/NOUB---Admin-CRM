@@ -7,12 +7,11 @@ import {
   CheckCircle2,
   Clock,
   Download,
-  Globe,
-  HelpCircle,
   LayoutGrid,
   List,
   ListTodo,
   Mail,
+  Presentation,
   Receipt,
   RefreshCw,
   SlidersHorizontal,
@@ -110,7 +109,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const [dueRows, setDueRows] = useState<DueRow[]>([]);
   const [apps, setApps] = useState<AppRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
-  const [domains, setDomains] = useState<AnyRecord[]>([]);
   const [payments, setPayments] = useState<AnyRecord[]>([]);
   const [projectTasks, setProjectTasks] = useState<AnyRecord[]>([]);
   const [taskAssignments, setTaskAssignments] = useState<TaskAssignmentRecord[]>(() =>
@@ -147,7 +145,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         dueData,
         appsData,
         dlData,
-        domainsData,
         paymentsData,
         pTasksData,
         assignData,
@@ -160,7 +157,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         listDueRows(),
         listTableRows('apps'),
         listTableRows('deliverables'),
-        listTableRows('domains'),
         listTableRows('payments'),
         loadProjectTasks(),
         loadTaskAssignments(),
@@ -173,7 +169,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       setDueRows(dueData);
       setApps(appsData as AppRecord[]);
       setDeliverables(dlData as DeliverableRecord[]);
-      setDomains(domainsData);
       setPayments(paymentsData);
       setProjectTasks(pTasksData);
       setTaskAssignments(assignData);
@@ -205,18 +200,20 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   }, [refreshTick]);
 
   const currency = companySettings?.currencyCode || 'EGP';
+  const canSeeItDues = Boolean(isSuperAdmin || canViewCosts || (canAccessView && canAccessView('domains')));
+
+  const scopedDueRows = useMemo(() => {
+    if (canSeeItDues) return dueRows;
+    const itTables = new Set(['domains', 'telecom_lines', 'providers', 'api_keys']);
+    return dueRows.filter((r) => !r.tableId || !itTables.has(r.tableId));
+  }, [dueRows, canSeeItDues]);
 
   const metrics = useMemo(() => {
-    const late = dueRows.filter((r) => r.days_left < 0);
-    const wNear = dueRows.filter((r) => r.days_left >= 0 && r.days_left <= alertLeadDays);
-    const m30 = dueRows.filter((r) => r.days_left >= 0 && r.days_left <= 30);
+    const late = scopedDueRows.filter((r) => r.days_left < 0);
+    const wNear = scopedDueRows.filter((r) => r.days_left >= 0 && r.days_left <= alertLeadDays);
+    const m30 = scopedDueRows.filter((r) => r.days_left >= 0 && r.days_left <= 30);
     const sum = (list: DueRow[]) => list.reduce((acc, r) => acc + Number(r.amount || 0), 0);
 
-    const activeDomains = domains.filter((d) => {
-      const left = daysLeft(d.due_date);
-      return left === null || left >= 0;
-    });
-    const activeDomainEntriesOnly = activeDomains.filter((d) => d.kind === 'دومين').length;
     const approvedPayments = payments.filter((p) => p.ownerApprovalStatus === 'approved_by_owner');
     const totalPaymentsAmount = approvedPayments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
     const pendingProjectCount = projectTasks.filter(
@@ -231,9 +228,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       lateAmount: sum(late),
       w7Count: wNear.length,
       m30Amount: sum(m30),
-      activeDomainsCount: activeDomains.length,
-      totalDomainsCount: domains.length,
-      activeDomainEntriesOnly,
       totalPaymentsAmount,
       paymentsCount: approvedPayments.length,
       unapprovedPaymentsCount: payments.length - approvedPayments.length,
@@ -241,11 +235,11 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       pendingProjectCount,
       pendingJointCount,
     };
-  }, [dueRows, domains, payments, projectTasks, taskAssignments, alertLeadDays]);
+  }, [scopedDueRows, payments, projectTasks, taskAssignments, alertLeadDays]);
 
   const categoryBreakdown = useMemo(() => {
     const map: Record<string, { amount: number; count: number }> = {};
-    dueRows.forEach((r) => {
+    scopedDueRows.forEach((r) => {
       if (!map[r.cat]) map[r.cat] = { amount: 0, count: 0 };
       map[r.cat].amount += Number(r.amount || 0);
       map[r.cat].count += 1;
@@ -259,7 +253,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       color: CAT_COLORS[cat] || '#475569',
     }));
     return { total, items };
-  }, [dueRows]);
+  }, [scopedDueRows]);
 
   const appStats = useMemo(() => {
     const getPct = (d: DeliverableRecord) => {
@@ -289,18 +283,18 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   }, [apps, deliverables]);
 
   const categories = useMemo(
-    () => Array.from(new Set(dueRows.map((r) => r.cat))).filter(Boolean),
-    [dueRows]
+    () => Array.from(new Set(scopedDueRows.map((r) => r.cat))).filter(Boolean),
+    [scopedDueRows]
   );
 
   const filteredDue = useMemo(() => {
-    return dueRows.filter((r) => {
+    return scopedDueRows.filter((r) => {
       if (catFilter !== 'all' && r.cat !== catFilter) return false;
       if (statusFilter === 'all') return true;
       const st = getDueStatus(r.days_left, alertLeadDays);
       return st?.tone === statusFilter;
     });
-  }, [dueRows, statusFilter, catFilter, alertLeadDays]);
+  }, [scopedDueRows, statusFilter, catFilter, alertLeadDays]);
 
   const appNameById = useMemo(() => new Map(apps.map((a) => [a.id, a.name])), [apps]);
 
@@ -428,7 +422,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       isHighPriority: Boolean(t.isHighPriority),
     }));
 
-    dueRows.forEach((r, idx) => {
+    scopedDueRows.forEach((r, idx) => {
       const urgency: CriticalDigestItem['urgency'] =
         r.days_left < 0 ? 'overdue' : r.days_left <= alertLeadDays ? 'near' : 'scheduled';
       candidates.push({
@@ -447,7 +441,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     });
 
     return candidates.sort((a, b) => a.daysLeft - b.daysLeft);
-  }, [taskAlerts, dueRows, alertLeadDays, canViewCosts, currency]);
+  }, [taskAlerts, scopedDueRows, alertLeadDays, canViewCosts, currency]);
 
   const activeDigestItems = useMemo(
     () => filterDigestItemsBySettings(allDigestCandidates, emailSettings),
@@ -614,6 +608,29 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </div>
           )}
 
+          {(!canAccessView || canAccessView('owner-briefing')) && onNavigateView && (
+            <div className="card-2027 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-[var(--app-gold)]/50 bg-[linear-gradient(135deg,rgba(6,47,74,0.06),rgba(217,164,65,0.12))]">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#062F4A] text-[#D9A441] flex items-center justify-center shrink-0">
+                  <Presentation className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-[var(--app-heading,var(--app-text))]">
+                    العرض التنفيذي لصاحب الشركة
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateView('owner-briefing')}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#062F4A] hover:bg-[#07558B] text-[#FFFDF7] border border-[#D9A441]/60 text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
+              >
+                <Presentation className="w-4 h-4 text-[#D9A441]" />
+                <span>العرض التنفيذي لصاحب الشركة (PDF)</span>
+              </button>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className={`royal-kpi-card ${metrics.lateCount > 0 ? 'royal-kpi-red' : 'royal-kpi-sand'}`}>
               <div className="p-5">
@@ -626,7 +643,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <p className="mt-2 text-3xl font-bold font-mono tabular-nums royal-kpi-value">
                   {metrics.lateCount}
                 </p>
-                <p className="mt-1 text-xs text-[var(--app-muted)]">تتطلب متابعة فورية</p>
               </div>
               <div className="royal-kpi-bar" />
             </div>
@@ -660,7 +676,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <p className="mt-2 text-3xl font-bold font-mono tabular-nums royal-kpi-value">
                   {metrics.w7Count}
                 </p>
-                <p className="mt-1 text-xs text-[var(--app-muted)]">بنود قريبة الاستحقاق</p>
               </div>
               <div className="royal-kpi-bar" />
             </div>
@@ -684,25 +699,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             )}
           </div>
 
-          <div className={`grid grid-cols-1 ${canViewCosts ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
-            <div className="royal-kpi-card royal-kpi-green">
-              <div className="p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
-                    الدومينات والاستضافة النشطة
-                  </p>
-                  <Globe className="w-5 h-5 royal-kpi-icon shrink-0" />
-                </div>
-                <p className="mt-2 text-3xl font-bold font-mono tabular-nums royal-kpi-value">
-                  {metrics.activeDomainsCount}
-                </p>
-                <p className="mt-1 text-xs text-[var(--app-muted)] font-mono tabular-nums">
-                  من إجمالي {metrics.totalDomainsCount} مسجلة ({metrics.activeDomainEntriesOnly} نطاقات)
-                </p>
-              </div>
-              <div className="royal-kpi-bar" />
-            </div>
-
+          <div className={`grid grid-cols-1 ${canViewCosts ? 'sm:grid-cols-2' : 'sm:grid-cols-1'} gap-4`}>
             {canViewCosts && (
               <div className="royal-kpi-card royal-kpi-blue">
                 <div className="p-5">
@@ -749,6 +746,154 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </div>
           </div>
 
+          {((!canAccessView || canAccessView('app-workspace')) || canViewCosts) && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {(!canAccessView || canAccessView('app-workspace')) && (
+                <section className={`${canViewCosts ? 'lg:col-span-7' : 'lg:col-span-12'} card-2027 p-6`}>
+                  <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+                    <div>
+                      <h2 className="text-base font-bold">مؤشر جاهزية تطبيق 4B ونسبة الاستلام</h2>
+                      <p className="text-xs text-[var(--app-muted)] mt-0.5">
+                        {companySettings.projects
+                          .map((p) => (typeof p === 'string' ? p : p.name || p.code))
+                          .filter(Boolean)
+                          .join(' · ') || 'المشروع والتسليمات المسجلة بقاعدة البيانات'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {appStats.length === 0 ? (
+                    <p className="text-sm text-[var(--app-muted)] py-8 text-center">لا توجد بيانات مشروع مسجلة بعد.</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {appStats.map(({ app, total, done, inProg, revision, notStarted, pct }) => {
+                        const doneW = total ? (done / total) * 100 : 0;
+                        const progW = total ? (inProg / total) * 100 : 0;
+                        const revW = total ? (revision / total) * 100 : 0;
+                        return (
+                          <button
+                            key={app.id}
+                            type="button"
+                            disabled={canAccessView ? !canAccessView('app-workspace') : false}
+                            onClick={() => onSelectApp(app.id)}
+                            className="w-full text-right p-4 rounded-xl border border-[var(--app-border)] hover:border-[var(--app-accent)] hover:bg-[var(--app-surface-2)]/60 transition-colors cursor-pointer group"
+                          >
+                            <div className="flex items-center justify-between gap-4 mb-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-sm font-bold truncate">{app.name}</span>
+                                <span className="text-xs text-[var(--app-muted)]">·</span>
+                                <span className="text-xs text-[var(--app-muted)]">{app.status || 'لم يبدأ'}</span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-xs text-[var(--app-muted)] font-mono tabular-nums">
+                                  {done}/{total} مستلم
+                                </span>
+                                <span className="text-sm font-bold font-mono tabular-nums text-[var(--app-accent)]">
+                                  {pct}%
+                                </span>
+                                <ArrowLeft className="w-3.5 h-3.5 text-[var(--app-muted)]" />
+                              </div>
+                            </div>
+                            <div className="h-3 w-full bg-[var(--app-surface-2)] rounded-md overflow-hidden flex">
+                              {doneW > 0 && <div style={{ width: `${doneW}%` }} className="bg-emerald-600 h-full" />}
+                              {progW > 0 && <div style={{ width: `${progW}%` }} className="bg-amber-500 h-full" />}
+                              {revW > 0 && <div style={{ width: `${revW}%` }} className="bg-red-500 h-full" />}
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-[var(--app-muted)] tabular-nums">
+                              <span>تم الاستلام: {done}</span>
+                              <span>جاري: {inProg}</span>
+                              <span>تعديل: {revision}</span>
+                              <span>لم يبدأ: {notStarted}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {canViewCosts && (
+                <section
+                  className={`${
+                    !canAccessView || canAccessView('app-workspace') ? 'lg:col-span-5' : 'lg:col-span-12'
+                  } card-2027 p-6 flex flex-col justify-between`}
+                >
+                  <div>
+                    <h2 className="text-base font-bold">توزيع الالتزامات المسجلة حسب الفئة</h2>
+                    <p className="text-xs text-[var(--app-muted)] mt-0.5">إجمالي مبالغ البنود ذات تواريخ الاستحقاق</p>
+                  </div>
+
+                  {categoryBreakdown.items.length === 0 ? (
+                    <p className="text-sm text-[var(--app-muted)] py-10 text-center">
+                      أضف مبالغ وتواريخ استحقاق في الجداول لعرض التوزيع المالي.
+                    </p>
+                  ) : (
+                    <div className="my-5 flex flex-col sm:flex-row items-center gap-6">
+                      <div className="relative w-36 h-36 shrink-0">
+                        <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
+                          <circle cx="70" cy="70" r={radius} fill="none" stroke="rgba(148,163,184,0.2)" strokeWidth="16" />
+                          {categoryBreakdown.items.map((item) => {
+                            const strokeDash = (item.pct / 100) * circumference;
+                            const offset = -(cumulativePct / 100) * circumference;
+                            cumulativePct += item.pct;
+                            return (
+                              <circle
+                                key={item.cat}
+                                cx="70"
+                                cy="70"
+                                r={radius}
+                                fill="none"
+                                stroke={item.color}
+                                strokeWidth="16"
+                                strokeDasharray={`${strokeDash} ${circumference}`}
+                                strokeDashoffset={offset}
+                              />
+                            );
+                          })}
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                          <span className="text-[11px] text-[var(--app-muted)]">الإجمالي</span>
+                          <span className="text-sm font-bold font-mono tabular-nums">
+                            {formatMoney(categoryBreakdown.total)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex-1 w-full space-y-3">
+                        {categoryBreakdown.items.map((item) => (
+                          <div key={item.cat} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold flex items-center gap-2">
+                                <span
+                                  aria-hidden="true"
+                                  className="w-2.5 h-2.5 rounded-xs inline-block"
+                                  style={{ backgroundColor: item.color }}
+                                />
+                                {item.cat} ({item.count})
+                              </span>
+                              <span className="font-mono tabular-nums font-bold">
+                                {formatMoney(item.amount)} {currency}
+                              </span>
+                            </div>
+                            <div className="h-1.5 bg-[var(--app-surface-2)] rounded-full overflow-hidden">
+                              <div className="h-full rounded-full" style={{ width: `${item.pct}%`, backgroundColor: item.color }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t border-[var(--app-border)] flex items-center justify-between text-xs text-[var(--app-muted)]">
+                    <span>إجمالي البنود المجدولة</span>
+                    <span className="font-mono tabular-nums font-semibold">{scopedDueRows.length} بند</span>
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+
           {(!canAccessView || canAccessView('marketing')) && mktProgress.length > 0 && (
             <section className="card-2027 p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -792,30 +937,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
       {sectionMode === 'alerts' && (
         <>
-          {isSuperAdmin && onNavigateView && (
-            <div className="card-2027 p-4 flex flex-wrap items-center justify-between gap-3 border-indigo-500/30 bg-indigo-500/5 text-xs">
-              <div className="flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-[var(--app-accent)]" />
-                <span className="font-bold">إدارة الأرشيف المركزي وبنك الأسئلة وإعادة التوزيع للموظفين</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onNavigateView('archive-c')}
-                  className="font-bold text-[var(--app-accent)] hover:underline cursor-pointer"
-                >
-                  فتح أرشيف البيانات الأصلية ←
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigateView('archive-questions')}
-                  className="font-bold text-[var(--app-accent)] hover:underline cursor-pointer"
-                >
-                  فتح بنك الأسئلة ←
-                </button>
-              </div>
-            </div>
-          )}
 
           {(unrunBackupJobs.length > 0 || pendingScheduledPayments.length > 0) && (
             <div className="space-y-3">
@@ -1054,7 +1175,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               <div>
                 <h2 className="text-base font-bold">جدول الاستحقاقات والتنبيهات</h2>
                 <p className="text-xs text-[var(--app-muted)] mt-0.5">
-                  مجمع تلقائياً من الاتصالات والدومينات والالتزامات المسجلة
+                  {canSeeItDues
+                    ? 'مجمع تلقائياً من الاشتراكات والدومينات والالتزامات المصرح بها'
+                    : 'مجمع تلقائياً من الالتزامات والمواعيد المصرح بها لحسابك'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1374,7 +1497,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
               <div className="pt-3 border-t border-[var(--app-border)] flex items-center justify-between text-xs text-[var(--app-muted)]">
                 <span>إجمالي البنود المجدولة</span>
-                <span className="font-mono tabular-nums font-semibold">{dueRows.length} بند</span>
+                <span className="font-mono tabular-nums font-semibold">{scopedDueRows.length} بند</span>
               </div>
             </section>
           )}

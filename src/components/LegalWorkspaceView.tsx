@@ -892,7 +892,6 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
       {viewMode === 'timeline' ? (
         <UniversalTimelineInfographic
           title="تايم لاين العقود والتراخيص والملفات القانونية"
-          subtitle="ترتيب قانوني وزمني للعقود وتراخيص LTRA والخطابات الرسمية مع التعديل والتحويل والاعتماد المباشر"
           items={timelineNodes}
           onAddNew={canAdd ? () => openQuickCreate('مذكرة قانونية') : undefined}
           addNewLabel="إضافة ملف قانوني"
@@ -1019,9 +1018,11 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
       ) : (
         /* Split List & Document Reader */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-5 card-2027 divide-y divide-[var(--app-border)]">
+          <div className="lg:col-span-5 space-y-3">
             {filtered.length === 0 ? (
-              <p className="p-6 text-center text-xs text-[var(--app-muted)]">لا توجد ملفات مطابقة.</p>
+              <div className="card-2027 p-6 text-center text-xs text-[var(--app-muted)]">
+                لا توجد ملفات مطابقة.
+              </div>
             ) : (
               filtered.map((item, idx) => {
                 const tone = getSemanticToneForStatus({
@@ -1029,68 +1030,96 @@ export const LegalWorkspaceView: React.FC<LegalWorkspaceViewProps> = ({
                   expiryDate: item.expiryDate,
                 });
                 const daysLeft = computeDaysUntilExpiry(item.expiryDate);
+                const isSelected = selected?.id === item.id;
                 return (
                   <div
                     key={item.id}
                     onClick={() => setSelectedId(item.id)}
-                    className={`w-full text-right p-4 transition-colors cursor-pointer space-y-1.5 ${
-                      selected?.id === item.id ? 'bg-[var(--app-surface-2)]' : 'hover:bg-[var(--app-surface-2)]/50'
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedId(item.id);
+                      }
+                    }}
+                    className={`card-2027 card-2027-interactive w-full text-right p-4 cursor-pointer space-y-2.5 transition-all ${
+                      isSelected
+                        ? 'border-[var(--app-accent)] ring-2 ring-[var(--app-accent)]/25 bg-[var(--app-surface-2)]/60'
+                        : 'hover:border-[var(--app-border-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: tone.strokeHex }}
                         />
-                        <span className="font-mono font-bold text-[var(--app-accent)]">{item.refCode}</span>
+                        <span className="font-mono font-bold text-[var(--app-accent)] shrink-0">
+                          {item.refCode}
+                        </span>
+                        <span className="text-[var(--app-muted)] truncate">· {item.kind}</span>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${tone.badgeBgClass}`}>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold shrink-0 ${tone.badgeBgClass}`}
+                      >
                         {item.status}
                       </span>
                     </div>
-                    <h4 className="text-sm font-bold text-[var(--app-text)]">{item.title}</h4>
-                    <div className="flex items-center justify-between text-xs text-[var(--app-muted)]">
-                      <span>
-                        {item.kind} · {item.counterparty}
-                      </span>
-                      {daysLeft !== null && daysLeft <= 30 && (
-                        <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+
+                    <h4 className="text-sm font-bold text-[var(--app-heading,var(--app-text))] leading-snug">
+                      {item.title}
+                    </h4>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--app-muted)]">
+                      <span className="truncate">الطرف المقابل: {item.counterparty}</span>
+                      {daysLeft !== null && daysLeft <= 30 ? (
+                        <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0 tabular-nums">
                           {daysLeft < 0 ? `منتهي (${Math.abs(daysLeft)} ي)` : `متبقي ${daysLeft} يوم`}
                         </span>
-                      )}
+                      ) : item.expiryDate ? (
+                        <span className="text-[11px] font-mono tabular-nums shrink-0" dir="ltr">
+                          {item.expiryDate}
+                        </span>
+                      ) : null}
                     </div>
+
                     {canEdit && (
                       <div
-                        className="flex items-center gap-1 pt-1"
+                        className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--app-border)]"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <IconActionButton
-                          icon={ArrowUp}
-                          label="تحريك لأعلى"
-                          tone="neutral"
-                          disabled={idx === 0}
-                          onClick={() => handleReorder(idx, -1)}
-                        />
-                        <IconActionButton
-                          icon={ArrowDown}
-                          label="تحريك لأسفل"
-                          tone="neutral"
-                          disabled={idx === filtered.length - 1}
-                          onClick={() => handleReorder(idx, 1)}
-                        />
-                        <IconActionButton
-                          icon={Edit3}
-                          label="تعديل الملف"
-                          tone="amber"
-                          onClick={() => setEditingRecord(item)}
-                        />
-                        <IconActionButton
-                          icon={Trash2}
-                          label="حذف"
-                          tone="red"
-                          onClick={() => setDeleteTarget(item)}
-                        />
+                        <div className="flex items-center gap-1">
+                          <IconActionButton
+                            icon={ArrowUp}
+                            label="تحريك لأعلى"
+                            tone="neutral"
+                            disabled={idx === 0}
+                            onClick={() => handleReorder(idx, -1)}
+                          />
+                          <IconActionButton
+                            icon={ArrowDown}
+                            label="تحريك لأسفل"
+                            tone="neutral"
+                            disabled={idx === filtered.length - 1}
+                            onClick={() => handleReorder(idx, 1)}
+                          />
+                          <IconActionButton
+                            icon={Edit3}
+                            label="تعديل الملف"
+                            tone="amber"
+                            onClick={() => setEditingRecord(item)}
+                          />
+                          <IconActionButton
+                            icon={Trash2}
+                            label="حذف"
+                            tone="red"
+                            onClick={() => setDeleteTarget(item)}
+                          />
+                        </div>
+                        <span className="text-[11px] font-semibold text-[var(--app-accent)]">
+                          {isSelected ? 'معروض للمراجعة ←' : 'اضغط للمعاينة'}
+                        </span>
                       </div>
                     )}
                   </div>

@@ -614,7 +614,7 @@ export const MarketingTranchesPlan: React.FC<MarketingTranchesPlanProps> = ({
           <div className="p-4">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-[var(--app-heading,var(--app-text))]">
-                الدفعة الأولى (الإطلاق التجريبي)
+                الدفعة الأولى (انطلاق تطبيق 4B)
               </p>
               <Sparkles className="w-5 h-5 royal-kpi-icon" />
             </div>

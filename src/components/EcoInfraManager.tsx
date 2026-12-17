@@ -661,9 +661,6 @@ export const EcoInfraManager: React.FC<EcoInfraManagerProps> = ({
                 <Phone className="w-4 h-4 text-[var(--app-accent)]" />
                 <div>
                   <h3 className="text-sm font-bold">خطوط الاتصالات والشرائح ({filteredLines.length})</h3>
-                  <p className="text-[11px] text-[var(--app-muted)]">
-                    يشمل خطوط WE الأرضية وراوتر فودافون 5G والـ 3 شرائح فودافون (أكتوبر) — يمكنك تعديل أي رقم مباشرة.
-                  </p>
                 </div>
               </div>
               {canEdit && (

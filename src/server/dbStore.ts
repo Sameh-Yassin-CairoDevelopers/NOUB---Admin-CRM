@@ -44,6 +44,16 @@ export interface CrmRuntimeDatabase {
   fourBOnlyIsolationVersion?: number;
   phase1ScopeCleanupVersion?: number;
   phase1Memo2OwnerApprovalVersion?: number;
+  phase2DataCleanupVersion?: number;
+  phase3IdentityAndOrderCleanupVersion?: number;
+  phase4RosterUpdateVersion?: number;
+  phase5OwnerBriefingSyncVersion?: number;
+  phase6Brand4BSyncVersion?: number;
+  phase7LaunchDate21JanSyncVersion?: number;
+  phase8PdfApprovedCrmSyncVersion?: number;
+  phase9AcademicCleanSyncVersion?: number;
+  phase10ZeroStaticCopySyncVersion?: number;
+  phase11MasterConsolidationVersion?: number;
   infraTimelineSeedVersion?: number;
   legacyQuestionsPurged?: boolean;
   companySettings: CompanySettings;
@@ -57,6 +67,7 @@ export interface CrmRuntimeDatabase {
   userWorkspaceResets: UserWorkspaceResetItem[];
   auditLogs: AuditLogRecord[];
   tables: Record<string, Array<Record<string, any>>>;
+  ownerBriefingOverrides?: Record<string, string>;
   archiveExtractedAt: string | null;
 }
 
@@ -126,7 +137,6 @@ export function emitRealtimeEvent(type: string, entity: string, companyId = 'def
 export const ALL_STANDARD_VIEWS: ViewId[] = [
   'dash',
   'dash-alerts',
-  'dash-charts',
   'task-routing',
   'documents',
   'legal-workspace',
@@ -174,7 +184,6 @@ export const ALL_SUPERADMIN_VIEWS: ViewId[] = [
   'eco-ledger',
   'future-projects',
   'api_keys',
-  'wanted_domains',
 ];
 
 function buildCleanCompanySettings(): CompanySettings {
@@ -182,16 +191,16 @@ function buildCleanCompanySettings(): CompanySettings {
   return {
     id: 'default',
     companyId: 'default-company',
-    companyName: 'NOUB-CRM',
-    companyTagline: 'نظام إدارة علاقات العملاء والمؤسسات مفتوح المصدر',
-    legalName: '',
+    companyName: 'مشاوير للمنصات الرقمية',
+    companyTagline: 'منصة إدارة 4B الموحدة والعمليات والمالية ومقر المعادي',
+    legalName: 'مشاوير للمنصات الرقمية',
     taxId: '',
     commercialRegister: '',
     primaryDomain: '',
     hqLabel: '',
     currencyCode: 'EGP',
     timezone: 'Africa/Cairo',
-    logoUrl: '',
+    logoUrl: '/assets/aistudio/4B_2b153a4a.png',
     departments: [],
     branches: [],
     projects: [],
@@ -207,6 +216,12 @@ function createEmptyDb(): CrmRuntimeDatabase {
   return {
     schemaVersion: 2,
     phase1Memo2OwnerApprovalVersion: 1,
+    phase6Brand4BSyncVersion: 2,
+    phase7LaunchDate21JanSyncVersion: 1,
+    phase8PdfApprovedCrmSyncVersion: 1,
+    phase9AcademicCleanSyncVersion: 1,
+    phase10ZeroStaticCopySyncVersion: 1,
+    phase11MasterConsolidationVersion: 1,
     companySettings: buildCleanCompanySettings(),
     users: [],
     sessions: {},
@@ -258,7 +273,7 @@ function createEmptyDb(): CrmRuntimeDatabase {
 
 let memoryStore: CrmRuntimeDatabase | null = null;
 
-function persistStore(db: CrmRuntimeDatabase) {
+export function persistStore(db: CrmRuntimeDatabase) {
   fs.mkdirSync(RUNTIME_DIR, { recursive: true });
   const tmpFile = `${STORE_FILE}.tmp`;
   fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
@@ -405,6 +420,46 @@ export function getStore(): CrmRuntimeDatabase {
         applyPhase1Memo2OwnerApprovalNormalization(parsed);
       }
 
+      if ((parsed.phase2DataCleanupVersion || 0) < 1) {
+        applyPhase2DataCleanup(parsed);
+      }
+
+      if ((parsed.phase3IdentityAndOrderCleanupVersion || 0) < 2) {
+        applyPhase3IdentityAndOrderCleanup(parsed);
+      }
+
+      if ((parsed.phase4RosterUpdateVersion || 0) < 1) {
+        applyPhase4RosterUpdate(parsed);
+      }
+
+      if ((parsed.phase5OwnerBriefingSyncVersion || 0) < 2) {
+        applyPhase5OwnerBriefingSync(parsed);
+      }
+
+      if ((parsed.phase6Brand4BSyncVersion || 0) < 2) {
+        applyPhase6Brand4BSync(parsed);
+      }
+
+      if ((parsed.phase7LaunchDate21JanSyncVersion || 0) < 1) {
+        applyPhase7LaunchDate21JanSync(parsed);
+      }
+
+      if ((parsed.phase8PdfApprovedCrmSyncVersion || 0) < 1) {
+        applyPhase8PdfApprovedCrmSync(parsed);
+      }
+
+      if ((parsed.phase9AcademicCleanSyncVersion || 0) < 1) {
+        applyPhase9AcademicCleanSync(parsed);
+      }
+
+      if ((parsed.phase10ZeroStaticCopySyncVersion || 0) < 1) {
+        applyPhase10ZeroStaticCopySync(parsed);
+      }
+
+      if ((parsed.phase11MasterConsolidationVersion || 0) < 1) {
+        applyPhase11MasterConsolidation(parsed);
+      }
+
       syncScheduledTaskTransitions(parsed);
       memoryStore = parsed;
       persistStore(memoryStore);
@@ -468,10 +523,10 @@ export function setupInitialSuperAdmin(params: {
   const superAdmin: StoredUser = {
     id: `usr-sa-${crypto.randomUUID().slice(0, 8)}`,
     username: cleanUsername,
-    displayLabel: String(params.displayLabel || 'المشرف العام للنظام').trim(),
-    adminNote: 'Super Admin — الصلاحية الكاملة للأرشيف المركزي وإعادة التأسيس',
-    jobTitle: 'المشرف العام',
-    department: 'الإدارة العليا',
+    displayLabel: String(params.displayLabel || 'مشرف عام (النظام)').trim(),
+    adminNote: 'حساب النظام الاعتباري — الصلاحية الكاملة لإعداد النظام وتوزيع الصلاحيات',
+    jobTitle: 'حساب النظام الاعتباري',
+    department: 'إدارة النظام',
     accountType: 'internal',
     rolePreset: 'owner_exec',
     roleCategory: 'super_admin',
@@ -2488,6 +2543,2699 @@ export function applyPhase1Memo2OwnerApprovalNormalization(db: CrmRuntimeDatabas
   db.phase1Memo2OwnerApprovalVersion = 1;
 }
 
+export function applyPhase2DataCleanup(db: CrmRuntimeDatabase): void {
+  db.tables = db.tables || {};
+
+  // 1. Clean non-4B references inside active 4B providers while keeping real provider entries intact
+  if (Array.isArray(db.tables.providers)) {
+    db.tables.providers = db.tables.providers.map((p) => {
+      if (p.id === 'prov-broadnet') {
+        return {
+          ...p,
+          category: 'رسائل OTP وبث محلي لتطبيق 4B والشركة',
+          cost: '10k OTP + 10k Bulk = 5,399.04 ج.م (InstaPay #901178292895) · Senders: 4B / EPL / BROADNET',
+        };
+      }
+      if (p.id === 'prov-github-mashweer') {
+        return {
+          ...p,
+          status: 'نشط — مستودعات تطبيق 4B الموحد',
+        };
+      }
+      if (p.id === 'prov-figma-design') {
+        return {
+          ...p,
+          status: '95% مكتمل لتطبيق 4B الموحد',
+        };
+      }
+      return p;
+    });
+  }
+
+  // 2. Clean non-4B mentions inside active decision dec-029
+  if (Array.isArray(db.tables.decisions_log)) {
+    db.tables.decisions_log = db.tables.decisions_log.map((dec) => {
+      if (dec.id === 'dec-029') {
+        const cleanText = 'تجديد mashawer.com.eg لسنتين وتثبيت نطاقات منظومة 4B والشركة في النظام';
+        return {
+          ...dec,
+          suggested_option: cleanText,
+          selected_option: cleanText,
+          selected_options: [cleanText],
+          options: [
+            cleanText,
+            'تكليف الإدارة المالية والشؤون القانونية بحسم التجديد والتوثيق',
+          ],
+        };
+      }
+      return dec;
+    });
+  }
+
+  // 3. Deduplicate & clarify identical generic titles in future_projects
+  if (Array.isArray(db.tables.future_projects)) {
+    const seenFp = new Set<string>();
+    const cleanedFp: Array<Record<string, any>> = [];
+    for (const item of db.tables.future_projects) {
+      let next = { ...item };
+      if (next.id === 'fp-task_checklist-TASK-M8-chk-q26-013-scope') {
+        next.title = 'تثبيت البريد الرسمي للمطورين لمنصات التوسع المستقبلية (WIKALA وDARO)';
+      } else if (next.id === 'fp-task_checklist-TASK-M8-chk-ver-17-scope') {
+        next.title = 'خطة التدشين التسويقي المؤجلة لمنصتي WIKALA وDARO';
+      }
+      const dedupeKey = `${String(next.title || '').trim().toLowerCase()}||${String(next.details || '').trim().toLowerCase()}`;
+      if (seenFp.has(dedupeKey)) continue;
+      seenFp.add(dedupeKey);
+      cleanedFp.push(next);
+    }
+    db.tables.future_projects = cleanedFp;
+  }
+
+  // 4. Normalize merged views (dash-charts -> dash, wanted_domains -> domains) on existing user permissions
+  for (const u of db.users || []) {
+    if (Array.isArray(u.allowedViews)) {
+      const next = new Set<string>();
+      for (const v of u.allowedViews as string[]) {
+        if (v === 'dash-charts') next.add('dash');
+        else if (v === 'wanted_domains') next.add('domains');
+        else next.add(v);
+      }
+      u.allowedViews = Array.from(next) as ViewId[];
+    }
+    if (Array.isArray(u.exportableViews)) {
+      const nextExp = new Set<string>();
+      for (const v of u.exportableViews as string[]) {
+        if (v === 'dash-charts') nextExp.add('dash');
+        else if (v === 'wanted_domains') nextExp.add('domains');
+        else nextExp.add(v);
+      }
+      u.exportableViews = Array.from(nextExp) as ViewId[];
+    }
+  }
+
+  db.phase2DataCleanupVersion = 1;
+}
+
+function cleanPhase3Text(input: string): string {
+  const token = '__KEEP_ASHRAF_ZAKI__';
+  let out = input.replace(/أشرف زكي/g, token);
+
+  // Clean Sameh engineering prefixes and surname
+  out = out.replace(/للمندس سامح|للمهندس سامح/g, 'لسامح');
+  out = out.replace(/المهندس سامح ياسين|مهندس سامح ياسين|م\/\s*سامح ياسين|م\.\s*سامح ياسين/g, 'سامح');
+  out = out.replace(/المهندس سامح|مهندس سامح|م\/\s*سامح|م\.\s*سامح/g, 'سامح');
+  out = out.replace(/سامح ياسين/g, 'سامح');
+
+  // Remove internal finance Ashraf (preserving Ashraf Zaki)
+  out = out.replace(/هاني\s*وأشرف\s*و/g, 'هاني و');
+  out = out.replace(/وهاني\s*وأشرف/g, 'وهاني');
+  out = out.replace(/هاني\s*وأشرف/g, 'هاني');
+  out = out.replace(/أشرف\s*وهاني/g, 'هاني');
+  out = out.replace(/وأشرف\s*/g, '');
+  out = out.replace(/،\s*أشرف(?![\u0600-\u06FF])/g, '');
+  out = out.replace(/أشرف،\s*/g, '');
+  out = out.replace(/من أشرف/g, 'من الإدارة المالية');
+  out = out.replace(/سقف أشرف،?\s*/g, 'سقف ');
+  out = out.replace(/^أشرف$/g, 'هاني');
+
+  // Remove former CS Bassam
+  out = out.replace(/بسام\s*و/g, 'خدمة العملاء و');
+  out = out.replace(/وبسام/g, 'وخدمة العملاء');
+  out = out.replace(/،\s*بسام/g, '، خدمة العملاء');
+  out = out.replace(/بسام،\s*/g, 'خدمة العملاء، ');
+  out = out.replace(/^بسام$/g, 'خدمة العملاء والكول سنتر');
+  out = out.replace(/بسام/g, 'خدمة العملاء');
+
+  return out.replace(new RegExp(token, 'g'), 'أشرف زكي');
+}
+
+function deepCleanPhase3Value(val: any): any {
+  if (typeof val === 'string') return cleanPhase3Text(val);
+  if (Array.isArray(val)) return val.map(deepCleanPhase3Value);
+  if (val && typeof val === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(val)) {
+      out[k] = deepCleanPhase3Value(v);
+    }
+    return out;
+  }
+  return val;
+}
+
+const CORP_DEPT_ORDER: Record<string, number> = {
+  'الإدارة التنفيذية': 1,
+  'الإدارة المالية': 2,
+  'الشؤون القانونية': 3,
+  'إدارة العمليات': 4,
+  'التسويق والدعاية': 5,
+  'التسويق والحملات': 5,
+  'إدارة التكنولوجيا': 6,
+  'خدمة العملاء': 7,
+  'إدارة النظام': 90,
+};
+
+export function applyPhase3IdentityAndOrderCleanup(db: CrmRuntimeDatabase): void {
+  const removedIds = new Set(['admin-ashraf', 'support-team-5']);
+  const removedUsernames = new Set(['ashraf', 'bassam']);
+
+  // 1. Remove Ashraf & Bassam user accounts and invalidate any sessions belonging to them
+  const removedMatchedIds = new Set<string>(removedIds);
+  for (const u of db.users || []) {
+    if (removedIds.has(u.id) || removedUsernames.has(String(u.username || '').toLowerCase())) {
+      removedMatchedIds.add(u.id);
+    }
+  }
+  db.users = (db.users || []).filter((u) => !removedMatchedIds.has(u.id));
+  if (db.sessions && typeof db.sessions === 'object') {
+    for (const [tok, sess] of Object.entries(db.sessions)) {
+      if (sess && removedMatchedIds.has(sess.userId)) {
+        delete db.sessions[tok];
+      }
+    }
+  }
+
+  // 2. Normalize identities & departments on remaining users
+  for (const u of db.users) {
+    if (isSuperAdminUser(u) || u.roleCategory === 'super_admin') {
+      u.displayLabel = 'مشرف عام (النظام)';
+      u.department = 'إدارة النظام';
+      u.jobTitle = 'حساب النظام الاعتباري';
+      u.adminNote = 'حساب النظام الاعتباري (غير مصنف ضمن الموظفين أو الإدارة العليا)';
+      continue;
+    }
+    if (u.id === 'eng-sameh' || String(u.username || '').toLowerCase() === 'sameh') {
+      u.displayLabel = 'سامح';
+      u.department = 'إدارة التكنولوجيا';
+      u.jobTitle = 'إدارة التكنولوجيا';
+    } else if (u.id === 'eng-mohanad' || String(u.username || '').toLowerCase() === 'mohanad') {
+      u.department = 'إدارة التكنولوجيا';
+    }
+  }
+
+  // 3. Reorder users: internal human employees by standard corporate department order -> superAdmin at end of internal -> external partners
+  db.users.sort((a, b) => {
+    const aPartner = a.accountType === 'external_partner' || a.rolePreset === 'field_partner' ? 2 : 0;
+    const bPartner = b.accountType === 'external_partner' || b.rolePreset === 'field_partner' ? 2 : 0;
+    if (aPartner !== bPartner) return aPartner - bPartner;
+
+    const aSa = isSuperAdminUser(a) || a.roleCategory === 'super_admin' ? 1 : 0;
+    const bSa = isSuperAdminUser(b) || b.roleCategory === 'super_admin' ? 1 : 0;
+    if (aSa !== bSa) return aSa - bSa;
+
+    const aOrder = CORP_DEPT_ORDER[String(a.department || '').trim()] ?? 50;
+    const bOrder = CORP_DEPT_ORDER[String(b.department || '').trim()] ?? 50;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    return 0;
+  });
+
+  // 4. Fix companySettings.departments corporate order (Finance, Legal, Ops, Marketing BEFORE IT)
+  if (db.companySettings) {
+    db.companySettings.departments = [
+      { id: 'dept-exec', name: 'الإدارة التنفيذية' },
+      { id: 'dept-fin', name: 'الإدارة المالية' },
+      { id: 'dept-legal', name: 'الشؤون القانونية' },
+      { id: 'dept-ops', name: 'إدارة العمليات' },
+      { id: 'dept-mkt', name: 'التسويق والدعاية' },
+      { id: 'dept-tech', name: 'إدارة التكنولوجيا' },
+      { id: 'dept-cs', name: 'خدمة العملاء' },
+    ];
+  }
+
+  // 5. Clean db.tables.team (remove Bassam, normalize Sameh, order cleanly)
+  if (Array.isArray(db.tables?.team)) {
+    db.tables.team = db.tables.team
+      .filter((row) => row.id !== 'tm-4b-bassam' && String(row.person || '').trim() !== 'بسام')
+      .map((row) => {
+        if (row.id === 'tm-4b-sameh' || String(row.person || '').includes('سامح')) {
+          return {
+            ...row,
+            level: 'إدارة التكنولوجيا',
+            person: 'سامح',
+            title: 'إدارة التكنولوجيا',
+          };
+        }
+        if (row.id === 'tm-4b-fahd') {
+          return {
+            ...row,
+            level: 'الإدارة التنفيذية',
+            title: 'الإدارة التنفيذية والاعتمادات',
+          };
+        }
+        if (row.id === 'tm-4b-mowaffaq' || row.id === 'tm-4b-amr') {
+          return { ...row, level: 'إدارة العمليات' };
+        }
+        if (row.id === 'tm-4b-emad' || row.id === 'tm-4b-obeid' || row.id === 'tm-4b-mohanad') {
+          return { ...row, level: 'إدارة التكنولوجيا' };
+        }
+        return row;
+      });
+  }
+
+  // 6. Clean taskAssignments assignee arrays & strings (including checklistItems)
+  const superAdminUser = db.users.find((u) => isSuperAdminUser(u));
+  const fallbackAdminId = superAdminUser?.id || 'usr-sa-5b9ee041';
+  if (Array.isArray(db.taskAssignments)) {
+    db.taskAssignments = db.taskAssignments.map((t) => {
+      const nextIds = Array.isArray(t.assigneeUserIds)
+        ? t.assigneeUserIds.filter((uid) => !removedMatchedIds.has(uid))
+        : undefined;
+      let nextPrimary = t.assigneeUserId;
+      if (removedMatchedIds.has(nextPrimary)) {
+        nextPrimary = (nextIds && nextIds[0]) || fallbackAdminId;
+      }
+      return {
+        ...deepCleanPhase3Value(t),
+        assigneeUserId: nextPrimary,
+        assigneeUserIds: nextIds,
+      };
+    });
+  }
+
+  // 7. Deep clean runtime tables & archive collections & auditLogs (preserving partner contact أشرف زكي)
+  if (db.tables && typeof db.tables === 'object') {
+    for (const key of Object.keys(db.tables)) {
+      if (key === 'partners_4b' || key === 'partner_vehicle_inspections') continue;
+      if (Array.isArray(db.tables[key])) {
+        db.tables[key] = db.tables[key].map((row) => deepCleanPhase3Value(row));
+      }
+    }
+  }
+  if (Array.isArray(db.archiveQuestions)) {
+    db.archiveQuestions = db.archiveQuestions.map((q) => deepCleanPhase3Value(q));
+  }
+  if (Array.isArray(db.companyApprovedRecords)) {
+    db.companyApprovedRecords = db.companyApprovedRecords.map((r) => deepCleanPhase3Value(r));
+  }
+  if (Array.isArray(db.historicalArchiveItems)) {
+    db.historicalArchiveItems = db.historicalArchiveItems.map((h) => deepCleanPhase3Value(h));
+  }
+  if (Array.isArray(db.auditLogs)) {
+    db.auditLogs = db.auditLogs.map((a) => deepCleanPhase3Value(a));
+  }
+
+  db.phase3IdentityAndOrderCleanupVersion = 2;
+}
+
+export function applyPhase4RosterUpdate(db: CrmRuntimeDatabase): void {
+  const companyId = db.companySettings?.companyId || 'default-company';
+  const now = new Date().toISOString();
+
+  // 1. Add Mohamed Ashraf in Marketing & Advertising if not already present
+  const hasMAshraf = (db.users || []).some(
+    (u) => u.id === 'mkt-m-ashraf' || String(u.username || '').toLowerCase() === 'm.ashraf'
+  );
+  if (!hasMAshraf && Array.isArray(db.users)) {
+    const tempSecret = crypto.randomBytes(18).toString('hex');
+    const { hash, salt } = hashPassword(tempSecret);
+    const resolvedAccess = resolveStrictRoleAccessForAccount({
+      id: 'mkt-m-ashraf',
+      username: 'm.ashraf',
+      rolePreset: 'marketing_sub',
+      roleCategory: 'employee',
+      department: 'التسويق والدعاية',
+      canViewCosts: false,
+      canViewAdminDetails: false,
+      canExport: false,
+    });
+    db.users.push({
+      id: 'mkt-m-ashraf',
+      companyId,
+      username: 'm.ashraf',
+      passwordHash: hash,
+      passwordSalt: salt,
+      mustChangePassword: false,
+      displayLabel: 'محمد أشرف',
+      adminNote: 'مسؤول الدعاية والإعلان إلى جانب محمد محسن',
+      jobTitle: 'مسؤول الدعاية والإعلان',
+      department: 'التسويق والدعاية',
+      accountType: 'internal',
+      rolePreset: 'marketing_sub',
+      roleCategory: 'employee',
+      isSuperAdmin: false,
+      operationalZeroedAt: null,
+      active: true,
+      allowedViews: resolvedAccess.allowedViews,
+      exportableViews: resolvedAccess.exportableViews,
+      canAdd: true,
+      canEdit: false,
+      canExport: false,
+      canViewCosts: false,
+      canViewAdminDetails: false,
+      canApproveFinancials: false,
+      updated_at: now,
+    });
+  }
+
+  // 2. Ensure owner-briefing access on Super Admin, Fahd, and Sameh + sort users cleanly
+  for (const u of db.users || []) {
+    const uname = String(u.username || '').toLowerCase();
+    if (
+      isSuperAdminUser(u) ||
+      u.roleCategory === 'super_admin' ||
+      uname === 'fahd' ||
+      uname === 'sameh'
+    ) {
+      u.allowedViews = Array.from(new Set([...(u.allowedViews || []), 'owner-briefing'])) as ViewId[];
+      u.exportableViews = Array.from(
+        new Set([...(u.exportableViews || []), 'owner-briefing'])
+      ) as ViewId[];
+    }
+  }
+
+  (db.users || []).sort((a, b) => {
+    const aPartner = a.accountType === 'external_partner' || a.rolePreset === 'field_partner' ? 2 : 0;
+    const bPartner = b.accountType === 'external_partner' || b.rolePreset === 'field_partner' ? 2 : 0;
+    if (aPartner !== bPartner) return aPartner - bPartner;
+
+    const aSa = isSuperAdminUser(a) || a.roleCategory === 'super_admin' ? 1 : 0;
+    const bSa = isSuperAdminUser(b) || b.roleCategory === 'super_admin' ? 1 : 0;
+    if (aSa !== bSa) return aSa - bSa;
+
+    const aOrder = CORP_DEPT_ORDER[String(a.department || '').trim()] ?? 50;
+    const bOrder = CORP_DEPT_ORDER[String(b.department || '').trim()] ?? 50;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    return 0;
+  });
+
+  // 3. Synchronize db.tables.team with complete appointed & pending-hire roster
+  db.tables = db.tables || {};
+  db.tables.team = [
+    {
+      id: 'tm-4b-fahd',
+      app_id: 'app-4b-unified',
+      level: 'الإدارة التنفيذية',
+      person: 'فهد',
+      party: 'شركتنا',
+      title: 'الإدارة التنفيذية والاعتمادات',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-hany',
+      app_id: 'app-4b-unified',
+      level: 'الإدارة المالية',
+      person: 'هاني',
+      party: 'شركتنا',
+      title: 'المدير المالي',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mostafa-legal',
+      app_id: 'app-4b-unified',
+      level: 'الشؤون القانونية',
+      person: 'محمد مصطفى',
+      party: 'شركتنا',
+      title: 'المستشار القانوني والتراخيص',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mowaffaq',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'موفق',
+      party: 'شركتنا',
+      title: 'إدارة العمليات والتنفيذ الميداني واستقطاب الكباتن',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-amr',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'عمرو',
+      party: 'شركتنا',
+      title: 'قائد تشغيل الأسطول وتطبيق 4B',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-omar-da',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'عمر',
+      party: 'شركتنا',
+      title: 'تحليل البيانات (Data Analysis)',
+      job_status: 'غير معيّن بعد',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-ali-sc',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'علي',
+      party: 'شركتنا',
+      title: 'سوبر كابتن ميداني خارجي (Super Captain)',
+      job_status: 'دور ميداني مساند',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mohsen',
+      app_id: 'app-4b-unified',
+      level: 'التسويق والدعاية',
+      person: 'محمد محسن',
+      party: 'شركتنا',
+      title: 'إدارة التسويق والحملات والدعاية',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-m-ashraf',
+      app_id: 'app-4b-unified',
+      level: 'التسويق والدعاية',
+      person: 'محمد أشرف',
+      party: 'شركتنا',
+      title: 'مسؤول الدعاية والإعلان',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-emad',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'عماد',
+      party: 'شركتنا',
+      title: 'مهندس النظم والبنية التحتية والشبكات والسنترال',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-sameh',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'سامح',
+      party: 'شركتنا',
+      title: 'إدارة التكنولوجيا',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-obeid',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'أحمد عبيد',
+      party: 'شركتنا',
+      title: 'الدعم التقني وفحص النسخ والتجارب الميدانية',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mohanad',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'مهند هشام رشاد',
+      party: 'شركتنا',
+      title: 'مهندس برمجيات React.js / Next.js وتكنولوجيا المعلومات',
+      job_status: 'على قائمة التعيينات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-mostafa',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'مصطفى',
+      party: 'شركتنا',
+      title: 'مدير الكول سنتر (Call Center Manager)',
+      job_status: 'غير معيّن بعد',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-safaa',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'صفاء',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'على قائمة التعيينات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-ahd',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'عهد',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'على قائمة التعيينات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-khaled',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'خالد',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'غير معيّن بعد',
+      company_id: companyId,
+    },
+  ];
+
+  db.phase4RosterUpdateVersion = 1;
+}
+
+export function applyPhase5OwnerBriefingSync(db: CrmRuntimeDatabase) {
+  const companyId = db.companySettings?.companyId || 'default-company';
+  db.tables = db.tables || {};
+
+  // 1. Update 4B app progress metrics (Design 90%, Build 85%)
+  if (Array.isArray(db.tables.apps)) {
+    db.tables.apps = db.tables.apps.map((app) =>
+      app.id === 'app-4b-unified'
+        ? {
+            ...app,
+            design_pct: 90,
+            build_pct: 85,
+          }
+        : app
+    );
+  }
+
+  // 2. Keep ONLY Mokattam & Perfect field partners and their inspections/accounts
+  const allowedPartnerIds = new Set(['prt-mokattam-001', 'prt-perfect-002']);
+  const removedPartnerUserIds = new Set([
+    'acc-partner-alqasr',
+    'acc-partner-nilewash',
+    'acc-partner-alrowad',
+  ]);
+
+  if (Array.isArray(db.tables.partners_4b)) {
+    db.tables.partners_4b = db.tables.partners_4b.filter((p) =>
+      allowedPartnerIds.has(String(p.id || ''))
+    );
+  }
+  if (Array.isArray(db.tables.partner_vehicle_inspections)) {
+    db.tables.partner_vehicle_inspections = db.tables.partner_vehicle_inspections.filter((i) =>
+      allowedPartnerIds.has(String(i.partnerId || ''))
+    );
+  }
+
+  db.users = (db.users || [])
+    .filter((u) => !removedPartnerUserIds.has(u.id))
+    .map((u) => {
+      if (u.id === 'admin-hany' || u.username === 'hany') {
+        return { ...u, voipExt: '200' };
+      }
+      if (u.id === 'ops-mowaffaq' || u.username === 'mowaffaq') {
+        return { ...u, jobTitle: 'قائد التشغيل الميداني', voipExt: '701' };
+      }
+      if (u.id === 'ops-amr' || u.username === 'amr') {
+        return { ...u, jobTitle: 'قائد أسطول 4B', voipExt: '700' };
+      }
+      if (u.id === 'eng-sameh' || u.username === 'sameh') {
+        return { ...u, voipExt: '400' };
+      }
+      if (u.id === 'eng-emad' || u.username === 'emad') {
+        return { ...u, voipExt: '401' };
+      }
+      if (u.id === 'eng-obeid' || u.username === 'a.obeid') {
+        return { ...u, voipExt: '402' };
+      }
+      if (u.id === 'eng-mohanad' || u.username === 'mohanad') {
+        return { ...u, voipExt: '403' };
+      }
+      return u;
+    });
+
+  // Sort IT users so Sameh appears before Emad
+  const userSortWeight = (u: StoredUser) => {
+    if (u.id === 'eng-sameh' || u.username === 'sameh') return 1;
+    if (u.id === 'eng-emad' || u.username === 'emad') return 2;
+    if (u.id === 'eng-obeid' || u.username === 'a.obeid') return 3;
+    if (u.id === 'eng-mohanad' || u.username === 'mohanad') return 4;
+    return 0;
+  };
+  const DEPT_ORDER_P5: Record<string, number> = {
+    'الإدارة التنفيذية': 1,
+    'الإدارة المالية': 2,
+    'الشؤون القانونية': 3,
+    'إدارة العمليات': 4,
+    'التسويق والدعاية': 5,
+    'إدارة التكنولوجيا': 6,
+    'خدمة العملاء': 7,
+  };
+  db.users.sort((a, b) => {
+    const aPartner = a.accountType === 'external_partner' || a.rolePreset === 'field_partner' ? 2 : 0;
+    const bPartner = b.accountType === 'external_partner' || b.rolePreset === 'field_partner' ? 2 : 0;
+    if (aPartner !== bPartner) return aPartner - bPartner;
+    const aSa = isSuperAdminUser(a) || a.roleCategory === 'super_admin' ? 1 : 0;
+    const bSa = isSuperAdminUser(b) || b.roleCategory === 'super_admin' ? 1 : 0;
+    if (aSa !== bSa) return aSa - bSa;
+    const aOrder = DEPT_ORDER_P5[String(a.department || '').trim()] ?? 50;
+    const bOrder = DEPT_ORDER_P5[String(b.department || '').trim()] ?? 50;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    return userSortWeight(a) - userSortWeight(b);
+  });
+
+  // 3. Add Mohamed Zidan Chartered Accountant office to external suppliers if missing
+  if (!Array.isArray(db.tables.suppliers)) db.tables.suppliers = [];
+  if (!db.tables.suppliers.some((s) => s.id === 'sup-zeidan-audit')) {
+    db.tables.suppliers.push({
+      id: 'sup-zeidan-audit',
+      name: 'مكتب أ/ محمد زيدان (المحاسب القانوني للشركة)',
+      category: 'استشارات محاسبية وضريبية',
+      contact_name: 'أ/ محمد زيدان',
+      phone: '',
+      email: '',
+      tax_id: '',
+      notes: 'المحاسب القانوني المعيّن للشركة — شؤون الضرائب والميزانيات والمراجعة القانونية (بأجر/رسوم ثابتة).',
+      company_id: companyId,
+    });
+  }
+
+  // 4. Sync db.tables.team (Sameh before Emad, Legal & Chartered Accountant offices, full roster)
+  db.tables.team = [
+    {
+      id: 'tm-4b-fahd',
+      app_id: 'app-4b-unified',
+      level: 'الإدارة التنفيذية',
+      person: 'فهد',
+      party: 'شركتنا',
+      title: 'الإدارة التنفيذية والاعتمادات',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-hany',
+      app_id: 'app-4b-unified',
+      level: 'الإدارة المالية',
+      person: 'هاني',
+      party: 'شركتنا',
+      title: 'المدير المالي',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mostafa-legal',
+      app_id: 'app-4b-unified',
+      level: 'الشؤون القانونية',
+      person: 'مكتب أ/ محمد مصطفى',
+      party: 'شركتنا',
+      title: 'المستشار القانوني والتراخيص (مكتب معيّن بأجر ثابت)',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-zeidan-audit',
+      app_id: 'app-4b-unified',
+      level: 'المحاسبة القانونية',
+      person: 'مكتب أ/ محمد زيدان',
+      party: 'شركتنا',
+      title: 'المحاسب القانوني للشركة والضرائب والميزانيات (مكتب معيّن بأجر ثابت)',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mowaffaq',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'موفق',
+      party: 'شركتنا',
+      title: 'قائد التشغيل الميداني',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-amr',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'عمرو',
+      party: 'شركتنا',
+      title: 'قائد أسطول 4B',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-omar-da',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'عمر',
+      party: 'شركتنا',
+      title: 'تحليل البيانات — إدارة العمليات (تحت إدارة موفق)',
+      job_status: 'غير معيّن بعد',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-ali-sc',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'علي',
+      party: 'شركتنا',
+      title: 'سوبر كابتن ميداني خارجي (Super Captain)',
+      job_status: 'دور ميداني مساند',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mohsen',
+      app_id: 'app-4b-unified',
+      level: 'التسويق والدعاية',
+      person: 'محمد محسن',
+      party: 'شركتنا',
+      title: 'إدارة التسويق والحملات والدعاية',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-m-ashraf',
+      app_id: 'app-4b-unified',
+      level: 'التسويق والدعاية',
+      person: 'محمد أشرف',
+      party: 'شركتنا',
+      title: 'مسؤول الدعاية والإعلان',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-sameh',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'سامح',
+      party: 'شركتنا',
+      title: 'إدارة التكنولوجيا',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-emad',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'عماد',
+      party: 'شركتنا',
+      title: 'مهندس النظم والبنية التحتية والشبكات والسنترال',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-obeid',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'أحمد عبيد',
+      party: 'شركتنا',
+      title: 'الدعم التقني وفحص النسخ والتجارب الميدانية',
+      job_status: 'معيّن فعلياً',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mohanad',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'مهند هشام رشاد',
+      party: 'شركتنا',
+      title: 'مهندس برمجيات React.js / Next.js وتكنولوجيا المعلومات',
+      job_status: 'على قائمة التعيينات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-mostafa',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'مصطفى',
+      party: 'شركتنا',
+      title: 'مدير الكول سنتر (Call Center Manager)',
+      job_status: 'غير معيّن بعد',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-safaa',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'صفاء',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'على قائمة التعيينات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-ahd',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'عهد',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'على قائمة التعيينات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-khaled',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'خالد',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'غير معيّن بعد',
+      company_id: companyId,
+    },
+  ];
+
+  db.phase5OwnerBriefingSyncVersion = 2;
+}
+
+export function applyPhase6Brand4BSync(db: CrmRuntimeDatabase) {
+  const officialName = 'مشاوير للمنصات الرقمية';
+  const officialLogo = '/assets/aistudio/4B_2b153a4a.png';
+  const now = new Date().toISOString();
+
+  db.companySettings = {
+    ...db.companySettings,
+    companyName: officialName,
+    legalName: officialName,
+    logoUrl: officialLogo,
+    updatedAt: now,
+  };
+
+  if (db.ownerBriefingOverrides && typeof db.ownerBriefingOverrides === 'object') {
+    delete db.ownerBriefingOverrides['s1.companyName'];
+    for (const k of Object.keys(db.ownerBriefingOverrides)) {
+      if (k.endsWith('.footerLeft') || k.startsWith('s6.asset.')) {
+        delete db.ownerBriefingOverrides[k];
+      }
+    }
+  }
+
+  db.phase6Brand4BSyncVersion = 2;
+}
+
+export function applyPhase7LaunchDate21JanSync(db: CrmRuntimeDatabase) {
+  if (db.ownerBriefingOverrides && typeof db.ownerBriefingOverrides === 'object') {
+    for (const [k, v] of Object.entries(db.ownerBriefingOverrides)) {
+      if (typeof v === 'string' && v.includes('15 يناير')) {
+        db.ownerBriefingOverrides[k] = v.replace(/15 يناير/g, '21 يناير');
+      }
+    }
+  }
+
+  if (Array.isArray(db.tables?.apps)) {
+    db.tables.apps = db.tables.apps.map((app) =>
+      String(app.id || '') === 'app-4b-unified'
+        ? { ...app, launch_date: '2027-01-21', updated_at: new Date().toISOString() }
+        : app
+    );
+  }
+
+  db.phase7LaunchDate21JanSyncVersion = 1;
+}
+
+export function applyPhase8PdfApprovedCrmSync(db: CrmRuntimeDatabase) {
+  const companyId = db.companySettings?.companyId || 'default-company';
+  const now = new Date().toISOString();
+  db.tables = db.tables || {};
+
+  // 1. Complete verified employee fields (VoIP extensions, official emails, assigned devices, verified phones)
+  const userEnrichments: Record<
+    string,
+    {
+      jobTitle?: string;
+      voipExt?: string;
+      phone?: string;
+      zohoEmail?: string;
+      assignedDevice?: string;
+      adminNote?: string;
+    }
+  > = {
+    'investor-abu-khaled': {
+      jobTitle: 'الإدارة التنفيذية والشريك المؤسس',
+      voipExt: '100',
+      adminNote: 'الإدارة التنفيذية والاعتمادات العليا للمجموعة · Wave 100',
+    },
+    'admin-hany': {
+      jobTitle: 'المدير المالي',
+      voipExt: '200',
+      zohoEmail: 'finance@mashawer.com.eg',
+      assignedDevice: 'لابتوب Dell 3550',
+      adminNote: 'المدير المالي واعتماد الفواتير والضرائب والتسويات · نطاق Wave 200، 201–202+',
+    },
+    'lawyer-mostafa': {
+      jobTitle: 'المستشار القانوني والتراخيص (مكتب أ/ محمد مصطفى)',
+      voipExt: '300',
+      adminNote: 'مكتب أ/ محمد مصطفى — المستشار القانوني والتراخيص بأجر ثابت · تم استكمال ترخيص LTRA بنسبة 100% · Wave 300',
+    },
+    'ops-mowaffaq': {
+      jobTitle: 'قائد التشغيل الميداني',
+      voipExt: '701',
+      zohoEmail: 'support@mashawer.com.eg',
+      assignedDevice: 'لابتوب Dell 3550',
+      adminNote: 'قائد التشغيل الميداني واستقطاب الكباتن والدعم · Wave 701',
+    },
+    'ops-amr': {
+      jobTitle: 'قائد أسطول 4B',
+      voipExt: '700',
+      zohoEmail: 'operations@mashawer.com.eg',
+      assignedDevice: 'لابتوب Dell 3550',
+      adminNote: 'قائد أسطول 4B وتشغيل التطبيق والشركاء · Wave 700',
+    },
+    'mkt-mohsen': {
+      jobTitle: 'مدير التسويق والحملات',
+      adminNote: 'إدارة التسويق والحملات والدعاية',
+    },
+    'mkt-m-ashraf': {
+      jobTitle: 'مسؤول الدعاية والإعلان',
+      adminNote: 'مسؤول الدعاية والإعلان والحملات',
+    },
+    'eng-sameh': {
+      jobTitle: 'إدارة التكنولوجيا',
+      voipExt: '400',
+      zohoEmail: 'admin@mashawer.com.eg, info@mashawer.com.eg',
+      assignedDevice: 'لابتوب HP ZBook + محطة عمل HP Z440 #2 (بمكتب التكنولوجيا)',
+      adminNote: 'إدارة التكنولوجيا والأنظمة وبريد الإدارة الرسمي · Wave 400',
+    },
+    'eng-emad': {
+      jobTitle: 'مهندس النظم والبنية التحتية والشبكات والسنترال',
+      voipExt: '401',
+      assignedDevice: 'محطة عمل HP Z440 #1 (بمكتب التكنولوجيا — Proxmox VE)',
+      adminNote: 'إدارة الراك 27U والشبكة والفايروول ER8411 والسنترال 604A · Wave 401',
+    },
+    'eng-obeid': {
+      jobTitle: 'الدعم التقني وفحص النسخ والتجارب الميدانية',
+      voipExt: '402',
+      assignedDevice: 'جهاز مكتبي Dell OptiPlex',
+      adminNote: 'الدعم التقني وفحص النسخ والتجارب الميدانية · Wave 402',
+    },
+    'eng-mohanad': {
+      jobTitle: 'مهندس برمجيات React.js / Next.js وتكنولوجيا المعلومات',
+      voipExt: '403',
+      phone: '01141842910',
+      zohoEmail: 'mohandhisham4@gmail.com',
+      adminNote: 'على قائمة التعيينات · بكالوريوس علوم الحاسب جامعة عين شمس 2025 · Wave 403',
+    },
+  };
+
+  db.users = (db.users || []).map((u) => {
+    const patch = userEnrichments[u.id];
+    if (!patch) return u;
+    return {
+      ...u,
+      jobTitle: patch.jobTitle || u.jobTitle,
+      voipExt: patch.voipExt || u.voipExt,
+      phone: u.phone || patch.phone,
+      zohoEmail: patch.zohoEmail || u.zohoEmail,
+      assignedDevice: patch.assignedDevice || u.assignedDevice,
+      adminNote: patch.adminNote || u.adminNote,
+      updated_at: now,
+    };
+  });
+
+  // 2. Pre-provision candidate / standby roles from PDF Slides 5 & 7 with active: false
+  //    (visible in Employees/Permissions & Org Governance with exact Wave extensions, hidden from active quick-login)
+  const standbySpecs: Array<{
+    id: string;
+    username: string;
+    displayLabel: string;
+    department: string;
+    jobTitle: string;
+    voipExt: string;
+    adminNote: string;
+  }> = [
+    {
+      id: 'cand-omar-da',
+      username: 'c.omar',
+      displayLabel: 'عمر',
+      department: 'إدارة العمليات',
+      jobTitle: 'محلل بيانات (Data Analysis) — تحت إدارة موفق',
+      voipExt: '702',
+      adminNote: 'مرشح / غير معيّن بعد — تحويلة Wave 702 (تُفعّل عند المباشرة)',
+    },
+    {
+      id: 'cand-ali-sc',
+      username: 'c.ali',
+      displayLabel: 'علي',
+      department: 'إدارة العمليات',
+      jobTitle: 'سوبر كابتن ميداني خارجي (Super Captain)',
+      voipExt: '703',
+      adminNote: 'دور ميداني مساند ضمن إدارة العمليات — تحويلة Wave 703 (تُفعّل عند المباشرة)',
+    },
+    {
+      id: 'cand-cs-mostafa',
+      username: 'c.mostafa',
+      displayLabel: 'مصطفى',
+      department: 'خدمة العملاء',
+      jobTitle: 'مدير الكول سنتر (Call Center Manager)',
+      voipExt: '500',
+      adminNote: 'مرشح / غير معيّن بعد — تحويلة Wave 500 (تُفعّل عند المباشرة)',
+    },
+    {
+      id: 'cand-cs-safaa',
+      username: 'c.safaa',
+      displayLabel: 'صفاء',
+      department: 'خدمة العملاء',
+      jobTitle: 'خدمة العملاء (Call Center Agent)',
+      voipExt: '501',
+      adminNote: 'على قائمة التعيينات — تحويلة Wave 501 (تُفعّل عند المباشرة)',
+    },
+    {
+      id: 'cand-cs-ahd',
+      username: 'c.ahd',
+      displayLabel: 'عهد',
+      department: 'خدمة العملاء',
+      jobTitle: 'خدمة العملاء (Call Center Agent)',
+      voipExt: '502',
+      adminNote: 'على قائمة التعيينات — تحويلة Wave 502 (تُفعّل عند المباشرة)',
+    },
+    {
+      id: 'cand-cs-khaled',
+      username: 'c.khaled',
+      displayLabel: 'خالد',
+      department: 'خدمة العملاء',
+      jobTitle: 'خدمة العملاء (Call Center Agent)',
+      voipExt: '503',
+      adminNote: 'مرشح / غير معيّن بعد — تحويلة Wave 503 (تُفعّل عند المباشرة)',
+    },
+  ];
+
+  for (const cand of standbySpecs) {
+    const existing = db.users.find(
+      (u) => u.id === cand.id || u.username.toLowerCase() === cand.username.toLowerCase()
+    );
+    if (existing) {
+      existing.jobTitle = cand.jobTitle;
+      existing.voipExt = cand.voipExt;
+      existing.department = cand.department;
+      existing.adminNote = cand.adminNote;
+      existing.updated_at = now;
+      continue;
+    }
+    const tempSecret = crypto.randomBytes(18).toString('hex');
+    const { hash, salt } = hashPassword(tempSecret);
+    const resolved = resolveStrictRoleAccessForAccount({
+      id: cand.id,
+      username: cand.username,
+      rolePreset: 'cs',
+      roleCategory: 'employee',
+      department: cand.department,
+      canViewCosts: false,
+      canViewAdminDetails: false,
+      canExport: false,
+    });
+    db.users.push({
+      id: cand.id,
+      companyId,
+      username: cand.username,
+      passwordHash: hash,
+      passwordSalt: salt,
+      mustChangePassword: true,
+      displayLabel: cand.displayLabel,
+      jobTitle: cand.jobTitle,
+      department: cand.department,
+      accountType: 'internal',
+      rolePreset: 'cs',
+      roleCategory: 'employee',
+      isSuperAdmin: false,
+      voipExt: cand.voipExt,
+      adminNote: cand.adminNote,
+      operationalZeroedAt: now,
+      active: false,
+      allowedViews: resolved.allowedViews,
+      exportableViews: [],
+      canAdd: false,
+      canEdit: false,
+      canExport: false,
+      canViewCosts: false,
+      canViewAdminDetails: false,
+      canApproveFinancials: false,
+      updated_at: now,
+    });
+  }
+
+  // Re-sort users cleanly: appointed active staff by dept order -> standby candidates -> partners -> super admins
+  const deptWeight: Record<string, number> = {
+    'الإدارة التنفيذية': 1,
+    'الإدارة المالية': 2,
+    'الشؤون القانونية': 3,
+    'إدارة العمليات': 4,
+    'التسويق والدعاية': 5,
+    'إدارة التكنولوجيا': 6,
+    'خدمة العملاء': 7,
+  };
+  const staffSubOrder = (u: StoredUser) => {
+    if (u.id === 'ops-mowaffaq') return 1;
+    if (u.id === 'ops-amr') return 2;
+    if (u.id === 'eng-sameh') return 1;
+    if (u.id === 'eng-emad') return 2;
+    if (u.id === 'eng-obeid') return 3;
+    if (u.id === 'eng-mohanad') return 4;
+    return u.active ? 5 : 20;
+  };
+  db.users.sort((a, b) => {
+    const aPartner = a.accountType === 'external_partner' || a.rolePreset === 'field_partner' ? 2 : 0;
+    const bPartner = b.accountType === 'external_partner' || b.rolePreset === 'field_partner' ? 2 : 0;
+    if (aPartner !== bPartner) return aPartner - bPartner;
+    const aSa = isSuperAdminUser(a) || a.roleCategory === 'super_admin' ? 1 : 0;
+    const bSa = isSuperAdminUser(b) || b.roleCategory === 'super_admin' ? 1 : 0;
+    if (aSa !== bSa) return aSa - bSa;
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    const aDept = deptWeight[String(a.department || '').trim()] ?? 50;
+    const bDept = deptWeight[String(b.department || '').trim()] ?? 50;
+    if (aDept !== bDept) return aDept - bDept;
+    return staffSubOrder(a) - staffSubOrder(b);
+  });
+
+  // 3. Enrich db.tables.team with Wave extensions, official contacts, and assigned hardware
+  db.tables.team = [
+    {
+      id: 'tm-4b-fahd',
+      app_id: 'app-4b-unified',
+      level: 'الإدارة التنفيذية',
+      person: 'فهد',
+      party: 'شركتنا',
+      title: 'الإدارة التنفيذية والاعتمادات',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '100',
+      contact: 'سنترال المقر (0225177224 · تحويلة 100)',
+      assigned_device: 'عهدة الإدارة التنفيذية',
+      duties: 'الإشراف العام واعتمادات الميزانية والتعاقدات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-hany',
+      app_id: 'app-4b-unified',
+      level: 'الإدارة المالية',
+      person: 'هاني',
+      party: 'شركتنا',
+      title: 'المدير المالي',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '200 (ونطاق 201–202+)',
+      contact: 'finance@mashawer.com.eg',
+      assigned_device: 'لابتوب Dell 3550',
+      duties: 'المدير المالي واعتماد الفواتير والضرائب والتسويات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mostafa-legal',
+      app_id: 'app-4b-unified',
+      level: 'الشؤون القانونية',
+      person: 'مكتب أ/ محمد مصطفى',
+      party: 'شركتنا',
+      title: 'المستشار القانوني والتراخيص (مكتب معيّن بأجر ثابت)',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '300',
+      contact: 'تحويلة Wave 300',
+      assigned_device: '—',
+      duties: 'تراخيص LTRA (مكتمل 100%) والعقود القانونية',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-zeidan-audit',
+      app_id: 'app-4b-unified',
+      level: 'المحاسبة القانونية',
+      person: 'مكتب أ/ محمد زيدان',
+      party: 'شركتنا',
+      title: 'المحاسب القانوني للشركة والضرائب والميزانيات (مكتب معيّن بأجر ثابت)',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '—',
+      contact: 'عبر الإدارة المالية',
+      assigned_device: '—',
+      duties: 'الميزانيات العمومية والإقرارات الضريبية والفحص القانوني',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mowaffaq',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'موفق',
+      party: 'شركتنا',
+      title: 'قائد التشغيل الميداني',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '701',
+      contact: 'support@mashawer.com.eg',
+      assigned_device: 'لابتوب Dell 3550',
+      duties: 'قائد التشغيل الميداني واستقطاب الكباتن والدعم',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-amr',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'عمرو',
+      party: 'شركتنا',
+      title: 'قائد أسطول 4B',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '700',
+      contact: 'operations@mashawer.com.eg',
+      assigned_device: 'لابتوب Dell 3550',
+      duties: 'قائد أسطول 4B وتشغيل التطبيق والشركاء',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-omar-da',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'عمر',
+      party: 'شركتنا',
+      title: 'تحليل البيانات — إدارة العمليات (تحت إدارة موفق)',
+      job_status: 'غير معيّن بعد',
+      voip_ext: '702',
+      contact: 'تحويلة Wave 702 (عند المباشرة)',
+      assigned_device: '—',
+      duties: 'تحليل بيانات التشغيل والكباتن تحت إدارة موفق',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-ali-sc',
+      app_id: 'app-4b-unified',
+      level: 'إدارة العمليات',
+      person: 'علي',
+      party: 'شركتنا',
+      title: 'سوبر كابتن ميداني خارجي (Super Captain)',
+      job_status: 'دور ميداني مساند',
+      voip_ext: '703',
+      contact: 'تحويلة Wave 703 (عند المباشرة)',
+      assigned_device: '—',
+      duties: 'المتابعة الميدانية للكباتن وفحص الجودة بالشارع',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mohsen',
+      app_id: 'app-4b-unified',
+      level: 'التسويق والدعاية',
+      person: 'محمد محسن',
+      party: 'شركتنا',
+      title: 'إدارة التسويق والحملات والدعاية',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '—',
+      contact: 'تنسيق مباشر مع الإدارة العليا',
+      assigned_device: '—',
+      duties: 'خطة الحملات التسويقية وهوية تطبيق 4B',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-m-ashraf',
+      app_id: 'app-4b-unified',
+      level: 'التسويق والدعاية',
+      person: 'محمد أشرف',
+      party: 'شركتنا',
+      title: 'مسؤول الدعاية والإعلان',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '—',
+      contact: 'ضمن فريق التسويق والدعاية',
+      assigned_device: '—',
+      duties: 'إعلانات الميديا والمطبوعات وحملات الإطلاق',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-sameh',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'سامح',
+      party: 'شركتنا',
+      title: 'إدارة التكنولوجيا',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '400',
+      contact: 'admin@mashawer.com.eg, info@mashawer.com.eg',
+      assigned_device: 'لابتوب HP ZBook + محطة عمل HP Z440 #2 (بمكتب التكنولوجيا)',
+      duties: 'إدارة التكنولوجيا والأنظمة وبريد الإدارة الرسمي',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-emad',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'عماد',
+      party: 'شركتنا',
+      title: 'مهندس النظم والبنية التحتية والشبكات والسنترال',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '401',
+      contact: 'تحويلة Wave 401',
+      assigned_device: 'محطة عمل HP Z440 #1 (بمكتب التكنولوجيا — Proxmox VE)',
+      duties: 'إدارة الراك 27U والشبكة والفايروول ER8411 والسنترال 604A',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-obeid',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'أحمد عبيد',
+      party: 'شركتنا',
+      title: 'الدعم التقني وفحص النسخ والتجارب الميدانية',
+      job_status: 'معيّن فعلياً',
+      voip_ext: '402',
+      contact: 'تحويلة Wave 402',
+      assigned_device: 'جهاز مكتبي Dell OptiPlex',
+      duties: 'الدعم التقني وفحص النسخ والتجارب الميدانية',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-mohanad',
+      app_id: 'app-4b-unified',
+      level: 'إدارة التكنولوجيا',
+      person: 'مهند هشام رشاد',
+      party: 'شركتنا',
+      title: 'مهندس برمجيات React.js / Next.js وتكنولوجيا المعلومات',
+      job_status: 'على قائمة التعيينات',
+      voip_ext: '403',
+      contact: '01141842910 · mohandhisham4@gmail.com',
+      assigned_device: 'مقترح محطة عمل ضمن توسعة التكنولوجيا',
+      duties: 'تطوير واجهات React / Next.js ودعم تكنولوجيا المعلومات',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-mostafa',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'مصطفى',
+      party: 'شركتنا',
+      title: 'مدير الكول سنتر (Call Center Manager)',
+      job_status: 'غير معيّن بعد',
+      voip_ext: '500',
+      contact: 'تحويلة Wave 500 (عند المباشرة)',
+      assigned_device: 'بانتظار استكمال سماعات وأجهزة الكول سنتر',
+      duties: 'إدارة مركز الاتصال والرد على شكاوى العملاء والكباتن',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-safaa',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'صفاء',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'على قائمة التعيينات',
+      voip_ext: '501',
+      contact: 'تحويلة Wave 501 (عند المباشرة)',
+      assigned_device: 'بانتظار استكمال سماعات وأجهزة الكول سنتر',
+      duties: 'خدمة العملاء ومتابعة التذاكر والمكالمات الواردة',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-ahd',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'عهد',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'على قائمة التعيينات',
+      voip_ext: '502',
+      contact: 'تحويلة Wave 502 (عند المباشرة)',
+      assigned_device: 'بانتظار استكمال سماعات وأجهزة الكول سنتر',
+      duties: 'خدمة العملاء ومتابعة التذاكر والمكالمات الواردة',
+      company_id: companyId,
+    },
+    {
+      id: 'tm-4b-cs-khaled',
+      app_id: 'app-4b-unified',
+      level: 'خدمة العملاء',
+      person: 'خالد',
+      party: 'شركتنا',
+      title: 'خدمة العملاء (Call Center Agent)',
+      job_status: 'غير معيّن بعد',
+      voip_ext: '503',
+      contact: 'تحويلة Wave 503 (عند المباشرة)',
+      assigned_device: 'بانتظار استكمال سماعات وأجهزة الكول سنتر',
+      duties: 'خدمة العملاء ومتابعة التذاكر والمكالمات الواردة',
+      company_id: companyId,
+    },
+  ];
+
+  // 4. Reconcile db.tables.hardware_assets against PDF Slides 3 & 6
+  const existingHwById = new Map<string, Record<string, any>>(
+    (db.tables.hardware_assets || []).map((r) => [String(r.id || ''), r])
+  );
+  const hwPatches: Record<string, Partial<Record<string, any>>> = {
+    'hw-tplink-er8411': {
+      location: 'غرفة السيرفرات — راك Perla 27U',
+      location_room: 'غرفة السيرفرات المصفحة',
+      assigned_to: 'عماد (إدارة التكنولوجيا)',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 3 و6): يعمل بالراك مع خطّي أرضي و2× ADSL وVodafone 5G',
+    },
+    'hw-grandstream-604a': {
+      location: 'غرفة السيرفرات — راك Perla 27U (192.168.30.1)',
+      location_room: 'غرفة السيرفرات المصفحة',
+      assigned_to: 'عماد (إدارة التكنولوجيا)',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي: يشغل تطبيق Wave وترابط الخط الأرضي 0225177224',
+    },
+    'hw-dell-r640': {
+      location: 'غرفة السيرفرات — راك Perla 27U',
+      location_room: 'غرفة السيرفرات المصفحة',
+      assigned_to: 'إدارة التكنولوجيا (سامح / عماد)',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي: يعمل داخل غرفة السيرفرات والراك 27U',
+    },
+    'hw-hp-z440-1': {
+      name: 'محطة عمل HP Z440 #1 (Proxmox VE)',
+      location: 'مكتب التكنولوجيا (خارج الراك)',
+      location_room: 'مكتب إدارة التكنولوجيا',
+      assigned_to: 'عماد',
+      status: 'عهدة موظف',
+      verified_exists: true,
+      verification_note: 'مصحح ومؤكد بالعرض التنفيذي (الشريحة 6): بمكتب التكنولوجيا مع عماد وليس داخل الراك',
+    },
+    'hw-hp-z440-2': {
+      name: 'محطة عمل HP Z440 #2 (3 شاشات)',
+      location: 'مكتب التكنولوجيا (خارج الراك)',
+      location_room: 'مكتب إدارة التكنولوجيا',
+      assigned_to: 'سامح',
+      assigned_email: 'admin@mashawer.com.eg',
+      status: 'عهدة موظف',
+      verified_exists: true,
+      verification_note: 'مصحح ومؤكد بالعرض التنفيذي (الشريحة 6): بمكتب التكنولوجيا مع سامح وليس داخل الراك',
+    },
+    'hw-cisco-3850': {
+      location: 'غرفة السيرفرات — راك Perla 27U',
+      location_room: 'غرفة السيرفرات المصفحة',
+      assigned_to: 'عماد (إدارة التكنولوجيا)',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي: السويتش الرئيسي 48 منفذ داخل غرفة السيرفرات',
+    },
+    'hw-optiplex-x3': {
+      name: 'جهاز مكتبي Dell OptiPlex 7060/7070',
+      location: 'مكتب التكنولوجيا',
+      location_room: 'مكتب إدارة التكنولوجيا',
+      assigned_to: 'أحمد عبيد',
+      status: 'عهدة موظف',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 6): عهدة أحمد عبيد للدعم التقني والتجارب الميدانية',
+    },
+    'hw-hp-m404n': {
+      location: 'المقر الرئيسي — المعادي',
+      location_room: 'منطقة الإدارة والاستقبال',
+      assigned_to: 'الإدارة العامة',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+      verification_note: 'طابعة المقر الرئيسية',
+    },
+    'hw-rack-perla-27u': {
+      location: 'غرفة السيرفرات المصفحة',
+      location_room: 'غرفة السيرفرات المصفحة',
+      assigned_to: 'إدارة التكنولوجيا',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 3): راك Perla 27U و48 نقطة Cat6',
+    },
+    'hw-patch-panels-2x24': {
+      location: 'غرفة السيرفرات — راك Perla 27U',
+      location_room: 'غرفة السيرفرات المصفحة',
+      assigned_to: 'إدارة التكنولوجيا',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 3): 48 نقطة Cat6 ممددة ومربوطة',
+    },
+    'hw-hikvision-nvr-4tb': {
+      location: 'غرفة السيرفرات — راك Perla 27U',
+      location_room: 'غرفة السيرفرات المصفحة',
+      assigned_to: 'إدارة التكنولوجيا',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+    },
+    'hw-vodafone-5g-router': {
+      name: 'راوتر Vodafone 5G (H153-381) + الشريحة #1 من 4 خطوط فودافون مشتراة',
+      location: 'غرفة السيرفرات — مرتبط بـ ER8411 WAN2',
+      location_room: 'غرفة السيرفرات المصفحة',
+      assigned_to: 'إدارة التكنولوجيا',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 3 و6): يعمل كخط طوارئ وتوزيع أحمال',
+    },
+    'hw-ipook-tester-tools': {
+      location: 'مكتب التكنولوجيا',
+      location_room: 'مكتب إدارة التكنولوجيا',
+      assigned_to: 'إدارة التكنولوجيا',
+      status: 'يعمل بالموقع',
+      verified_exists: true,
+    },
+    // Items explicitly flagged in PDF Slide 3 as NOT YET DELIVERED / PENDING
+    'hw-cctv-16-cams': {
+      status: 'قيد التوريد / لم تصل بعد',
+      verified_exists: false,
+      verification_note: 'حسب العرض التنفيذي (الشريحة 3): الكاميرات الأمنية لم تصل للمقر بعد',
+    },
+    'hw-zkteco-biometric': {
+      status: 'قيد التوريد / لم تصل بعد',
+      verified_exists: false,
+      verification_note: 'حسب العرض التنفيذي (الشريحة 3): جهاز البصمة لم يصل للمقر بعد',
+    },
+    'hw-honeywell-fire-panel': {
+      name: 'منظومة الإنذار وطفايات الحريق (Honeywell 8-Zone Fire Panel + طفايات)',
+      status: 'قيد التوريد / لم تصل بعد',
+      verified_exists: false,
+      verification_note: 'حسب العرض التنفيذي (الشريحة 3): طفايات الحريق وأجهزة الإنذار لم تصل بعد',
+    },
+    'hw-ubiquiti-unifi-ap': {
+      name: 'نقاط بث واي فاي لتغطية المقر (Access Points)',
+      status: 'قيد التوريد / لم تصل بعد',
+      verified_exists: false,
+      verification_note: 'حسب العرض التنفيذي (الشريحة 3): نقاط Access Point لتغطية الواي فاي لم تصل بعد',
+    },
+    'hw-ups-1500va-pending': {
+      status: 'قيد التوريد / لم تصل بعد',
+      verified_exists: false,
+      verification_note: 'حسب العرض التنفيذي (الشريحة 3 و11): الـ UPS لم يصل بعد ومدرج ضمن احتياجات التجهيز',
+    },
+  };
+
+  const mergedHw: Array<Record<string, any>> = Array.from(existingHwById.values()).map((row) => {
+    const patch = hwPatches[String(row.id || '')];
+    return patch ? { ...row, ...patch, company_id: companyId } : row;
+  });
+
+  const additionalPdfHw: Array<Record<string, any>> = [
+    {
+      id: 'hw-laptop-dell3550-hany',
+      asset_code: 'HQ-HW-19',
+      name: 'لابتوب Dell 3550 — الإدارة المالية',
+      category: 'لابتوب',
+      specs: 'Dell Latitude / Vostro 3550 Business Laptop',
+      location: 'مكتب الإدارة المالية',
+      location_room: 'الإدارة المالية',
+      assigned_to: 'هاني',
+      assigned_email: 'finance@mashawer.com.eg',
+      vendor: 'عهدة أصول الشركة',
+      status: 'عهدة موظف',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 6): عهدة المدير المالي هاني + Wave 200',
+      company_id: companyId,
+    },
+    {
+      id: 'hw-laptop-dell3550-mowaffaq',
+      asset_code: 'HQ-HW-20',
+      name: 'لابتوب Dell 3550 — التشغيل الميداني',
+      category: 'لابتوب',
+      specs: 'Dell Latitude / Vostro 3550 Business Laptop',
+      location: 'مكتب إدارة العمليات',
+      location_room: 'إدارة العمليات',
+      assigned_to: 'موفق',
+      assigned_email: 'support@mashawer.com.eg',
+      vendor: 'عهدة أصول الشركة',
+      status: 'عهدة موظف',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 6): عهدة قائد التشغيل الميداني موفق + Wave 701',
+      company_id: companyId,
+    },
+    {
+      id: 'hw-laptop-dell3550-amr',
+      asset_code: 'HQ-HW-21',
+      name: 'لابتوب Dell 3550 — قيادة أسطول 4B',
+      category: 'لابتوب',
+      specs: 'Dell Latitude / Vostro 3550 Business Laptop',
+      location: 'مكتب إدارة العمليات',
+      location_room: 'إدارة العمليات (4B)',
+      assigned_to: 'عمرو',
+      assigned_email: 'operations@mashawer.com.eg',
+      vendor: 'عهدة أصول الشركة',
+      status: 'عهدة موظف',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 6): عهدة قائد أسطول 4B عمرو + Wave 700',
+      company_id: companyId,
+    },
+    {
+      id: 'hw-laptop-zbook-sameh',
+      asset_code: 'HQ-HW-22',
+      name: 'لابتوب HP ZBook Mobile Workstation',
+      category: 'لابتوب',
+      specs: 'HP ZBook Workstation Laptop',
+      location: 'مكتب التكنولوجيا',
+      location_room: 'مكتب إدارة التكنولوجيا',
+      assigned_to: 'سامح',
+      assigned_email: 'admin@mashawer.com.eg',
+      vendor: 'عهدة أصول الشركة',
+      status: 'عهدة موظف',
+      verified_exists: true,
+      verification_note: 'مؤكد بالعرض التنفيذي (الشريحة 3 و6): عهدة إدارة التكنولوجيا سامح مع Z440 #2 + Wave 400',
+      company_id: companyId,
+    },
+    {
+      id: 'hw-generator-pending',
+      asset_code: 'HQ-HW-23',
+      name: 'مولد كهرباء احتياطي (Generator) لطوارئ المقر وغرفة السيرفرات',
+      category: 'طاقة وUPS',
+      specs: 'تأمين استمرارية الكهرباء للمقر الرئيسي والراك 27U والسنترال',
+      location: 'المقر الرئيسي (قيد التوريد)',
+      location_room: 'المقر الرئيسي بالمعادي',
+      assigned_to: 'بانتظار التوريد',
+      vendor: 'قيد التحديد',
+      status: 'قيد التوريد / لم تصل بعد',
+      verified_exists: false,
+      verification_note: 'حسب العرض التنفيذي (الشريحة 3 و11): لم يصل بعد ومطلوب قبل الإطلاق الكامل',
+      company_id: companyId,
+    },
+    {
+      id: 'hw-pc-expansion-pending',
+      asset_code: 'HQ-HW-24',
+      name: 'باقي أجهزة الكمبيوتر المكتبية للموظفين وخدمة العملاء (+5 PCs)',
+      category: 'كمبيوتر PC / Workstation',
+      specs: 'تجهيز مقاعد فريق خدمة العملاء والكول سنتر والتوسعة الوظيفية',
+      location: 'القاعة الكبرى / الكول سنتر (قيد التوريد)',
+      location_room: 'القاعة المفتوحة وخدمة العملاء',
+      assigned_to: 'قيد التعيين / خدمة العملاء',
+      vendor: 'قيد التحديد',
+      status: 'قيد التوريد / لم تصل بعد',
+      verified_exists: false,
+      verification_note: 'حسب العرض التنفيذي (الشريحة 3): مطلوب لشراء باقي أجهزة الموظفين قبل التشغيل الكامل',
+      company_id: companyId,
+    },
+    {
+      id: 'hw-headsets-cs-pending',
+      asset_code: 'HQ-HW-25',
+      name: 'سماعات الرأس الاحترافية للكول سنتر (Call Center Headsets)',
+      category: 'هاتف IP / سنترال',
+      specs: 'USB / RJ9 Noise-Canceling Headsets متوافقة مع Wave 500–503',
+      location: 'قسم خدمة العملاء (قيد التوريد)',
+      location_room: 'مكاتب خدمة العملاء',
+      assigned_to: 'فريق خدمة العملاء (500–503)',
+      vendor: 'قيد التحديد',
+      status: 'قيد التوريد / لم تصل بعد',
+      verified_exists: false,
+      verification_note: 'حسب العرض التنفيذي (الشريحة 3): مطلوبة لتشغيل تحويلات خدمة العملاء على Wave',
+      company_id: companyId,
+    },
+  ];
+
+  for (const item of additionalPdfHw) {
+    if (!existingHwById.has(item.id)) {
+      mergedHw.push(item);
+    }
+  }
+  db.tables.hardware_assets = mergedHw;
+
+  // 5. Align Vodafone 4 SIMs note in db.tables.telecom_lines with PDF Slide 6
+  if (Array.isArray(db.tables.telecom_lines)) {
+    db.tables.telecom_lines = db.tables.telecom_lines.map((ln) => {
+      const id = String(ln.id || '');
+      if (id === 'line-vf-5g-live') {
+        return {
+          ...ln,
+          name: 'شريحة فودافون 5G (الشريحة #1 من 4 خطوط مشتراة)',
+          notes: 'الشريحة الأولى داخل راوتر Vodafone 5G H153-381 كخط طوارئ وتوزيع أحمال',
+        };
+      }
+      if (id === 'line-vf-oct-1' || id === 'line-vf-oct-2' || id === 'line-vf-oct-3') {
+        const idxLabel = id.endsWith('1') ? '1/3' : id.endsWith('2') ? '2/3' : '3/3';
+        return {
+          ...ln,
+          service: `WhatsApp Business & Meta Business (${idxLabel})`,
+          notes: 'أحد الخطوط الـ 3 المشتراة والمخصصة لحسابات WhatsApp Business وMeta Business للتطبيقات (حسب العرض التنفيذي الشريحة 6).',
+        };
+      }
+      return ln;
+    });
+  }
+
+  db.phase8PdfApprovedCrmSyncVersion = 1;
+}
+
+export function applyPhase9AcademicCleanSync(db: CrmRuntimeDatabase): void {
+  const companyId = db.companySettings?.companyId || 'default-company';
+
+  // 1. Clean Company Settings identity & projects (only active 4B + Maadi HQ)
+  if (db.companySettings) {
+    db.companySettings.companyName = 'مشاوير للمنصات الرقمية';
+    db.companySettings.companyTagline =
+      'المنظومة الموحدة لإدارة تطبيق 4B والعمليات التشغيلية والمقر الرئيسي بالمعادي';
+    db.companySettings.legalName = 'شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م';
+    db.companySettings.commercialRegister = '662709268';
+    db.companySettings.projects = [
+      {
+        id: 'proj-4b-unified',
+        code: '4B',
+        name: 'تطبيق 4B الموحد (الركاب والكباتن ولوحة العمليات)',
+      },
+      {
+        id: 'proj-maadi-hq',
+        code: 'MAADI-HQ',
+        name: 'البنية التحتية وغرفة الخوادم بمقر المعادي',
+      },
+    ];
+  }
+
+  // 2. Purge all unapproved / postponed future projects & isolated archive backlog
+  db.tables.future_projects = [];
+  db.tables.tourism_suppliers = [];
+  db.historicalArchiveItems = [];
+  db.archiveQuestions = [];
+  db.archiveDecisionLogs = [];
+
+  // 3. Replace stale December / discussion-question marketing topics with clean approved 4B tracks
+  db.tables.marketing_topics = [
+    {
+      id: 'mkt-4b-launch-21jan',
+      company_id: companyId,
+      title: 'خطة الإطلاق الرسمي لتطبيق 4B الموحد (21 يناير)',
+      app_code: '4B',
+      rollout_month: 'يناير 2027',
+      owner: 'محمد محسن',
+      status: 'معتمد للنشر',
+      notes: 'تنسيق الحملة الإعلانية والافتتاحية بالتزامن مع موعد الإطلاق المعتمد في 21 يناير.',
+    },
+    {
+      id: 'mkt-4b-brand-identity',
+      company_id: companyId,
+      title: 'توحيد الهوية البصرية لشعار 4B وإنتاج المقاطع التعريفية',
+      app_code: '4B',
+      rollout_month: 'يناير 2027',
+      owner: 'محمد محسن',
+      status: 'جاري التجهيز',
+      notes: 'إعداد المواد البصرية والريلز الخاصة بميزة المزايدة العادلة وحماية الخصوصية.',
+    },
+    {
+      id: 'mkt-4b-captains-onboard',
+      company_id: companyId,
+      title: 'حملة استقطاب الكباتن الأوائل وفحص الجاهزية الميدانية',
+      app_code: '4B',
+      rollout_month: 'يناير 2027',
+      owner: 'عمرو وموفق',
+      status: 'جاري التجهيز',
+      notes: 'ربط تسجيل الكباتن الجدد عبر بوابة الشركاء الميدانيين (ورشة المقطم ومغسلة بيرفكت).',
+    },
+    {
+      id: 'mkt-4b-b2b-vouchers',
+      company_id: companyId,
+      title: 'تسويق باقات الشركات والكوبونات مسبقة الدفع (B2B)',
+      app_code: '4B',
+      rollout_month: 'يناير 2027',
+      owner: 'هاني ومحمد محسن',
+      status: 'معتمد للنشر',
+      notes: 'تجهيز عروض الرحلات مسبقة الدفع ورموز الاسترداد للشركات والمؤسسات المتعاقدة.',
+    },
+    {
+      id: 'mkt-4b-social-cs',
+      company_id: companyId,
+      title: 'تشغيل منصات التواصل الاجتماعي وربطها بخدمة العملاء',
+      app_code: '4B',
+      rollout_month: 'يناير 2027',
+      owner: 'بسام ومحمد محسن',
+      status: 'جاري التجهيز',
+      notes: 'توجيه رسائل واستفسارات الركاب والكباتن إلى فريق خدمة العملاء بمقر المعادي.',
+    },
+  ];
+
+  // 4. Clean decisions_log: drop cancelled / superseded items and align wording cleanly
+  if (Array.isArray(db.tables.decisions_log)) {
+    const droppedDecisionIds = new Set(['dec-001', 'dec-021', 'dec-024']);
+    const cleanedDecisions: Array<Record<string, any>> = [];
+    const seenQNums = new Set<number>();
+
+    for (const d of db.tables.decisions_log) {
+      const id = String(d.id || '');
+      if (droppedDecisionIds.has(id) || d.resolution_status === 'cancelled') continue;
+      const qNum = Number(d.question_num || 0);
+      if (qNum > 0 && seenQNums.has(qNum)) continue;
+      if (qNum > 0) seenQNums.add(qNum);
+
+      let nextRow: Record<string, any> = { ...d, resolution_status: 'answered' };
+      if (id === 'dec-007') {
+        nextRow = {
+          ...nextRow,
+          question_text: 'التاريخ المعتمد للإطلاق الرسمي لتطبيق 4B الموحد:',
+          final_decision: 'الإطلاق الفعلي لتطبيق 4B الموحد في 21 يناير وفق خطة الجاهزية المعتمدة.',
+          decision: 'الإطلاق الفعلي في 21 يناير 2027.',
+        };
+      }
+      if (id === 'dec-023') {
+        nextRow = {
+          ...nextRow,
+          question_text: 'البيانات الضريبية والسجل التجاري لشركة مشاوير للمنصات الرقمية:',
+          final_decision: 'البطاقة الضريبية (757315518) والسجل التجاري (662709268) معتمدان بالملف الرسمي.',
+        };
+      }
+      if (id === 'dec-030') {
+        nextRow = {
+          ...nextRow,
+          question_text: 'هيكل الحسابات المعتمدة داخل منظومة 4B CRM وتوثيق السرية (NDA):',
+          final_decision: 'اعتماد 11 حساباً للموظفين المعينين فعلياً مع إبقاء 6 مرشحين قيد الانتظار.',
+        };
+      }
+      if (id === 'dec-031') {
+        nextRow = {
+          ...nextRow,
+          question_text: 'خطة ترقيم تحويلات السنترال الداخلي Grandstream UCM6304A:',
+          final_decision: 'التحويلات النشطة المعتمدة: 100 و200 و300 و400 و401 و500-503 و700-701.',
+        };
+      }
+      cleanedDecisions.push(nextRow);
+    }
+    db.tables.decisions_log = cleanedDecisions;
+  }
+
+  // 5. Clean & deduplicate taskAssignments + trim obsolete checklist entries
+  if (Array.isArray(db.taskAssignments)) {
+    const blockedTaskIds = new Set([
+      'TASK-M6',
+      'tsk-reg-201',
+      'tsk-reg-211',
+      'tsk-reg-213',
+      'tsk-reg-219',
+      'tsk-reg-240',
+      'tsk-reg-362',
+      'tsk-reg-365',
+      'tsk-jt-098',
+      'tsk-jt-099',
+      'tsk-q26-054',
+      'tsk-q26-081',
+      'tsk-q26-084',
+      'tsk-conf-02',
+      'tsk-conf-04',
+      'tsk-exec-04',
+      'tsk-inq-01',
+      'tsk-inq-08',
+      'tsk-arc-04',
+    ]);
+    const blockedTaskRegex = /^(tsk-dec-dec-|tsk-conf-|tsk-inq-|tsk-arc-)/i;
+    const staleTextRegex = /(موضوع قابل للنقاش|التطبيقات الثلاثة|دارو|وكالة|DARO|WIKALA|ديسمبر 2026|المهندس محمد الحلو|\[تضارب\]|\[استفسار\]|\[مؤرشف\]|تجريبي)/i;
+
+    const seenTitles = new Set<string>();
+    const cleanedTasks: TaskAssignmentRecord[] = [];
+
+    for (const rawTask of db.taskAssignments) {
+      const id = String(rawTask.id || '');
+      const cat = String(rawTask.category || '').trim();
+      if (cat === 'أفكار ومواضيع نقاش') continue;
+      if (blockedTaskIds.has(id) || blockedTaskRegex.test(id)) continue;
+
+      let taskTitle = String(rawTask.taskTitle || '').trim();
+      if (!taskTitle) continue;
+      if (!id.startsWith('TASK-M') && staleTextRegex.test(taskTitle)) continue;
+
+      // Strip planning/bracket prefixes cleanly
+      taskTitle = taskTitle
+        .replace(/^\[(Q26-\d+|q-\d+|تحقق|مهمة)\]\s*/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (id === 'TASK-M8') {
+        taskTitle = 'خطة التدشين التسويقي لتطبيق 4B الموحد (إطلاق 21 يناير)';
+      }
+
+      const normKey = taskTitle.replace(/[\s\-_:]+/g, '').toLowerCase();
+      if (seenTitles.has(normKey)) continue;
+      seenTitles.add(normKey);
+
+      let checklistItems = Array.isArray(rawTask.checklistItems) ? rawTask.checklistItems : [];
+      if (checklistItems.length > 0) {
+        const seenChk = new Set<string>();
+        checklistItems = checklistItems
+          .filter((c) => {
+            const cText = String(c.text || '').trim();
+            if (!cText) return false;
+            if (/^\[(Q26-|q-|DEC-|تضارب|استفسار|تحقق)/i.test(cText)) return false;
+            if (/(DARO|WIKALA|دارو|وكالة|التطبيقات الثلاثة|تجريبي|ديسمبر 2026)/i.test(cText)) return false;
+            return true;
+          })
+          .map((c) => ({
+            ...c,
+            text: String(c.text || '')
+              .replace(/^\[[^\]]+\]\s*/g, '')
+              .replace(/\s+/g, ' ')
+              .trim(),
+          }))
+          .filter((c) => {
+            const k = c.text.toLowerCase();
+            if (seenChk.has(k)) return false;
+            seenChk.add(k);
+            return true;
+          });
+      }
+
+      const notificationNote = id.startsWith('TASK-M')
+        ? `مهمة تشغيلية رئيسية تضم ${checklistItems.length} بند متابعة معتمد.`
+        : String(rawTask.notificationNote || '')
+            .replace(/\s*\|\s*المرجع:.*$/g, '')
+            .replace(/وفق إجابات بنك الأسئلة المعتمدة/g, 'معتمدة إدارياً')
+            .trim() || 'مهمة تشغيلية معتمدة';
+
+      cleanedTasks.push({
+        ...rawTask,
+        taskTitle,
+        notificationNote,
+        checklistItems,
+      });
+    }
+
+    db.taskAssignments = cleanedTasks;
+  }
+
+  // 6. Clean invoices: remove duplicate/tentative conflicting estimates and polish notes
+  if (Array.isArray(db.tables.invoices)) {
+    const dropInvoiceIds = new Set([
+      'inv-qts-1219',
+      'inv-redline-126',
+      'inv-tiba-0076',
+      'inv-menshawy-1096',
+    ]);
+    db.tables.invoices = db.tables.invoices
+      .filter((inv) => !dropInvoiceIds.has(String(inv.id || '')))
+      .map((inv) => {
+        const id = String(inv.id || '');
+        if (id === 'inv-qts-1169') {
+          return {
+            ...inv,
+            title: 'فاتورة QTS الضريبية #1169 (تجهيزات ومعدات السيرفر)',
+            notes: 'فاتورة مسجلة بسجل الضرائب ETA بقيمة 96,295.80 ج.م بتاريخ 2026-06-21.',
+          };
+        }
+        if (id === 'inv-we-cloud-waf') {
+          return {
+            ...inv,
+            title: 'أمر شراء WE السحابي + F5 WAF (#6078933 — الالتزام السنوي)',
+            notes: 'التزام سحابي سنوي مفوتر دورياً عبر فواتير WE الرسمية (مثل #E-2359364).',
+          };
+        }
+        return inv;
+      });
+  }
+
+  // 7. Deduplicate & clean companyApprovedRecords
+  if (Array.isArray(db.companyApprovedRecords)) {
+    const seenRecs = new Set<string>();
+    db.companyApprovedRecords = db.companyApprovedRecords
+      .filter((r) => {
+        const blob = `${r.title || ''} ${r.valueSummary || ''} ${JSON.stringify(r.structuredData || {})}`;
+        if (/(DARO|WIKALA|دارو|وكالة|التطبيقات الثلاثة|NOUB-CRM|قابل للنقاش|تجريبي)/i.test(blob)) {
+          return false;
+        }
+        const key = String(r.title || '').trim().toLowerCase();
+        if (!key || seenRecs.has(key)) return false;
+        seenRecs.add(key);
+        return true;
+      });
+  }
+
+  // 8. Clean wording inside providers, suppliers, backup_jobs, infra_handover_timeline
+  if (Array.isArray(db.tables.providers)) {
+    db.tables.providers = db.tables.providers.map((p) => {
+      if (p.id === 'prov-supabase') {
+        return { ...p, notes: 'نشط ومربوط بمنظومة 4B CRM وقاعدة البيانات الموحدة.' };
+      }
+      if (p.id === 'prov-figma-design') {
+        return { ...p, notes: 'نسبة إنجاز التصاميم 90% لتطبيق 4B الموحد.' };
+      }
+      return p;
+    });
+  }
+
+  if (Array.isArray(db.tables.suppliers)) {
+    db.tables.suppliers = db.tables.suppliers.map((s) =>
+      s.id === 'sup-menshawy'
+        ? { ...s, notes: 'مورد مستلزمات ومهمات البنية التحتية.' }
+        : s
+    );
+  }
+
+  if (Array.isArray(db.tables.backup_jobs)) {
+    db.tables.backup_jobs = db.tables.backup_jobs.map((b) => {
+      if (b.id === 'bkp-4b-pg') {
+        return { ...b, notes: 'نسخة احتياطية يومية تلقائية مع اختبار دوري للاستعادة قبل الإطلاق.' };
+      }
+      if (b.id === 'bkp-supabase-crm') {
+        return { ...b, notes: 'نسخة احتياطية يومية من الجداول التشغيلية وسجلات المنظومة.' };
+      }
+      return b;
+    });
+  }
+
+  if (Array.isArray(db.tables.infra_handover_timeline)) {
+    db.tables.infra_handover_timeline = db.tables.infra_handover_timeline.map((step) => {
+      if (step.id === 'infra-step-07') {
+        return {
+          ...step,
+          title: 'تشغيل منظومة كاميرات Hikvision NVR 16ch والطابعة الشبكية والربط السلكي',
+        };
+      }
+      if (step.id === 'infra-step-09') {
+        return {
+          ...step,
+          title: 'استكمال توريد جهاز البصمة وAccess Points وUPS والمولد وسماعات الكول سنتر',
+        };
+      }
+      return step;
+    });
+  }
+
+  db.phase9AcademicCleanSyncVersion = 1;
+}
+
+export function applyPhase10ZeroStaticCopySync(db: CrmRuntimeDatabase): void {
+  if (Array.isArray(db.taskAssignments)) {
+    db.taskAssignments = db.taskAssignments.map((t) => {
+      const note = String(t.notificationNote || '').trim();
+      const isBoilerplateNote =
+        !note ||
+        /(تضم\s+\d+\s+بند|مهمة\s+(تشغيلية|مجمعة)\s+رئيسية|مهمة\s+مستقلة\s+معتمدة|التوزيع\s+المعتمد\s+في\s+بنك\s+الأسئلة)/i.test(
+          note
+        );
+      const nextAssignedBy =
+        t.assignedBy && String(t.assignedBy).includes('بنك الأسئلة')
+          ? 'المشرف العام'
+          : t.assignedBy;
+      return {
+        ...t,
+        notificationNote: isBoilerplateNote ? '' : note,
+        assignedBy: nextAssignedBy,
+      };
+    });
+  }
+
+  if (Array.isArray(db.tables?.apps)) {
+    db.tables.apps = db.tables.apps.map((app) => ({
+      ...app,
+      description: 'تطبيق 4B الموحد للركاب والكباتن ولوحة العمليات',
+      platforms: 'Android · iOS · Web Admin',
+      status: String(app.status || '').includes('تجريبي') ? 'جاري — إطلاق 21 يناير' : app.status,
+    }));
+  }
+
+  if (Array.isArray(db.tables?.deliverables)) {
+    db.tables.deliverables = db.tables.deliverables.map((d) => ({
+      ...d,
+      notes: d.notes
+        ? String(d.notes).replace(/مراحل الاستلام الخمس/g, 'مراحل الاستلام')
+        : d.notes,
+    }));
+  }
+
+  if (Array.isArray(db.tables?.telecom_lines)) {
+    db.tables.telecom_lines = db.tables.telecom_lines.map((ln) => ({
+      ...ln,
+      notes: ln.notes
+        ? String(ln.notes).replace(/(الـ?\s*3\s*شرائح|ثلاثة خطوط)/g, 'شرائح')
+        : ln.notes,
+    }));
+  }
+
+  db.phase10ZeroStaticCopySyncVersion = 1;
+}
+
+export function applyPhase11MasterConsolidation(db: CrmRuntimeDatabase): void {
+  const companyId = db.companySettings?.companyId || 'default-company';
+  const now = new Date().toISOString();
+
+  const superAdmin =
+    (db.users || []).find((u) => u.isSuperAdmin && u.active) ||
+    (db.users || []).find((u) => u.roleCategory === 'super_admin' && u.active) ||
+    (db.users || []).find((u) => u.isSuperAdmin || u.roleCategory === 'super_admin');
+  const saId = superAdmin?.id || 'usr-sa-5b9ee041';
+  const saName = superAdmin?.displayLabel || 'مشرف عام (النظام)';
+
+  if (!db.tables) db.tables = {} as any;
+
+  // 1. Consolidate all tasks into 5 crisp master tasks assigned exclusively to Super Admin
+  db.taskAssignments = [
+    {
+      id: 'TASK-CORE-01',
+      companyId,
+      taskTitle: 'تجهيز مقر المعادي والراك والشبكة والكاميرات والسنترال',
+      category: 'البنية التحتية ومقر المعادي',
+      assigneeUserId: saId,
+      assigneeUserIds: [saId],
+      assigneeName: saName,
+      assignedBy: 'المشرف العام',
+      assignedToSuperadmin: true,
+      priority: 'عالية',
+      status: 'مكتمل',
+      progressPct: 80,
+      startDate: '2026-08-01',
+      dueDate: '2026-12-25',
+      notificationNote: '',
+      assigneeResponseNote: '',
+      executionUpdates: [],
+      checklistItems: [
+        {
+          id: 'chk-core-01-1',
+          text: 'تأسيس مقر المعادي وغرفة السيرفر والراك 27U وسويتش Cisco 3850',
+          done: true,
+          completedBy: saName,
+          completedAt: now,
+        },
+        {
+          id: 'chk-core-01-2',
+          text: 'تشغيل سيرفر Dell R640 ومحطات HP Z440 وشبكة المقر',
+          done: true,
+          completedBy: saName,
+          completedAt: now,
+        },
+        {
+          id: 'chk-core-01-3',
+          text: 'تشغيل الإنترنت WE + فودافون 5G والسنترال 604A وكاميرات Hikvision',
+          done: true,
+          completedBy: saName,
+          completedAt: now,
+        },
+        {
+          id: 'chk-core-01-4',
+          text: 'تفعيل WE Cloud وF5 WAF وSSL VPN وبريد Zoho والنطاق الرسمي',
+          done: true,
+          completedBy: saName,
+          completedAt: now,
+        },
+        {
+          id: 'chk-core-01-5',
+          text: 'متبقي: استكمال UPS والبصمة وAccess Points وسماعات الكول سنتر',
+          done: false,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'TASK-CORE-02',
+      companyId,
+      taskTitle: 'استلام تطبيق 4B والسورس كود والنشر بالمتاجر (21 يناير)',
+      category: 'تطوير واستلام 4B',
+      assigneeUserId: saId,
+      assigneeUserIds: [saId],
+      assigneeName: saName,
+      assignedBy: 'المشرف العام',
+      assignedToSuperadmin: true,
+      priority: 'حرجة',
+      status: 'جاري',
+      progressPct: 25,
+      startDate: '2026-10-01',
+      dueDate: '2027-01-21',
+      notificationNote: '',
+      assigneeResponseNote: '',
+      executionUpdates: [],
+      checklistItems: [
+        {
+          id: 'chk-core-02-1',
+          text: 'اعتماد الشاشات والهوية البصرية لتطبيق 4B الموحد',
+          done: true,
+          completedBy: saName,
+          completedAt: now,
+        },
+        {
+          id: 'chk-core-02-2',
+          text: 'استلام السورس كود وملفات APK/AAB والتوثيق من قيمة تك',
+          done: false,
+        },
+        {
+          id: 'chk-core-02-3',
+          text: 'ربط الدفع والرسائل والخرائط وCompreFace وLTRA واختبار الضغط',
+          done: false,
+        },
+        {
+          id: 'chk-core-02-4',
+          text: 'رفع التطبيق على Google Play وApp Store للتدشين 21 يناير',
+          done: false,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'TASK-CORE-03',
+      companyId,
+      taskTitle: 'ملف التراخيص وخطابات LTRA والعقود القانونية',
+      category: 'الشؤون القانونية والتراخيص',
+      assigneeUserId: saId,
+      assigneeUserIds: [saId],
+      assigneeName: saName,
+      assignedBy: 'المشرف العام',
+      assignedToSuperadmin: true,
+      priority: 'حرجة',
+      status: 'جاري',
+      progressPct: 25,
+      startDate: '2026-10-01',
+      dueDate: '2027-01-15',
+      notificationNote: '',
+      assigneeResponseNote: '',
+      executionUpdates: [],
+      checklistItems: [
+        {
+          id: 'chk-core-03-1',
+          text: 'استكمال ملف ترخيص النقل الذكي LTRA والتوافق التنظيمي',
+          done: false,
+        },
+        {
+          id: 'chk-core-03-2',
+          text: 'توثيق عقود العمل والـ NDA ونقل الملكية الفكرية',
+          done: false,
+        },
+        {
+          id: 'chk-core-03-3',
+          text: 'مراجعة الوضع القانوني والتسوية النهائية مع شركة قيمة تك',
+          done: false,
+        },
+        {
+          id: 'chk-core-03-4',
+          text: 'اعتماد سياسة الخصوصية وشروط الاستخدام الرسمية',
+          done: true,
+          completedBy: saName,
+          completedAt: now,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'TASK-CORE-04',
+      companyId,
+      taskTitle: 'تشغيل الشركاء الميدانيين وباقات B2B والتسويق',
+      category: 'التشغيل والشركاء والتسويق',
+      assigneeUserId: saId,
+      assigneeUserIds: [saId],
+      assigneeName: saName,
+      assignedBy: 'المشرف العام',
+      assignedToSuperadmin: true,
+      priority: 'عالية',
+      status: 'جاري',
+      progressPct: 33,
+      startDate: '2026-11-01',
+      dueDate: '2027-01-21',
+      notificationNote: '',
+      assigneeResponseNote: '',
+      executionUpdates: [],
+      checklistItems: [
+        {
+          id: 'chk-core-04-1',
+          text: 'تفعيل مراكز الفحص الشريكة واعتماد مركبات الكباتن عبر CRM',
+          done: true,
+          completedBy: saName,
+          completedAt: now,
+        },
+        {
+          id: 'chk-core-04-2',
+          text: 'إعداد عروض باقات B2B للشركات والمصانع (لامبادا وأوشن فودز)',
+          done: false,
+        },
+        {
+          id: 'chk-core-04-3',
+          text: 'تدشين الحملة التسويقية والهوية والصفحات الرسمية لإطلاق 21 يناير',
+          done: false,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'TASK-CORE-05',
+      companyId,
+      taskTitle: 'المراجعة المالية والفواتير والاشتراكات السحابية',
+      category: 'الإدارة المالية والفواتير',
+      assigneeUserId: saId,
+      assigneeUserIds: [saId],
+      assigneeName: saName,
+      assignedBy: 'المشرف العام',
+      assignedToSuperadmin: true,
+      priority: 'عالية',
+      status: 'جاري',
+      progressPct: 33,
+      startDate: '2026-10-01',
+      dueDate: '2027-01-15',
+      notificationNote: '',
+      assigneeResponseNote: '',
+      executionUpdates: [],
+      checklistItems: [
+        {
+          id: 'chk-core-05-1',
+          text: 'مطابقة الفواتير الضريبية والإيجارات والأصول الثابتة بالمقر',
+          done: true,
+          completedBy: saName,
+          completedAt: now,
+        },
+        {
+          id: 'chk-core-05-2',
+          text: 'اعتماد وسيلة الدفع المؤسسية لاشتراكات المتاجر والسحابة والخرائط',
+          done: false,
+        },
+        {
+          id: 'chk-core-05-3',
+          text: 'جدولة سداد مستحقات WE Cloud وF5 WAF وإعداد التقارير الضريبية',
+          done: false,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  // 2. Consolidate app-4b-unified deliverables to 10 crisp items (2 per stage x 5 stages)
+  db.tables.deliverables = [
+    {
+      id: 'dlv-4b-01',
+      app_id: 'app-4b-unified',
+      stage: 'التخطيط والمتطلبات',
+      item: 'اعتماد وثيقة المتطلبات PRD ودورة الرحلة',
+      owner: 'المشرف العام',
+      status: 'تم الاستلام',
+      progress_pct: 100,
+      acceptance: 'اجتاز',
+      end_date: '2026-12-20',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-02',
+      app_id: 'app-4b-unified',
+      stage: 'التخطيط والمتطلبات',
+      item: 'اعتماد تسعير الرحلات وهيكلة الأسطول والكباتن',
+      owner: 'المشرف العام',
+      status: 'تم الاستلام',
+      progress_pct: 100,
+      acceptance: 'اجتاز',
+      end_date: '2026-12-20',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-03',
+      app_id: 'app-4b-unified',
+      stage: 'التصميم',
+      item: 'اعتماد الهوية البصرية وشاشات الراكب والكابتن',
+      owner: 'المشرف العام',
+      status: 'تم الاستلام',
+      progress_pct: 100,
+      acceptance: 'اجتاز',
+      end_date: '2026-12-20',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-04',
+      app_id: 'app-4b-unified',
+      stage: 'التصميم',
+      item: 'اعتماد لوحة العمليات والنموذج التفاعلي',
+      owner: 'المشرف العام',
+      status: 'تم الاستلام',
+      progress_pct: 100,
+      acceptance: 'اجتاز',
+      end_date: '2026-12-20',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-05',
+      app_id: 'app-4b-unified',
+      stage: 'التطوير',
+      item: 'برمجة الواجهة الخلفية وقاعدة البيانات وGPS',
+      owner: 'المشرف العام',
+      status: 'جاري',
+      progress_pct: 65,
+      acceptance: 'لم يُختبر',
+      end_date: '2027-01-05',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-06',
+      app_id: 'app-4b-unified',
+      stage: 'التطوير',
+      item: 'تكامل الدفع والرسائل والخرائط وCompreFace وLTRA',
+      owner: 'المشرف العام',
+      status: 'جاري',
+      progress_pct: 50,
+      acceptance: 'لم يُختبر',
+      end_date: '2027-01-10',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-07',
+      app_id: 'app-4b-unified',
+      stage: 'الاختبار والجودة',
+      item: 'فحص الأمان واختبار الضغط والأداء الميداني',
+      owner: 'المشرف العام',
+      status: 'لم يبدأ',
+      progress_pct: 0,
+      acceptance: 'لم يُختبر',
+      end_date: '2027-01-15',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-08',
+      app_id: 'app-4b-unified',
+      stage: 'الاختبار والجودة',
+      item: 'استلام السورس كود وملفات APK/AAB والتوثيق',
+      owner: 'المشرف العام',
+      status: 'لم يبدأ',
+      progress_pct: 0,
+      acceptance: 'لم يُختبر',
+      end_date: '2027-01-15',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-09',
+      app_id: 'app-4b-unified',
+      stage: 'الإطلاق والتشغيل',
+      item: 'نشر التطبيق على Google Play وApp Store',
+      owner: 'المشرف العام',
+      status: 'لم يبدأ',
+      progress_pct: 0,
+      acceptance: 'لم يُختبر',
+      end_date: '2027-01-18',
+      notes: '',
+      company_id: companyId,
+    },
+    {
+      id: 'dlv-4b-10',
+      app_id: 'app-4b-unified',
+      stage: 'الإطلاق والتشغيل',
+      item: 'التدشين التشغيلي الفعلي بتاريخ 21 يناير',
+      owner: 'المشرف العام',
+      status: 'لم يبدأ',
+      progress_pct: 0,
+      acceptance: 'لم يُختبر',
+      end_date: '2027-01-21',
+      notes: '',
+      company_id: companyId,
+    },
+  ];
+  db.deliverablesMigrated4BVersion = 2;
+
+  // 3. Consolidate infra_handover_timeline into 6 crisp steps
+  db.tables.infra_handover_timeline = [
+    {
+      id: 'infra-01',
+      orderNum: 1,
+      phaseTag: 'المرحلة 1 · التأسيس',
+      title: 'تأسيس مقر المعادي وغرفة السيرفر والراك 27U وسويتش Cisco 3850',
+      details: '',
+      category: 'تأسيس_وغرفة',
+      owner: 'المشرف العام',
+      status: 'مكتمل',
+      progressPct: 100,
+      relatedAsset: 'Rack 27U · Cisco 3850',
+      company_id: companyId,
+      updated_at: now,
+    },
+    {
+      id: 'infra-02',
+      orderNum: 2,
+      phaseTag: 'المرحلة 2 · الخوادم',
+      title: 'تشغيل سيرفر Dell R640 ومحطات HP Z440 وأجهزة الموظفين',
+      details: '',
+      category: 'خوادم_وأجهزة',
+      owner: 'المشرف العام',
+      status: 'مكتمل',
+      progressPct: 100,
+      relatedAsset: 'Dell R640 · HP Z440',
+      company_id: companyId,
+      updated_at: now,
+    },
+    {
+      id: 'infra-03',
+      orderNum: 3,
+      phaseTag: 'المرحلة 3 · الشبكات',
+      title: 'تشغيل راوتر ER8411 وخطوط WE وStatic IP وفودافون 5G والشرائح',
+      details: '',
+      category: 'شبكات_واتصالات',
+      owner: 'المشرف العام',
+      status: 'مكتمل',
+      progressPct: 100,
+      relatedAsset: 'ER8411 · WE Fiber · 5G',
+      company_id: companyId,
+      updated_at: now,
+    },
+    {
+      id: 'infra-04',
+      orderNum: 4,
+      phaseTag: 'المرحلة 4 · السنترال والأمان',
+      title: 'تشغيل سنترال 604A وكاميرات Hikvision 16ch والطابعة الشبكية',
+      details: '',
+      category: 'سنترال_وأمان',
+      owner: 'المشرف العام',
+      status: 'مكتمل',
+      progressPct: 100,
+      relatedAsset: 'UCM6304A · Hikvision NVR',
+      company_id: companyId,
+      updated_at: now,
+    },
+    {
+      id: 'infra-05',
+      orderNum: 5,
+      phaseTag: 'المرحلة 5 · السحابة والاستكمال',
+      title: 'تفعيل WE Cloud وF5 WAF وZoho مع استكمال UPS والبصمة والسماعات',
+      details: '',
+      category: 'سحابة_ونطاقات',
+      owner: 'المشرف العام',
+      status: 'جاري',
+      progressPct: 70,
+      relatedAsset: 'WE Cloud · Zoho · UPS',
+      company_id: companyId,
+      updated_at: now,
+    },
+    {
+      id: 'infra-06',
+      orderNum: 6,
+      phaseTag: 'المرحلة 6 · التسليم',
+      title: 'اختبار الاستقرار وتوقيع محضر التسليم النهائي للمقر',
+      details: '',
+      category: 'تسليم_وتشغيل',
+      owner: 'المشرف العام',
+      status: 'لم يبدأ',
+      progressPct: 0,
+      relatedAsset: 'محضر الاستلام النهائي',
+      company_id: companyId,
+      updated_at: now,
+    },
+  ];
+  db.infraTimelineSeedVersion = 2;
+
+  // 4. Condense companyApprovedRecords to 10 verified fact cards
+  const coreFacts: Array<{ section: CompanyApprovedRecord['section']; title: string; valueSummary: string }> = [
+    {
+      section: 'identity',
+      title: 'الهوية التجارية والمقر',
+      valueSummary: 'مشاوير للمنصات الرقمية — تطبيق 4B الموحد — مقر المعادي (إطلاق 21 يناير)',
+    },
+    {
+      section: 'legal',
+      title: 'السجل والبيانات الضريبية',
+      valueSummary: 'شركة مشاوير للمنصات الرقمية — ملف ضريبي وسجل تجاري ومستندات معتمدة',
+    },
+    {
+      section: 'apps',
+      title: 'منظومة التطبيق الموحدة',
+      valueSummary: 'تطبيق 4B الموحد للركاب والكباتن ولوحة العمليات (Android · iOS · Web)',
+    },
+    {
+      section: 'infrastructure',
+      title: 'البنية التحتية السحابية',
+      valueSummary: 'WE Cloud (حساب E6248558) · F5 WAF · 7 رخص SSL VPN · Zoho Mail',
+    },
+    {
+      section: 'infrastructure',
+      title: 'عتاد مقر المعادي والشبكات',
+      valueSummary: 'راك 27U · Cisco 3850 · Dell R640 · HP Z440 · Hikvision 16ch · سنترال 604A',
+    },
+    {
+      section: 'infrastructure',
+      title: 'خطوط الاتصال والإنترنت',
+      valueSummary: 'راوتر ER8411 · WE Fiber/ADSL + Static IP · فودافون 5G · أرضي 0225177224',
+    },
+    {
+      section: 'partners',
+      title: 'بوابات الدفع والرسائل والخرائط',
+      valueSummary: 'فوري / Paymob · BroadNet SMS · Google Maps API · Agora VoIP · Cloudinary',
+    },
+    {
+      section: 'legal',
+      title: 'الإطار التنظيمي والتعاقدي',
+      valueSummary: 'ملف ترخيص LTRA (قانون 87/2018) · عقود قيمة تك · حقوق الملكية الفكرية',
+    },
+    {
+      section: 'finance',
+      title: 'الموقف المالي والفواتير',
+      valueSummary: 'فواتير ضريبية مسجلة بسجل ETA وإيجارات مقر المعادي ومستحقات WE السنوية',
+    },
+    {
+      section: 'governance',
+      title: 'الحوكمة وإدارة التشغيل',
+      valueSummary: 'إدارة مركزية عبر المشرف العام وصلاحيات فريق العمل والشركاء الميدانيين',
+    },
+  ];
+  db.companyApprovedRecords = coreFacts.map((item, idx) => ({
+    id: `rec-4b-${String(idx + 1).padStart(2, '0')}`,
+    companyId,
+    recordNumber: idx + 1,
+    sortOrder: (idx + 1) * 10,
+    section: item.section,
+    title: item.title,
+    valueSummary: item.valueSummary,
+    structuredData: {},
+    sourceArchiveId: null,
+    sourceQuestionId: null,
+    approvedBy: saName,
+    approvedAt: now,
+    updatedAt: now,
+  }));
+
+  // 5. Remove needs_review / conflicting / cancelled decisions and normalize remaining rows
+  if (Array.isArray(db.tables.decisions_log)) {
+    db.tables.decisions_log = db.tables.decisions_log
+      .filter((d) => !d.needs_review && d.resolution_status !== 'cancelled' && d.id !== 'dec-001')
+      .map((d) => ({
+        ...d,
+        assigned_to: 'المشرف العام',
+        decided_by: 'المشرف العام',
+        needs_review: false,
+        review_note: '',
+        question_text: String(d.question_text || '').replace(/\s+/g, ' ').trim(),
+      }));
+  }
+
+  // 6. Clean hardcoded/stale benchmark numbers in providers, operations_cases & apps
+  if (Array.isArray(db.tables.providers)) {
+    db.tables.providers = db.tables.providers.map((p) => {
+      if (p.id === 'prov-we-telecom') {
+        return {
+          ...p,
+          notes: '3 خوادم سحابية 4B | F5 WAF + 7 SSL VPN (حساب E6248558) | فايبر + أرضي 0227549801 و 0225177224',
+        };
+      }
+      if (p.id === 'prov-figma-design') {
+        return {
+          ...p,
+          status: 'معتمد لتطبيق 4B الموحد',
+          notes: 'ملف تصاميم وشاشات تطبيق 4B الموحد.',
+        };
+      }
+      return p;
+    });
+  }
+
+  if (Array.isArray(db.tables.operations_cases)) {
+    db.tables.operations_cases = db.tables.operations_cases.map((c) => {
+      if (c.id === 'ops-001') {
+        return {
+          ...c,
+          title: 'تشغيل الاختبار الميداني الأول للكباتن في المعادي والمنيل',
+        };
+      }
+      if (c.id === 'ops-002') {
+        return {
+          ...c,
+          description: 'مطابقة عينات مسارات ميدانية واكتشاف الفروق قبل الإطلاق التجاري لتطبيق 4B.',
+        };
+      }
+      return c;
+    });
+  }
+
+  if (Array.isArray(db.tables.apps)) {
+    db.tables.apps = [
+      {
+        id: 'app-4b-unified',
+        project_id: 'proj-4b',
+        name: '4B الموحد',
+        description: 'تطبيق 4B الموحد للركاب والكباتن ولوحة العمليات',
+        platforms: 'Android · iOS · Web Admin',
+        start_date: '2026-09-01',
+        launch_date: '2027-01-21',
+        status: 'جاري — إطلاق 21 يناير',
+        design_pct: 90,
+        build_pct: 60,
+        company_id: companyId,
+      },
+    ];
+  }
+
+  // 7. Purge archive clutter and isolated legacy placeholders
+  db.archiveQuestions = [];
+  db.historicalArchiveItems = [];
+  db.archiveDecisionLogs = [];
+  db.userWorkspaceResets = [];
+  db.legacyQuestionsPurged = true;
+  db.tables.future_projects = [];
+  db.tables.tourism_suppliers = [];
+
+  db.phase11MasterConsolidationVersion = 1;
+}
+
 export type OwnerApprovalTable = 'invoices' | 'ledger_entries' | 'payments';
 
 export function approveOwnerFinancialRecord(
@@ -2580,4 +5328,34 @@ export function buildPopulatedCleanSql(actor: StoredUser): { filename: string; s
       usersCount: db.users.length,
     },
   };
+}
+
+export function getOwnerBriefingOverrides(): Record<string, string> {
+  const db = getStore();
+  if (!db.ownerBriefingOverrides || typeof db.ownerBriefingOverrides !== 'object') {
+    return {};
+  }
+  return { ...db.ownerBriefingOverrides };
+}
+
+export function saveOwnerBriefingOverrides(
+  input: Record<string, unknown>,
+  actorLabel = 'Admin'
+): Record<string, string> {
+  const db = getStore();
+  const next: Record<string, string> = {};
+  const entries = Object.entries(input || {}).slice(0, 600);
+  for (const [k, v] of entries) {
+    const key = String(k || '').trim();
+    if (!key || key.length > 140) continue;
+    if (typeof v !== 'string') continue;
+    const cleaned = v.replace(/\r/g, '').slice(0, 2500);
+    next[key] = cleaned;
+  }
+  const prev = db.ownerBriefingOverrides || {};
+  db.ownerBriefingOverrides = next;
+  appendAudit(db, 'owner_briefing_overrides', 'owner-briefing', 'UPDATE', prev, next, actorLabel);
+  persistStore(db);
+  emitRealtimeEvent('update', 'owner_briefing_overrides', db.companySettings?.companyId || 'default-company');
+  return { ...next };
 }

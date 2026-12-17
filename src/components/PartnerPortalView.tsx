@@ -564,7 +564,12 @@ export const PartnerPortalView: React.FC<PartnerPortalViewProps> = ({
       <header className="sticky top-0 z-30 bg-[var(--app-sidebar)] text-[var(--app-sidebar-text)] border-b border-[var(--app-gold)]/35 shadow-sm">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0 flex items-center gap-3">
-            <NoubBrandLogo inverted compact />
+            <NoubBrandLogo
+              inverted
+              compact
+              companyName="مشاوير للمنصات الرقمية"
+              logoUrl="/assets/aistudio/4B_2b153a4a.png"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-sm sm:text-base font-bold truncate text-white">

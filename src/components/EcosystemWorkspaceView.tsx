@@ -20,9 +20,6 @@ import {
   Share2,
   Save,
   X,
-  Users,
-  ArrowUpRight,
-  Archive,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import {
@@ -74,12 +71,10 @@ import {
 } from '../lib/dataService';
 import {
   canUserAccess4BSection,
-  canUserAccessView,
   getAppUsers,
   loadAppUsersFromSupabase,
   stripJobTitleSuffix,
 } from '../lib/authPermissions';
-import { TEAM_LEVELS } from '../data/tables';
 import {
   UNIFIED_TASK_STATUSES,
   type AnyRecord,
@@ -99,9 +94,9 @@ import {
   type SlaAgreementRecord,
   type SupplierRecord,
   type TaskAssignmentRecord,
-  type TeamRecord,
   type ViewId,
 } from '../types/crm';
+import { AppWorkspaceView } from './AppWorkspaceView';
 import { RowInspectorModal, type InspectorField } from './RowInspectorModal';
 import { EcoInfraManager } from './EcoInfraManager';
 
@@ -139,9 +134,7 @@ const FOURB_MODULE_STATUSES: FourBModuleRecord['status'][] = [
   'مخطط',
 ];
 
-const JOB_STATUSES = ['نشط / معين', 'مطلوب التعيين', 'جزئي / استشاري', 'مؤرشف'];
-const PARTY_TYPES = ['شركتنا', 'مقاول خارجي', 'استشاري'];
-const APP_STATUS_OPTIONS = ['لم يبدأ', 'جاري', 'في الفترة التجريبية', 'تم الإطلاق', 'مكتمل', 'متوقف'];
+const APP_STATUS_OPTIONS = ['لم يبدأ', 'جاري', 'مرحلة الإطلاق', 'تم الإطلاق', 'مكتمل', 'متوقف'];
 
 const HARDWARE_INVOICE_IDS_SET = new Set<string>([
   'inv-digital-dreams-4310',
@@ -188,11 +181,15 @@ function resolveOwnerApprovalBadgeClass(status?: OwnerFinancialApprovalStatus): 
 
 export interface EcosystemWorkspaceViewProps {
   sectionMode?: EcosystemSectionMode;
+  initial4BSubTab?: 'modules' | 'deliverables' | 'tasks' | 'inquiries';
+  selectedAppId?: string | null;
   currentUser?: AppUserAccount;
   canViewAdminDetails?: boolean;
   canViewCosts?: boolean;
+  canAdd?: boolean;
   canEdit?: boolean;
   isSuperAdmin?: boolean;
+  refreshTick?: number;
   onNavigateView?: (view: ViewId) => void;
 }
 
@@ -211,11 +208,14 @@ interface InspectorPayload {
 
 export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
   sectionMode = '4b',
+  initial4BSubTab,
+  selectedAppId = null,
   currentUser,
   canViewCosts = false,
+  canAdd = true,
   canEdit = true,
   isSuperAdmin = false,
-  onNavigateView,
+  refreshTick = 0,
 }) => {
   const [companySettings, setCompanySettings] = useState<CompanySettings>(() => getCompanySettingsLocal());
   const [search, setSearch] = useState('');
@@ -225,7 +225,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
   const [apps, setApps] = useState<AnyRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
   const [fourbModules, setFourbModules] = useState<FourBModuleRecord[]>([]);
-  const [appTeam, setAppTeam] = useState<TeamRecord[]>([]);
   const [handoverMeta, setHandoverMeta] = useState<HandoverPhaseMeta | null>(null);
   const [telecomLines, setTelecomLines] = useState<AnyRecord[]>([]);
   const [domains, setDomains] = useState<AnyRecord[]>([]);
@@ -235,7 +234,9 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
   const [inquiryAnswerDrafts, setInquiryAnswerDrafts] = useState<Record<string, string>>({});
   const [actionBanner, setActionBanner] = useState<string | null>(null);
   const [inspector, setInspector] = useState<InspectorPayload | null>(null);
-  const [subTab, setSubTab] = useState<string>(DEFAULT_SUBTAB[sectionMode]);
+  const [subTab, setSubTab] = useState<string>(() =>
+    sectionMode === '4b' && initial4BSubTab ? initial4BSubTab : DEFAULT_SUBTAB[sectionMode]
+  );
   const [confirmDelete4BId, setConfirmDelete4BId] = useState<string | null>(null);
 
   // Interactive Project CRUD modal
@@ -286,22 +287,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
     busy: boolean;
   } | null>(null);
 
-  // Interactive App Team Member Add/Edit modal
-  const [teamModal, setTeamModal] = useState<{
-    mode: 'add' | 'edit';
-    id?: string;
-    app_id: string;
-    title: string;
-    person: string;
-    level: string;
-    party: string;
-    job_status: string;
-    reports_to: string;
-    contact: string;
-    duties: string;
-    busy: boolean;
-  } | null>(null);
-
   // Interactive Primary App Profile Modal
   const [appMetaModal, setAppMetaModal] = useState<{
     id: string;
@@ -328,8 +313,10 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
   } | null>(null);
 
   useEffect(() => {
-    setSubTab(DEFAULT_SUBTAB[sectionMode]);
-  }, [sectionMode]);
+    setSubTab(
+      sectionMode === '4b' && initial4BSubTab ? initial4BSubTab : DEFAULT_SUBTAB[sectionMode]
+    );
+  }, [sectionMode, initial4BSubTab]);
 
   const [backupJobs, setBackupJobs] = useState<BackupJobRecord[]>([]);
   const [slaAgreements, setSlaAgreements] = useState<SlaAgreementRecord[]>([]);
@@ -410,38 +397,33 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
   const canEditModules = canEdit && (currentUser ? canUserAccess4BSection(currentUser, '4b_modules', 'edit') : true);
   const canViewTasks = currentUser ? canUserAccess4BSection(currentUser, '4b_tasks', 'view') : true;
   const canEditTasks = canEdit && (currentUser ? canUserAccess4BSection(currentUser, '4b_tasks', 'edit') : true);
-  const canViewTeam = currentUser ? canUserAccess4BSection(currentUser, '4b_team', 'view') : true;
-  const canEditTeam = canEdit && (currentUser ? canUserAccess4BSection(currentUser, '4b_team', 'edit') : true);
   const canViewInquiries = currentUser
     ? canUserAccess4BSection(currentUser, '4b_inquiries', 'view')
     : true;
   const canEditInquiries =
     canEdit && (currentUser ? canUserAccess4BSection(currentUser, '4b_inquiries', 'edit') : true);
-  const canAny4BEdit = canEditModules || canEditTasks || canEditTeam || canEditInquiries;
+  const canAny4BEdit = canEditModules || canEditTasks || canEditInquiries;
 
   const available4BTabs = useMemo(() => {
-    const list: Array<{ id: 'modules' | 'tasks' | 'team' | 'inquiries'; label: string }> = [];
+    const list: Array<{ id: 'modules' | 'deliverables' | 'tasks' | 'inquiries'; label: string }> = [];
     if (canViewModules) {
       list.push({ id: 'modules', label: `المكونات والنطاقات (${fourbModules.length})` });
     }
+    list.push({ id: 'deliverables', label: `مسار استلام التطبيق (${deliverables.length})` });
     if (canViewTasks) {
-      list.push({ id: 'tasks', label: `المتطلبات ومهام التطبيق (${tasks.length})` });
-    }
-    if (canViewTeam) {
-      list.push({ id: 'team', label: `فريق التطبيق والمسؤوليات (${appTeam.length})` });
+      list.push({ id: 'tasks', label: `المتطلبات الفنية (${tasks.length})` });
     }
     if (canViewInquiries) {
-      list.push({ id: 'inquiries', label: `القرارات والاستفسارات (${inquiries.length})` });
+      list.push({ id: 'inquiries', label: `القرارات المعتمدة (${inquiries.length})` });
     }
     return list;
   }, [
     canViewModules,
     canViewTasks,
-    canViewTeam,
     canViewInquiries,
     fourbModules.length,
+    deliverables.length,
     tasks.length,
-    appTeam.length,
     inquiries.length,
   ]);
 
@@ -477,13 +459,12 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
       listTableRows('payments'),
       listTableRows('apps'),
       listTableRows('deliverables') as Promise<DeliverableRecord[]>,
-      listTableRows('team') as Promise<TeamRecord[]>,
       loadFourBModules(),
       listTableRows('telecom_lines'),
       listTableRows('domains'),
       listTableRows('sites'),
       loadAppUsersFromSupabase().catch(() => getAppUsers()),
-    ]).then(([settings, tRows, qRows, vRows, bRows, sRows, supRows, pRows, iRows, lRows, crmPayRows, appsRows, dlvRows, teamRows, modRows, telRows, domRows, siteRows, usersRows]) => {
+    ]).then(([settings, tRows, qRows, vRows, bRows, sRows, supRows, pRows, iRows, lRows, crmPayRows, appsRows, dlvRows, modRows, telRows, domRows, siteRows, usersRows]) => {
       if (!mounted) return;
       if (settings) setCompanySettings(settings);
       setTasks(tRows);
@@ -498,7 +479,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
       setCrmPayments((crmPayRows || []) as PaymentRecord[]);
       setApps(appsRows);
       setDeliverables(dlvRows);
-      setAppTeam(teamRows);
       setFourbModules(modRows);
       setTelecomLines(telRows);
       setDomains(domRows);
@@ -536,13 +516,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
         listTableRows('deliverables')
           .then((rows) => {
             if (mounted) setDeliverables(rows as DeliverableRecord[]);
-          })
-          .catch(() => {});
-      }
-      if (tbl === '*' || tbl === 'team') {
-        listTableRows('team')
-          .then((rows) => {
-            if (mounted) setAppTeam(rows as TeamRecord[]);
           })
           .catch(() => {});
       }
@@ -613,11 +586,10 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
         : 0;
     const openTasks = tasks.filter((t) => normalizeUnifiedTaskStatus(t.status) !== 'مكتمل').length;
     const text = [
-      `ملخص إدارة تطبيق 4B والتشغيل — ${companySettings?.companyName || 'NOUB CRM'}`,
+      `ملخص منظومة تطبيق 4B — ${companySettings?.companyName || 'مشاوير للمنصات الرقمية'}`,
       `• متوسط جاهزية مكونات المنظومة: ${avgModPct}% (${fourbModules.length} وحدات أساسية)`,
       `• المتطلبات والمهام النشطة: ${openTasks} من أصل ${tasks.length}`,
-      `• أعضاء فريق التطبيق: ${appTeam.length}`,
-      `• القرارات والاستفسارات المفتوحة: ${inquiries.filter((i) => !i.answered && !i.answer).length} من ${inquiries.length}`,
+      `• القرارات المعتمدة: ${inquiries.length}`,
       `• مسار الاستلام (التسليم): ${doneDlv}/${deliverables.length} (${dlvPct}%) — ${handoverMeta?.isClosed ? 'مغلق كمرجع نهائي' : 'قيد التسليم'}`,
       '',
       '— مكونات منظومة 4B —',
@@ -827,45 +799,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
     setFourbModules(next);
     setConfirmDelete4BId(null);
     notify('تم حذف المكون من منظومة 4B.');
-  };
-
-  const handleSaveTeamModal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!teamModal || !teamModal.title.trim() || !canEditTeam) return;
-    setTeamModal((p) => (p ? { ...p, busy: true } : p));
-    try {
-      const payload = {
-        app_id: teamModal.app_id || apps[0]?.id || 'app-4b-unified',
-        title: teamModal.title.trim(),
-        person: teamModal.person.trim() || null,
-        level: teamModal.level || TEAM_LEVELS[0],
-        party: teamModal.party || 'شركتنا',
-        job_status: teamModal.job_status || 'نشط / معين',
-        reports_to: teamModal.reports_to.trim() || null,
-        contact: teamModal.contact.trim() || null,
-        duties: teamModal.duties.trim() || null,
-      };
-      if (teamModal.mode === 'edit' && teamModal.id) {
-        await updateTableRow('team', teamModal.id, payload);
-      } else {
-        await insertTableRow('team', payload);
-      }
-      const latest = (await listTableRows('team')) as TeamRecord[];
-      setAppTeam(latest);
-      setTeamModal(null);
-      notify(teamModal.mode === 'edit' ? 'تم تحديث بيانات عضو الفريق.' : 'تم إضافة عضو/دور جديد لفريق 4B.');
-    } finally {
-      setTeamModal((p) => (p ? { ...p, busy: false } : p));
-    }
-  };
-
-  const handleDeleteTeamMemberItem = async (id: string) => {
-    if (!canEditTeam) return;
-    await deleteTableRow('team', id);
-    const latest = (await listTableRows('team')) as TeamRecord[];
-    setAppTeam(latest);
-    setConfirmDelete4BId(null);
-    notify('تم حذف الدور من فريق التطبيق.');
   };
 
   const handleSaveAppMetaModal = async (e: React.FormEvent) => {
@@ -1187,7 +1120,7 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
     append('الدفتر_العام', glRows);
     append('جدول_الدفعات', payRows);
     append('الموردون', supRows);
-    XLSX.writeFile(wb, 'NOUB_CRM_Finance.xlsx', { compression: true });
+    XLSX.writeFile(wb, 'Meshawir_4B_Finance.xlsx', { compression: true });
   };
 
 
@@ -1396,19 +1329,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
     );
   }, [fourbModules, search]);
 
-  const filteredAppTeam = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return appTeam;
-    return appTeam.filter(
-      (m) =>
-        String(m.title || '').toLowerCase().includes(q) ||
-        String(m.person || '').toLowerCase().includes(q) ||
-        String(m.level || '').toLowerCase().includes(q) ||
-        String(m.party || '').toLowerCase().includes(q) ||
-        String(m.duties || '').toLowerCase().includes(q)
-    );
-  }, [appTeam, search]);
-
   const fourBStats = useMemo(() => {
     const avgModulesPct =
       fourbModules.length > 0
@@ -1421,9 +1341,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
     ).length;
     const doneTasksCount = tasks.filter((t) => normalizeUnifiedTaskStatus(t.status) === 'مكتمل').length;
     const openTasksCount = tasks.length - doneTasksCount;
-    const filledTeamCount = appTeam.filter(
-      (m) => Boolean(m.person && m.person.trim()) && m.job_status !== 'مطلوب التعيين'
-    ).length;
     const openInquiriesCount = inquiries.filter((i) => !i.answered && !i.answer).length;
     const doneDeliverablesCount = deliverables.filter((d) => d.status === 'تم الاستلام').length;
     const handoverPct =
@@ -1433,12 +1350,11 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
       readyModulesCount,
       doneTasksCount,
       openTasksCount,
-      filledTeamCount,
       openInquiriesCount,
       doneDeliverablesCount,
       handoverPct,
     };
-  }, [fourbModules, tasks, appTeam, inquiries, deliverables]);
+  }, [fourbModules, tasks, inquiries, deliverables]);
 
   return (
     <div className="space-y-5">
@@ -1449,13 +1365,13 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
         </div>
       )}
 
-      {/* UNIFIED 4B MANAGEMENT HUB (Modules + Tasks + Team + Inquiries, linked to Handover Console) */}
+      {/* UNIFIED 4B MANAGEMENT & DELIVERABLES HUB */}
       {sectionMode === '4b' && (
         <div className="space-y-4">
           {/* Executive KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             <div className="card-2027 p-4 space-y-1">
-              <p className="text-xs font-semibold text-[var(--app-muted)]">متوسط جاهزية مكونات 4B</p>
+              <p className="text-xs font-semibold text-[var(--app-muted)]">جاهزية مكونات 4B</p>
               <p className="text-2xl font-bold text-[var(--app-heading)] tabular-nums">
                 {fourBStats.avgModulesPct}%
               </p>
@@ -1464,29 +1380,9 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
               </p>
             </div>
 
-            <div className="card-2027 p-4 space-y-1">
-              <p className="text-xs font-semibold text-[var(--app-muted)]">المتطلبات ومهام التطبيق</p>
-              <p className="text-2xl font-bold text-[var(--app-heading)] tabular-nums">
-                {fourBStats.openTasksCount} <span className="text-xs font-normal text-[var(--app-muted)]">نشطة</span>
-              </p>
-              <p className="text-[11px] text-[var(--app-muted)] tabular-nums">
-                إجمالي {tasks.length} · مكتمل {fourBStats.doneTasksCount}
-              </p>
-            </div>
-
-            <div className="card-2027 p-4 space-y-1">
-              <p className="text-xs font-semibold text-[var(--app-muted)]">فريق التطبيق والاستفسارات</p>
-              <p className="text-2xl font-bold text-[var(--app-heading)] tabular-nums">
-                {appTeam.length} <span className="text-xs font-normal text-[var(--app-muted)]">عضو</span>
-              </p>
-              <p className="text-[11px] text-[var(--app-muted)] tabular-nums">
-                معين {fourBStats.filledTeamCount} · استفسارات معلقة {fourBStats.openInquiriesCount}
-              </p>
-            </div>
-
             <div className="card-2027 p-4 flex flex-col justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold text-[var(--app-muted)]">مسار استلام التطبيق (التسليم)</p>
+                <p className="text-xs font-semibold text-[var(--app-muted)]">مسار استلام التطبيق</p>
                 <div className="flex items-baseline justify-between gap-2 mt-1">
                   <p className="text-2xl font-bold text-[var(--app-heading)] tabular-nums">
                     {fourBStats.handoverPct}%
@@ -1498,23 +1394,38 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
                 <p className="text-[11px] text-[var(--app-muted)] mt-0.5">
                   {handoverMeta?.isClosed
                     ? 'ملف الاستلام مُغلق كمرجع نهائي'
-                    : 'مرحلة الاستلام الفنية جارية'}
+                    : 'الإطلاق المستهدف: 21 يناير'}
                 </p>
               </div>
-              {onNavigateView && canUserAccessView(currentUser || null, 'app-workspace') && (
+              {subTab !== 'deliverables' && (
                 <button
                   type="button"
-                  onClick={() => onNavigateView('app-workspace')}
+                  onClick={() => setSubTab('deliverables')}
                   className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] hover:bg-[var(--app-surface)] text-[11px] font-bold text-[var(--app-accent)] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {handoverMeta?.isClosed ? (
-                    <Archive className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  <span>{handoverMeta?.isClosed ? 'عرض أرشيف الاستلام' : 'فتح مسار الاستلام'}</span>
+                  <span>عرض مسار الاستلام</span>
                 </button>
               )}
+            </div>
+
+            <div className="card-2027 p-4 space-y-1">
+              <p className="text-xs font-semibold text-[var(--app-muted)]">المتطلبات الفنية</p>
+              <p className="text-2xl font-bold text-[var(--app-heading)] tabular-nums">
+                {fourBStats.openTasksCount} <span className="text-xs font-normal text-[var(--app-muted)]">نشطة</span>
+              </p>
+              <p className="text-[11px] text-[var(--app-muted)] tabular-nums">
+                إجمالي {tasks.length} · مكتمل {fourBStats.doneTasksCount}
+              </p>
+            </div>
+
+            <div className="card-2027 p-4 space-y-1">
+              <p className="text-xs font-semibold text-[var(--app-muted)]">مؤشرات التطوير والقرارات</p>
+              <p className="text-2xl font-bold text-[var(--app-heading)] tabular-nums">
+                {apps[0]?.design_pct ?? 90}% / {apps[0]?.build_pct ?? 85}%
+              </p>
+              <p className="text-[11px] text-[var(--app-muted)] tabular-nums">
+                التصميم / البناء · {inquiries.length} قرارات
+              </p>
             </div>
           </div>
 
@@ -1523,70 +1434,68 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
                 <p className="font-semibold text-[var(--app-heading)]">
-                  تم اعتماد وإغلاق ملف استلام المراحل الخمس كمرجع نهائي ({handoverMeta.closedAt?.slice(0, 10) || 'مؤرشف'}) — تستمر إدارة المكونات والمتطلبات والفريق من هذه الشاشة.
+                  ملف الاستلام معتمد ومغلق ({handoverMeta.closedAt?.slice(0, 10) || 'مؤرشف'})
                 </p>
               </div>
-              {onNavigateView && canUserAccessView(currentUser || null, 'app-workspace') && (
+              {subTab !== 'deliverables' && (
                 <button
                   type="button"
-                  onClick={() => onNavigateView('app-workspace')}
+                  onClick={() => setSubTab('deliverables')}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-[var(--app-surface)] text-emerald-700 dark:text-emerald-300 font-bold whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Archive className="w-3.5 h-3.5" />
-                  <span>فتح السجل المرجعي</span>
+                  <span>عرض بنود الاستلام</span>
                 </button>
               )}
             </div>
           )}
 
           {/* Search & Global Share/Handoff Bar */}
-          <div className="card-2027 p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-[var(--app-muted)] shrink-0" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="بحث في مكونات 4B، المتطلبات، فريق العمل، أو الاستفسارات..."
-                className="w-full bg-transparent text-xs text-[var(--app-text)] outline-none"
-              />
-            </div>
+          {subTab !== 'deliverables' && (
+            <div className="card-2027 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+                <Search className="w-4 h-4 text-[var(--app-muted)] shrink-0" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="بحث في مكونات 4B أو المتطلبات أو القرارات..."
+                  className="w-full bg-transparent text-xs text-[var(--app-text)] outline-none"
+                />
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={copyFull4BSummary}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] hover:bg-[var(--app-surface)] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Share2 className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
-                <span>نسخ الملخص الكامل للمشاركة</span>
-              </button>
-              {canAny4BEdit && (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    openHandoffModal(
-                      'توجيه معلومة / مهمة من إدارة 4B',
-                      `ملخص تنفيذي: جاهزية 4B ${fourBStats.avgModulesPct}% · ${tasks.length} مهام · ${appTeam.length} أعضاء فريق · تسليم ${fourBStats.handoverPct}%.`
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={copyFull4BSummary}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] hover:bg-[var(--app-surface)] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5 shrink-0" />
-                  <span>تسليم معلومة لموظف</span>
+                  <Share2 className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
+                  <span>نسخ الملخص</span>
                 </button>
-              )}
+                {canAny4BEdit && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openHandoffModal(
+                        'متابعة تشغيلية — تطبيق 4B',
+                        `ملخص تنفيذي: جاهزية 4B ${fourBStats.avgModulesPct}% · ${tasks.length} متطلبات · استلام ${fourBStats.handoverPct}%.`
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5 shrink-0" />
+                    <span>إسناد مهمة</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {available4BTabs.length === 0 ? (
             <div className="card-2027 p-8 text-center space-y-2">
               <Lock className="w-8 h-8 text-[var(--app-muted)] mx-auto" />
               <p className="text-sm font-bold text-[var(--app-heading)]">
-                لا توجد أقسام مفعلة لحسابك داخل إدارة 4B
-              </p>
-              <p className="text-xs text-[var(--app-muted)]">
-                يمكن للمشرف العام تفعيل أقسام المكونات أو المتطلبات أو الفريق أو الاستفسارات من شاشة الصلاحيات.
+                لا توجد أقسام مفعلة لهذا الحساب
               </p>
             </div>
           ) : (
@@ -1665,30 +1574,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
                       <span>إضافة متطلب / مهمة</span>
                     </button>
                   )}
-                  {subTab === 'team' && canEditTeam && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTeamModal({
-                          mode: 'add',
-                          app_id: apps[0]?.id || 'app-4b-unified',
-                          title: '',
-                          person: '',
-                          level: TEAM_LEVELS[0],
-                          party: 'شركتنا',
-                          job_status: 'نشط / معين',
-                          reports_to: '',
-                          contact: '',
-                          duties: '',
-                          busy: false,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5 shrink-0" />
-                      <span>إضافة عضو / دور</span>
-                    </button>
-                  )}
                   {subTab === 'inquiries' && canEditInquiries && (
                     <button
                       type="button"
@@ -1705,11 +1590,23 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--app-accent)] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5 shrink-0" />
-                      <span>إضافة نقطة استفسار</span>
+                      <span>إضافة قرار</span>
                     </button>
                   )}
                 </div>
               </div>
+
+              {/* TAB: APP HANDOVER & DELIVERABLES TRACKER */}
+              {subTab === 'deliverables' && (
+                <AppWorkspaceView
+                  initialAppId={selectedAppId || String(apps[0]?.id || 'app-4b-unified')}
+                  currentUser={currentUser}
+                  canAdd={canAdd}
+                  canEdit={canEdit}
+                  canConvertToTask={Boolean(isSuperAdmin || currentUser?.roleCategory === 'admin')}
+                  refreshTick={refreshTick}
+                />
+              )}
 
               {/* TAB 1: MODULES, APP PROFILE & SCOPES */}
               {subTab === 'modules' && canViewModules && (
@@ -1783,12 +1680,9 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
                       <div className="flex items-center gap-2">
                         <Layers className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
                         <h3 className="text-sm font-bold text-[var(--app-heading)]">
-                          مكونات منظومة 4B وجاهزية التشغيل ({filteredFourBModules.length})
+                          مكونات منظومة 4B ({filteredFourBModules.length})
                         </h3>
                       </div>
-                      <span className="text-[11px] text-[var(--app-muted)]">
-                        متابعة حية لمكونات المنصة المستمرة بعيداً عن بنود استلام المورد
-                      </span>
                     </div>
 
                     {filteredFourBModules.length === 0 ? (
@@ -2160,167 +2054,7 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
                 </div>
               )}
 
-              {/* TAB 3: APP TEAM & ROLES */}
-              {subTab === 'team' && canViewTeam && (
-                <div className="card-2027 p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
-                      <h2 className="text-sm font-bold text-[var(--app-heading)]">
-                        فريق التطبيق والمسؤوليات ({filteredAppTeam.length})
-                      </h2>
-                    </div>
-                    <span className="text-[11px] text-[var(--app-muted)]">
-                      الأدوار القيادية والتقنية والتشغيلية المرتبطة بإدارة منظومة 4B
-                    </span>
-                  </div>
-
-                  {filteredAppTeam.length === 0 ? (
-                    <p className="text-xs text-[var(--app-muted)] py-6 text-center">
-                      لا يوجد أعضاء أو أدوار مسجلة حالياً. اضغط &quot;إضافة عضو / دور&quot; للبدء.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                      {filteredAppTeam.map((member) => {
-                        const memberBrief = [
-                          `الدور الوظيفي: ${member.title}`,
-                          `المسؤول المعين: ${member.person || 'غير معين بعد'}`,
-                          `الإدارة / المستوى: ${member.level || '—'} · الجهة: ${member.party || 'شركتنا'}`,
-                          `الحالة: ${member.job_status || 'نشط / معين'}`,
-                          member.reports_to ? `يتبع إلى: ${member.reports_to}` : null,
-                          member.contact ? `بيانات التواصل: ${member.contact}` : null,
-                          member.duties ? `المهام والمسؤوليات: ${member.duties}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join('\n');
-                        return (
-                          <div
-                            key={member.id}
-                            className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/40 flex flex-col justify-between gap-3 text-xs"
-                          >
-                            <div className="space-y-1.5">
-                              <p className="text-[11px] text-[var(--app-muted)]">
-                                {member.level || 'إدارة عامة'} · {member.party || 'شركتنا'} · {member.job_status || 'نشط'}
-                              </p>
-                              <h3 className="text-sm font-bold text-[var(--app-heading)]">{member.title}</h3>
-                              <p className="font-semibold text-[var(--app-accent)]">
-                                {member.person || 'بانتظار تعيين مسؤول'}
-                              </p>
-                              {member.reports_to && (
-                                <p className="text-[11px] text-[var(--app-muted)]">يتبع: {member.reports_to}</p>
-                              )}
-                              {member.duties && (
-                                <p className="text-[11px] text-[var(--app-muted)] leading-relaxed">
-                                  {member.duties}
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="pt-2.5 border-t border-[var(--app-border)] flex flex-wrap items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setInspector({
-                                    title: member.title,
-                                    subtitle: `${member.person || 'غير معين'} · ${member.level || ''}`,
-                                    statusLabel: member.job_status || 'نشط / معين',
-                                    statusTone: member.job_status === 'مطلوب التعيين' ? 'warn' : 'ok',
-                                    copyText: memberBrief,
-                                    handoffTitle: `متابعة دور: ${member.title}`,
-                                    handoffNote: memberBrief,
-                                    handoffCategory: 'فريق تطبيق 4B',
-                                    fields: [
-                                      { label: 'الاسم المعين', value: member.person || 'غير معين بعد' },
-                                      { label: 'الإدارة / المستوى', value: member.level || '—' },
-                                      { label: 'الجهة', value: member.party || 'شركتنا' },
-                                      { label: 'حالة الدور', value: member.job_status || 'نشط / معين' },
-                                      { label: 'يتبع إلى', value: member.reports_to || '—' },
-                                      { label: 'بيانات التواصل', value: member.contact || '—', dir: 'ltr' },
-                                      { label: 'المسؤوليات والمهام', value: member.duties || '—', fullWidth: true },
-                                    ],
-                                  })
-                                }
-                                className="px-2.5 py-1 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[11px] font-semibold cursor-pointer"
-                              >
-                                معاينة
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => copyShareBrief(memberBrief, `بيانات "${member.title}"`)}
-                                className="p-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] cursor-pointer"
-                                title="نسخ للمشاركة"
-                              >
-                                <Copy className="w-3.5 h-3.5 text-[var(--app-accent)]" />
-                              </button>
-                              {canEditTeam && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openHandoffModal(
-                                        `تنسيق مع ${member.title}`,
-                                        memberBrief,
-                                        'فريق تطبيق 4B'
-                                      )
-                                    }
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--app-accent)]/12 text-[var(--app-accent)] text-[11px] font-bold cursor-pointer"
-                                  >
-                                    <Send className="w-3 h-3" />
-                                    <span>تكليف</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setTeamModal({
-                                        mode: 'edit',
-                                        id: member.id,
-                                        app_id: member.app_id || apps[0]?.id || 'app-4b-unified',
-                                        title: member.title || '',
-                                        person: member.person || '',
-                                        level: member.level || TEAM_LEVELS[0],
-                                        party: member.party || 'شركتنا',
-                                        job_status: member.job_status || 'نشط / معين',
-                                        reports_to: member.reports_to || '',
-                                        contact: member.contact || '',
-                                        duties: member.duties || '',
-                                        busy: false,
-                                      })
-                                    }
-                                    className="p-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)] cursor-pointer"
-                                    title="تعديل"
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                  </button>
-                                  {confirmDelete4BId === `team-${member.id}` ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteTeamMemberItem(member.id)}
-                                      className="px-2 py-1 rounded-lg bg-red-600 text-white text-[10px] font-bold mr-auto cursor-pointer"
-                                    >
-                                      تأكيد الحذف
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDelete4BId(`team-${member.id}`)}
-                                      className="p-1.5 rounded-lg border border-red-500/30 text-red-600 hover:bg-red-500/10 mr-auto cursor-pointer"
-                                      title="حذف"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TAB 4: INQUIRIES & DECISIONS */}
+              {/* TAB 3: DECISIONS */}
               {subTab === 'inquiries' && canViewInquiries && (
                 <div className="card-2027 p-5 space-y-3">
                   <div className="flex items-center gap-2">
@@ -4114,141 +3848,6 @@ export const EcosystemWorkspaceView: React.FC<EcosystemWorkspaceViewProps> = ({
                 className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
               >
                 {moduleModal.busy ? 'جاري الحفظ...' : 'حفظ المكون'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Interactive App Team Member Add/Edit Modal */}
-      {teamModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setTeamModal(null);
-          }}
-        >
-          <form
-            onSubmit={handleSaveTeamModal}
-            className="card-2027 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 bg-[var(--app-surface)] shadow-2xl space-y-4 text-xs"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--app-border)]">
-              <h3 className="text-sm font-bold text-[var(--app-heading)]">
-                {teamModal.mode === 'edit' ? 'تعديل دور / عضو في فريق 4B' : 'إضافة دور / عضو لفريق 4B'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setTeamModal(null)}
-                className="p-1.5 rounded-lg border border-[var(--app-border)] text-[var(--app-muted)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold mb-1">المسمى الوظيفي / الدور *</label>
-                <input
-                  type="text"
-                  required
-                  value={teamModal.title}
-                  onChange={(e) => setTeamModal({ ...teamModal, title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">اسم المسؤول المعين</label>
-                <input
-                  type="text"
-                  value={teamModal.person}
-                  onChange={(e) => setTeamModal({ ...teamModal, person: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">الإدارة / المستوى</label>
-                <select
-                  value={teamModal.level}
-                  onChange={(e) => setTeamModal({ ...teamModal, level: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                >
-                  {TEAM_LEVELS.map((lvl) => (
-                    <option key={lvl} value={lvl}>
-                      {lvl}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">الجهة</label>
-                <select
-                  value={teamModal.party}
-                  onChange={(e) => setTeamModal({ ...teamModal, party: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                >
-                  {PARTY_TYPES.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">حالة الدور</label>
-                <select
-                  value={teamModal.job_status}
-                  onChange={(e) => setTeamModal({ ...teamModal, job_status: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                >
-                  {JOB_STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">يتبع إلى</label>
-                <input
-                  type="text"
-                  value={teamModal.reports_to}
-                  onChange={(e) => setTeamModal({ ...teamModal, reports_to: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block font-semibold mb-1">بيانات التواصل</label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={teamModal.contact}
-                  onChange={(e) => setTeamModal({ ...teamModal, contact: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block font-semibold mb-1">المسؤوليات والمهام</label>
-                <textarea
-                  rows={2}
-                  value={teamModal.duties}
-                  onChange={(e) => setTeamModal({ ...teamModal, duties: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface)]"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
-              <button
-                type="button"
-                onClick={() => setTeamModal(null)}
-                className="px-4 py-2 rounded-lg border border-[var(--app-border)] font-semibold cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="submit"
-                disabled={teamModal.busy}
-                className="px-4 py-2 rounded-lg bg-[var(--app-accent)] text-white font-bold cursor-pointer"
-              >
-                {teamModal.busy ? 'جاري الحفظ...' : 'حفظ العضو'}
               </button>
             </div>
           </form>
