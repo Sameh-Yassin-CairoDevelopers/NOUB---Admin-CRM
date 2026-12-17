@@ -16,31 +16,45 @@
     "departments": [
       {
         "id": "dept-exec",
-        "name": "الإدارة التنفيذية"
+        "name": "الإدارة التنفيذية",
+        "headName": "",
+        "description": ""
       },
       {
         "id": "dept-fin",
-        "name": "الإدارة المالية"
-      },
-      {
-        "id": "dept-legal",
-        "name": "الشؤون القانونية"
+        "name": "الإدارة المالية",
+        "headName": "",
+        "description": ""
       },
       {
         "id": "dept-ops",
-        "name": "إدارة العمليات"
-      },
-      {
-        "id": "dept-mkt",
-        "name": "التسويق والدعاية"
+        "name": "إدارة العمليات",
+        "headName": "",
+        "description": ""
       },
       {
         "id": "dept-tech",
-        "name": "إدارة التكنولوجيا"
+        "name": "إدارة التكنولوجيا",
+        "headName": "",
+        "description": ""
       },
       {
         "id": "dept-cs",
-        "name": "خدمة العملاء"
+        "name": "خدمة العملاء",
+        "headName": "",
+        "description": ""
+      },
+      {
+        "id": "dept-mkt",
+        "name": "التسويق والدعاية",
+        "headName": "",
+        "description": ""
+      },
+      {
+        "id": "dept-legal",
+        "name": "الشؤون القانونية",
+        "headName": "",
+        "description": ""
       }
     ],
     "branches": [],
@@ -58,8 +72,8 @@
     ],
     "initialized": true,
     "legacyZeroedAt": "2026-12-07T15:57:55.246Z",
-    "updatedBy": "المشرف العام للنظام",
-    "updatedAt": "2026-12-17T19:20:03.011Z"
+    "updatedBy": "سامح",
+    "updatedAt": "2026-12-17T19:40:56.778Z"
   },
   "users": [
     {
@@ -83,6 +97,7 @@
       "allowedViews": [
         "dash",
         "dash-alerts",
+        "owner-briefing",
         "approvals",
         "org-hub",
         "org-sop",
@@ -103,27 +118,141 @@
         "payments",
         "eco-finance",
         "eco-ledger",
-        "settings",
-        "owner-briefing"
+        "settings"
       ],
-      "canAdd": true,
-      "canEdit": true,
-      "canExport": true,
+      "canAdd": false,
+      "canEdit": false,
+      "canExport": false,
       "canViewCosts": true,
-      "canViewAdminDetails": true,
-      "canApproveFinancials": true,
-      "updated_at": "2026-12-17T19:20:03.011Z",
-      "exportableViews": [
-        "dash",
-        "approvals",
-        "documents",
-        "partners",
-        "payments",
-        "eco-finance",
-        "eco-ledger",
-        "marketing",
-        "owner-briefing"
-      ]
+      "canViewAdminDetails": false,
+      "canApproveFinancials": false,
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "exportableViews": [],
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "dash-alerts": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "owner-briefing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "approvals": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "org-hub": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "org-sop": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "org-external": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "legal-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "ops-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "cs-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "marketing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "marketing-budget": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-4b": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-4b-b2b": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "app-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "partners": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "partner-inspections": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "partner-accounts": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "payments": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-finance": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-ledger": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "admin-hany",
@@ -152,23 +281,62 @@
         "documents",
         "settings"
       ],
-      "canAdd": true,
-      "canEdit": true,
-      "canExport": true,
+      "canAdd": false,
+      "canEdit": false,
+      "canExport": false,
       "canViewCosts": true,
       "canViewAdminDetails": false,
-      "canApproveFinancials": true,
-      "updated_at": "2026-12-17T19:20:03.011Z",
-      "exportableViews": [
-        "dash",
-        "approvals",
-        "eco-finance",
-        "eco-ledger",
-        "payments"
-      ],
+      "canApproveFinancials": false,
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "exportableViews": [],
       "voipExt": "200",
       "zohoEmail": "finance@mashawer.com.eg",
-      "assignedDevice": "لابتوب Dell 3550"
+      "assignedDevice": "لابتوب Dell 3550",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "approvals": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-finance": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-ledger": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "payments": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "lawyer-mostafa",
@@ -178,7 +346,7 @@
       "passwordSalt": "6569f753c9e212431fe5af9e1e94eef7",
       "mustChangePassword": false,
       "displayLabel": "محمد مصطفى",
-      "adminNote": "مكتب أ/ محمد مصطفى — المستشار القانوني والتراخيص بأجر ثابت · تم استكمال ترخيص LTRA بنسبة 100% · Wave 300",
+      "adminNote": "مكتب أ/ محمد مصطفى — المستشار القانوني والتراخيص (مكتب معيّن بأجر ثابت) · Wave 300",
       "jobTitle": "المستشار القانوني والتراخيص (مكتب أ/ محمد مصطفى)",
       "department": "الشؤون القانونية",
       "accountType": "internal",
@@ -195,17 +363,44 @@
         "documents",
         "settings"
       ],
-      "canAdd": true,
-      "canEdit": true,
-      "canExport": true,
+      "canAdd": false,
+      "canEdit": false,
+      "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
-      "updated_at": "2026-12-17T19:20:03.011Z",
+      "updated_at": "2026-12-17T19:40:56.778Z",
       "canApproveFinancials": false,
-      "exportableViews": [
-        "legal-workspace",
-        "documents"
-      ]
+      "exportableViews": [],
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "legal-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "ops-mowaffaq",
@@ -235,16 +430,61 @@
         "documents",
         "settings"
       ],
-      "canAdd": true,
-      "canEdit": true,
+      "canAdd": false,
+      "canEdit": false,
       "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
-      "updated_at": "2026-12-17T19:20:03.011Z",
+      "updated_at": "2026-12-17T19:40:56.778Z",
       "canApproveFinancials": false,
       "exportableViews": [],
       "zohoEmail": "support@mashawer.com.eg",
-      "assignedDevice": "لابتوب Dell 3550"
+      "assignedDevice": "لابتوب Dell 3550",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "ops-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "app-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "partners": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "partner-inspections": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "ops-amr",
@@ -277,16 +517,76 @@
         "app-workspace",
         "settings"
       ],
-      "canAdd": true,
-      "canEdit": true,
+      "canAdd": false,
+      "canEdit": false,
       "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
-      "updated_at": "2026-12-17T19:20:03.011Z",
+      "updated_at": "2026-12-17T19:40:56.778Z",
       "canApproveFinancials": false,
       "exportableViews": [],
       "zohoEmail": "operations@mashawer.com.eg",
-      "assignedDevice": "لابتوب Dell 3550"
+      "assignedDevice": "لابتوب Dell 3550",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "ops-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "partners": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "partner-inspections": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "partner-accounts": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-4b": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-4b-b2b": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "app-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "mkt-mohsen",
@@ -312,14 +612,44 @@
         "documents",
         "settings"
       ],
-      "canAdd": true,
-      "canEdit": true,
+      "canAdd": false,
+      "canEdit": false,
       "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
-      "updated_at": "2026-12-17T19:20:03.011Z",
+      "updated_at": "2026-12-17T19:40:56.778Z",
       "canApproveFinancials": false,
-      "exportableViews": []
+      "exportableViews": [],
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "marketing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "mkt-m-ashraf",
@@ -346,13 +676,43 @@
         "settings"
       ],
       "exportableViews": [],
-      "canAdd": true,
+      "canAdd": false,
       "canEdit": false,
       "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
-      "updated_at": "2026-12-17T19:20:03.011Z"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "marketing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "eng-sameh",
@@ -362,51 +722,137 @@
       "passwordSalt": "805c748847a209ed254fbb57a3069150",
       "mustChangePassword": false,
       "displayLabel": "سامح",
-      "adminNote": "إدارة التكنولوجيا والأنظمة وبريد الإدارة الرسمي · Wave 400",
-      "jobTitle": "إدارة التكنولوجيا",
+      "adminNote": "المشرف العام والمسؤول الأول والأخير عن النظام · Wave 400",
+      "jobTitle": "المشرف العام ومدير النظام وإدارة التكنولوجيا",
       "department": "إدارة التكنولوجيا",
       "accountType": "internal",
       "voipExt": "400",
-      "rolePreset": "it",
-      "roleCategory": "team_lead",
-      "isSuperAdmin": false,
+      "rolePreset": "owner_exec",
+      "roleCategory": "super_admin",
+      "isSuperAdmin": true,
       "operationalZeroedAt": null,
       "active": true,
       "allowedViews": [
         "dash",
+        "dash-alerts",
         "task-routing",
         "documents",
-        "floorplan",
-        "rack",
-        "hardware_assets",
-        "handover",
-        "eco-infra",
+        "legal-workspace",
+        "ops-workspace",
+        "cs-workspace",
+        "approvals",
         "app-workspace",
+        "eco-4b",
+        "eco-4b-b2b",
+        "org-hub",
+        "org-sop",
+        "org-external",
+        "marketing",
+        "marketing-budget",
+        "partners",
+        "partner-inspections",
+        "partner-accounts",
+        "apps",
+        "deliverables",
+        "team",
+        "hardware_assets",
         "telecom_lines",
         "domains",
         "providers",
         "sites",
-        "api_keys",
+        "payments",
+        "archive-c",
+        "archive-questions",
+        "company-setup",
+        "permissions",
         "settings",
-        "owner-briefing"
+        "settings-sync",
+        "settings-alerts",
+        "settings-audit",
+        "handover",
+        "floorplan",
+        "rack",
+        "broadnet-sms",
+        "eco-infra",
+        "eco-finance",
+        "eco-ledger",
+        "future-projects",
+        "api_keys"
       ],
       "canAdd": true,
       "canEdit": true,
       "canExport": true,
-      "canViewCosts": false,
-      "canViewAdminDetails": false,
-      "updated_at": "2026-12-17T19:20:03.011Z",
-      "canApproveFinancials": false,
+      "canViewCosts": true,
+      "canViewAdminDetails": true,
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "canApproveFinancials": true,
       "exportableViews": [
+        "dash",
+        "dash-alerts",
+        "task-routing",
+        "documents",
+        "legal-workspace",
+        "ops-workspace",
+        "cs-workspace",
+        "approvals",
+        "app-workspace",
+        "eco-4b",
+        "eco-4b-b2b",
+        "org-hub",
+        "org-sop",
+        "org-external",
+        "marketing",
+        "marketing-budget",
+        "partners",
+        "partner-inspections",
+        "partner-accounts",
+        "apps",
+        "deliverables",
+        "team",
         "hardware_assets",
         "telecom_lines",
         "domains",
         "providers",
         "sites",
-        "owner-briefing"
+        "payments",
+        "archive-c",
+        "archive-questions",
+        "company-setup",
+        "permissions",
+        "settings",
+        "settings-sync",
+        "settings-alerts",
+        "settings-audit",
+        "handover",
+        "floorplan",
+        "rack",
+        "broadnet-sms",
+        "eco-infra",
+        "eco-finance",
+        "eco-ledger",
+        "future-projects",
+        "api_keys"
       ],
       "zohoEmail": "admin@mashawer.com.eg, info@mashawer.com.eg",
-      "assignedDevice": "لابتوب HP ZBook + محطة عمل HP Z440 #2 (بمكتب التكنولوجيا)"
+      "assignedDevice": "لابتوب HP ZBook + محطة عمل HP Z440 #2 (بمكتب التكنولوجيا)",
+      "granularActions": [
+        "view",
+        "create",
+        "edit",
+        "delete",
+        "approve",
+        "reject",
+        "assign",
+        "export",
+        "import",
+        "download",
+        "upload",
+        "print",
+        "archive",
+        "restore",
+        "share",
+        "manage_permissions"
+      ]
     },
     {
       "id": "eng-emad",
@@ -442,22 +888,96 @@
         "api_keys",
         "settings"
       ],
-      "canAdd": true,
-      "canEdit": true,
-      "canExport": true,
+      "canAdd": false,
+      "canEdit": false,
+      "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
-      "updated_at": "2026-12-17T19:20:03.011Z",
+      "updated_at": "2026-12-17T19:40:56.778Z",
       "canApproveFinancials": false,
-      "exportableViews": [
-        "hardware_assets",
-        "telecom_lines",
-        "domains",
-        "providers",
-        "sites"
-      ],
+      "exportableViews": [],
       "voipExt": "401",
-      "assignedDevice": "محطة عمل HP Z440 #1 (بمكتب التكنولوجيا — Proxmox VE)"
+      "assignedDevice": "محطة عمل HP Z440 #1 (بمكتب التكنولوجيا — Proxmox VE)",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "floorplan": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "rack": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "hardware_assets": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "handover": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-infra": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "app-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "telecom_lines": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "domains": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "providers": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "sites": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "api_keys": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "eng-obeid",
@@ -491,15 +1011,80 @@
         "sites",
         "settings"
       ],
-      "canAdd": true,
-      "canEdit": true,
+      "canAdd": false,
+      "canEdit": false,
       "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
-      "updated_at": "2026-12-17T19:20:03.011Z",
+      "updated_at": "2026-12-17T19:40:56.778Z",
       "canApproveFinancials": false,
       "exportableViews": [],
-      "assignedDevice": "جهاز مكتبي Dell OptiPlex"
+      "assignedDevice": "جهاز مكتبي Dell OptiPlex",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "floorplan": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "rack": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "hardware_assets": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "app-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "telecom_lines": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "domains": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "providers": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "sites": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "eng-mohanad",
@@ -537,21 +1122,95 @@
         "api_keys",
         "settings"
       ],
-      "exportableViews": [
-        "hardware_assets",
-        "telecom_lines",
-        "domains",
-        "providers",
-        "sites"
-      ],
-      "canAdd": true,
-      "canEdit": true,
-      "canExport": true,
+      "exportableViews": [],
+      "canAdd": false,
+      "canEdit": false,
+      "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
-      "updated_at": "2026-12-17T19:20:03.011Z",
-      "voipExt": "403"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "voipExt": "403",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "floorplan": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "rack": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "hardware_assets": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "handover": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "eco-infra": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "app-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "telecom_lines": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "domains": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "providers": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "sites": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "api_keys": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "cand-omar-da",
@@ -585,7 +1244,37 @@
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
-      "updated_at": "2026-12-17T19:20:03.011Z"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "cs-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "cand-ali-sc",
@@ -619,7 +1308,37 @@
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
-      "updated_at": "2026-12-17T19:20:03.011Z"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "cs-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "cand-cs-mostafa",
@@ -653,7 +1372,37 @@
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
-      "updated_at": "2026-12-17T19:20:03.011Z"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "cs-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "cand-cs-safaa",
@@ -687,7 +1436,37 @@
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
-      "updated_at": "2026-12-17T19:20:03.011Z"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "cs-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "cand-cs-ahd",
@@ -721,7 +1500,37 @@
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
-      "updated_at": "2026-12-17T19:20:03.011Z"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "cs-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "cand-cs-khaled",
@@ -755,142 +1564,37 @@
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
-      "updated_at": "2026-12-17T19:20:03.011Z"
-    },
-    {
-      "id": "usr-sa-5b9ee041",
-      "username": "zzz",
-      "displayLabel": "مشرف عام (النظام)",
-      "adminNote": "حساب النظام الاعتباري (غير مصنف ضمن الموظفين أو الإدارة العليا)",
-      "jobTitle": "حساب النظام الاعتباري",
-      "department": "إدارة النظام",
-      "accountType": "internal",
-      "rolePreset": "owner_exec",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "companyId": "default-company",
-      "operationalZeroedAt": "2026-12-07T15:59:40.918Z",
-      "active": true,
-      "mustChangePassword": false,
-      "allowedViews": [
-        "archive-c",
-        "archive-questions",
-        "company-setup",
-        "dash",
-        "approvals",
-        "org-hub",
-        "org-sop",
-        "org-external",
-        "task-routing",
-        "dash-alerts",
-        "documents",
-        "legal-workspace",
-        "ops-workspace",
-        "cs-workspace",
-        "floorplan",
-        "rack",
-        "hardware_assets",
-        "handover",
-        "eco-4b",
-        "app-workspace",
-        "eco-infra",
-        "partners",
-        "partner-inspections",
-        "partner-accounts",
-        "eco-4b-b2b",
-        "partner-portal",
-        "marketing",
-        "marketing-budget",
-        "telecom_lines",
-        "domains",
-        "providers",
-        "api_keys",
-        "sites",
-        "payments",
-        "eco-finance",
-        "eco-ledger",
-        "permissions",
-        "future-projects",
-        "broadnet-sms",
-        "settings",
-        "settings-sync",
-        "settings-alerts",
-        "settings-audit",
-        "owner-briefing"
-      ],
-      "exportableViews": [
-        "archive-c",
-        "archive-questions",
-        "company-setup",
-        "dash",
-        "approvals",
-        "org-hub",
-        "org-sop",
-        "org-external",
-        "task-routing",
-        "dash-alerts",
-        "documents",
-        "legal-workspace",
-        "ops-workspace",
-        "cs-workspace",
-        "floorplan",
-        "rack",
-        "hardware_assets",
-        "handover",
-        "eco-4b",
-        "app-workspace",
-        "eco-infra",
-        "partners",
-        "partner-inspections",
-        "partner-accounts",
-        "eco-4b-b2b",
-        "partner-portal",
-        "marketing",
-        "marketing-budget",
-        "telecom_lines",
-        "domains",
-        "providers",
-        "api_keys",
-        "sites",
-        "payments",
-        "eco-finance",
-        "eco-ledger",
-        "permissions",
-        "future-projects",
-        "broadnet-sms",
-        "settings",
-        "settings-sync",
-        "settings-alerts",
-        "settings-audit",
-        "owner-briefing"
-      ],
-      "canAdd": true,
-      "canEdit": true,
-      "canExport": true,
-      "canViewCosts": true,
-      "canViewAdminDetails": true,
-      "canApproveFinancials": true,
+      "updated_at": "2026-12-17T19:40:56.778Z",
       "granularActions": [
-        "view",
-        "create",
-        "edit",
-        "delete",
-        "approve",
-        "reject",
-        "assign",
-        "export",
-        "import",
-        "download",
-        "upload",
-        "print",
-        "archive",
-        "restore",
-        "share",
-        "manage_permissions"
+        "view"
       ],
-      "passwordHash": "95564c05b5d22489988a5b168afe1d9a3a5fd2ea79204087abe1b8b515ad2dcbfd4457607225450aa184f61ca81fd7320c56df0cee0d14361116e60e7ebcef88",
-      "passwordSalt": "5cc0ec498b24700c5723fb689270eda6",
-      "updated_at": "2026-12-15T13:07:36.595Z"
+      "viewPermissions": {
+        "dash": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "task-routing": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "cs-workspace": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "documents": {
+          "view": true,
+          "add": false,
+          "edit": false
+        },
+        "settings": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "acc-partner-mokattam",
@@ -914,15 +1618,25 @@
         "partner-portal"
       ],
       "exportableViews": [],
-      "canAdd": true,
-      "canEdit": true,
+      "canAdd": false,
+      "canEdit": false,
       "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
       "linkedPartnerId": "prt-mokattam-001",
       "linkedPartnerCode": "PRT-MKT-001",
-      "updated_at": "2026-12-15T13:07:36.595Z"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "partner-portal": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     },
     {
       "id": "acc-partner-perfect",
@@ -946,27 +1660,28 @@
         "partner-portal"
       ],
       "exportableViews": [],
-      "canAdd": true,
-      "canEdit": true,
+      "canAdd": false,
+      "canEdit": false,
       "canExport": false,
       "canViewCosts": false,
       "canViewAdminDetails": false,
       "canApproveFinancials": false,
       "linkedPartnerId": "prt-perfect-002",
       "linkedPartnerCode": "PRT-PRF-002",
-      "updated_at": "2026-12-15T13:07:36.595Z"
+      "updated_at": "2026-12-17T19:40:56.778Z",
+      "granularActions": [
+        "view"
+      ],
+      "viewPermissions": {
+        "partner-portal": {
+          "view": true,
+          "add": false,
+          "edit": false
+        }
+      }
     }
   ],
   "sessions": {
-    "e16120fad64e89b71d366e900a7303b88dacb7f96849ad8075e57fdc871d152a": {
-      "token": "e16120fad64e89b71d366e900a7303b88dacb7f96849ad8075e57fdc871d152a",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-07T15:59:40.918Z",
-      "expiresAt": "2026-12-14T15:59:41.491Z"
-    },
     "c9577315e202f132cb65b18a1fc4510f107282975f18788a1f0359e2119b3a13": {
       "token": "c9577315e202f132cb65b18a1fc4510f107282975f18788a1f0359e2119b3a13",
       "userId": "acc-partner-mokattam",
@@ -1021,60 +1736,6 @@
       "createdAt": "2026-12-07T16:30:42.895Z",
       "expiresAt": "2026-12-14T16:30:42.895Z"
     },
-    "53f3bed919c6f2074ada0f760141e0f429f5fc120750a3d20485d30dcb3c2d07": {
-      "token": "53f3bed919c6f2074ada0f760141e0f429f5fc120750a3d20485d30dcb3c2d07",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-08T01:21:02.774Z",
-      "expiresAt": "2026-12-15T01:21:02.774Z"
-    },
-    "b6657e8fd3d681d615ca9d3d3b75e47d887f420d4cb770f45c52676888f93733": {
-      "token": "b6657e8fd3d681d615ca9d3d3b75e47d887f420d4cb770f45c52676888f93733",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-08T01:22:03.584Z",
-      "expiresAt": "2026-12-15T01:22:03.584Z"
-    },
-    "83a399d1887eae66b0061ba51c70ca618347873d66ed3c61bb99dd6c75665c28": {
-      "token": "83a399d1887eae66b0061ba51c70ca618347873d66ed3c61bb99dd6c75665c28",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-08T01:28:57.824Z",
-      "expiresAt": "2026-12-15T01:28:57.825Z"
-    },
-    "a964a4ef177e6881d2a605818f1dd8dd940979a358e7eb9abbb00eb6ab181cc9": {
-      "token": "a964a4ef177e6881d2a605818f1dd8dd940979a358e7eb9abbb00eb6ab181cc9",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-08T03:01:53.045Z",
-      "expiresAt": "2026-12-15T03:01:53.045Z"
-    },
-    "f3ca78ca8e4a1e0426b249831cd19fb603e8bbf8c64e1315188be4757d45f0cf": {
-      "token": "f3ca78ca8e4a1e0426b249831cd19fb603e8bbf8c64e1315188be4757d45f0cf",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-08T13:24:41.870Z",
-      "expiresAt": "2026-12-15T13:24:41.871Z"
-    },
-    "a58a8afe68864d1740bd9fd07f1790bf3cfde87e50e4f85c18bf90a20aea61b8": {
-      "token": "a58a8afe68864d1740bd9fd07f1790bf3cfde87e50e4f85c18bf90a20aea61b8",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-08T20:26:47.727Z",
-      "expiresAt": "2026-12-15T20:26:47.727Z"
-    },
     "c9bd623ce6d0fd8bfbd78c89c54b8549e31331c6e5d0b219bc7887fc2fc79249": {
       "token": "c9bd623ce6d0fd8bfbd78c89c54b8549e31331c6e5d0b219bc7887fc2fc79249",
       "userId": "investor-abu-khaled",
@@ -1101,24 +1762,6 @@
       "isSuperAdmin": false,
       "createdAt": "2026-12-08T20:26:47.781Z",
       "expiresAt": "2026-12-15T20:26:47.782Z"
-    },
-    "f1815e675ef2e2998455c2f59eff66213ecce7d8bca1ef456321ac2161fd6b9c": {
-      "token": "f1815e675ef2e2998455c2f59eff66213ecce7d8bca1ef456321ac2161fd6b9c",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-08T20:26:54.005Z",
-      "expiresAt": "2026-12-15T20:26:54.005Z"
-    },
-    "d1cd435c143e85c50021faa84302eb2a5db23e80034028b523d382cd34049eb6": {
-      "token": "d1cd435c143e85c50021faa84302eb2a5db23e80034028b523d382cd34049eb6",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-09T08:54:21.303Z",
-      "expiresAt": "2026-12-16T08:54:21.303Z"
     },
     "5c32b9748d3bccb99fd2b83332e293618f44ba294a7bb0255a12c4a41d87e32d": {
       "token": "5c32b9748d3bccb99fd2b83332e293618f44ba294a7bb0255a12c4a41d87e32d",
@@ -1147,24 +1790,6 @@
       "createdAt": "2026-12-09T08:54:21.391Z",
       "expiresAt": "2026-12-16T08:54:21.391Z"
     },
-    "9804ebf0838b37340c3e03296600f0e7077b58907237fc2a7be8e467c22db39a": {
-      "token": "9804ebf0838b37340c3e03296600f0e7077b58907237fc2a7be8e467c22db39a",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-09T08:54:21.404Z",
-      "expiresAt": "2026-12-16T08:54:21.404Z"
-    },
-    "965caaeec7a4479d0d434fe8cfce99b836755ba0a0f916e8906ca7d0a330edf8": {
-      "token": "965caaeec7a4479d0d434fe8cfce99b836755ba0a0f916e8906ca7d0a330edf8",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-09T08:54:44.886Z",
-      "expiresAt": "2026-12-16T08:54:44.886Z"
-    },
     "58093241f9f3b8c106a89bec1f3cfc3f46b1dd8610ec3f878f605f7edd893d11": {
       "token": "58093241f9f3b8c106a89bec1f3cfc3f46b1dd8610ec3f878f605f7edd893d11",
       "userId": "eng-mohanad",
@@ -1192,33 +1817,6 @@
       "createdAt": "2026-12-09T08:54:44.976Z",
       "expiresAt": "2026-12-16T08:54:44.976Z"
     },
-    "af6354761c8b3a40a3b4fef6869200804d9094ae9a8f25ff05a41297f7d2329a": {
-      "token": "af6354761c8b3a40a3b4fef6869200804d9094ae9a8f25ff05a41297f7d2329a",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-09T08:54:44.987Z",
-      "expiresAt": "2026-12-16T08:54:44.987Z"
-    },
-    "7345fb5c26f481eb39c08d5b8b526c3dc9548b8bb565331aeb23c65e71469b72": {
-      "token": "7345fb5c26f481eb39c08d5b8b526c3dc9548b8bb565331aeb23c65e71469b72",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-09T08:54:49.939Z",
-      "expiresAt": "2026-12-16T08:54:49.939Z"
-    },
-    "8e1e2ea5d4b1f579f1236181f0f99b4eadec791082ebc5d8157a8cd921ba4e70": {
-      "token": "8e1e2ea5d4b1f579f1236181f0f99b4eadec791082ebc5d8157a8cd921ba4e70",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-14T10:59:43.142Z",
-      "expiresAt": "2026-12-21T10:59:43.142Z"
-    },
     "ebc5789d0cf788778adc8263637eb979f6cd2351ade1da0208cad574ef9246a6": {
       "token": "ebc5789d0cf788778adc8263637eb979f6cd2351ade1da0208cad574ef9246a6",
       "userId": "admin-hany",
@@ -1227,24 +1825,6 @@
       "isSuperAdmin": false,
       "createdAt": "2026-12-14T10:59:43.150Z",
       "expiresAt": "2026-12-21T10:59:43.150Z"
-    },
-    "5fbafa9ea65e4de2d040ef0d6f4f30e6de12e8d95120eb22aa97c16d873c022e": {
-      "token": "5fbafa9ea65e4de2d040ef0d6f4f30e6de12e8d95120eb22aa97c16d873c022e",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-15T13:05:23.901Z",
-      "expiresAt": "2026-12-22T13:05:23.901Z"
-    },
-    "88ce2f2ad85bd4211e50d923d15afdcf09e3760ced843ffd37cf45cb0fa9a2b8": {
-      "token": "88ce2f2ad85bd4211e50d923d15afdcf09e3760ced843ffd37cf45cb0fa9a2b8",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-15T13:07:40.372Z",
-      "expiresAt": "2026-12-22T13:07:40.373Z"
     },
     "47f20ec7e167470f9eb6d867065d842972a952243ceed9d97b3f71251491f7dd": {
       "token": "47f20ec7e167470f9eb6d867065d842972a952243ceed9d97b3f71251491f7dd",
@@ -1263,15 +1843,6 @@
       "isSuperAdmin": false,
       "createdAt": "2026-12-15T13:07:40.397Z",
       "expiresAt": "2026-12-22T13:07:40.397Z"
-    },
-    "ce8e4d909a7157dfc4d8c937d3e279a721f9136b98f3f384faa547cdb1cff054": {
-      "token": "ce8e4d909a7157dfc4d8c937d3e279a721f9136b98f3f384faa547cdb1cff054",
-      "userId": "usr-sa-5b9ee041",
-      "companyId": "default-company",
-      "roleCategory": "super_admin",
-      "isSuperAdmin": true,
-      "createdAt": "2026-12-15T21:59:38.311Z",
-      "expiresAt": "2026-12-22T21:59:38.311Z"
     },
     "3862b89b8552b577fb773d6c9d45e6d88f7e26a19223388cb019ab5498146610": {
       "token": "3862b89b8552b577fb773d6c9d45e6d88f7e26a19223388cb019ab5498146610",
@@ -1316,12 +1887,12 @@
       "companyId": "default-company",
       "taskTitle": "تجهيز مقر المعادي والراك والشبكة والكاميرات والسنترال",
       "category": "البنية التحتية ومقر المعادي",
-      "assigneeUserId": "usr-sa-5b9ee041",
+      "assigneeUserId": "eng-sameh",
       "assigneeUserIds": [
-        "usr-sa-5b9ee041"
+        "eng-sameh"
       ],
-      "assigneeName": "مشرف عام (النظام)",
-      "assignedBy": "المشرف العام",
+      "assigneeName": "سامح",
+      "assignedBy": "سامح",
       "assignedToSuperadmin": true,
       "priority": "عالية",
       "status": "مكتمل",
@@ -1336,29 +1907,29 @@
           "id": "chk-core-01-1",
           "text": "تأسيس مقر المعادي وغرفة السيرفر والراك 27U وسويتش Cisco 3850",
           "done": true,
-          "completedBy": "مشرف عام (النظام)",
-          "completedAt": "2026-12-17T19:24:40.691Z"
+          "completedBy": "سامح",
+          "completedAt": "2026-12-17T19:40:56.777Z"
         },
         {
           "id": "chk-core-01-2",
           "text": "تشغيل سيرفر Dell R640 ومحطات HP Z440 وشبكة المقر",
           "done": true,
-          "completedBy": "مشرف عام (النظام)",
-          "completedAt": "2026-12-17T19:24:40.691Z"
+          "completedBy": "سامح",
+          "completedAt": "2026-12-17T19:40:56.777Z"
         },
         {
           "id": "chk-core-01-3",
           "text": "تشغيل الإنترنت WE + فودافون 5G والسنترال 604A وكاميرات Hikvision",
           "done": true,
-          "completedBy": "مشرف عام (النظام)",
-          "completedAt": "2026-12-17T19:24:40.691Z"
+          "completedBy": "سامح",
+          "completedAt": "2026-12-17T19:40:56.777Z"
         },
         {
           "id": "chk-core-01-4",
           "text": "تفعيل WE Cloud وF5 WAF وSSL VPN وبريد Zoho والنطاق الرسمي",
           "done": true,
-          "completedBy": "مشرف عام (النظام)",
-          "completedAt": "2026-12-17T19:24:40.691Z"
+          "completedBy": "سامح",
+          "completedAt": "2026-12-17T19:40:56.777Z"
         },
         {
           "id": "chk-core-01-5",
@@ -1366,20 +1937,20 @@
           "done": false
         }
       ],
-      "createdAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "createdAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.778Z"
     },
     {
       "id": "TASK-CORE-02",
       "companyId": "default-company",
       "taskTitle": "استلام تطبيق 4B والسورس كود والنشر بالمتاجر (21 يناير)",
       "category": "تطوير واستلام 4B",
-      "assigneeUserId": "usr-sa-5b9ee041",
+      "assigneeUserId": "eng-sameh",
       "assigneeUserIds": [
-        "usr-sa-5b9ee041"
+        "eng-sameh"
       ],
-      "assigneeName": "مشرف عام (النظام)",
-      "assignedBy": "المشرف العام",
+      "assigneeName": "سامح",
+      "assignedBy": "سامح",
       "assignedToSuperadmin": true,
       "priority": "حرجة",
       "status": "جاري",
@@ -1394,8 +1965,8 @@
           "id": "chk-core-02-1",
           "text": "اعتماد الشاشات والهوية البصرية لتطبيق 4B الموحد",
           "done": true,
-          "completedBy": "مشرف عام (النظام)",
-          "completedAt": "2026-12-17T19:24:40.691Z"
+          "completedBy": "سامح",
+          "completedAt": "2026-12-17T19:40:56.777Z"
         },
         {
           "id": "chk-core-02-2",
@@ -1413,20 +1984,20 @@
           "done": false
         }
       ],
-      "createdAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "createdAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.778Z"
     },
     {
       "id": "TASK-CORE-03",
       "companyId": "default-company",
       "taskTitle": "ملف التراخيص وخطابات LTRA والعقود القانونية",
       "category": "الشؤون القانونية والتراخيص",
-      "assigneeUserId": "usr-sa-5b9ee041",
+      "assigneeUserId": "eng-sameh",
       "assigneeUserIds": [
-        "usr-sa-5b9ee041"
+        "eng-sameh"
       ],
-      "assigneeName": "مشرف عام (النظام)",
-      "assignedBy": "المشرف العام",
+      "assigneeName": "سامح",
+      "assignedBy": "سامح",
       "assignedToSuperadmin": true,
       "priority": "حرجة",
       "status": "جاري",
@@ -1456,24 +2027,24 @@
           "id": "chk-core-03-4",
           "text": "اعتماد سياسة الخصوصية وشروط الاستخدام الرسمية",
           "done": true,
-          "completedBy": "مشرف عام (النظام)",
-          "completedAt": "2026-12-17T19:24:40.691Z"
+          "completedBy": "سامح",
+          "completedAt": "2026-12-17T19:40:56.777Z"
         }
       ],
-      "createdAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "createdAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.778Z"
     },
     {
       "id": "TASK-CORE-04",
       "companyId": "default-company",
       "taskTitle": "تشغيل الشركاء الميدانيين وباقات B2B والتسويق",
       "category": "التشغيل والشركاء والتسويق",
-      "assigneeUserId": "usr-sa-5b9ee041",
+      "assigneeUserId": "eng-sameh",
       "assigneeUserIds": [
-        "usr-sa-5b9ee041"
+        "eng-sameh"
       ],
-      "assigneeName": "مشرف عام (النظام)",
-      "assignedBy": "المشرف العام",
+      "assigneeName": "سامح",
+      "assignedBy": "سامح",
       "assignedToSuperadmin": true,
       "priority": "عالية",
       "status": "جاري",
@@ -1488,8 +2059,8 @@
           "id": "chk-core-04-1",
           "text": "تفعيل مراكز الفحص الشريكة واعتماد مركبات الكباتن عبر CRM",
           "done": true,
-          "completedBy": "مشرف عام (النظام)",
-          "completedAt": "2026-12-17T19:24:40.691Z"
+          "completedBy": "سامح",
+          "completedAt": "2026-12-17T19:40:56.777Z"
         },
         {
           "id": "chk-core-04-2",
@@ -1502,20 +2073,20 @@
           "done": false
         }
       ],
-      "createdAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "createdAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.778Z"
     },
     {
       "id": "TASK-CORE-05",
       "companyId": "default-company",
       "taskTitle": "المراجعة المالية والفواتير والاشتراكات السحابية",
       "category": "الإدارة المالية والفواتير",
-      "assigneeUserId": "usr-sa-5b9ee041",
+      "assigneeUserId": "eng-sameh",
       "assigneeUserIds": [
-        "usr-sa-5b9ee041"
+        "eng-sameh"
       ],
-      "assigneeName": "مشرف عام (النظام)",
-      "assignedBy": "المشرف العام",
+      "assigneeName": "سامح",
+      "assignedBy": "سامح",
       "assignedToSuperadmin": true,
       "priority": "عالية",
       "status": "جاري",
@@ -1530,8 +2101,8 @@
           "id": "chk-core-05-1",
           "text": "مطابقة الفواتير الضريبية والإيجارات والأصول الثابتة بالمقر",
           "done": true,
-          "completedBy": "مشرف عام (النظام)",
-          "completedAt": "2026-12-17T19:24:40.691Z"
+          "completedBy": "سامح",
+          "completedAt": "2026-12-17T19:40:56.777Z"
         },
         {
           "id": "chk-core-05-2",
@@ -1544,8 +2115,8 @@
           "done": false
         }
       ],
-      "createdAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "createdAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.778Z"
     }
   ],
   "companyApprovedRecords": [
@@ -1560,9 +2131,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-02",
@@ -1575,9 +2146,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-03",
@@ -1590,9 +2161,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-04",
@@ -1605,9 +2176,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-05",
@@ -1620,9 +2191,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-06",
@@ -1635,9 +2206,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-07",
@@ -1650,9 +2221,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-08",
@@ -1665,9 +2236,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-09",
@@ -1680,9 +2251,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     },
     {
       "id": "rec-4b-10",
@@ -1695,9 +2266,9 @@
       "structuredData": {},
       "sourceArchiveId": null,
       "sourceQuestionId": null,
-      "approvedBy": "مشرف عام (النظام)",
-      "approvedAt": "2026-12-17T19:24:40.691Z",
-      "updatedAt": "2026-12-17T19:24:40.691Z"
+      "approvedBy": "سامح",
+      "approvedAt": "2026-12-17T19:40:56.777Z",
+      "updatedAt": "2026-12-17T19:40:56.777Z"
     }
   ],
   "historicalArchiveItems": [],
@@ -1727,7 +2298,7 @@
         "app_id": "app-4b-unified",
         "stage": "التخطيط والمتطلبات",
         "item": "اعتماد وثيقة المتطلبات PRD ودورة الرحلة",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "تم الاستلام",
         "progress_pct": 100,
         "acceptance": "اجتاز",
@@ -1740,7 +2311,7 @@
         "app_id": "app-4b-unified",
         "stage": "التخطيط والمتطلبات",
         "item": "اعتماد تسعير الرحلات وهيكلة الأسطول والكباتن",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "تم الاستلام",
         "progress_pct": 100,
         "acceptance": "اجتاز",
@@ -1753,7 +2324,7 @@
         "app_id": "app-4b-unified",
         "stage": "التصميم",
         "item": "اعتماد الهوية البصرية وشاشات الراكب والكابتن",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "تم الاستلام",
         "progress_pct": 100,
         "acceptance": "اجتاز",
@@ -1766,7 +2337,7 @@
         "app_id": "app-4b-unified",
         "stage": "التصميم",
         "item": "اعتماد لوحة العمليات والنموذج التفاعلي",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "تم الاستلام",
         "progress_pct": 100,
         "acceptance": "اجتاز",
@@ -1779,7 +2350,7 @@
         "app_id": "app-4b-unified",
         "stage": "التطوير",
         "item": "برمجة الواجهة الخلفية وقاعدة البيانات وGPS",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "جاري",
         "progress_pct": 65,
         "acceptance": "لم يُختبر",
@@ -1792,7 +2363,7 @@
         "app_id": "app-4b-unified",
         "stage": "التطوير",
         "item": "تكامل الدفع والرسائل والخرائط وCompreFace وLTRA",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "جاري",
         "progress_pct": 50,
         "acceptance": "لم يُختبر",
@@ -1805,7 +2376,7 @@
         "app_id": "app-4b-unified",
         "stage": "الاختبار والجودة",
         "item": "فحص الأمان واختبار الضغط والأداء الميداني",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "لم يبدأ",
         "progress_pct": 0,
         "acceptance": "لم يُختبر",
@@ -1818,7 +2389,7 @@
         "app_id": "app-4b-unified",
         "stage": "الاختبار والجودة",
         "item": "استلام السورس كود وملفات APK/AAB والتوثيق",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "لم يبدأ",
         "progress_pct": 0,
         "acceptance": "لم يُختبر",
@@ -1831,7 +2402,7 @@
         "app_id": "app-4b-unified",
         "stage": "الإطلاق والتشغيل",
         "item": "نشر التطبيق على Google Play وApp Store",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "لم يبدأ",
         "progress_pct": 0,
         "acceptance": "لم يُختبر",
@@ -1844,7 +2415,7 @@
         "app_id": "app-4b-unified",
         "stage": "الإطلاق والتشغيل",
         "item": "التدشين التشغيلي الفعلي بتاريخ 21 يناير",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "لم يبدأ",
         "progress_pct": 0,
         "acceptance": "لم يُختبر",
@@ -4710,8 +5281,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T18:44:48.488+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4736,8 +5307,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T18:44:54.802+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4762,8 +5333,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T18:45:03.204+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4788,8 +5359,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T18:45:25.087+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4814,8 +5385,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:08:04.836+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4842,8 +5413,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:08:15.065+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4868,8 +5439,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:08:21.013+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4894,8 +5465,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:08:31.453+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4920,8 +5491,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:08:37.491+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4949,8 +5520,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:08:49.603+00:00",
         "needs_review": false,
         "review_note": "",
@@ -4976,8 +5547,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:09:04.273+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5002,8 +5573,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:09:14.885+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5028,8 +5599,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:09:24.65+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5055,8 +5626,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:09:51.665+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5081,8 +5652,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:10:03.815+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5105,8 +5676,8 @@
         "selected_options": [],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:10:17.525+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5132,8 +5703,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:10:30.185+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5158,8 +5729,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:11:02.99+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5186,8 +5757,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:11:23.067+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5212,8 +5783,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:14:30.672+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5238,8 +5809,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:14:43.219+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5267,8 +5838,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:11:53.524+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5291,8 +5862,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:12:07.054+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5320,8 +5891,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:12:27.012+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5350,8 +5921,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:12:51.154+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5380,8 +5951,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:13:54.656+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5408,8 +5979,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:14:16.136+00:00",
         "needs_review": false,
         "review_note": "",
@@ -5437,8 +6008,8 @@
         ],
         "custom_answer": "",
         "resolution_status": "answered",
-        "assigned_to": "المشرف العام",
-        "decided_by": "المشرف العام",
+        "assigned_to": "سامح",
+        "decided_by": "سامح",
         "decided_at": "2026-11-29T20:13:11.284+00:00",
         "needs_review": false,
         "review_note": "",
@@ -7767,12 +8338,12 @@
         "title": "تأسيس مقر المعادي وغرفة السيرفر والراك 27U وسويتش Cisco 3850",
         "details": "",
         "category": "تأسيس_وغرفة",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "مكتمل",
         "progressPct": 100,
         "relatedAsset": "Rack 27U · Cisco 3850",
         "company_id": "default-company",
-        "updated_at": "2026-12-17T19:24:40.691Z"
+        "updated_at": "2026-12-17T19:40:56.777Z"
       },
       {
         "id": "infra-02",
@@ -7781,12 +8352,12 @@
         "title": "تشغيل سيرفر Dell R640 ومحطات HP Z440 وأجهزة الموظفين",
         "details": "",
         "category": "خوادم_وأجهزة",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "مكتمل",
         "progressPct": 100,
         "relatedAsset": "Dell R640 · HP Z440",
         "company_id": "default-company",
-        "updated_at": "2026-12-17T19:24:40.691Z"
+        "updated_at": "2026-12-17T19:40:56.777Z"
       },
       {
         "id": "infra-03",
@@ -7795,12 +8366,12 @@
         "title": "تشغيل راوتر ER8411 وخطوط WE وStatic IP وفودافون 5G والشرائح",
         "details": "",
         "category": "شبكات_واتصالات",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "مكتمل",
         "progressPct": 100,
         "relatedAsset": "ER8411 · WE Fiber · 5G",
         "company_id": "default-company",
-        "updated_at": "2026-12-17T19:24:40.691Z"
+        "updated_at": "2026-12-17T19:40:56.777Z"
       },
       {
         "id": "infra-04",
@@ -7809,12 +8380,12 @@
         "title": "تشغيل سنترال 604A وكاميرات Hikvision 16ch والطابعة الشبكية",
         "details": "",
         "category": "سنترال_وأمان",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "مكتمل",
         "progressPct": 100,
         "relatedAsset": "UCM6304A · Hikvision NVR",
         "company_id": "default-company",
-        "updated_at": "2026-12-17T19:24:40.691Z"
+        "updated_at": "2026-12-17T19:40:56.777Z"
       },
       {
         "id": "infra-05",
@@ -7823,12 +8394,12 @@
         "title": "تفعيل WE Cloud وF5 WAF وZoho مع استكمال UPS والبصمة والسماعات",
         "details": "",
         "category": "سحابة_ونطاقات",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "جاري",
         "progressPct": 70,
         "relatedAsset": "WE Cloud · Zoho · UPS",
         "company_id": "default-company",
-        "updated_at": "2026-12-17T19:24:40.691Z"
+        "updated_at": "2026-12-17T19:40:56.777Z"
       },
       {
         "id": "infra-06",
@@ -7837,18 +8408,80 @@
         "title": "اختبار الاستقرار وتوقيع محضر التسليم النهائي للمقر",
         "details": "",
         "category": "تسليم_وتشغيل",
-        "owner": "المشرف العام",
+        "owner": "سامح",
         "status": "لم يبدأ",
         "progressPct": 0,
         "relatedAsset": "محضر الاستلام النهائي",
         "company_id": "default-company",
-        "updated_at": "2026-12-17T19:24:40.691Z"
+        "updated_at": "2026-12-17T19:40:56.777Z"
+      }
+    ],
+    "sop_stages": [
+      {
+        "id": "sop-5",
+        "stepOrder": 5,
+        "title": "الاعتماد النهائي والإغلاق",
+        "owner": "الإدارة التنفيذية والإدارة المالية",
+        "detail": "الاعتماد التنفيذي النهائي للطلبات الكبرى وقيد الفاتورة أو التسوية بالدفتر العام.",
+        "status": "لم يبدأ",
+        "targetRoute": "eco-ledger",
+        "company_id": "default-company",
+        "created_at": "2026-12-17T19:36:57.515Z",
+        "updated_at": "2026-12-17T19:36:57.515Z"
+      },
+      {
+        "id": "sop-4",
+        "stepOrder": 4,
+        "title": "التوثيق والأرشفة والتسليم",
+        "owner": "الوثائق والشؤون القانونية",
+        "detail": "توثيق العقد أو العهدة في مركز الوثائق وتفعيل الخدمة أو الصلاحيات.",
+        "status": "جاري",
+        "targetRoute": "documents",
+        "company_id": "default-company",
+        "created_at": "2026-12-17T19:36:57.258Z",
+        "updated_at": "2026-12-17T19:36:57.258Z"
+      },
+      {
+        "id": "sop-3",
+        "stepOrder": 3,
+        "title": "الاعتماد المالي والمحاسبي",
+        "owner": "الإدارة المالية",
+        "detail": "مراجعة البند المالي والمستندات الضريبية وإصدار الاعتماد المالي المباشر (فصل المهام).",
+        "status": "جاري",
+        "targetRoute": "eco-finance",
+        "company_id": "default-company",
+        "created_at": "2026-12-17T19:36:56.997Z",
+        "updated_at": "2026-12-17T19:36:56.997Z"
+      },
+      {
+        "id": "sop-2",
+        "stepOrder": 2,
+        "title": "المراجعة الفنية والتشغيلية",
+        "owner": "إدارة التكنولوجيا والعمليات",
+        "detail": "التحقق من الجاهزية الفنية والتشغيلية وتوافق المتطلبات مع خطة الشركة المعتمدة.",
+        "status": "مكتمل",
+        "targetRoute": "ops-workspace",
+        "company_id": "default-company",
+        "created_at": "2026-12-17T19:36:56.730Z",
+        "updated_at": "2026-12-17T19:36:56.730Z"
+      },
+      {
+        "id": "sop-1",
+        "stepOrder": 1,
+        "title": "رفع الطلب من الإدارة",
+        "owner": "الإدارات التشغيلية والخدمية",
+        "detail": "تسجيل الميزانية أو طلب التغيير أو التعاقد برقم متابعة من شاشة دورة الاعتماد.",
+        "status": "مكتمل",
+        "targetRoute": "approvals",
+        "company_id": "default-company",
+        "created_at": "2026-12-17T19:36:56.448Z",
+        "updated_at": "2026-12-17T19:36:56.448Z"
       }
     ]
   },
   "archiveExtractedAt": "2026-12-07T15:57:55.246Z",
   "legacyQuestionsPurged": true,
-  "rbacVersion": 4,
+  "rbacVersion": 5,
   "deliverablesMigrated4BVersion": 2,
   "infraTimelineSeedVersion": 2,
   "fourBOnlyIsolationVersion": 1,
@@ -7864,5 +8497,6 @@
   "phase8PdfApprovedCrmSyncVersion": 1,
   "phase9AcademicCleanSyncVersion": 1,
   "phase10ZeroStaticCopySyncVersion": 1,
-  "phase11MasterConsolidationVersion": 1
+  "phase11MasterConsolidationVersion": 1,
+  "phase12SamehSoleSuperAdminVersion": 1
 }

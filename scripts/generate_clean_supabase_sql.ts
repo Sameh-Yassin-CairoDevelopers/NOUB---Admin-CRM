@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { applyPhase11MasterConsolidation, getStore, persistStore } from '../src/server/dbStore';
+import {
+  applyPhase11MasterConsolidation,
+  applyPhase12SamehSoleSuperAdmin,
+  getStore,
+  persistStore,
+} from '../src/server/dbStore';
 import {
   applyAutomatedCrmDistribution,
   cleanAndRenumberTopics,
@@ -26,11 +31,11 @@ function sqlNum(val: unknown, fallback = 0): string {
 function run() {
   const db = getStore();
 
-  const superAdmin = {
-    id: 'usr-sa-admin',
-    username: 'admin',
-    displayLabel: 'المشرف العام',
-    adminNote: 'Super Admin — التصدير الموحد النظيف',
+  const superAdmin = db.users.find((u) => u.id === 'eng-sameh' || u.username === 'sameh') || {
+    id: 'eng-sameh',
+    username: 'sameh',
+    displayLabel: 'سامح',
+    adminNote: 'المشرف العام الوحيد (Super Admin)',
     roleCategory: 'super_admin' as const,
     rolePreset: 'owner_exec' as const,
     isSuperAdmin: true,
@@ -38,7 +43,7 @@ function run() {
     passwordHash: '',
     passwordSalt: '',
     active: true,
-    jobTitle: 'المشرف العام للنظام',
+    jobTitle: 'الشريك التقني والمشرف العام للنظام',
     department: 'الإدارة العليا',
     accountType: 'internal' as const,
     canAdd: true,
@@ -75,6 +80,7 @@ function run() {
   ensureAllOperationalSeeds(db, db.companySettings?.companyId || 'default-company');
   migrate4BTasksAndFactualApps(db);
   applyPhase11MasterConsolidation(db);
+  applyPhase12SamehSoleSuperAdmin(db);
   db.auditLogs = [];
   persistStore(db);
 
@@ -163,13 +169,22 @@ function run() {
   lines.push(`  linked_partner_id TEXT DEFAULT '',`);
   lines.push(`  linked_partner_code TEXT DEFAULT '',`);
   lines.push(`  voip_ext TEXT DEFAULT '',`);
+  lines.push(`  phone TEXT DEFAULT '',`);
+  lines.push(`  zoho_email TEXT DEFAULT '',`);
+  lines.push(`  assigned_device TEXT DEFAULT '',`);
+  lines.push(`  admin_note TEXT DEFAULT '',`);
   lines.push(`  active BOOLEAN NOT NULL DEFAULT TRUE,`);
-  lines.push(`  can_add BOOLEAN NOT NULL DEFAULT TRUE,`);
-  lines.push(`  can_edit BOOLEAN NOT NULL DEFAULT TRUE,`);
+  lines.push(`  is_super_admin BOOLEAN NOT NULL DEFAULT FALSE,`);
+  lines.push(`  can_add BOOLEAN NOT NULL DEFAULT FALSE,`);
+  lines.push(`  can_edit BOOLEAN NOT NULL DEFAULT FALSE,`);
   lines.push(`  can_export BOOLEAN NOT NULL DEFAULT FALSE,`);
   lines.push(`  can_view_costs BOOLEAN NOT NULL DEFAULT FALSE,`);
   lines.push(`  can_view_admin_details BOOLEAN NOT NULL DEFAULT FALSE,`);
   lines.push(`  can_approve_financials BOOLEAN NOT NULL DEFAULT FALSE,`);
+  lines.push(`  allowed_views JSONB NOT NULL DEFAULT '[]'::jsonb,`);
+  lines.push(`  exportable_views JSONB NOT NULL DEFAULT '[]'::jsonb,`);
+  lines.push(`  granular_actions JSONB NOT NULL DEFAULT '["view"]'::jsonb,`);
+  lines.push(`  view_permissions JSONB DEFAULT NULL,`);
   lines.push(`  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),`);
   lines.push(`  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
   lines.push(`);`);
@@ -177,10 +192,10 @@ function run() {
 
   for (const u of db.users) {
     lines.push(`INSERT INTO public.app_users (`);
-    lines.push(`  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials`);
+    lines.push(`  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions`);
     lines.push(`) VALUES (`);
     lines.push(
-      `  ${sqlEscape(u.id)}, ${sqlEscape(u.companyId || 'default-company')}, ${sqlEscape(u.username)}, ${sqlEscape(u.displayLabel)}, ${sqlEscape(u.jobTitle || '')}, ${sqlEscape(u.department || '')}, ${sqlEscape(u.roleCategory)}, ${sqlEscape(u.rolePreset)}, ${sqlEscape(u.accountType || 'internal')}, ${sqlEscape(u.linkedPartnerId || '')}, ${sqlEscape(u.linkedPartnerCode || '')}, ${sqlEscape(u.voipExt || '')}, ${sqlEscape(Boolean(u.active))}, ${sqlEscape(Boolean(u.canAdd))}, ${sqlEscape(Boolean(u.canEdit))}, ${sqlEscape(Boolean(u.canExport))}, ${sqlEscape(Boolean(u.canViewCosts))}, ${sqlEscape(Boolean(u.canViewAdminDetails))}, ${sqlEscape(Boolean(u.canApproveFinancials))}`
+      `  ${sqlEscape(u.id)}, ${sqlEscape(u.companyId || 'default-company')}, ${sqlEscape(u.username)}, ${sqlEscape(u.displayLabel)}, ${sqlEscape(u.jobTitle || '')}, ${sqlEscape(u.department || '')}, ${sqlEscape(u.roleCategory)}, ${sqlEscape(u.rolePreset)}, ${sqlEscape(u.accountType || 'internal')}, ${sqlEscape(u.linkedPartnerId || '')}, ${sqlEscape(u.linkedPartnerCode || '')}, ${sqlEscape(u.voipExt || '')}, ${sqlEscape(u.phone || '')}, ${sqlEscape(u.zohoEmail || '')}, ${sqlEscape(u.assignedDevice || '')}, ${sqlEscape(u.adminNote || '')}, ${sqlEscape(Boolean(u.active))}, ${sqlEscape(Boolean(u.isSuperAdmin))}, ${sqlEscape(Boolean(u.canAdd))}, ${sqlEscape(Boolean(u.canEdit))}, ${sqlEscape(Boolean(u.canExport))}, ${sqlEscape(Boolean(u.canViewCosts))}, ${sqlEscape(Boolean(u.canViewAdminDetails))}, ${sqlEscape(Boolean(u.canApproveFinancials))}, ${sqlEscape(u.allowedViews || [])}, ${sqlEscape(u.exportableViews || [])}, ${sqlEscape(u.granularActions || ['view'])}, ${u.viewPermissions ? sqlEscape(u.viewPermissions) : 'NULL'}`
     );
     lines.push(`);`);
   }
@@ -308,16 +323,20 @@ function run() {
   lines.push(`  eta_uuid TEXT DEFAULT '',`);
   lines.push(`  delivery_status TEXT NOT NULL DEFAULT 'قيد المراجعة',`);
   lines.push(`  notes TEXT DEFAULT '',`);
+  lines.push(`  owner_approval_status TEXT DEFAULT 'pending_owner_approval',`);
+  lines.push(`  owner_approved_by TEXT DEFAULT NULL,`);
+  lines.push(`  owner_approved_at TEXT DEFAULT NULL,`);
+  lines.push(`  owner_approval_note TEXT DEFAULT NULL,`);
   lines.push(`  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
   lines.push(`);`);
   lines.push(``);
 
   for (const inv of invoices) {
     lines.push(`INSERT INTO public.invoices (`);
-    lines.push(`  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes`);
+    lines.push(`  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note`);
     lines.push(`) VALUES (`);
     lines.push(
-      `  ${sqlEscape(inv.id)}, ${sqlEscape(inv.company_id || 'default-company')}, ${sqlEscape(inv.invoice_no || '')}, ${sqlEscape(inv.title || '')}, ${sqlEscape(inv.supplier_id ?? null)}, ${sqlEscape(inv.issue_date || '')}, ${sqlNum(inv.subtotal, 0)}, ${sqlNum(inv.vat, 0)}, ${sqlNum(inv.total, 0)}, ${sqlEscape(Boolean(inv.is_tax_invoice))}, ${sqlEscape(inv.eta_uuid || '')}, ${sqlEscape(inv.delivery_status || 'قيد المراجعة')}, ${sqlEscape(inv.notes || '')}`
+      `  ${sqlEscape(inv.id)}, ${sqlEscape(inv.company_id || 'default-company')}, ${sqlEscape(inv.invoice_no || '')}, ${sqlEscape(inv.title || '')}, ${sqlEscape(inv.supplier_id ?? null)}, ${sqlEscape(inv.issue_date || '')}, ${sqlNum(inv.subtotal, 0)}, ${sqlNum(inv.vat, 0)}, ${sqlNum(inv.total, 0)}, ${sqlEscape(Boolean(inv.is_tax_invoice))}, ${sqlEscape(inv.eta_uuid || '')}, ${sqlEscape(inv.delivery_status || 'قيد المراجعة')}, ${sqlEscape(inv.notes || '')}, ${sqlEscape(inv.ownerApprovalStatus || inv.owner_approval_status || 'pending_owner_approval')}, ${sqlEscape(inv.ownerApprovedBy ?? inv.owner_approved_by ?? null)}, ${sqlEscape(inv.ownerApprovedAt ?? inv.owner_approved_at ?? null)}, ${sqlEscape(inv.ownerApprovalNote ?? inv.owner_approval_note ?? null)}`
     );
     lines.push(`);`);
   }
@@ -342,16 +361,20 @@ function run() {
   lines.push(`  invoice_ref TEXT DEFAULT '',`);
   lines.push(`  status TEXT NOT NULL DEFAULT 'مراجعة',`);
   lines.push(`  recorded_by TEXT DEFAULT '',`);
+  lines.push(`  owner_approval_status TEXT DEFAULT 'pending_owner_approval',`);
+  lines.push(`  owner_approved_by TEXT DEFAULT NULL,`);
+  lines.push(`  owner_approved_at TEXT DEFAULT NULL,`);
+  lines.push(`  owner_approval_note TEXT DEFAULT NULL,`);
   lines.push(`  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
   lines.push(`);`);
   lines.push(``);
 
   for (const e of ledgerEntries) {
     lines.push(`INSERT INTO public.ledger_entries (`);
-    lines.push(`  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by`);
+    lines.push(`  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note`);
     lines.push(`) VALUES (`);
     lines.push(
-      `  ${sqlEscape(e.id)}, ${sqlEscape(e.company_id || 'default-company')}, ${sqlEscape(e.entryNo ?? e.entry_no ?? '')}, ${sqlEscape(e.entryDate ?? e.entry_date ?? '')}, ${sqlEscape(e.entryType ?? e.entry_type ?? '')}, ${sqlEscape(e.accountName ?? e.account_name ?? '')}, ${sqlEscape(e.appScope ?? e.app_scope ?? 'عام')}, ${sqlEscape(e.description || '')}, ${sqlNum(e.debitEgp ?? e.debit_egp, 0)}, ${sqlNum(e.creditEgp ?? e.credit_egp, 0)}, ${sqlEscape(e.invoiceRef ?? e.invoice_ref ?? '')}, ${sqlEscape(e.status || 'معتمد')}, ${sqlEscape(e.recordedBy ?? e.recorded_by ?? '')}`
+      `  ${sqlEscape(e.id)}, ${sqlEscape(e.company_id || 'default-company')}, ${sqlEscape(e.entryNo ?? e.entry_no ?? '')}, ${sqlEscape(e.entryDate ?? e.entry_date ?? '')}, ${sqlEscape(e.entryType ?? e.entry_type ?? '')}, ${sqlEscape(e.accountName ?? e.account_name ?? '')}, ${sqlEscape(e.appScope ?? e.app_scope ?? 'عام')}, ${sqlEscape(e.description || '')}, ${sqlNum(e.debitEgp ?? e.debit_egp, 0)}, ${sqlNum(e.creditEgp ?? e.credit_egp, 0)}, ${sqlEscape(e.invoiceRef ?? e.invoice_ref ?? '')}, ${sqlEscape(e.status || 'معتمد')}, ${sqlEscape(e.recordedBy ?? e.recorded_by ?? '')}, ${sqlEscape(e.ownerApprovalStatus ?? e.owner_approval_status ?? 'pending_owner_approval')}, ${sqlEscape(e.ownerApprovedBy ?? e.owner_approved_by ?? null)}, ${sqlEscape(e.ownerApprovedAt ?? e.owner_approved_at ?? null)}, ${sqlEscape(e.ownerApprovalNote ?? e.owner_approval_note ?? null)}`
     );
     lines.push(`);`);
   }
@@ -887,12 +910,16 @@ function run() {
   lines.push(`  amount NUMERIC(14,2),`);
   lines.push(`  method TEXT,`);
   lines.push(`  ref TEXT,`);
-  lines.push(`  notes TEXT`);
+  lines.push(`  notes TEXT,`);
+  lines.push(`  owner_approval_status TEXT DEFAULT 'pending_owner_approval',`);
+  lines.push(`  owner_approved_by TEXT DEFAULT NULL,`);
+  lines.push(`  owner_approved_at TEXT DEFAULT NULL,`);
+  lines.push(`  owner_approval_note TEXT DEFAULT NULL`);
   lines.push(`);`);
   lines.push(``);
   for (const pay of payments) {
-    lines.push(`INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (`);
-    lines.push(`  ${sqlEscape(pay.id)}, ${sqlEscape(pay.paid_on || '')}, ${sqlEscape(pay.item)}, ${sqlNum(pay.amount, 0)}, ${sqlEscape(pay.method || '')}, ${sqlEscape(pay.ref || '')}, ${sqlEscape(pay.notes || '')}`);
+    lines.push(`INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (`);
+    lines.push(`  ${sqlEscape(pay.id)}, ${sqlEscape(pay.paid_on || '')}, ${sqlEscape(pay.item)}, ${sqlNum(pay.amount, 0)}, ${sqlEscape(pay.method || '')}, ${sqlEscape(pay.ref || '')}, ${sqlEscape(pay.notes || '')}, ${sqlEscape(pay.ownerApprovalStatus ?? pay.owner_approval_status ?? 'pending_owner_approval')}, ${sqlEscape(pay.ownerApprovedBy ?? pay.owner_approved_by ?? null)}, ${sqlEscape(pay.ownerApprovedAt ?? pay.owner_approved_at ?? null)}, ${sqlEscape(pay.ownerApprovalNote ?? pay.owner_approval_note ?? null)}`);
     lines.push(`);`);
   }
   lines.push(``);
@@ -1107,12 +1134,14 @@ function run() {
   }
   lines.push(``);
 
-  lines.push(`-- Restore Supabase privileges on newly created tables & sequences`);
+  lines.push(`-- Restore Supabase privileges on newly created tables & sequences (including direct anon/authenticated browser sync)`);
   lines.push(`GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, service_role;`);
-  lines.push(`GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role;`);
+  lines.push(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;`);
+  lines.push(`GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role, anon, authenticated;`);
   lines.push(`GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO postgres, service_role;`);
   lines.push(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO postgres, service_role;`);
-  lines.push(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, service_role;`);
+  lines.push(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated;`);
+  lines.push(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, service_role, anon, authenticated;`);
   lines.push(``);
   lines.push(`COMMIT;`);
   lines.push(``);

@@ -6,6 +6,7 @@ import type {
   ViewActionAccess,
   ViewId,
 } from '../types/crm';
+import { sbFetchUsers, sbUpsertUser } from './supabaseSync';
 
 export const ALL_PERMISSION_ACTIONS: Array<{ id: PermissionAction; label: string }> = [
   { id: 'view', label: 'عرض' },
@@ -561,10 +562,10 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
     username: 'sameh',
     displayLabel: 'سامح',
     department: 'إدارة التكنولوجيا',
-    jobTitle: 'إدارة التكنولوجيا',
-    rolePreset: 'it',
-    roleCategory: 'team_lead',
-    isSuperAdmin: false,
+    jobTitle: 'المشرف العام ومدير النظام وإدارة التكنولوجيا',
+    rolePreset: 'owner_exec',
+    roleCategory: 'super_admin',
+    isSuperAdmin: true,
     accountType: 'internal',
     voipExt: '400',
   },
@@ -604,16 +605,70 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
     accountType: 'internal',
     voipExt: '403',
   },
-  // حساب النظام الاعتباري (بعيداً عن الترتيب الإداري البشري)
   {
-    id: 'usr-sa-zzz',
-    username: 'zzz',
-    displayLabel: 'مشرف عام (النظام)',
-    department: 'إدارة النظام',
-    jobTitle: 'حساب النظام الاعتباري',
-    rolePreset: 'owner_exec',
-    roleCategory: 'super_admin',
-    isSuperAdmin: true,
+    id: 'cand-omar-da',
+    username: 'c.omar',
+    displayLabel: 'عمر',
+    department: 'إدارة العمليات',
+    jobTitle: 'تحليل البيانات والعمليات',
+    rolePreset: 'ops',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'cand-ali-sc',
+    username: 'c.ali',
+    displayLabel: 'علي',
+    department: 'إدارة العمليات',
+    jobTitle: 'سلاسل الإمداد والعمليات',
+    rolePreset: 'ops',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'cand-cs-mostafa',
+    username: 'c.mostafa',
+    displayLabel: 'مصطفى',
+    department: 'خدمة العملاء',
+    jobTitle: 'خدمة العملاء',
+    rolePreset: 'cs',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'cand-cs-safaa',
+    username: 'c.safaa',
+    displayLabel: 'صفاء',
+    department: 'خدمة العملاء',
+    jobTitle: 'خدمة العملاء',
+    rolePreset: 'cs',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'cand-cs-ahd',
+    username: 'c.ahd',
+    displayLabel: 'عهد',
+    department: 'خدمة العملاء',
+    jobTitle: 'خدمة العملاء',
+    rolePreset: 'cs',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
+    accountType: 'internal',
+  },
+  {
+    id: 'cand-cs-khaled',
+    username: 'c.khaled',
+    displayLabel: 'خالد',
+    department: 'خدمة العملاء',
+    jobTitle: 'خدمة العملاء',
+    rolePreset: 'cs',
+    roleCategory: 'employee',
+    isSuperAdmin: false,
     accountType: 'internal',
   },
 
@@ -647,15 +702,19 @@ export const FALLBACK_QUICK_ACCOUNTS: QuickLoginAccountItem[] = [
 ];
 
 function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount {
-  const isSa = item.isSuperAdmin || item.roleCategory === 'super_admin';
-  const isFahd = item.username === 'fahd';
+  const isSa =
+    item.id === 'eng-sameh' ||
+    item.username.toLowerCase() === 'sameh' ||
+    item.isSuperAdmin ||
+    item.roleCategory === 'super_admin';
+  const isExecutiveCostViewer = item.username === 'fahd' || item.username === 'hany';
   const isPartner = item.rolePreset === 'field_partner';
 
   let allowedViews: ViewId[];
   let exportableViews: ViewId[] | undefined;
-  let canAdd = true;
-  let canEdit = true;
-  let canExport = true;
+  let canAdd = false;
+  let canEdit = false;
+  let canExport = false;
   let canViewCosts = false;
   let canViewAdminDetails = false;
   let canApproveFinancials = false;
@@ -663,28 +722,23 @@ function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount 
   if (isSa) {
     allowedViews = [...ALL_VIEW_IDS];
     exportableViews = [...ALL_VIEW_IDS];
-    canViewCosts = true;
-    canViewAdminDetails = true;
-    canApproveFinancials = true;
-  } else if (isFahd) {
-    const adminTpl = ROLE_PRESET_TEMPLATES.admin;
-    allowedViews = [...adminTpl.allowedViews];
-    exportableViews = [...(adminTpl.exportableViews || [])];
+    canAdd = true;
+    canEdit = true;
+    canExport = true;
     canViewCosts = true;
     canViewAdminDetails = true;
     canApproveFinancials = true;
   } else if (isPartner) {
     allowedViews = ['partner-portal'];
     exportableViews = [];
-    canEdit = false;
-    canExport = false;
+  } else if (item.username === 'fahd') {
+    allowedViews = [...ROLE_PRESET_TEMPLATES.admin.allowedViews];
+    exportableViews = [];
+    canViewCosts = true;
   } else {
     const tpl = ROLE_PRESET_TEMPLATES[item.rolePreset as keyof typeof ROLE_PRESET_TEMPLATES];
     if (tpl) {
       let baseViews = [...tpl.allowedViews];
-      if (item.username === 'sameh') {
-        baseViews.push('owner-briefing');
-      }
       if (item.username === 'a.obeid') {
         baseViews = baseViews.filter(
           (v) => v !== 'api_keys' && v !== 'settings-sync' && v !== 'handover' && v !== 'eco-infra'
@@ -695,22 +749,13 @@ function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount 
         roleCategory: item.roleCategory,
         rolePreset: item.rolePreset,
         department: item.department,
-        canViewCosts: tpl.canViewCosts,
+        canViewCosts: isExecutiveCostViewer,
       });
-      exportableViews =
-        item.username === 'a.obeid'
-          ? []
-          : item.username === 'sameh'
-            ? [...(tpl.exportableViews || []), 'owner-briefing']
-            : tpl.exportableViews;
-      canAdd = tpl.canAdd;
-      canEdit = tpl.canEdit;
-      canExport = item.username === 'a.obeid' ? false : tpl.canExport;
-      canViewCosts = tpl.canViewCosts;
-      canViewAdminDetails = tpl.canViewAdminDetails;
-      canApproveFinancials = Boolean(tpl.canApproveFinancials);
+      exportableViews = [];
+      canViewCosts = isExecutiveCostViewer;
     } else {
       allowedViews = ['dash', 'task-routing', 'settings'];
+      exportableViews = [];
     }
   }
 
@@ -726,8 +771,8 @@ function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount 
     linkedPartnerId: item.linkedPartnerId,
     linkedPartnerCode: item.linkedPartnerCode,
     voipExt: item.voipExt,
-    rolePreset: item.rolePreset,
-    roleCategory: item.roleCategory,
+    rolePreset: isSa ? 'owner_exec' : item.rolePreset,
+    roleCategory: isSa ? 'super_admin' : item.roleCategory,
     isSuperAdmin: isSa,
     companyId: 'default-company',
     active: true,
@@ -739,7 +784,10 @@ function createFallbackUserAccount(item: QuickLoginAccountItem): AppUserAccount 
     canViewCosts,
     canViewAdminDetails,
     canApproveFinancials,
-    granularActions: isSa ? ALL_ACTIONS : undefined,
+    granularActions: isSa ? ALL_ACTIONS : ['view'],
+    viewPermissions: isSa
+      ? undefined
+      : Object.fromEntries(allowedViews.map((v) => [v, { view: true, add: false, edit: false }])),
   };
 }
 
@@ -772,6 +820,17 @@ export async function loadAppUsersFromSupabase(): Promise<AppUserAccount[]> {
   } catch {
     // static host fallback
   }
+
+  const sbUsers = await sbFetchUsers();
+  if (Array.isArray(sbUsers) && sbUsers.length > 0) {
+    inMemoryUsersCache = sbUsers.map((u) => {
+      if (u.allowedViews && u.allowedViews.length > 0) return u;
+      const fb = FALLBACK_APP_USERS.find((f) => f.id === u.id || f.username === u.username);
+      return fb ? { ...u, allowedViews: fb.allowedViews } : u;
+    });
+    return [...inMemoryUsersCache];
+  }
+
   if (inMemoryUsersCache.length === 0) {
     inMemoryUsersCache = [...FALLBACK_APP_USERS];
   }
@@ -799,10 +858,15 @@ export async function saveAppUser(
   } catch {
     // static host fallback
   }
+  if (inMemoryUsersCache.length === 0) {
+    await loadAppUsersFromSupabase();
+  }
   const idx = inMemoryUsersCache.findIndex((u) => u.username === user.username || (user.id && u.id === user.id));
+  let savedRecord: AppUserAccount;
   if (idx >= 0) {
-    inMemoryUsersCache[idx] = { ...inMemoryUsersCache[idx], ...user };
-  } else if (user.username) {
+    savedRecord = { ...inMemoryUsersCache[idx], ...user, updated_at: new Date().toISOString() };
+    inMemoryUsersCache[idx] = savedRecord;
+  } else {
     const fallbackItem: QuickLoginAccountItem = {
       id: user.id || `usr-${Date.now()}`,
       username: user.username,
@@ -814,8 +878,10 @@ export async function saveAppUser(
       isSuperAdmin: Boolean(user.isSuperAdmin),
       accountType: user.accountType || 'internal',
     };
-    inMemoryUsersCache.push(createFallbackUserAccount(fallbackItem));
+    savedRecord = { ...createFallbackUserAccount(fallbackItem), ...user, updated_at: new Date().toISOString() };
+    inMemoryUsersCache.push(savedRecord);
   }
+  await sbUpsertUser(savedRecord);
   return [...inMemoryUsersCache];
 }
 
@@ -828,32 +894,59 @@ export async function createQuickEmployeeAccount(payload: {
   rolePreset: RolePreset;
   roleCategory?: UserRoleCategory;
 }): Promise<{ user: AppUserAccount; users: AppUserAccount[] }> {
-  const res = await fetch('/api/users', {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
-      'X-Requested-With': 'NOUB-CRM',
-    },
-    body: JSON.stringify({
-      ...payload,
-      roleCategory: payload.roleCategory || 'employee',
-      accountType: payload.rolePreset === 'field_partner' ? 'external_partner' : 'internal',
-      active: true,
-      mustChangePassword: true,
-    }),
-  });
-  const data = (await res.json().catch(() => ({}))) as {
-    ok?: boolean;
-    user?: AppUserAccount;
-    error?: string;
-  };
-  if (!res.ok || !data.user) {
-    throw new Error(data.error || 'تعذر إنشاء حساب الموظف الجديد.');
+  try {
+    const res = await fetch('/api/users', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(inMemoryAuthToken ? { Authorization: `Bearer ${inMemoryAuthToken}` } : {}),
+        'X-Requested-With': 'NOUB-CRM',
+      },
+      body: JSON.stringify({
+        ...payload,
+        roleCategory: payload.roleCategory || 'employee',
+        accountType: payload.rolePreset === 'field_partner' ? 'external_partner' : 'internal',
+        active: true,
+        mustChangePassword: true,
+      }),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        user?: AppUserAccount;
+        error?: string;
+      };
+      if (!res.ok || !data.user) {
+        throw new Error(data.error || 'تعذر إنشاء حساب الموظف الجديد.');
+      }
+      const users = await loadAppUsersFromSupabase();
+      return { user: data.user, users };
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message && !err.message.includes('fetch') && !err.message.includes('JSON')) {
+      throw err;
+    }
   }
-  const users = await loadAppUsersFromSupabase();
-  return { user: data.user, users };
+
+  // Static host / direct Supabase fallback
+  const newUser = createFallbackUserAccount({
+    id: `usr-${Date.now()}`,
+    username: payload.username.trim(),
+    displayLabel: payload.displayLabel.trim() || payload.username.trim(),
+    department: payload.department || 'إدارات العمل',
+    jobTitle: payload.jobTitle || 'موظف',
+    rolePreset: payload.rolePreset || 'cs',
+    roleCategory: payload.roleCategory || 'employee',
+    isSuperAdmin: false,
+    accountType: payload.rolePreset === 'field_partner' ? 'external_partner' : 'internal',
+  });
+  newUser.password = payload.password;
+  newUser.active = true;
+  const users = await saveAppUser(newUser);
+  const created = users.find((u) => u.id === newUser.id || u.username === newUser.username) || newUser;
+  return { user: created, users };
 }
 
 export async function toggleUserActiveStatus(
@@ -1037,11 +1130,12 @@ export async function authenticateUserAsync(
     // static host fallback below
   }
 
-  // Fallback for static host (GitHub Pages)
+  // Fallback for static host (GitHub Pages + direct Supabase if configured)
+  const liveUsers = await loadAppUsersFromSupabase();
   const key = String(usernameInput || '').trim().toLowerCase();
-  const matched = FALLBACK_APP_USERS.find(
-    (u) => u.username.toLowerCase() === key || u.id.toLowerCase() === key
-  );
+  const matched =
+    liveUsers.find((u) => u.username.toLowerCase() === key || u.id.toLowerCase() === key) ||
+    FALLBACK_APP_USERS.find((u) => u.username.toLowerCase() === key || u.id.toLowerCase() === key);
   if (matched) {
     inMemoryActiveUser = matched;
     inMemoryAuthToken = 'static-client-demo-token';
@@ -1091,6 +1185,29 @@ export async function fetchQuickLoginAccounts(): Promise<{
     // Static host or network offline fallback
   }
 
+  const sbUsers = await sbFetchUsers();
+  if (Array.isArray(sbUsers) && sbUsers.length > 0) {
+    return {
+      enabled: true,
+      accounts: sbUsers
+        .filter((u) => u.active !== false)
+        .map((u) => ({
+          id: u.id,
+          username: u.username,
+          displayLabel: u.displayLabel,
+          department: u.department || '',
+          jobTitle: u.jobTitle || '',
+          rolePreset: u.rolePreset,
+          roleCategory: u.roleCategory || 'employee',
+          isSuperAdmin: Boolean(u.isSuperAdmin),
+          accountType: u.accountType || 'internal',
+          linkedPartnerId: u.linkedPartnerId,
+          linkedPartnerCode: u.linkedPartnerCode,
+          voipExt: u.voipExt,
+        })),
+    };
+  }
+
   // Standalone fallback: Always enable quick login accounts on static hosts (e.g. GitHub Pages)
   return {
     enabled: true,
@@ -1131,11 +1248,12 @@ export async function quickAuthenticateUserAsync(
     // static host fallback below
   }
 
-  // Standalone fallback on GitHub Pages
+  // Standalone fallback on GitHub Pages + live Supabase permissions if configured
+  const liveUsers = await loadAppUsersFromSupabase();
   const key = String(userIdOrUsername || '').trim().toLowerCase();
-  const matched = FALLBACK_APP_USERS.find(
-    (u) => u.id.toLowerCase() === key || u.username.toLowerCase() === key
-  );
+  const matched =
+    liveUsers.find((u) => u.id.toLowerCase() === key || u.username.toLowerCase() === key) ||
+    FALLBACK_APP_USERS.find((u) => u.id.toLowerCase() === key || u.username.toLowerCase() === key);
   if (matched) {
     inMemoryActiveUser = matched;
     inMemoryAuthToken = 'static-client-demo-token';

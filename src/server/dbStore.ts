@@ -54,6 +54,7 @@ export interface CrmRuntimeDatabase {
   phase9AcademicCleanSyncVersion?: number;
   phase10ZeroStaticCopySyncVersion?: number;
   phase11MasterConsolidationVersion?: number;
+  phase12SamehSoleSuperAdminVersion?: number;
   infraTimelineSeedVersion?: number;
   legacyQuestionsPurged?: boolean;
   companySettings: CompanySettings;
@@ -222,6 +223,7 @@ function createEmptyDb(): CrmRuntimeDatabase {
     phase9AcademicCleanSyncVersion: 1,
     phase10ZeroStaticCopySyncVersion: 1,
     phase11MasterConsolidationVersion: 1,
+    phase12SamehSoleSuperAdminVersion: 1,
     companySettings: buildCleanCompanySettings(),
     users: [],
     sessions: {},
@@ -458,6 +460,10 @@ export function getStore(): CrmRuntimeDatabase {
 
       if ((parsed.phase11MasterConsolidationVersion || 0) < 1) {
         applyPhase11MasterConsolidation(parsed);
+      }
+
+      if ((parsed.phase12SamehSoleSuperAdminVersion || 0) < 1) {
+        applyPhase12SamehSoleSuperAdmin(parsed);
       }
 
       syncScheduledTaskTransitions(parsed);
@@ -4623,11 +4629,11 @@ export function applyPhase11MasterConsolidation(db: CrmRuntimeDatabase): void {
   const now = new Date().toISOString();
 
   const superAdmin =
+    (db.users || []).find((u) => u.id === 'eng-sameh' || String(u.username || '').toLowerCase() === 'sameh') ||
     (db.users || []).find((u) => u.isSuperAdmin && u.active) ||
-    (db.users || []).find((u) => u.roleCategory === 'super_admin' && u.active) ||
-    (db.users || []).find((u) => u.isSuperAdmin || u.roleCategory === 'super_admin');
-  const saId = superAdmin?.id || 'usr-sa-5b9ee041';
-  const saName = superAdmin?.displayLabel || 'مشرف عام (النظام)';
+    (db.users || []).find((u) => u.roleCategory === 'super_admin');
+  const saId = superAdmin?.id || 'eng-sameh';
+  const saName = superAdmin?.displayLabel || 'سامح';
 
   if (!db.tables) db.tables = {} as any;
 
@@ -5234,6 +5240,181 @@ export function applyPhase11MasterConsolidation(db: CrmRuntimeDatabase): void {
   db.tables.tourism_suppliers = [];
 
   db.phase11MasterConsolidationVersion = 1;
+}
+
+export function applyPhase12SamehSoleSuperAdmin(db: CrmRuntimeDatabase): void {
+  const companyId = db.companySettings?.companyId || 'default-company';
+  const now = new Date().toISOString();
+  const ALL_ACTIONS: import('../types/crm').PermissionAction[] = [
+    'view',
+    'create',
+    'edit',
+    'delete',
+    'approve',
+    'reject',
+    'assign',
+    'export',
+    'import',
+    'download',
+    'upload',
+    'print',
+    'archive',
+    'restore',
+    'share',
+    'manage_permissions',
+  ];
+
+  // 1. Remove the extra system account (zzz / usr-sa-5b9ee041 / usr-sa-zzz)
+  if (Array.isArray(db.users)) {
+    db.users = db.users.filter(
+      (u) =>
+        u.id !== 'usr-sa-5b9ee041' &&
+        u.id !== 'usr-sa-zzz' &&
+        String(u.username || '').toLowerCase() !== 'zzz' &&
+        String(u.displayLabel || '').trim() !== 'مشرف عام (النظام)'
+    );
+
+    // Clear active sessions for removed zzz account
+    if (db.sessions && typeof db.sessions === 'object') {
+      for (const [tok, sess] of Object.entries(db.sessions)) {
+        if (sess?.userId === 'usr-sa-5b9ee041' || sess?.userId === 'usr-sa-zzz') {
+          delete db.sessions[tok];
+        }
+      }
+    }
+
+    // 2. Promote Sameh (eng-sameh) as SOLE Super Admin, lock all other accounts to strict view-only
+    db.users = db.users.map((u) => {
+      const isSameh = u.id === 'eng-sameh' || String(u.username || '').toLowerCase() === 'sameh';
+      if (isSameh) {
+        return {
+          ...u,
+          displayLabel: 'سامح',
+          department: 'إدارة التكنولوجيا',
+          jobTitle: 'المشرف العام ومدير النظام وإدارة التكنولوجيا',
+          rolePreset: 'owner_exec',
+          roleCategory: 'super_admin',
+          isSuperAdmin: true,
+          active: true,
+          allowedViews: [...ALL_SUPERADMIN_VIEWS],
+          exportableViews: [...ALL_SUPERADMIN_VIEWS],
+          canAdd: true,
+          canEdit: true,
+          canExport: true,
+          canViewCosts: true,
+          canViewAdminDetails: true,
+          canApproveFinancials: true,
+          granularActions: ALL_ACTIONS,
+          viewPermissions: undefined,
+          adminNote: 'المشرف العام والمسؤول الأول والأخير عن النظام · Wave 400',
+          updated_at: now,
+        };
+      }
+
+      const nextRoleCategory = u.roleCategory === 'super_admin' ? 'admin' : u.roleCategory || 'employee';
+      const nextRolePreset = u.rolePreset === 'owner_exec' ? 'admin' : u.rolePreset;
+      const isExecutiveCostViewer =
+        u.id === 'investor-abu-khaled' ||
+        u.id === 'admin-hany' ||
+        String(u.username || '').toLowerCase() === 'fahd' ||
+        String(u.username || '').toLowerCase() === 'hany';
+
+      const resolved = resolveStrictRoleAccessForAccount({
+        id: u.id,
+        username: u.username,
+        rolePreset: nextRolePreset,
+        roleCategory: nextRoleCategory,
+        department: u.department,
+        isSuperAdmin: false,
+        canViewCosts: isExecutiveCostViewer,
+        canViewAdminDetails: false,
+        canExport: false,
+      });
+
+      const readOnlyViewPerms = Object.fromEntries(
+        resolved.allowedViews.map((v) => [v, { view: true, add: false, edit: false }])
+      );
+
+      return {
+        ...u,
+        isSuperAdmin: false,
+        roleCategory: nextRoleCategory,
+        rolePreset: nextRolePreset,
+        allowedViews: resolved.allowedViews,
+        exportableViews: [],
+        canAdd: false,
+        canEdit: false,
+        canExport: false,
+        canViewCosts: isExecutiveCostViewer,
+        canViewAdminDetails: false,
+        canApproveFinancials: false,
+        granularActions: ['view'],
+        viewPermissions: readOnlyViewPerms,
+        updated_at: now,
+      };
+    });
+  }
+
+  // 3. Reassign all consolidated tasks & records to Sameh (eng-sameh)
+  const samehUser = (db.users || []).find(
+    (u) => u.id === 'eng-sameh' || String(u.username || '').toLowerCase() === 'sameh'
+  );
+  const saId = samehUser?.id || 'eng-sameh';
+  const saName = samehUser?.displayLabel || 'سامح';
+
+  if (Array.isArray(db.taskAssignments)) {
+    db.taskAssignments = db.taskAssignments.map((t) => ({
+      ...t,
+      companyId,
+      assigneeUserId: saId,
+      assigneeUserIds: [saId],
+      assigneeName: saName,
+      assignedBy: saName,
+      assignedToSuperadmin: true,
+      checklistItems: (t.checklistItems || []).map((c) => ({
+        ...c,
+        completedBy: c.done ? saName : c.completedBy,
+      })),
+      updatedAt: now,
+    }));
+  }
+
+  if (Array.isArray(db.tables?.deliverables)) {
+    db.tables.deliverables = db.tables.deliverables.map((d) => ({
+      ...d,
+      owner: saName,
+    }));
+  }
+
+  if (Array.isArray(db.tables?.infra_handover_timeline)) {
+    db.tables.infra_handover_timeline = db.tables.infra_handover_timeline.map((step) => ({
+      ...step,
+      owner: saName,
+    }));
+  }
+
+  if (Array.isArray(db.companyApprovedRecords)) {
+    db.companyApprovedRecords = db.companyApprovedRecords.map((r) => ({
+      ...r,
+      approvedBy: saName,
+    }));
+  }
+
+  if (Array.isArray(db.tables?.decisions_log)) {
+    db.tables.decisions_log = db.tables.decisions_log.map((dl) => ({
+      ...dl,
+      assigned_to: saName,
+      decided_by: saName,
+    }));
+  }
+
+  if (db.companySettings) {
+    db.companySettings.updatedBy = saName;
+    db.companySettings.updatedAt = now;
+  }
+
+  db.rbacVersion = 5;
+  db.phase12SamehSoleSuperAdminVersion = 1;
 }
 
 export type OwnerApprovalTable = 'invoices' | 'ledger_entries' | 'payments';

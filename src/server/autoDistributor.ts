@@ -87,12 +87,12 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'الإدارة التنفيذية والشريك المؤسس',
     rolePreset: 'admin',
     roleCategory: 'admin',
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
+    canAdd: false,
+    canEdit: false,
+    canExport: false,
     canViewCosts: true,
-    canViewAdminDetails: true,
-    canApproveFinancials: true,
+    canViewAdminDetails: false,
+    canApproveFinancials: false,
     voipExt: '100',
     adminNote: 'الإدارة التنفيذية والاعتمادات العليا للمجموعة · Wave 100',
   },
@@ -104,12 +104,12 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'المدير المالي',
     rolePreset: 'cfo',
     roleCategory: 'team_lead',
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
+    canAdd: false,
+    canEdit: false,
+    canExport: false,
     canViewCosts: true,
     canViewAdminDetails: false,
-    canApproveFinancials: true,
+    canApproveFinancials: false,
     voipExt: '200',
     zohoEmail: 'finance@mashawer.com.eg',
     assignedDevice: 'لابتوب Dell 3550',
@@ -123,9 +123,9 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'المستشار القانوني والتراخيص',
     rolePreset: 'legal',
     roleCategory: 'team_lead',
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
+    canAdd: false,
+    canEdit: false,
+    canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
     voipExt: '300',
@@ -139,8 +139,8 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'قائد التشغيل الميداني',
     rolePreset: 'ops',
     roleCategory: 'team_lead',
-    canAdd: true,
-    canEdit: true,
+    canAdd: false,
+    canEdit: false,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
@@ -157,8 +157,8 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'قائد أسطول 4B',
     rolePreset: 'app_4b_ops',
     roleCategory: 'team_lead',
-    canAdd: true,
-    canEdit: true,
+    canAdd: false,
+    canEdit: false,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
@@ -175,8 +175,8 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'مدير التسويق والحملات',
     rolePreset: 'marketing_head',
     roleCategory: 'team_lead',
-    canAdd: true,
-    canEdit: true,
+    canAdd: false,
+    canEdit: false,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
@@ -190,7 +190,7 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'مسؤول الدعاية والإعلان',
     rolePreset: 'marketing_sub',
     roleCategory: 'employee',
-    canAdd: true,
+    canAdd: false,
     canEdit: false,
     canExport: false,
     canViewCosts: false,
@@ -202,18 +202,19 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     username: 'sameh',
     displayLabel: 'سامح',
     department: 'إدارة التكنولوجيا',
-    jobTitle: 'إدارة التكنولوجيا',
-    rolePreset: 'it',
-    roleCategory: 'team_lead',
+    jobTitle: 'المشرف العام ومدير النظام وإدارة التكنولوجيا',
+    rolePreset: 'owner_exec',
+    roleCategory: 'super_admin',
     canAdd: true,
     canEdit: true,
     canExport: true,
-    canViewCosts: false,
-    canViewAdminDetails: false,
+    canViewCosts: true,
+    canViewAdminDetails: true,
+    canApproveFinancials: true,
     voipExt: '400',
     zohoEmail: 'admin@mashawer.com.eg, info@mashawer.com.eg',
     assignedDevice: 'لابتوب HP ZBook + محطة عمل HP Z440 #2 (بمكتب التكنولوجيا)',
-    adminNote: 'إدارة التكنولوجيا والأنظمة وبريد الإدارة الرسمي · Wave 400',
+    adminNote: 'المشرف العام والمسؤول الأول والأخير عن النظام · Wave 400',
   },
   {
     id: 'eng-emad',
@@ -223,9 +224,9 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'مهندس النظم والبنية التحتية والشبكات والسنترال',
     rolePreset: 'it',
     roleCategory: 'team_lead',
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
+    canAdd: false,
+    canEdit: false,
+    canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
     voipExt: '401',
@@ -240,8 +241,8 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'الدعم التقني وفحص النسخ والتجارب الميدانية',
     rolePreset: 'it',
     roleCategory: 'employee',
-    canAdd: true,
-    canEdit: true,
+    canAdd: false,
+    canEdit: false,
     canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
@@ -257,9 +258,9 @@ const TEAM_ROSTER_SPECS: TeamSeedSpec[] = [
     jobTitle: 'مهندس برمجيات React.js / Next.js وتكنولوجيا المعلومات',
     rolePreset: 'it',
     roleCategory: 'employee',
-    canAdd: true,
-    canEdit: true,
-    canExport: true,
+    canAdd: false,
+    canEdit: false,
+    canExport: false,
     canViewCosts: false,
     canViewAdminDetails: false,
     voipExt: '403',
@@ -283,7 +284,12 @@ export function resolveStrictRoleAccessForAccount(params: {
   allowedViews: ViewId[];
   exportableViews: ViewId[];
 } {
-  if (params.isSuperAdmin || params.roleCategory === 'super_admin') {
+  if (
+    params.isSuperAdmin ||
+    params.roleCategory === 'super_admin' ||
+    params.id === 'eng-sameh' ||
+    params.username.toLowerCase() === 'sameh'
+  ) {
     return {
       allowedViews: [...ALL_VIEW_IDS],
       exportableViews: [...ALL_VIEW_IDS],
@@ -333,7 +339,7 @@ export function resolveStrictRoleAccessForAccount(params: {
 }
 
 export function applyStrictLeastPrivilegeRbacMigration(db: CrmRuntimeDatabase): boolean {
-  if ((db.rbacVersion || 0) >= 4 || !Array.isArray(db.users) || db.users.length === 0) {
+  if ((db.rbacVersion || 0) >= 5 || !Array.isArray(db.users) || db.users.length === 0) {
     return false;
   }
   const companyId = db.companySettings?.companyId || 'default-company';
@@ -344,7 +350,11 @@ export function applyStrictLeastPrivilegeRbacMigration(db: CrmRuntimeDatabase): 
   const now = new Date().toISOString();
 
   for (const user of db.users) {
-    if (user.isSuperAdmin || user.roleCategory === 'super_admin') {
+    const isSameh = user.id === 'eng-sameh' || user.username.toLowerCase() === 'sameh';
+    if (isSameh) {
+      user.isSuperAdmin = true;
+      user.roleCategory = 'super_admin';
+      user.rolePreset = 'owner_exec';
       user.allowedViews = [...ALL_VIEW_IDS];
       user.exportableViews = [...ALL_VIEW_IDS];
       user.canAdd = true;
@@ -356,15 +366,23 @@ export function applyStrictLeastPrivilegeRbacMigration(db: CrmRuntimeDatabase): 
       user.updated_at = now;
       continue;
     }
+    user.isSuperAdmin = false;
+    if (user.roleCategory === 'super_admin') {
+      user.roleCategory = 'admin';
+      user.rolePreset = 'admin';
+    }
     if (user.rolePreset === 'field_partner' || user.accountType === 'external_partner') {
       user.rolePreset = 'field_partner';
       user.roleCategory = 'employee';
       user.allowedViews = ['partner-portal'];
       user.exportableViews = [];
+      user.canAdd = false;
+      user.canEdit = false;
       user.canExport = false;
       user.canViewCosts = false;
       user.canViewAdminDetails = false;
       user.canApproveFinancials = false;
+      user.granularActions = ['view'];
       user.updated_at = now;
       continue;
     }
@@ -390,30 +408,43 @@ export function applyStrictLeastPrivilegeRbacMigration(db: CrmRuntimeDatabase): 
         roleCategory: spec.roleCategory,
         department: user.department || spec.department,
         canViewCosts: spec.canViewCosts,
-        canViewAdminDetails: spec.canViewAdminDetails,
-        canExport: spec.canExport,
+        canViewAdminDetails: false,
+        canExport: false,
       });
       user.allowedViews = resolved.allowedViews;
-      user.exportableViews = resolved.exportableViews;
-      user.viewPermissions = undefined;
+      user.exportableViews = [];
+      user.granularActions = ['view'];
+      user.viewPermissions = Object.fromEntries(
+        resolved.allowedViews.map((v) => [v, { view: true, add: false, edit: false }])
+      );
       user.updated_at = now;
     } else {
+      user.canAdd = false;
+      user.canEdit = false;
+      user.canExport = false;
+      user.canViewCosts = false;
+      user.canViewAdminDetails = false;
+      user.canApproveFinancials = false;
       const resolved = resolveStrictRoleAccessForAccount({
         id: user.id,
         username: user.username,
         rolePreset: user.rolePreset,
         roleCategory: user.roleCategory || 'employee',
         department: user.department,
-        canViewCosts: user.canViewCosts,
-        canViewAdminDetails: user.canViewAdminDetails,
-        canExport: user.canExport,
+        canViewCosts: false,
+        canViewAdminDetails: false,
+        canExport: false,
       });
       user.allowedViews = resolved.allowedViews;
-      user.exportableViews = resolved.exportableViews;
+      user.exportableViews = [];
+      user.granularActions = ['view'];
+      user.viewPermissions = Object.fromEntries(
+        resolved.allowedViews.map((v) => [v, { view: true, add: false, edit: false }])
+      );
       user.updated_at = now;
     }
   }
-  db.rbacVersion = 4;
+  db.rbacVersion = 5;
   return true;
 }
 

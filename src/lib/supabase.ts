@@ -62,6 +62,11 @@ export function getSupabaseClient(): SupabaseClient {
   return cachedClient;
 }
 
+export function hasSupabaseConfig(): boolean {
+  const { url, anonKey } = getSupabaseConfig();
+  return Boolean(url && anonKey);
+}
+
 export function daysLeft(dateStr: string | null | undefined): number | null {
   if (!dateStr) return null;
   const target = new Date(`${dateStr}T00:00:00`);

@@ -1,6 +1,6 @@
 -- ============================================================================
 -- مشاوير للمنصات الرقمية (4B Unified CRM) — Clean Database Export (PostgreSQL / Supabase)
--- Generated: 2026-12-17T19:24:40.694Z
+-- Generated: 2026-12-17T19:40:56.782Z
 -- Tasks (Super Admin): 5 | Approved Records: 10 | Deliverables: 10 | Infra Steps: 6
 -- Consolidated Clean Export (0 duplicates, 0 legacy question bank clutter)
 -- ============================================================================
@@ -55,11 +55,11 @@ CREATE TABLE public.company_settings (
 INSERT INTO public.company_settings (
   id, company_id, company_name, company_tagline, legal_name, tax_id, commercial_register, primary_domain, hq_label, currency_code, timezone, logo_url, departments, branches, projects, initialized, updated_by
 ) VALUES (
-  'default', 'default-company', 'مشاوير للمنصات الرقمية', 'المنظومة الموحدة لإدارة تطبيق 4B والعمليات التشغيلية والمقر الرئيسي بالمعادي', 'شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م', '757315518', '662709268', 'mashawer.com.eg', '1، 6056 مدينة المعراج - بجوار كارفور زهراء المعادي - البساتين - القاهرة (المساحة التشغيلية 25.91م × 20.94م)', 'EGP', 'Africa/Cairo', '/assets/aistudio/4B_2b153a4a.png', '[{"id":"dept-exec","name":"الإدارة التنفيذية"},{"id":"dept-fin","name":"الإدارة المالية"},{"id":"dept-legal","name":"الشؤون القانونية"},{"id":"dept-ops","name":"إدارة العمليات"},{"id":"dept-mkt","name":"التسويق والدعاية"},{"id":"dept-tech","name":"إدارة التكنولوجيا"},{"id":"dept-cs","name":"خدمة العملاء"}]'::jsonb, '[]'::jsonb, '[{"id":"proj-4b-unified","code":"4B","name":"تطبيق 4B الموحد (الركاب والكباتن ولوحة العمليات)"},{"id":"proj-maadi-hq","code":"MAADI-HQ","name":"البنية التحتية وغرفة الخوادم بمقر المعادي"}]'::jsonb, TRUE, 'المشرف العام للنظام'
+  'default', 'default-company', 'مشاوير للمنصات الرقمية', 'المنظومة الموحدة لإدارة تطبيق 4B والعمليات التشغيلية والمقر الرئيسي بالمعادي', 'شركة مشاوير للمنصات الرقمية وخدمات النقل الذكي ذ.م.م', '757315518', '662709268', 'mashawer.com.eg', '1، 6056 مدينة المعراج - بجوار كارفور زهراء المعادي - البساتين - القاهرة (المساحة التشغيلية 25.91م × 20.94م)', 'EGP', 'Africa/Cairo', '/assets/aistudio/4B_2b153a4a.png', '[{"id":"dept-exec","name":"الإدارة التنفيذية","headName":"","description":""},{"id":"dept-fin","name":"الإدارة المالية","headName":"","description":""},{"id":"dept-ops","name":"إدارة العمليات","headName":"","description":""},{"id":"dept-tech","name":"إدارة التكنولوجيا","headName":"","description":""},{"id":"dept-cs","name":"خدمة العملاء","headName":"","description":""},{"id":"dept-mkt","name":"التسويق والدعاية","headName":"","description":""},{"id":"dept-legal","name":"الشؤون القانونية","headName":"","description":""}]'::jsonb, '[]'::jsonb, '[{"id":"proj-4b-unified","code":"4B","name":"تطبيق 4B الموحد (الركاب والكباتن ولوحة العمليات)"},{"id":"proj-maadi-hq","code":"MAADI-HQ","name":"البنية التحتية وغرفة الخوادم بمقر المعادي"}]'::jsonb, TRUE, 'سامح'
 );
 
 -- ----------------------------------------------------------------------------
--- 2. APP USERS (RBAC ROSTER — 20 ACCOUNTS)
+-- 2. APP USERS (RBAC ROSTER — 19 ACCOUNTS)
 -- ----------------------------------------------------------------------------
 CREATE TABLE public.app_users (
   id TEXT PRIMARY KEY,
@@ -74,116 +74,120 @@ CREATE TABLE public.app_users (
   linked_partner_id TEXT DEFAULT '',
   linked_partner_code TEXT DEFAULT '',
   voip_ext TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  zoho_email TEXT DEFAULT '',
+  assigned_device TEXT DEFAULT '',
+  admin_note TEXT DEFAULT '',
   active BOOLEAN NOT NULL DEFAULT TRUE,
-  can_add BOOLEAN NOT NULL DEFAULT TRUE,
-  can_edit BOOLEAN NOT NULL DEFAULT TRUE,
+  is_super_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  can_add BOOLEAN NOT NULL DEFAULT FALSE,
+  can_edit BOOLEAN NOT NULL DEFAULT FALSE,
   can_export BOOLEAN NOT NULL DEFAULT FALSE,
   can_view_costs BOOLEAN NOT NULL DEFAULT FALSE,
   can_view_admin_details BOOLEAN NOT NULL DEFAULT FALSE,
   can_approve_financials BOOLEAN NOT NULL DEFAULT FALSE,
+  allowed_views JSONB NOT NULL DEFAULT '[]'::jsonb,
+  exportable_views JSONB NOT NULL DEFAULT '[]'::jsonb,
+  granular_actions JSONB NOT NULL DEFAULT '["view"]'::jsonb,
+  view_permissions JSONB DEFAULT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'investor-abu-khaled', 'default-company', 'fahd', 'فهد', 'الإدارة التنفيذية والشريك المؤسس', 'الإدارة التنفيذية', 'admin', 'admin', 'internal', '', '', '100', TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+  'investor-abu-khaled', 'default-company', 'fahd', 'فهد', 'الإدارة التنفيذية والشريك المؤسس', 'الإدارة التنفيذية', 'admin', 'admin', 'internal', '', '', '100', '', '', '', 'الإدارة التنفيذية والاعتمادات العليا للمجموعة · Wave 100', TRUE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, '["dash","dash-alerts","owner-briefing","approvals","org-hub","org-sop","org-external","task-routing","documents","legal-workspace","ops-workspace","cs-workspace","marketing","marketing-budget","eco-4b","eco-4b-b2b","app-workspace","partners","partner-inspections","partner-accounts","payments","eco-finance","eco-ledger","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"dash-alerts":{"view":true,"add":false,"edit":false},"owner-briefing":{"view":true,"add":false,"edit":false},"approvals":{"view":true,"add":false,"edit":false},"org-hub":{"view":true,"add":false,"edit":false},"org-sop":{"view":true,"add":false,"edit":false},"org-external":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"legal-workspace":{"view":true,"add":false,"edit":false},"ops-workspace":{"view":true,"add":false,"edit":false},"cs-workspace":{"view":true,"add":false,"edit":false},"marketing":{"view":true,"add":false,"edit":false},"marketing-budget":{"view":true,"add":false,"edit":false},"eco-4b":{"view":true,"add":false,"edit":false},"eco-4b-b2b":{"view":true,"add":false,"edit":false},"app-workspace":{"view":true,"add":false,"edit":false},"partners":{"view":true,"add":false,"edit":false},"partner-inspections":{"view":true,"add":false,"edit":false},"partner-accounts":{"view":true,"add":false,"edit":false},"payments":{"view":true,"add":false,"edit":false},"eco-finance":{"view":true,"add":false,"edit":false},"eco-ledger":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'admin-hany', 'default-company', 'hany', 'هاني', 'المدير المالي', 'الإدارة المالية', 'team_lead', 'cfo', 'internal', '', '', '200', TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, TRUE
+  'admin-hany', 'default-company', 'hany', 'هاني', 'المدير المالي', 'الإدارة المالية', 'team_lead', 'cfo', 'internal', '', '', '200', '', 'finance@mashawer.com.eg', 'لابتوب Dell 3550', 'المدير المالي واعتماد الفواتير والضرائب والتسويات · نطاق Wave 200، 201–202+', TRUE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, '["dash","approvals","eco-finance","eco-ledger","payments","task-routing","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"approvals":{"view":true,"add":false,"edit":false},"eco-finance":{"view":true,"add":false,"edit":false},"eco-ledger":{"view":true,"add":false,"edit":false},"payments":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'lawyer-mostafa', 'default-company', 'm.mostafa', 'محمد مصطفى', 'المستشار القانوني والتراخيص (مكتب أ/ محمد مصطفى)', 'الشؤون القانونية', 'team_lead', 'legal', 'internal', '', '', '300', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+  'lawyer-mostafa', 'default-company', 'm.mostafa', 'محمد مصطفى', 'المستشار القانوني والتراخيص (مكتب أ/ محمد مصطفى)', 'الشؤون القانونية', 'team_lead', 'legal', 'internal', '', '', '300', '', '', '', 'مكتب أ/ محمد مصطفى — المستشار القانوني والتراخيص (مكتب معيّن بأجر ثابت) · Wave 300', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","legal-workspace","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"legal-workspace":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'ops-mowaffaq', 'default-company', 'mowaffaq', 'موفق', 'قائد التشغيل الميداني', 'إدارة العمليات', 'team_lead', 'ops', 'internal', '', '', '701', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
+  'ops-mowaffaq', 'default-company', 'mowaffaq', 'موفق', 'قائد التشغيل الميداني', 'إدارة العمليات', 'team_lead', 'ops', 'internal', '', '', '701', '', 'support@mashawer.com.eg', 'لابتوب Dell 3550', 'قائد التشغيل الميداني واستقطاب الكباتن والدعم · Wave 701', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","ops-workspace","app-workspace","partners","partner-inspections","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"ops-workspace":{"view":true,"add":false,"edit":false},"app-workspace":{"view":true,"add":false,"edit":false},"partners":{"view":true,"add":false,"edit":false},"partner-inspections":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'ops-amr', 'default-company', 'amr', 'عمرو', 'قائد أسطول 4B', 'إدارة العمليات', 'team_lead', 'app_4b_ops', 'internal', '', '', '700', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
+  'ops-amr', 'default-company', 'amr', 'عمرو', 'قائد أسطول 4B', 'إدارة العمليات', 'team_lead', 'app_4b_ops', 'internal', '', '', '700', '', 'operations@mashawer.com.eg', 'لابتوب Dell 3550', 'قائد أسطول 4B وتشغيل التطبيق والشركاء · Wave 700', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","documents","ops-workspace","partners","partner-inspections","partner-accounts","eco-4b","eco-4b-b2b","app-workspace","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"ops-workspace":{"view":true,"add":false,"edit":false},"partners":{"view":true,"add":false,"edit":false},"partner-inspections":{"view":true,"add":false,"edit":false},"partner-accounts":{"view":true,"add":false,"edit":false},"eco-4b":{"view":true,"add":false,"edit":false},"eco-4b-b2b":{"view":true,"add":false,"edit":false},"app-workspace":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'mkt-mohsen', 'default-company', 'm.mohsen', 'محمد محسن', 'مدير التسويق والحملات', 'التسويق والدعاية', 'team_lead', 'marketing_head', 'internal', '', '', '', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
+  'mkt-mohsen', 'default-company', 'm.mohsen', 'محمد محسن', 'مدير التسويق والحملات', 'التسويق والدعاية', 'team_lead', 'marketing_head', 'internal', '', '', '', '', '', '', 'إدارة التسويق والحملات والدعاية', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","marketing","task-routing","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"marketing":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'mkt-m-ashraf', 'default-company', 'm.ashraf', 'محمد أشرف', 'مسؤول الدعاية والإعلان', 'التسويق والدعاية', 'employee', 'marketing_sub', 'internal', '', '', '', TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE
+  'mkt-m-ashraf', 'default-company', 'm.ashraf', 'محمد أشرف', 'مسؤول الدعاية والإعلان', 'التسويق والدعاية', 'employee', 'marketing_sub', 'internal', '', '', '', '', '', '', 'مسؤول الدعاية والإعلان والحملات', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","marketing","task-routing","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"marketing":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'eng-sameh', 'default-company', 'sameh', 'سامح', 'إدارة التكنولوجيا', 'إدارة التكنولوجيا', 'team_lead', 'it', 'internal', '', '', '400', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+  'eng-sameh', 'default-company', 'sameh', 'سامح', 'المشرف العام ومدير النظام وإدارة التكنولوجيا', 'إدارة التكنولوجيا', 'super_admin', 'owner_exec', 'internal', '', '', '400', '', 'admin@mashawer.com.eg, info@mashawer.com.eg', 'لابتوب HP ZBook + محطة عمل HP Z440 #2 (بمكتب التكنولوجيا)', 'المشرف العام والمسؤول الأول والأخير عن النظام · Wave 400', TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, '["dash","dash-alerts","task-routing","documents","legal-workspace","ops-workspace","cs-workspace","approvals","app-workspace","eco-4b","eco-4b-b2b","org-hub","org-sop","org-external","marketing","marketing-budget","partners","partner-inspections","partner-accounts","apps","deliverables","team","hardware_assets","telecom_lines","domains","providers","sites","payments","archive-c","archive-questions","company-setup","permissions","settings","settings-sync","settings-alerts","settings-audit","handover","floorplan","rack","broadnet-sms","eco-infra","eco-finance","eco-ledger","future-projects","api_keys"]'::jsonb, '["dash","dash-alerts","task-routing","documents","legal-workspace","ops-workspace","cs-workspace","approvals","app-workspace","eco-4b","eco-4b-b2b","org-hub","org-sop","org-external","marketing","marketing-budget","partners","partner-inspections","partner-accounts","apps","deliverables","team","hardware_assets","telecom_lines","domains","providers","sites","payments","archive-c","archive-questions","company-setup","permissions","settings","settings-sync","settings-alerts","settings-audit","handover","floorplan","rack","broadnet-sms","eco-infra","eco-finance","eco-ledger","future-projects","api_keys"]'::jsonb, '["view","create","edit","delete","approve","reject","assign","export","import","download","upload","print","archive","restore","share","manage_permissions"]'::jsonb, NULL
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'eng-emad', 'default-company', 'emad', 'عماد', 'مهندس النظم والبنية التحتية والشبكات والسنترال', 'إدارة التكنولوجيا', 'team_lead', 'it', 'internal', '', '', '401', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+  'eng-emad', 'default-company', 'emad', 'عماد', 'مهندس النظم والبنية التحتية والشبكات والسنترال', 'إدارة التكنولوجيا', 'team_lead', 'it', 'internal', '', '', '401', '', '', 'محطة عمل HP Z440 #1 (بمكتب التكنولوجيا — Proxmox VE)', 'إدارة الراك 27U والشبكة والفايروول ER8411 والسنترال 604A · Wave 401', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","documents","floorplan","rack","hardware_assets","handover","eco-infra","app-workspace","telecom_lines","domains","providers","sites","api_keys","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"floorplan":{"view":true,"add":false,"edit":false},"rack":{"view":true,"add":false,"edit":false},"hardware_assets":{"view":true,"add":false,"edit":false},"handover":{"view":true,"add":false,"edit":false},"eco-infra":{"view":true,"add":false,"edit":false},"app-workspace":{"view":true,"add":false,"edit":false},"telecom_lines":{"view":true,"add":false,"edit":false},"domains":{"view":true,"add":false,"edit":false},"providers":{"view":true,"add":false,"edit":false},"sites":{"view":true,"add":false,"edit":false},"api_keys":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'eng-obeid', 'default-company', 'a.obeid', 'أحمد عبيد', 'الدعم التقني وفحص النسخ والتجارب الميدانية', 'إدارة التكنولوجيا', 'employee', 'it', 'internal', '', '', '402', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
+  'eng-obeid', 'default-company', 'a.obeid', 'أحمد عبيد', 'الدعم التقني وفحص النسخ والتجارب الميدانية', 'إدارة التكنولوجيا', 'employee', 'it', 'internal', '', '', '402', '', '', 'جهاز مكتبي Dell OptiPlex', 'الدعم التقني وفحص النسخ والتجارب الميدانية · Wave 402', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","documents","floorplan","rack","hardware_assets","app-workspace","telecom_lines","domains","providers","sites","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"floorplan":{"view":true,"add":false,"edit":false},"rack":{"view":true,"add":false,"edit":false},"hardware_assets":{"view":true,"add":false,"edit":false},"app-workspace":{"view":true,"add":false,"edit":false},"telecom_lines":{"view":true,"add":false,"edit":false},"domains":{"view":true,"add":false,"edit":false},"providers":{"view":true,"add":false,"edit":false},"sites":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'eng-mohanad', 'default-company', 'mohanad', 'مهند هشام رشاد', 'مهندس برمجيات React.js / Next.js وتكنولوجيا المعلومات', 'إدارة التكنولوجيا', 'employee', 'it', 'internal', '', '', '403', TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE
+  'eng-mohanad', 'default-company', 'mohanad', 'مهند هشام رشاد', 'مهندس برمجيات React.js / Next.js وتكنولوجيا المعلومات', 'إدارة التكنولوجيا', 'employee', 'it', 'internal', '', '', '403', '01141842910', 'mohandhisham4@gmail.com', '', 'على قائمة التعيينات · بكالوريوس علوم الحاسب جامعة عين شمس 2025 · Wave 403', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","documents","floorplan","rack","hardware_assets","handover","eco-infra","app-workspace","telecom_lines","domains","providers","sites","api_keys","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"floorplan":{"view":true,"add":false,"edit":false},"rack":{"view":true,"add":false,"edit":false},"hardware_assets":{"view":true,"add":false,"edit":false},"handover":{"view":true,"add":false,"edit":false},"eco-infra":{"view":true,"add":false,"edit":false},"app-workspace":{"view":true,"add":false,"edit":false},"telecom_lines":{"view":true,"add":false,"edit":false},"domains":{"view":true,"add":false,"edit":false},"providers":{"view":true,"add":false,"edit":false},"sites":{"view":true,"add":false,"edit":false},"api_keys":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'cand-omar-da', 'default-company', 'c.omar', 'عمر', 'محلل بيانات (Data Analysis) — تحت إدارة موفق', 'إدارة العمليات', 'employee', 'cs', 'internal', '', '', '702', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
+  'cand-omar-da', 'default-company', 'c.omar', 'عمر', 'محلل بيانات (Data Analysis) — تحت إدارة موفق', 'إدارة العمليات', 'employee', 'cs', 'internal', '', '', '702', '', '', '', 'مرشح / غير معيّن بعد — تحويلة Wave 702 (تُفعّل عند المباشرة)', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","cs-workspace","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"cs-workspace":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'cand-ali-sc', 'default-company', 'c.ali', 'علي', 'سوبر كابتن ميداني خارجي (Super Captain)', 'إدارة العمليات', 'employee', 'cs', 'internal', '', '', '703', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
+  'cand-ali-sc', 'default-company', 'c.ali', 'علي', 'سوبر كابتن ميداني خارجي (Super Captain)', 'إدارة العمليات', 'employee', 'cs', 'internal', '', '', '703', '', '', '', 'دور ميداني مساند ضمن إدارة العمليات — تحويلة Wave 703 (تُفعّل عند المباشرة)', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","cs-workspace","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"cs-workspace":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'cand-cs-mostafa', 'default-company', 'c.mostafa', 'مصطفى', 'مدير الكول سنتر (Call Center Manager)', 'خدمة العملاء', 'employee', 'cs', 'internal', '', '', '500', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
+  'cand-cs-mostafa', 'default-company', 'c.mostafa', 'مصطفى', 'مدير الكول سنتر (Call Center Manager)', 'خدمة العملاء', 'employee', 'cs', 'internal', '', '', '500', '', '', '', 'مرشح / غير معيّن بعد — تحويلة Wave 500 (تُفعّل عند المباشرة)', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","cs-workspace","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"cs-workspace":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'cand-cs-safaa', 'default-company', 'c.safaa', 'صفاء', 'خدمة العملاء (Call Center Agent)', 'خدمة العملاء', 'employee', 'cs', 'internal', '', '', '501', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
+  'cand-cs-safaa', 'default-company', 'c.safaa', 'صفاء', 'خدمة العملاء (Call Center Agent)', 'خدمة العملاء', 'employee', 'cs', 'internal', '', '', '501', '', '', '', 'على قائمة التعيينات — تحويلة Wave 501 (تُفعّل عند المباشرة)', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","cs-workspace","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"cs-workspace":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'cand-cs-ahd', 'default-company', 'c.ahd', 'عهد', 'خدمة العملاء (Call Center Agent)', 'خدمة العملاء', 'employee', 'cs', 'internal', '', '', '502', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
+  'cand-cs-ahd', 'default-company', 'c.ahd', 'عهد', 'خدمة العملاء (Call Center Agent)', 'خدمة العملاء', 'employee', 'cs', 'internal', '', '', '502', '', '', '', 'على قائمة التعيينات — تحويلة Wave 502 (تُفعّل عند المباشرة)', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","cs-workspace","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"cs-workspace":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'cand-cs-khaled', 'default-company', 'c.khaled', 'خالد', 'خدمة العملاء (Call Center Agent)', 'خدمة العملاء', 'employee', 'cs', 'internal', '', '', '503', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE
+  'cand-cs-khaled', 'default-company', 'c.khaled', 'خالد', 'خدمة العملاء (Call Center Agent)', 'خدمة العملاء', 'employee', 'cs', 'internal', '', '', '503', '', '', '', 'مرشح / غير معيّن بعد — تحويلة Wave 503 (تُفعّل عند المباشرة)', FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["dash","task-routing","cs-workspace","documents","settings"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"dash":{"view":true,"add":false,"edit":false},"task-routing":{"view":true,"add":false,"edit":false},"cs-workspace":{"view":true,"add":false,"edit":false},"documents":{"view":true,"add":false,"edit":false},"settings":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'usr-sa-5b9ee041', 'default-company', 'zzz', 'مشرف عام (النظام)', 'حساب النظام الاعتباري', 'إدارة النظام', 'super_admin', 'owner_exec', 'internal', '', '', '', TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE
+  'acc-partner-mokattam', 'default-company', 'prt_mokattam', 'ورشة المقطم لصيانة السيارات', 'شريك ميداني خارجي', 'شركاء الميدان', 'employee', 'field_partner', 'external_partner', 'prt-mokattam-001', 'PRT-MKT-001', '', '+20 100 412 8890', '', '', 'حساب شريك ميداني خارجي (شاشة واحدة فقط) — PRT-MKT-001', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["partner-portal"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"partner-portal":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
+  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, phone, zoho_email, assigned_device, admin_note, active, is_super_admin, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials, allowed_views, exportable_views, granular_actions, view_permissions
 ) VALUES (
-  'acc-partner-mokattam', 'default-company', 'prt_mokattam', 'ورشة المقطم لصيانة السيارات', 'شريك ميداني خارجي', 'شركاء الميدان', 'employee', 'field_partner', 'external_partner', 'prt-mokattam-001', 'PRT-MKT-001', '', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
-);
-INSERT INTO public.app_users (
-  id, company_id, username, display_label, job_title, department, role_category, role_preset, account_type, linked_partner_id, linked_partner_code, voip_ext, active, can_add, can_edit, can_export, can_view_costs, can_view_admin_details, can_approve_financials
-) VALUES (
-  'acc-partner-perfect', 'default-company', 'prt_perfect', 'مغسلة بيرفكت لغسيل السيارات', 'شريك ميداني خارجي', 'شركاء الميدان', 'employee', 'field_partner', 'external_partner', 'prt-perfect-002', 'PRT-PRF-002', '', TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
+  'acc-partner-perfect', 'default-company', 'prt_perfect', 'مغسلة بيرفكت لغسيل السيارات', 'شريك ميداني خارجي', 'شركاء الميدان', 'employee', 'field_partner', 'external_partner', 'prt-perfect-002', 'PRT-PRF-002', '', '+20 101 553 2040', '', '', 'حساب شريك ميداني خارجي (شاشة واحدة فقط) — PRT-PRF-002', TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, '["partner-portal"]'::jsonb, '[]'::jsonb, '["view"]'::jsonb, '{"partner-portal":{"view":true,"add":false,"edit":false}}'::jsonb
 );
 
 -- ----------------------------------------------------------------------------
@@ -221,27 +225,27 @@ CREATE TABLE public.task_assignments (
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'TASK-CORE-01', 'default-company', NULL, NULL, 'تجهيز مقر المعادي والراك والشبكة والكاميرات والسنترال', 'البنية التحتية ومقر المعادي', 'عالية', 'مكتمل', 80, 'usr-sa-5b9ee041', 'مشرف عام (النظام)', '["usr-sa-5b9ee041"]'::jsonb, 'المشرف العام', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-01-1","text":"تأسيس مقر المعادي وغرفة السيرفر والراك 27U وسويتش Cisco 3850","done":true,"completedBy":"مشرف عام (النظام)","completedAt":"2026-12-17T19:24:40.691Z"},{"id":"chk-core-01-2","text":"تشغيل سيرفر Dell R640 ومحطات HP Z440 وشبكة المقر","done":true,"completedBy":"مشرف عام (النظام)","completedAt":"2026-12-17T19:24:40.691Z"},{"id":"chk-core-01-3","text":"تشغيل الإنترنت WE + فودافون 5G والسنترال 604A وكاميرات Hikvision","done":true,"completedBy":"مشرف عام (النظام)","completedAt":"2026-12-17T19:24:40.691Z"},{"id":"chk-core-01-4","text":"تفعيل WE Cloud وF5 WAF وSSL VPN وبريد Zoho والنطاق الرسمي","done":true,"completedBy":"مشرف عام (النظام)","completedAt":"2026-12-17T19:24:40.691Z"},{"id":"chk-core-01-5","text":"متبقي: استكمال UPS والبصمة وAccess Points وسماعات الكول سنتر","done":false}]'::jsonb, '2026-08-01', NULL, NULL, '2026-12-25', '', 0
+  'TASK-CORE-01', 'default-company', NULL, NULL, 'تجهيز مقر المعادي والراك والشبكة والكاميرات والسنترال', 'البنية التحتية ومقر المعادي', 'عالية', 'مكتمل', 80, 'eng-sameh', 'سامح', '["eng-sameh"]'::jsonb, 'سامح', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-01-1","text":"تأسيس مقر المعادي وغرفة السيرفر والراك 27U وسويتش Cisco 3850","done":true,"completedBy":"سامح","completedAt":"2026-12-17T19:40:56.777Z"},{"id":"chk-core-01-2","text":"تشغيل سيرفر Dell R640 ومحطات HP Z440 وشبكة المقر","done":true,"completedBy":"سامح","completedAt":"2026-12-17T19:40:56.777Z"},{"id":"chk-core-01-3","text":"تشغيل الإنترنت WE + فودافون 5G والسنترال 604A وكاميرات Hikvision","done":true,"completedBy":"سامح","completedAt":"2026-12-17T19:40:56.777Z"},{"id":"chk-core-01-4","text":"تفعيل WE Cloud وF5 WAF وSSL VPN وبريد Zoho والنطاق الرسمي","done":true,"completedBy":"سامح","completedAt":"2026-12-17T19:40:56.777Z"},{"id":"chk-core-01-5","text":"متبقي: استكمال UPS والبصمة وAccess Points وسماعات الكول سنتر","done":false}]'::jsonb, '2026-08-01', NULL, NULL, '2026-12-25', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'TASK-CORE-02', 'default-company', NULL, NULL, 'استلام تطبيق 4B والسورس كود والنشر بالمتاجر (21 يناير)', 'تطوير واستلام 4B', 'حرجة', 'جاري', 25, 'usr-sa-5b9ee041', 'مشرف عام (النظام)', '["usr-sa-5b9ee041"]'::jsonb, 'المشرف العام', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-02-1","text":"اعتماد الشاشات والهوية البصرية لتطبيق 4B الموحد","done":true,"completedBy":"مشرف عام (النظام)","completedAt":"2026-12-17T19:24:40.691Z"},{"id":"chk-core-02-2","text":"استلام السورس كود وملفات APK/AAB والتوثيق من قيمة تك","done":false},{"id":"chk-core-02-3","text":"ربط الدفع والرسائل والخرائط وCompreFace وLTRA واختبار الضغط","done":false},{"id":"chk-core-02-4","text":"رفع التطبيق على Google Play وApp Store للتدشين 21 يناير","done":false}]'::jsonb, '2026-10-01', NULL, NULL, '2027-01-21', '', 0
+  'TASK-CORE-02', 'default-company', NULL, NULL, 'استلام تطبيق 4B والسورس كود والنشر بالمتاجر (21 يناير)', 'تطوير واستلام 4B', 'حرجة', 'جاري', 25, 'eng-sameh', 'سامح', '["eng-sameh"]'::jsonb, 'سامح', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-02-1","text":"اعتماد الشاشات والهوية البصرية لتطبيق 4B الموحد","done":true,"completedBy":"سامح","completedAt":"2026-12-17T19:40:56.777Z"},{"id":"chk-core-02-2","text":"استلام السورس كود وملفات APK/AAB والتوثيق من قيمة تك","done":false},{"id":"chk-core-02-3","text":"ربط الدفع والرسائل والخرائط وCompreFace وLTRA واختبار الضغط","done":false},{"id":"chk-core-02-4","text":"رفع التطبيق على Google Play وApp Store للتدشين 21 يناير","done":false}]'::jsonb, '2026-10-01', NULL, NULL, '2027-01-21', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'TASK-CORE-03', 'default-company', NULL, NULL, 'ملف التراخيص وخطابات LTRA والعقود القانونية', 'الشؤون القانونية والتراخيص', 'حرجة', 'جاري', 25, 'usr-sa-5b9ee041', 'مشرف عام (النظام)', '["usr-sa-5b9ee041"]'::jsonb, 'المشرف العام', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-03-1","text":"استكمال ملف ترخيص النقل الذكي LTRA والتوافق التنظيمي","done":false},{"id":"chk-core-03-2","text":"توثيق عقود العمل والـ NDA ونقل الملكية الفكرية","done":false},{"id":"chk-core-03-3","text":"مراجعة الوضع القانوني والتسوية النهائية مع شركة قيمة تك","done":false},{"id":"chk-core-03-4","text":"اعتماد سياسة الخصوصية وشروط الاستخدام الرسمية","done":true,"completedBy":"مشرف عام (النظام)","completedAt":"2026-12-17T19:24:40.691Z"}]'::jsonb, '2026-10-01', NULL, NULL, '2027-01-15', '', 0
+  'TASK-CORE-03', 'default-company', NULL, NULL, 'ملف التراخيص وخطابات LTRA والعقود القانونية', 'الشؤون القانونية والتراخيص', 'حرجة', 'جاري', 25, 'eng-sameh', 'سامح', '["eng-sameh"]'::jsonb, 'سامح', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-03-1","text":"استكمال ملف ترخيص النقل الذكي LTRA والتوافق التنظيمي","done":false},{"id":"chk-core-03-2","text":"توثيق عقود العمل والـ NDA ونقل الملكية الفكرية","done":false},{"id":"chk-core-03-3","text":"مراجعة الوضع القانوني والتسوية النهائية مع شركة قيمة تك","done":false},{"id":"chk-core-03-4","text":"اعتماد سياسة الخصوصية وشروط الاستخدام الرسمية","done":true,"completedBy":"سامح","completedAt":"2026-12-17T19:40:56.777Z"}]'::jsonb, '2026-10-01', NULL, NULL, '2027-01-15', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'TASK-CORE-04', 'default-company', NULL, NULL, 'تشغيل الشركاء الميدانيين وباقات B2B والتسويق', 'التشغيل والشركاء والتسويق', 'عالية', 'جاري', 33, 'usr-sa-5b9ee041', 'مشرف عام (النظام)', '["usr-sa-5b9ee041"]'::jsonb, 'المشرف العام', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-04-1","text":"تفعيل مراكز الفحص الشريكة واعتماد مركبات الكباتن عبر CRM","done":true,"completedBy":"مشرف عام (النظام)","completedAt":"2026-12-17T19:24:40.691Z"},{"id":"chk-core-04-2","text":"إعداد عروض باقات B2B للشركات والمصانع (لامبادا وأوشن فودز)","done":false},{"id":"chk-core-04-3","text":"تدشين الحملة التسويقية والهوية والصفحات الرسمية لإطلاق 21 يناير","done":false}]'::jsonb, '2026-11-01', NULL, NULL, '2027-01-21', '', 0
+  'TASK-CORE-04', 'default-company', NULL, NULL, 'تشغيل الشركاء الميدانيين وباقات B2B والتسويق', 'التشغيل والشركاء والتسويق', 'عالية', 'جاري', 33, 'eng-sameh', 'سامح', '["eng-sameh"]'::jsonb, 'سامح', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-04-1","text":"تفعيل مراكز الفحص الشريكة واعتماد مركبات الكباتن عبر CRM","done":true,"completedBy":"سامح","completedAt":"2026-12-17T19:40:56.777Z"},{"id":"chk-core-04-2","text":"إعداد عروض باقات B2B للشركات والمصانع (لامبادا وأوشن فودز)","done":false},{"id":"chk-core-04-3","text":"تدشين الحملة التسويقية والهوية والصفحات الرسمية لإطلاق 21 يناير","done":false}]'::jsonb, '2026-11-01', NULL, NULL, '2027-01-21', '', 0
 );
 INSERT INTO public.task_assignments (
   id, company_id, source_archive_id, source_question_id, task_title, category, priority, status, progress_pct, assignee_user_id, assignee_name, assignee_user_ids, assigned_by, assigned_to_superadmin, notification_note, assignee_response_note, execution_updates, checklist_items, start_date, deferred_until, auto_started_at, due_date, cancellation_reason, reactivated_count
 ) VALUES (
-  'TASK-CORE-05', 'default-company', NULL, NULL, 'المراجعة المالية والفواتير والاشتراكات السحابية', 'الإدارة المالية والفواتير', 'عالية', 'جاري', 33, 'usr-sa-5b9ee041', 'مشرف عام (النظام)', '["usr-sa-5b9ee041"]'::jsonb, 'المشرف العام', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-05-1","text":"مطابقة الفواتير الضريبية والإيجارات والأصول الثابتة بالمقر","done":true,"completedBy":"مشرف عام (النظام)","completedAt":"2026-12-17T19:24:40.691Z"},{"id":"chk-core-05-2","text":"اعتماد وسيلة الدفع المؤسسية لاشتراكات المتاجر والسحابة والخرائط","done":false},{"id":"chk-core-05-3","text":"جدولة سداد مستحقات WE Cloud وF5 WAF وإعداد التقارير الضريبية","done":false}]'::jsonb, '2026-10-01', NULL, NULL, '2027-01-15', '', 0
+  'TASK-CORE-05', 'default-company', NULL, NULL, 'المراجعة المالية والفواتير والاشتراكات السحابية', 'الإدارة المالية والفواتير', 'عالية', 'جاري', 33, 'eng-sameh', 'سامح', '["eng-sameh"]'::jsonb, 'سامح', TRUE, '', '', '[]'::jsonb, '[{"id":"chk-core-05-1","text":"مطابقة الفواتير الضريبية والإيجارات والأصول الثابتة بالمقر","done":true,"completedBy":"سامح","completedAt":"2026-12-17T19:40:56.777Z"},{"id":"chk-core-05-2","text":"اعتماد وسيلة الدفع المؤسسية لاشتراكات المتاجر والسحابة والخرائط","done":false},{"id":"chk-core-05-3","text":"جدولة سداد مستحقات WE Cloud وF5 WAF وإعداد التقارير الضريبية","done":false}]'::jsonb, '2026-10-01', NULL, NULL, '2027-01-15', '', 0
 );
 
 -- ----------------------------------------------------------------------------
@@ -266,52 +270,52 @@ CREATE TABLE public.company_approved_records (
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-01', 'default-company', 1, 10, 'identity', 'الهوية التجارية والمقر', 'مشاوير للمنصات الرقمية — تطبيق 4B الموحد — مقر المعادي (إطلاق 21 يناير)', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-01', 'default-company', 1, 10, 'identity', 'الهوية التجارية والمقر', 'مشاوير للمنصات الرقمية — تطبيق 4B الموحد — مقر المعادي (إطلاق 21 يناير)', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-02', 'default-company', 2, 20, 'legal', 'السجل والبيانات الضريبية', 'شركة مشاوير للمنصات الرقمية — ملف ضريبي وسجل تجاري ومستندات معتمدة', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-02', 'default-company', 2, 20, 'legal', 'السجل والبيانات الضريبية', 'شركة مشاوير للمنصات الرقمية — ملف ضريبي وسجل تجاري ومستندات معتمدة', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-03', 'default-company', 3, 30, 'apps', 'منظومة التطبيق الموحدة', 'تطبيق 4B الموحد للركاب والكباتن ولوحة العمليات (Android · iOS · Web)', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-03', 'default-company', 3, 30, 'apps', 'منظومة التطبيق الموحدة', 'تطبيق 4B الموحد للركاب والكباتن ولوحة العمليات (Android · iOS · Web)', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-04', 'default-company', 4, 40, 'infrastructure', 'البنية التحتية السحابية', 'WE Cloud (حساب E6248558) · F5 WAF · 7 رخص SSL VPN · Zoho Mail', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-04', 'default-company', 4, 40, 'infrastructure', 'البنية التحتية السحابية', 'WE Cloud (حساب E6248558) · F5 WAF · 7 رخص SSL VPN · Zoho Mail', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-05', 'default-company', 5, 50, 'infrastructure', 'عتاد مقر المعادي والشبكات', 'راك 27U · Cisco 3850 · Dell R640 · HP Z440 · Hikvision 16ch · سنترال 604A', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-05', 'default-company', 5, 50, 'infrastructure', 'عتاد مقر المعادي والشبكات', 'راك 27U · Cisco 3850 · Dell R640 · HP Z440 · Hikvision 16ch · سنترال 604A', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-06', 'default-company', 6, 60, 'infrastructure', 'خطوط الاتصال والإنترنت', 'راوتر ER8411 · WE Fiber/ADSL + Static IP · فودافون 5G · أرضي 0225177224', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-06', 'default-company', 6, 60, 'infrastructure', 'خطوط الاتصال والإنترنت', 'راوتر ER8411 · WE Fiber/ADSL + Static IP · فودافون 5G · أرضي 0225177224', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-07', 'default-company', 7, 70, 'partners', 'بوابات الدفع والرسائل والخرائط', 'فوري / Paymob · BroadNet SMS · Google Maps API · Agora VoIP · Cloudinary', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-07', 'default-company', 7, 70, 'partners', 'بوابات الدفع والرسائل والخرائط', 'فوري / Paymob · BroadNet SMS · Google Maps API · Agora VoIP · Cloudinary', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-08', 'default-company', 8, 80, 'legal', 'الإطار التنظيمي والتعاقدي', 'ملف ترخيص LTRA (قانون 87/2018) · عقود قيمة تك · حقوق الملكية الفكرية', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-08', 'default-company', 8, 80, 'legal', 'الإطار التنظيمي والتعاقدي', 'ملف ترخيص LTRA (قانون 87/2018) · عقود قيمة تك · حقوق الملكية الفكرية', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-09', 'default-company', 9, 90, 'finance', 'الموقف المالي والفواتير', 'فواتير ضريبية مسجلة بسجل ETA وإيجارات مقر المعادي ومستحقات WE السنوية', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-09', 'default-company', 9, 90, 'finance', 'الموقف المالي والفواتير', 'فواتير ضريبية مسجلة بسجل ETA وإيجارات مقر المعادي ومستحقات WE السنوية', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 INSERT INTO public.company_approved_records (
   id, company_id, record_number, sort_order, section, title, value_summary, structured_data, source_archive_id, source_question_id, approved_by
 ) VALUES (
-  'rec-4b-10', 'default-company', 10, 100, 'governance', 'الحوكمة وإدارة التشغيل', 'إدارة مركزية عبر المشرف العام وصلاحيات فريق العمل والشركاء الميدانيين', '{}'::jsonb, NULL, NULL, 'مشرف عام (النظام)'
+  'rec-4b-10', 'default-company', 10, 100, 'governance', 'الحوكمة وإدارة التشغيل', 'إدارة مركزية عبر المشرف العام وصلاحيات فريق العمل والشركاء الميدانيين', '{}'::jsonb, NULL, NULL, 'سامح'
 );
 
 -- ----------------------------------------------------------------------------
@@ -350,103 +354,107 @@ CREATE TABLE public.invoices (
   eta_uuid TEXT DEFAULT '',
   delivery_status TEXT NOT NULL DEFAULT 'قيد المراجعة',
   notes TEXT DEFAULT '',
+  owner_approval_status TEXT DEFAULT 'pending_owner_approval',
+  owner_approved_by TEXT DEFAULT NULL,
+  owner_approved_at TEXT DEFAULT NULL,
+  owner_approval_note TEXT DEFAULT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-digital-dreams-4310', 'default-company', 'SO-4-4310', 'فاتورة ديجيتال دريمز ETA #SO-4-4310 (سنترال UCM6304A + راوتر ER8411 + هواتف + كابلات)', 'sup-digital-dreams', '2026-11-16', 52302.63, 7322.37, 59625, TRUE, 'DJS8K95P056MXPZYZ61QTH7M10', 'مؤكد ومعتمد', 'ضريبية ETA صحيحة (ب.ض 421164506): Grandstream UCM6304A (28,728.07) + TP-Link ER8411 (20,614.04) + 2x GRP2601P (2,631.58) + 5x Cat6 Patch Cord (328.95) + ض.ق.م 7,322.37 = 59,625.00 ج.م'
+  'inv-digital-dreams-4310', 'default-company', 'SO-4-4310', 'فاتورة ديجيتال دريمز ETA #SO-4-4310 (سنترال UCM6304A + راوتر ER8411 + هواتف + كابلات)', 'sup-digital-dreams', '2026-11-16', 52302.63, 7322.37, 59625, TRUE, 'DJS8K95P056MXPZYZ61QTH7M10', 'مؤكد ومعتمد', 'ضريبية ETA صحيحة (ب.ض 421164506): Grandstream UCM6304A (28,728.07) + TP-Link ER8411 (20,614.04) + 2x GRP2601P (2,631.58) + 5x Cat6 Patch Cord (328.95) + ض.ق.م 7,322.37 = 59,625.00 ج.م', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-we-e2359364', 'default-company', 'E-2359364', 'فاتورة WE Data الضريبية #E-2359364 (السحابة + WAF + IP Transit · نوفمبر/ديسمبر 2026)', 'sup-we', '2026-12-01', 132460.5, 18544.47, 151004.97, TRUE, '', 'مؤكد ومعتمد', 'حساب العميل E6248558 · حساب الفوترة BA6020802 · مستحق السداد خلال 15 يوماً (2026-12-16) · الأوامر: 6835363 + 6835362 + 6835316 + 6835361'
+  'inv-we-e2359364', 'default-company', 'E-2359364', 'فاتورة WE Data الضريبية #E-2359364 (السحابة + WAF + IP Transit · نوفمبر/ديسمبر 2026)', 'sup-we', '2026-12-01', 132460.5, 18544.47, 151004.97, TRUE, '', 'مؤكد ومعتمد', 'حساب العميل E6248558 · حساب الفوترة BA6020802 · مستحق السداد خلال 15 يوماً (2026-12-16) · الأوامر: 6835363 + 6835362 + 6835316 + 6835361', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-broadnet-2026-668', 'default-company', 'SA/2026/668', 'فاتورة BroadNet الضريبية الإلكترونية #SA/2026/668 (20,000 SMS)', 'sup-broadnet', '2026-11-12', 4736, 663.04, 5399.04, TRUE, '15XYS9GFWGF1964VCZ4ZH77M10', 'مؤكد ومعتمد', 'فاتورة ETA مؤكدة · 20,000 رسالة (OTP + Bulk) · سداد InstaPay #901178292895 · ب.ض 557-967-759'
+  'inv-broadnet-2026-668', 'default-company', 'SA/2026/668', 'فاتورة BroadNet الضريبية الإلكترونية #SA/2026/668 (20,000 SMS)', 'sup-broadnet', '2026-11-12', 4736, 663.04, 5399.04, TRUE, '15XYS9GFWGF1964VCZ4ZH77M10', 'مؤكد ومعتمد', 'فاتورة ETA مؤكدة · 20,000 رسالة (OTP + Bulk) · سداد InstaPay #901178292895 · ب.ض 557-967-759', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-qts-1169', 'default-company', 'QTS-INV-1169', 'فاتورة QTS الضريبية #1169 (تجهيزات ومعدات السيرفر)', 'sup-qts', '2026-09-26', 84470, 11825.8, 96295.8, TRUE, '7ZYZDKGHRVSDN70R4SP81F3M10', 'قيد المراجعة', 'فاتورة مسجلة بسجل الضرائب ETA بقيمة 96,295.80 ج.م بتاريخ 2026-06-21.'
+  'inv-qts-1169', 'default-company', 'QTS-INV-1169', 'فاتورة QTS الضريبية #1169 (تجهيزات ومعدات السيرفر)', 'sup-qts', '2026-09-26', 84470, 11825.8, 96295.8, TRUE, '7ZYZDKGHRVSDN70R4SP81F3M10', 'قيد المراجعة', 'فاتورة مسجلة بسجل الضرائب ETA بقيمة 96,295.80 ج.م بتاريخ 2026-06-21.', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-qts-1172', 'default-company', 'QTS-INV-1172', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850-48P PoE+)', 'sup-qts', '2026-09-28', 10500, 1470, 11970, TRUE, 'K1G9T4WV39B521M0EYV8EM3M10', 'مؤكد ومعتمد', 'فاتورة ضريبية ETA مؤكدة UUID: K1G9T4WV39B521M0EYV8EM3M10'
+  'inv-qts-1172', 'default-company', 'QTS-INV-1172', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850-48P PoE+)', 'sup-qts', '2026-09-28', 10500, 1470, 11970, TRUE, 'K1G9T4WV39B521M0EYV8EM3M10', 'مؤكد ومعتمد', 'فاتورة ضريبية ETA مؤكدة UUID: K1G9T4WV39B521M0EYV8EM3M10', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-qts-1226', 'default-company', 'QTS-INV-1226', 'فاتورة QTS #1226 (ملحقات الراك وكابلات)', 'sup-qts', '2026-07-15', 18592.98, 2603.02, 21196, TRUE, 'H8B542E3...011J', 'قيد المراجعة', 'فاتورة ضريبية ETA — قيد المراجعة المالية ومطابقة المستند'
+  'inv-qts-1226', 'default-company', 'QTS-INV-1226', 'فاتورة QTS #1226 (ملحقات الراك وكابلات)', 'sup-qts', '2026-07-15', 18592.98, 2603.02, 21196, TRUE, 'H8B542E3...011J', 'قيد المراجعة', 'فاتورة ضريبية ETA — قيد المراجعة المالية ومطابقة المستند', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-qts-1227', 'default-company', 'QTS-INV-1227', 'فاتورة QTS #1227 (بوابة أمان وتجهيزات الشبكة)', 'sup-qts', '2026-07-15', 112627.19, 15767.81, 128395, TRUE, '34C3E31X...2P5G', 'قيد المراجعة', 'فاتورة ضريبية ETA — قيد المراجعة المالية ومطابقة المستند'
+  'inv-qts-1227', 'default-company', 'QTS-INV-1227', 'فاتورة QTS #1227 (بوابة أمان وتجهيزات الشبكة)', 'sup-qts', '2026-07-15', 112627.19, 15767.81, 128395, TRUE, '34C3E31X...2P5G', 'قيد المراجعة', 'فاتورة ضريبية ETA — قيد المراجعة المالية ومطابقة المستند', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-redline-15947', 'default-company', 'RL-INV-15947', 'فاتورة رد لاين البستان #15947 (راك Perla 27U + أدوات الشبكة)', 'sup-redline', '2026-03-29', 16271.93, 2278.07, 18550, TRUE, '6T3HM2FA86TEDZEBQHYPFWMK10', 'مؤكد ومعتمد', 'فاتورة ضريبية ETA مؤكدة UUID: 6T3HM2FA86TEDZEBQHYPFWMK10'
+  'inv-redline-15947', 'default-company', 'RL-INV-15947', 'فاتورة رد لاين البستان #15947 (راك Perla 27U + أدوات الشبكة)', 'sup-redline', '2026-03-29', 16271.93, 2278.07, 18550, TRUE, '6T3HM2FA86TEDZEBQHYPFWMK10', 'مؤكد ومعتمد', 'فاتورة ضريبية ETA مؤكدة UUID: 6T3HM2FA86TEDZEBQHYPFWMK10', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-redline-134', 'default-company', 'RL-INV-134', 'فاتورة رد لاين #134 (ترقية ذاكرة وأقراص Z440)', 'sup-redline', '2026-07-23', 32491.23, 4548.77, 37040, TRUE, 'R3C1M5S1...74M2', 'قيد المراجعة', 'قيد المراجعة المالية ومطابقة الأصل'
+  'inv-redline-134', 'default-company', 'RL-INV-134', 'فاتورة رد لاين #134 (ترقية ذاكرة وأقراص Z440)', 'sup-redline', '2026-07-23', 32491.23, 4548.77, 37040, TRUE, 'R3C1M5S1...74M2', 'قيد المراجعة', 'قيد المراجعة المالية ومطابقة الأصل', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-redline-140', 'default-company', 'RL-INV-140', 'فاتورة رد لاين #140 (شاشات وإكسسوارات)', 'sup-redline', '2026-08-05', 25491.23, 3568.77, 29060, TRUE, 'S779R1P0...23C8', 'قيد المراجعة', 'قيد المراجعة المالية ومطابقة الأصل'
+  'inv-redline-140', 'default-company', 'RL-INV-140', 'فاتورة رد لاين #140 (شاشات وإكسسوارات)', 'sup-redline', '2026-08-05', 25491.23, 3568.77, 29060, TRUE, 'S779R1P0...23C8', 'قيد المراجعة', 'قيد المراجعة المالية ومطابقة الأصل', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-techno-1660', 'default-company', '1660751017094', 'فاتورة تكنو ستورز الدقي #1660751017094 (3x Dell i5 + 3x شاشات HP 22")', 'sup-techno', '2026-06-09', 35001, 4900.14, 39901.14, TRUE, '2YMG3N8EF4WVMEB3V67G7PTK10', 'مؤكد ومعتمد', 'فاتورة ضريبية ETA مؤكدة UUID: 2YMG3N8EF4WVMEB3V67G7PTK10'
+  'inv-techno-1660', 'default-company', '1660751017094', 'فاتورة تكنو ستورز الدقي #1660751017094 (3x Dell i5 + 3x شاشات HP 22")', 'sup-techno', '2026-06-09', 35001, 4900.14, 39901.14, TRUE, '2YMG3N8EF4WVMEB3V67G7PTK10', 'مؤكد ومعتمد', 'فاتورة ضريبية ETA مؤكدة UUID: 2YMG3N8EF4WVMEB3V67G7PTK10', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-techno-5355', 'default-company', 'TECHNO-5355', 'فاتورة تكنو ستورز الدقي #5355 (لابتوب Dell)', 'sup-techno', '2026-08-19', 19385.96, 2714.04, 22100, TRUE, 'M2R9D1H5...9A3N', 'قيد المراجعة', 'قيد المراجعة المالية ومطابقة الأصل'
+  'inv-techno-5355', 'default-company', 'TECHNO-5355', 'فاتورة تكنو ستورز الدقي #5355 (لابتوب Dell)', 'sup-techno', '2026-08-19', 19385.96, 2714.04, 22100, TRUE, 'M2R9D1H5...9A3N', 'قيد المراجعة', 'قيد المراجعة المالية ومطابقة الأصل', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-raneen-40', 'default-company', '40-0217871', 'فاتورة أثاث وتجهيز طيبة رنين الفسطاط #40-0217871 (سلم 6 درجات + 4 كراسي راتان + طاولة)', 'sup-tiba', '2026-03-26', 2588.6, 362.4, 2951, TRUE, '34GAMWHCFDFNTGX5QWDGJ8PK10', 'مؤكد ومعتمد', 'فاتورة أثاث ضريبية ETA مؤكدة UUID: 34GAMWHCFDFNTGX5QWDGJ8PK10 (أثاث وتجهيزات المقر)'
+  'inv-raneen-40', 'default-company', '40-0217871', 'فاتورة أثاث وتجهيز طيبة رنين الفسطاط #40-0217871 (سلم 6 درجات + 4 كراسي راتان + طاولة)', 'sup-tiba', '2026-03-26', 2588.6, 362.4, 2951, TRUE, '34GAMWHCFDFNTGX5QWDGJ8PK10', 'مؤكد ومعتمد', 'فاتورة أثاث ضريبية ETA مؤكدة UUID: 34GAMWHCFDFNTGX5QWDGJ8PK10 (أثاث وتجهيزات المقر)', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-vodafone-748994', 'default-company', '748994', 'فاتورة فودافون صقر قريش #748994 (راوتر H153-381 + شريحة + باقة 520)', 'sup-vodafone', '2026-09-28', 2917.95, 408.51, 3326.46, TRUE, '', 'مؤكد ومعتمد', 'فاتورة فودافون المعتمدة من سجل المشتريات (3,326.46 ج.م)'
+  'inv-vodafone-748994', 'default-company', '748994', 'فاتورة فودافون صقر قريش #748994 (راوتر H153-381 + شريحة + باقة 520)', 'sup-vodafone', '2026-09-28', 2917.95, 408.51, 3326.46, TRUE, '', 'مؤكد ومعتمد', 'فاتورة فودافون المعتمدة من سجل المشتريات (3,326.46 ج.م)', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-ec-host1', 'default-company', 'EC-1331', 'فاتورة EC #1331 (استضافة Host1 لموقع mashawer.com.eg حتى 10/08/2027)', 'sup-ec', '2026-08-11', 2200, 308, 2508, TRUE, '', 'مؤكد ومعتمد', 'تجديد الاستضافة السنوي شامل ض.ق.م 14%'
+  'inv-ec-host1', 'default-company', 'EC-1331', 'فاتورة EC #1331 (استضافة Host1 لموقع mashawer.com.eg حتى 10/08/2027)', 'sup-ec', '2026-08-11', 2200, 308, 2508, TRUE, '', 'مؤكد ومعتمد', 'تجديد الاستضافة السنوي شامل ض.ق.م 14%', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-ec-domain', 'default-company', 'EC-1325', 'فاتورة EC #1325 (تسجيل دومين mashawer.com.eg حتى 08/08/2027)', 'sup-ec', '2026-08-09', 1100, 154, 1254, TRUE, '', 'مؤكد ومعتمد', 'تجديد النطاق السنوي شامل ض.ق.م 14%'
+  'inv-ec-domain', 'default-company', 'EC-1325', 'فاتورة EC #1325 (تسجيل دومين mashawer.com.eg حتى 08/08/2027)', 'sup-ec', '2026-08-09', 1100, 154, 1254, TRUE, '', 'مؤكد ومعتمد', 'تجديد النطاق السنوي شامل ض.ق.م 14%', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-friends-cctv', 'default-company', 'PO-FRIENDS-55050', 'عرض الأصدقاء (المقاول علي) — 16 كاميرا Hikvision + NVR 4K + 4TB Purple', 'sup-friends', '2026-09-24', 55050, 0, 55050, FALSE, '', 'قيد المراجعة', 'أمر توريد وتركيب منظومة الكاميرات — يرجى استلام الفاتورة الضريبية أو اعتماد المصروف النهائي'
+  'inv-friends-cctv', 'default-company', 'PO-FRIENDS-55050', 'عرض الأصدقاء (المقاول علي) — 16 كاميرا Hikvision + NVR 4K + 4TB Purple', 'sup-friends', '2026-09-24', 55050, 0, 55050, FALSE, '', 'قيد المراجعة', 'أمر توريد وتركيب منظومة الكاميرات — يرجى استلام الفاتورة الضريبية أو اعتماد المصروف النهائي', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-we-l3vpn', 'default-company', 'WE-PO-6078927', 'أمر شراء WE الفايبر وربط L3VPN (#6078927 — عقد سنوي)', 'sup-we', '2026-09-29', 315789.47, 44210.53, 360000, TRUE, '', 'قيد التسليم', 'عقد فايبر سنوي بأقساط ربع سنوية (90,000 ج.م/ربع) — الاستحقاق الفعلي مرتبط بالتفعيل (#25)'
+  'inv-we-l3vpn', 'default-company', 'WE-PO-6078927', 'أمر شراء WE الفايبر وربط L3VPN (#6078927 — عقد سنوي)', 'sup-we', '2026-09-29', 315789.47, 44210.53, 360000, TRUE, '', 'قيد التسليم', 'عقد فايبر سنوي بأقساط ربع سنوية (90,000 ج.م/ربع) — الاستحقاق الفعلي مرتبط بالتفعيل (#25)', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.invoices (
-  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes
+  id, company_id, invoice_no, title, supplier_id, issue_date, subtotal, vat, total, is_tax_invoice, eta_uuid, delivery_status, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'inv-we-cloud-waf', 'default-company', 'WE-PO-6078933', 'أمر شراء WE السحابي + F5 WAF (#6078933 — الالتزام السنوي)', 'sup-we', '2026-09-29', 708329.82, 99166.18, 807496, TRUE, '', 'قيد التسليم', 'التزام سحابي سنوي مفوتر دورياً عبر فواتير WE الرسمية (مثل #E-2359364).'
+  'inv-we-cloud-waf', 'default-company', 'WE-PO-6078933', 'أمر شراء WE السحابي + F5 WAF (#6078933 — الالتزام السنوي)', 'sup-we', '2026-09-29', 708329.82, 99166.18, 807496, TRUE, '', 'قيد التسليم', 'التزام سحابي سنوي مفوتر دورياً عبر فواتير WE الرسمية (مثل #E-2359364).', 'pending_owner_approval', NULL, NULL, NULL
 );
 
 -- ----------------------------------------------------------------------------
@@ -466,98 +474,102 @@ CREATE TABLE public.ledger_entries (
   invoice_ref TEXT DEFAULT '',
   status TEXT NOT NULL DEFAULT 'مراجعة',
   recorded_by TEXT DEFAULT '',
+  owner_approval_status TEXT DEFAULT 'pending_owner_approval',
+  owner_approved_by TEXT DEFAULT NULL,
+  owner_approved_at TEXT DEFAULT NULL,
+  owner_approval_note TEXT DEFAULT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-dd-4310', 'default-company', 'JV-2026-006', '2026-11-16', 'أصل', 'الأصول الثابتة — سنترال UCM6304A وراوتر ER8411', 'مشترك', 'فاتورة ديجيتال دريمز الضريبية SO-4-4310 (52,302.63 + ض.ق.م 7,322.37 = 59,625.00 ج.م)', 59625, 0, 'SO-4-4310', 'مرحّل', 'سامح / المالية'
+  'gl-dd-4310', 'default-company', 'JV-2026-006', '2026-11-16', 'أصل', 'الأصول الثابتة — سنترال UCM6304A وراوتر ER8411', 'مشترك', 'فاتورة ديجيتال دريمز الضريبية SO-4-4310 (52,302.63 + ض.ق.م 7,322.37 = 59,625.00 ج.م)', 59625, 0, 'SO-4-4310', 'مرحّل', 'سامح / المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-we-e2359364', 'default-company', 'JV-2026-005', '2026-12-01', 'مصروف', 'مصروفات الاستضافة السحابية والأمن السيبراني WE Data', '4B', 'فاتورة WE Data الضريبية #E-2359364 (نوفمبر/ديسمبر 2026)', 151004.97, 0, 'E-2359364', 'مرحّل', 'هاني'
+  'gl-we-e2359364', 'default-company', 'JV-2026-005', '2026-12-01', 'مصروف', 'مصروفات الاستضافة السحابية والأمن السيبراني WE Data', '4B', 'فاتورة WE Data الضريبية #E-2359364 (نوفمبر/ديسمبر 2026)', 151004.97, 0, 'E-2359364', 'مرحّل', 'هاني', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-02', 'default-company', 'JV-RENT-2026-02', '2026-02-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر فبراير 2026 (شهر 2 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-02', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-02', 'default-company', 'JV-RENT-2026-02', '2026-02-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر فبراير 2026 (شهر 2 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-02', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-03', 'default-company', 'JV-RENT-2026-03', '2026-03-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر مارس 2026 (شهر 3 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-03', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-03', 'default-company', 'JV-RENT-2026-03', '2026-03-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر مارس 2026 (شهر 3 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-03', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-04', 'default-company', 'JV-RENT-2026-04', '2026-04-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر أبريل 2026 (شهر 4 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-04', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-04', 'default-company', 'JV-RENT-2026-04', '2026-04-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر أبريل 2026 (شهر 4 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-04', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-05', 'default-company', 'JV-RENT-2026-05', '2026-05-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر مايو 2026 (شهر 5 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-05', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-05', 'default-company', 'JV-RENT-2026-05', '2026-05-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر مايو 2026 (شهر 5 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-05', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-06', 'default-company', 'JV-RENT-2026-06', '2026-06-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر يونيو 2026 (شهر 6 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-06', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-06', 'default-company', 'JV-RENT-2026-06', '2026-06-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر يونيو 2026 (شهر 6 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-06', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-07', 'default-company', 'JV-RENT-2026-07', '2026-07-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر يوليو 2026 (شهر 7 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-07', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-07', 'default-company', 'JV-RENT-2026-07', '2026-07-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر يوليو 2026 (شهر 7 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-07', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-08', 'default-company', 'JV-RENT-2026-08', '2026-08-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر أغسطس 2026 (شهر 8 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-08', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-08', 'default-company', 'JV-RENT-2026-08', '2026-08-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر أغسطس 2026 (شهر 8 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-08', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-09', 'default-company', 'JV-RENT-2026-09', '2026-09-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر سبتمبر 2026 (شهر 9 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-09', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-09', 'default-company', 'JV-RENT-2026-09', '2026-09-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر سبتمبر 2026 (شهر 9 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-09', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-10', 'default-company', 'JV-RENT-2026-10', '2026-10-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر أكتوبر 2026 (شهر 10 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-10', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-10', 'default-company', 'JV-RENT-2026-10', '2026-10-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر أكتوبر 2026 (شهر 10 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-10', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-11', 'default-company', 'JV-RENT-2026-11', '2026-11-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر نوفمبر 2026 (شهر 11 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-11', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-11', 'default-company', 'JV-RENT-2026-11', '2026-11-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر نوفمبر 2026 (شهر 11 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-11', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-rent-2026-12', 'default-company', 'JV-RENT-2026-12', '2026-12-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر ديسمبر 2026 (شهر 12 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-12', 'مرحّل', 'الإدارة المالية'
+  'gl-rent-2026-12', 'default-company', 'JV-RENT-2026-12', '2026-12-01', 'مصروف', 'مصروفات إيجار المقر الإداري (المعادي)', 'مشترك', 'بند إيجار مقر المعادي عن شهر ديسمبر 2026 (شهر 12 إلى 12 — بواقع 50,000 ج.م شهرياً)', 50000, 0, 'RENT-2026-12', 'مرحّل', 'الإدارة المالية', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-001', 'default-company', 'JV-2026-001', '2026-09-26', 'أصل', 'الأصول الثابتة — خوادم وعتاد البنية التحتية', 'مشترك', 'توريد سيرفر Dell PowerEdge R640 وجهازي HP Z440 (فاتورة QTS #1169)', 96295.8, 0, 'ETA #1169', 'مراجعة', 'هاني'
+  'gl-001', 'default-company', 'JV-2026-001', '2026-09-26', 'أصل', 'الأصول الثابتة — خوادم وعتاد البنية التحتية', 'مشترك', 'توريد سيرفر Dell PowerEdge R640 وجهازي HP Z440 (فاتورة QTS #1169)', 96295.8, 0, 'ETA #1169', 'مراجعة', 'هاني', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-002', 'default-company', 'JV-2026-002', '2026-09-28', 'أصل', 'الأصول الثابتة — شبكات ومفاتيح ربط', 'مشترك', 'توريد سويتش Cisco Catalyst 3850-48P (فاتورة QTS #1172)', 11970, 0, 'ETA #1172', 'مرحّل', 'هاني'
+  'gl-002', 'default-company', 'JV-2026-002', '2026-09-28', 'أصل', 'الأصول الثابتة — شبكات ومفاتيح ربط', 'مشترك', 'توريد سويتش Cisco Catalyst 3850-48P (فاتورة QTS #1172)', 11970, 0, 'ETA #1172', 'مرحّل', 'هاني', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-003', 'default-company', 'JV-2026-003', '2026-11-12', 'مصروف', 'مصروفات التشغيل التقني — بوابات الرسائل OTP', '4B', 'شحن باقة BroadNet 20,000 SMS (فاتورة SA/2026/668)', 5399.04, 0, 'ETA SA/2026/668', 'مرحّل', 'هاني'
+  'gl-003', 'default-company', 'JV-2026-003', '2026-11-12', 'مصروف', 'مصروفات التشغيل التقني — بوابات الرسائل OTP', '4B', 'شحن باقة BroadNet 20,000 SMS (فاتورة SA/2026/668)', 5399.04, 0, 'ETA SA/2026/668', 'مرحّل', 'هاني', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-004', 'default-company', 'JV-2026-004', '2026-11-27', 'مصروف', 'مصروفات التسويق والدعاية', '4B', 'مخصص الدفعة الأولى من عقد الدعاية السنوي (الربع الأول لإطلاق 4B)', 11250, 0, 'MKT-2026-Q1', 'مراجعة', 'هاني'
+  'gl-004', 'default-company', 'JV-2026-004', '2026-11-27', 'مصروف', 'مصروفات التسويق والدعاية', '4B', 'مخصص الدفعة الأولى من عقد الدعاية السنوي (الربع الأول لإطلاق 4B)', 11250, 0, 'MKT-2026-Q1', 'مراجعة', 'هاني', 'pending_owner_approval', NULL, NULL, NULL
 );
 INSERT INTO public.ledger_entries (
-  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by
+  id, company_id, entry_no, entry_date, entry_type, account_name, app_scope, description, debit_egp, credit_egp, invoice_ref, status, recorded_by, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note
 ) VALUES (
-  'gl-tiba-40', 'default-company', 'JV-2026-007', '2026-03-26', 'أصل', 'أثاث وتجهيزات المقر (طيبة رنين)', 'مشترك', 'فاتورة أثاث وتجهيز طيبة رنين #40-0217871 (سلم 6 درجات + 4 كراسي راتان + طاولة)', 2951, 0, 'ETA #40-0217871', 'مرحّل', 'هاني'
+  'gl-tiba-40', 'default-company', 'JV-2026-007', '2026-03-26', 'أصل', 'أثاث وتجهيزات المقر (طيبة رنين)', 'مشترك', 'فاتورة أثاث وتجهيز طيبة رنين #40-0217871 (سلم 6 درجات + 4 كراسي راتان + طاولة)', 2951, 0, 'ETA #40-0217871', 'مرحّل', 'هاني', 'pending_owner_approval', NULL, NULL, NULL
 );
 
 -- ----------------------------------------------------------------------------
@@ -1292,88 +1304,88 @@ CREATE TABLE public.decisions_log (
 );
 
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-002', 2, 'إطلاق 4B والمتاجر', 'ما الموقف النهائي للجدول الزمني مع شركة قيمة تك (7 أسابيع M1–M5)؟', 'الالتزام بخطة الـ 7 أسابيع كما هي', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T18:44:48.488+00:00', ''
+  'dec-002', 2, 'إطلاق 4B والمتاجر', 'ما الموقف النهائي للجدول الزمني مع شركة قيمة تك (7 أسابيع M1–M5)؟', 'الالتزام بخطة الـ 7 أسابيع كما هي', '', 'answered', 'سامح', 'سامح', '2026-11-29T18:44:48.488+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-003', 3, 'إطلاق 4B والمتاجر', 'بوابة الدفع الإلكتروني الأساسية عند إطلاق 4B الموحد:', 'Fawry Pay فقط مع Webhook HMAC', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T18:44:54.802+00:00', ''
+  'dec-003', 3, 'إطلاق 4B والمتاجر', 'بوابة الدفع الإلكتروني الأساسية عند إطلاق 4B الموحد:', 'Fawry Pay فقط مع Webhook HMAC', '', 'answered', 'سامح', 'سامح', '2026-11-29T18:44:54.802+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-005', 5, 'إطلاق 4B والمتاجر', 'سياسة الخرائط والتوجيه في لوحة تحكم 4B وتطبيقَي العملاء والكباتن:', 'Google Maps API بالكامل (4 مفاتيح مقيدة)', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T18:45:03.204+00:00', ''
+  'dec-005', 5, 'إطلاق 4B والمتاجر', 'سياسة الخرائط والتوجيه في لوحة تحكم 4B وتطبيقَي العملاء والكباتن:', 'Google Maps API بالكامل (4 مفاتيح مقيدة)', '', 'answered', 'سامح', 'سامح', '2026-11-29T18:45:03.204+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-006', 6, 'إطلاق 4B والمتاجر', 'نطاق المكالمة المقنّعة Agora VoIP (شاشة 802-20710):', 'تفعيل Agora مركز بيانات ألمانيا قبل الإطلاق', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T18:45:25.087+00:00', ''
+  'dec-006', 6, 'إطلاق 4B والمتاجر', 'نطاق المكالمة المقنّعة Agora VoIP (شاشة 802-20710):', 'تفعيل Agora مركز بيانات ألمانيا قبل الإطلاق', '', 'answered', 'سامح', 'سامح', '2026-11-29T18:45:25.087+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-007', 7, 'إطلاق 4B والمتاجر', 'التاريخ المعتمد للإطلاق الرسمي لتطبيق 4B الموحد:', 'بيتا مغلقة منتصف ديسمبر 2026 وإطلاق عام يناير 2027', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:08:04.836+00:00', ''
+  'dec-007', 7, 'إطلاق 4B والمتاجر', 'التاريخ المعتمد للإطلاق الرسمي لتطبيق 4B الموحد:', 'بيتا مغلقة منتصف ديسمبر 2026 وإطلاق عام يناير 2027', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:08:04.836+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-008', 8, 'إطلاق 4B والمتاجر', 'موقف استلام السورس كود النهائي وملفات APK/AAB من شركة قيمة تك على GitHub الشركة:', 'لم يُسلّم السورس كود الكامل بعد', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:08:15.065+00:00', ''
+  'dec-008', 8, 'إطلاق 4B والمتاجر', 'موقف استلام السورس كود النهائي وملفات APK/AAB من شركة قيمة تك على GitHub الشركة:', 'لم يُسلّم السورس كود الكامل بعد', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:08:15.065+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-009', 9, 'إطلاق 4B والمتاجر', 'حالة حسابات المتاجر (Apple Developer / Google Play) واستخراج رقم D-U-N-S:', 'مفعّلان بالكامل وجاهزان للنشر', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:08:21.013+00:00', ''
+  'dec-009', 9, 'إطلاق 4B والمتاجر', 'حالة حسابات المتاجر (Apple Developer / Google Play) واستخراج رقم D-U-N-S:', 'مفعّلان بالكامل وجاهزان للنشر', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:08:21.013+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-010', 10, 'إطلاق 4B والمتاجر', 'الموافقات التنظيمية والربط التقني مع بوابة LTRA للنقل البري الذكي:', 'الملف قيد الاستكمال القانوني مع محمد مصطفى بالتوازي مع البيتا', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:08:31.453+00:00', ''
+  'dec-010', 10, 'إطلاق 4B والمتاجر', 'الموافقات التنظيمية والربط التقني مع بوابة LTRA للنقل البري الذكي:', 'الملف قيد الاستكمال القانوني مع محمد مصطفى بالتوازي مع البيتا', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:08:31.453+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-011', 11, 'إطلاق 4B والمتاجر', 'تخزين الصور ومستندات الكباتن (البطاقة والرخصة والفيش) في الإنتاج:', 'Cloudinary Authenticated Private برابط مؤقت موقّع', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:08:37.491+00:00', ''
+  'dec-011', 11, 'إطلاق 4B والمتاجر', 'تخزين الصور ومستندات الكباتن (البطاقة والرخصة والفيش) في الإنتاج:', 'Cloudinary Authenticated Private برابط مؤقت موقّع', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:08:37.491+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-012', 12, 'إطلاق 4B والمتاجر', 'خدمة التحقق الحيوي للكباتن CompreFace Liveness وسياسة الاحتفاظ بالصور:', 'تحتاج اختبار سرعة استجابة وتدقيق أمان قبل البيتا | تعمل على سحابة WE داخل مصر مع حفظ مؤقت 1–3 أسابيع ثم الحذف التلقائي | مراجعة الموافقة القانونية لسياسة الخصوصية مع محمد مصطفى | كل ما سبق مطلوب قبل فتح التسجيل العام', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:08:49.603+00:00', ''
+  'dec-012', 12, 'إطلاق 4B والمتاجر', 'خدمة التحقق الحيوي للكباتن CompreFace Liveness وسياسة الاحتفاظ بالصور:', 'تحتاج اختبار سرعة استجابة وتدقيق أمان قبل البيتا | تعمل على سحابة WE داخل مصر مع حفظ مؤقت 1–3 أسابيع ثم الحذف التلقائي | مراجعة الموافقة القانونية لسياسة الخصوصية مع محمد مصطفى | كل ما سبق مطلوب قبل فتح التسجيل العام', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:08:49.603+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-013', 13, 'إطلاق 4B والمتاجر', 'اختبار الضغط (Load Testing) والنسخ الاحتياطي لقاعدة PostgreSQL + PostGIS لتطبيق 4B:', 'تكليف عماد وسامح بإعداد خطة DR كاملة قبل الإطلاق | اختبار k6 لـ 500–1000 طلب متزامن + نسخة احتياطية يومية وتجربة استعادة', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:09:04.273+00:00', ''
+  'dec-013', 13, 'إطلاق 4B والمتاجر', 'اختبار الضغط (Load Testing) والنسخ الاحتياطي لقاعدة PostgreSQL + PostGIS لتطبيق 4B:', 'تكليف عماد وسامح بإعداد خطة DR كاملة قبل الإطلاق | اختبار k6 لـ 500–1000 طلب متزامن + نسخة احتياطية يومية وتجربة استعادة', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:09:04.273+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-014', 14, 'إطلاق 4B والمتاجر', 'سقف الميزانية الشهري لخرائط Google Maps Platform في التجارب والإطلاق:', 'تحديد السقف مع الإدارة المالية (هاني)', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:09:14.885+00:00', ''
+  'dec-014', 14, 'إطلاق 4B والمتاجر', 'سقف الميزانية الشهري لخرائط Google Maps Platform في التجارب والإطلاق:', 'تحديد السقف مع الإدارة المالية (هاني)', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:09:14.885+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-015', 15, 'المقر والبنية التحتية', 'الحالة الفعلية لجهاز Online UPS وتكييف غرفة السيرفرات وحساس الحرارة بالمقر:', 'قيد التوريد/التجهيز مع وجود موعد استلام محدد', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:09:24.65+00:00', ''
+  'dec-015', 15, 'المقر والبنية التحتية', 'الحالة الفعلية لجهاز Online UPS وتكييف غرفة السيرفرات وحساس الحرارة بالمقر:', 'قيد التوريد/التجهيز مع وجود موعد استلام محدد', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:09:24.65+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-017', 17, 'المقر والبنية التحتية', 'الجرد الفعلي لأجهزة الكمبيوتر واللابتوب والشاشات (المقر + المخزن إن وجد):', 'يوجد دفعة أجهزة إضافية بالمخزن أو جاري توريدها للكول سنتر | مطلوب جرد بالسيريال نمبر لكل موظف لتوقيع استمارة العُهدة', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:09:51.665+00:00', ''
+  'dec-017', 17, 'المقر والبنية التحتية', 'الجرد الفعلي لأجهزة الكمبيوتر واللابتوب والشاشات (المقر + المخزن إن وجد):', 'يوجد دفعة أجهزة إضافية بالمخزن أو جاري توريدها للكول سنتر | مطلوب جرد بالسيريال نمبر لكل موظف لتوقيع استمارة العُهدة', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:09:51.665+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-018', 18, 'المقر والبنية التحتية', 'هواتف الاختبار الذكية (Android / iOS) وشرائح التحقق 2FA/OTP المسجلة كعهدة:', 'تستخدم أجهزة شخصية مؤقتاً ويحتاج الفريق أجهزة اختبار رسمية', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:10:03.815+00:00', ''
+  'dec-018', 18, 'المقر والبنية التحتية', 'هواتف الاختبار الذكية (Android / iOS) وشرائح التحقق 2FA/OTP المسجلة كعهدة:', 'تستخدم أجهزة شخصية مؤقتاً ويحتاج الفريق أجهزة اختبار رسمية', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:10:03.815+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-019', 19, 'المقر والبنية التحتية', 'تراخيص أنظمة التشغيل وبرامج العمل والحماية (Windows / Office / Antivirus) على أجهزة المقر:', '[قرار: توجيه إلى: عماد (IT والشبكات)]', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:10:17.525+00:00', ''
+  'dec-019', 19, 'المقر والبنية التحتية', 'تراخيص أنظمة التشغيل وبرامج العمل والحماية (Windows / Office / Antivirus) على أجهزة المقر:', '[قرار: توجيه إلى: عماد (IT والشبكات)]', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:10:17.525+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-020', 20, 'المقر والبنية التحتية', 'تسجيلات كاميرات Hikvision الـ 16: مدة الاحتفاظ المعتمدة وتوزيع الكاميرات الصوتية:', '15 يوماً فقط لتكفي مساحة الهارد الحالي | مراجعة سعة الـ NVR (4TB WD Purple) مع عماد', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:10:30.185+00:00', ''
+  'dec-020', 20, 'المقر والبنية التحتية', 'تسجيلات كاميرات Hikvision الـ 16: مدة الاحتفاظ المعتمدة وتوزيع الكاميرات الصوتية:', '15 يوماً فقط لتكفي مساحة الهارد الحالي | مراجعة سعة الـ NVR (4TB WD Purple) مع عماد', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:10:30.185+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-023', 23, 'المالية والعقود', 'البيانات الضريبية والسجل التجاري لشركة مشاوير للمنصات الرقمية:', 'الرقم 662709268 مؤكد من الأوراق الرسمية', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:11:02.99+00:00', ''
+  'dec-023', 23, 'المالية والعقود', 'البيانات الضريبية والسجل التجاري لشركة مشاوير للمنصات الرقمية:', 'الرقم 662709268 مؤكد من الأوراق الرسمية', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:11:02.99+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-025', 25, 'المالية والعقود', 'تثبيت تواريخ سداد الأقساط ربع السنوية القادمة لعقود WE Cloud (PO #6078933) والفايبر (PO #6078927):', 'السداد مرتبط بتاريخ التفعيل الفعلي ومراجعته مع هاني | إدراج تواريخ الاستحقاق الدقيقة في جدول المدفوعات لتفعيل التنبيه التلقائي', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:11:23.067+00:00', ''
+  'dec-025', 25, 'المالية والعقود', 'تثبيت تواريخ سداد الأقساط ربع السنوية القادمة لعقود WE Cloud (PO #6078933) والفايبر (PO #6078927):', 'السداد مرتبط بتاريخ التفعيل الفعلي ومراجعته مع هاني | إدراج تواريخ الاستحقاق الدقيقة في جدول المدفوعات لتفعيل التنبيه التلقائي', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:11:23.067+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-026', 26, 'المالية والعقود', 'أي دفعات أو مستحقات مالية متبقية لشركة قيمة تك أو موردين آخرين وموعد استحقاقها:', 'لا توجد دفعات فورية — القادم مرتبط بمحاضر استلام مراحل 4B', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:14:30.672+00:00', ''
+  'dec-026', 26, 'المالية والعقود', 'أي دفعات أو مستحقات مالية متبقية لشركة قيمة تك أو موردين آخرين وموعد استحقاقها:', 'لا توجد دفعات فورية — القادم مرتبط بمحاضر استلام مراحل 4B', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:14:30.672+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-027', 27, 'المالية والعقود', 'وسيلة الدفع المعتمدة للاشتراكات الدولية (Apple / Google / Supabase / BroadNet / Zoho):', 'مؤقتاً ببطاقة شخصية مع تسوية فواتير شهرية', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:14:43.219+00:00', ''
+  'dec-027', 27, 'المالية والعقود', 'وسيلة الدفع المعتمدة للاشتراكات الدولية (Apple / Google / Supabase / BroadNet / Zoho):', 'مؤقتاً ببطاقة شخصية مع تسوية فواتير شهرية', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:14:43.219+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-028', 28, 'المالية والعقود', 'عقد فريق الدعاية السنوي (45,000 ج.م — 4 أفراد): تثبيت تاريخ البدء وفصل ميزانية الإعلانات المدفوعة (Ads Spend):', 'المبلغ لأتعاب الفريق فقط، وميزانية الإعلانات تُعتمد بطلب منفصل شهرياً | تثبيت تاريخ بدء العقد الرسمي والأسماء الأربعة النهائية بالنظام | الربط بتقييم شهري (KPIs) بواسطة محمد محسن وعمرو | كل ما سبق معتمد', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:11:53.524+00:00', ''
+  'dec-028', 28, 'المالية والعقود', 'عقد فريق الدعاية السنوي (45,000 ج.م — 4 أفراد): تثبيت تاريخ البدء وفصل ميزانية الإعلانات المدفوعة (Ads Spend):', 'المبلغ لأتعاب الفريق فقط، وميزانية الإعلانات تُعتمد بطلب منفصل شهرياً | تثبيت تاريخ بدء العقد الرسمي والأسماء الأربعة النهائية بالنظام | الربط بتقييم شهري (KPIs) بواسطة محمد محسن وعمرو | كل ما سبق معتمد', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:11:53.524+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-029', 29, 'المالية والعقود', 'موعد تجديد وتأمين النطاق الرسمي لمنظومة 4B (`mashawer.com.eg`):', 'تجديد mashawer.com.eg لسنتين وتثبيت نطاقات منظومة 4B والشركة في النظام', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:12:07.054+00:00', ''
+  'dec-029', 29, 'المالية والعقود', 'موعد تجديد وتأمين النطاق الرسمي لمنظومة 4B (`mashawer.com.eg`):', 'تجديد mashawer.com.eg لسنتين وتثبيت نطاقات منظومة 4B والشركة في النظام', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:12:07.054+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-030', 30, 'التشغيل والحوكمة', 'هيكل الحسابات المعتمدة داخل منظومة 4B CRM وتوثيق السرية (NDA):', 'تفعيل تدريجي: القيادات والإدارة المالية وIT أولاً، ثم باقي الفريق بعد توقيع NDA | إلزام كل موظف بتغيير كلمة المرور الافتراضية (12345678) من أول دخول | ربط التفعيل بمراجعة سريعة لصلاحيات كل دور في شاشة الصلاحيات | البدء بتفعيل الحسابات الرئيسية هذا الأسبوع', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:12:27.012+00:00', ''
+  'dec-030', 30, 'التشغيل والحوكمة', 'هيكل الحسابات المعتمدة داخل منظومة 4B CRM وتوثيق السرية (NDA):', 'تفعيل تدريجي: القيادات والإدارة المالية وIT أولاً، ثم باقي الفريق بعد توقيع NDA | إلزام كل موظف بتغيير كلمة المرور الافتراضية (12345678) من أول دخول | ربط التفعيل بمراجعة سريعة لصلاحيات كل دور في شاشة الصلاحيات | البدء بتفعيل الحسابات الرئيسية هذا الأسبوع', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:12:27.012+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-031', 31, 'التشغيل والحوكمة', 'خطة ترقيم تحويلات السنترال الداخلي Grandstream UCM6304A:', 'إضافة تحويلات قطاع التشغيل والخدمة (702–709) تدريجياً عند انضمام أفراد الكول سنتر | الاعتماد على Grandstream Wave على أجهزة الكمبيوتر والموبايل بدون عِدد مكتبية حالياً | شراء عِدد مكتبية IP محددة للمكاتب الإدارية لاحقاً | توحيد رقم الدعم الرئيسي على الخط 0225177224 (FXO-1)', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:12:51.154+00:00', ''
+  'dec-031', 31, 'التشغيل والحوكمة', 'خطة ترقيم تحويلات السنترال الداخلي Grandstream UCM6304A:', 'إضافة تحويلات قطاع التشغيل والخدمة (702–709) تدريجياً عند انضمام أفراد الكول سنتر | الاعتماد على Grandstream Wave على أجهزة الكمبيوتر والموبايل بدون عِدد مكتبية حالياً | شراء عِدد مكتبية IP محددة للمكاتب الإدارية لاحقاً | توحيد رقم الدعم الرئيسي على الخط 0225177224 (FXO-1)', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:12:51.154+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-032', 32, 'التشغيل والحوكمة', 'حوافز الكباتن الأوائل والعدد المستهدف في التشغيل التجريبي لـ 4B بالقاهرة:', 'تخصيص ميزانية كوبونات ترويجية للركاب تعتمد من هاني وفهد | إطلاق تجريبي بـ 50–100 كابتن موثق مع عمولة مخفضة أو 0% أول شهر | تنفيذ الخطة بالتنسيق بين عمرو وموفق وفريق الدعاية | مراجعة العرض التسويقي قبل التشغيل التجريبي بأسبوع', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:13:54.656+00:00', ''
+  'dec-032', 32, 'التشغيل والحوكمة', 'حوافز الكباتن الأوائل والعدد المستهدف في التشغيل التجريبي لـ 4B بالقاهرة:', 'تخصيص ميزانية كوبونات ترويجية للركاب تعتمد من هاني وفهد | إطلاق تجريبي بـ 50–100 كابتن موثق مع عمولة مخفضة أو 0% أول شهر | تنفيذ الخطة بالتنسيق بين عمرو وموفق وفريق الدعاية | مراجعة العرض التسويقي قبل التشغيل التجريبي بأسبوع', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:13:54.656+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-033', 33, 'التشغيل والحوكمة', 'إدارة ملفات ومستندات الإدارة المالية (Word/Excel/PDF) وأرشيف عقود الشركة في الـ CRM:', 'إضافة روابط/مستندات في جدول العقود والاعتمادات + تصدير مهام هاني في شاشته | توفير لوحة متابعة مخصصة للإدارة المالية (الاشتراكات، الموافقات، الفواتير، الموازنة) | تنفيذ الثلاث نقاط معاً بعد مراجعة ملفات هاني', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:14:16.136+00:00', ''
+  'dec-033', 33, 'التشغيل والحوكمة', 'إدارة ملفات ومستندات الإدارة المالية (Word/Excel/PDF) وأرشيف عقود الشركة في الـ CRM:', 'إضافة روابط/مستندات في جدول العقود والاعتمادات + تصدير مهام هاني في شاشته | توفير لوحة متابعة مخصصة للإدارة المالية (الاشتراكات، الموافقات، الفواتير، الموازنة) | تنفيذ الثلاث نقاط معاً بعد مراجعة ملفات هاني', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:14:16.136+00:00', ''
 );
 INSERT INTO public.decisions_log (id, question_num, category, question_text, selected_option, custom_answer, resolution_status, assigned_to, decided_by, decided_at, review_note) VALUES (
-  'dec-036', 36, 'التشغيل والحوكمة', 'شروط اعتماد الاستلام البرمجي (Acceptance SLA) مع المطورين قبل صرف أي مستحقات:', 'تسليم Git Commit واضح + Clean Build + تقرير QA من علي + توقيع سامح وهاني | اختبار أمني وفحص مفاتيح API وعدم وجود Hardcoded Secrets | ربط كل مرحلة تطويرية بمحضر استلام موثق داخل جدول التسليمات | تطبيق الشروط الثلاثة معاً كقاعدة إلزامية', '', 'answered', 'المشرف العام', 'المشرف العام', '2026-11-29T20:13:11.284+00:00', ''
+  'dec-036', 36, 'التشغيل والحوكمة', 'شروط اعتماد الاستلام البرمجي (Acceptance SLA) مع المطورين قبل صرف أي مستحقات:', 'تسليم Git Commit واضح + Clean Build + تقرير QA من علي + توقيع سامح وهاني | اختبار أمني وفحص مفاتيح API وعدم وجود Hardcoded Secrets | ربط كل مرحلة تطويرية بمحضر استلام موثق داخل جدول التسليمات | تطبيق الشروط الثلاثة معاً كقاعدة إلزامية', '', 'answered', 'سامح', 'سامح', '2026-11-29T20:13:11.284+00:00', ''
 );
 
 -- ----------------------------------------------------------------------------
@@ -1483,44 +1495,48 @@ CREATE TABLE public.payments (
   amount NUMERIC(14,2),
   method TEXT,
   ref TEXT,
-  notes TEXT
+  notes TEXT,
+  owner_approval_status TEXT DEFAULT 'pending_owner_approval',
+  owner_approved_by TEXT DEFAULT NULL,
+  owner_approved_at TEXT DEFAULT NULL,
+  owner_approval_note TEXT DEFAULT NULL
 );
 
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-01', '2026-09-26', 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', 96295.8, 'تحويل بنكي', 'ETA #1169', 'توريد خادم R640 ومحطتي Z440 لغرفة الخوادم المصفحة'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-01', '2026-09-26', 'فاتورة QTS #1169 (سيرفر Dell R640 + جهازي HP Z440)', 96295.8, 'تحويل بنكي', 'ETA #1169', 'توريد خادم R640 ومحطتي Z440 لغرفة الخوادم المصفحة', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-02', '2026-06-09', 'فاتورة تكنو ستورز الدقي (3 أجهزة Dell + 3 شاشات HP)', 39901.14, 'تحويل بنكي', 'ETA Techno', 'محطات عمل الإدارة والتشغيل بالمقر'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-02', '2026-06-09', 'فاتورة تكنو ستورز الدقي (3 أجهزة Dell + 3 شاشات HP)', 39901.14, 'تحويل بنكي', 'ETA Techno', 'محطات عمل الإدارة والتشغيل بالمقر', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-03', '2026-03-29', 'فاتورة رد لاين البستان (كابينة راك بيرلا 27U وأدوات الشبكة)', 18550, 'نقدي', 'ETA RedLine', 'كابينة الراك وتجهيزات غرفة الخوادم'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-03', '2026-03-29', 'فاتورة رد لاين البستان (كابينة راك بيرلا 27U وأدوات الشبكة)', 18550, 'نقدي', 'ETA RedLine', 'كابينة الراك وتجهيزات غرفة الخوادم', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-04', '2026-09-28', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850 48P)', 11970, 'تحويل بنكي', 'ETA #1172', 'السويتش الرئيسي 48 منفذ جيجابت PoE+'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-04', '2026-09-28', 'فاتورة QTS #1172 (سويتش سيسكو Catalyst 3850 48P)', 11970, 'تحويل بنكي', 'ETA #1172', 'السويتش الرئيسي 48 منفذ جيجابت PoE+', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-05', '2026-09-28', 'إذن المنشاوي البستان (هاردات SAS 1.2TB و 2TB)', 8510, 'نقدي', 'إذن مؤقت #001096', 'هاردات تخزين إضافية لسيرفر R640 ومحطة Z440'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-05', '2026-09-28', 'إذن المنشاوي البستان (هاردات SAS 1.2TB و 2TB)', 8510, 'نقدي', 'إذن مؤقت #001096', 'هاردات تخزين إضافية لسيرفر R640 ومحطة Z440', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-06', '2026-09-28', 'فاتورة فودافون صقر قريش (راوتر H153-381 والشريحة والباقة)', 3326.46, 'نقدي', '748994', 'راوتر 5G خط الطوارئ الاحتياطي للشبكة'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-06', '2026-09-28', 'فاتورة فودافون صقر قريش (راوتر H153-381 والشريحة والباقة)', 3326.46, 'نقدي', '748994', 'راوتر 5G خط الطوارئ الاحتياطي للشبكة', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-07', '2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951, 'نقدي', 'ETA #40-0217871', 'أثاث وأدوات صيانة لغرفة السيرفرات والمقر'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-07', '2026-03-26', 'فاتورة طيبة رنين (سلم 6 درجات وكراسي وترابيزة)', 2951, 'نقدي', 'ETA #40-0217871', 'أثاث وأدوات صيانة لغرفة السيرفرات والمقر', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-08', '2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508, 'تحويل بنكي', 'EC #1331', 'استضافة موقع مشاوير الرئيسي لمدة سنة'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-08', '2026-08-11', 'فاتورة EC (تجديد استضافة Host1 حتى أغسطس 2027)', 2508, 'تحويل بنكي', 'EC #1331', 'استضافة موقع مشاوير الرئيسي لمدة سنة', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-09', '2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254, 'تحويل بنكي', 'EC #1325', 'تجديد الدومين الرسمي mashawer.com.eg'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-09', '2026-08-09', 'فاتورة EC (تجديد نطاق mashawer.com.eg حتى أغسطس 2027)', 1254, 'تحويل بنكي', 'EC #1325', 'تجديد الدومين الرسمي mashawer.com.eg', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-10', '2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد لنشر تطبيق 4B والحملات'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-10', '2026-11-27', 'عقد دعاية وتسويق سنوي (12 شهراً) — 4 أفراد', 45000, 'تحويل بنكي', 'عقد دعاية 12 شهر', 'فريق الدعاية المكون من 4 أفراد لنشر تطبيق 4B والحملات', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-11', '2026-11-12', 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS)', 5399.04, 'InstaPay #901178292895', 'ETA SA/2026/668', 'شحن رصيد 20,000 رسالة OTP وإشعارات لـ 4B'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-11', '2026-11-12', 'فاتورة BroadNet الضريبية SA/2026/668 (20,000 SMS)', 5399.04, 'InstaPay #901178292895', 'ETA SA/2026/668', 'شحن رصيد 20,000 رسالة OTP وإشعارات لـ 4B', 'pending_owner_approval', NULL, NULL, NULL
 );
-INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes) VALUES (
-  'pay-12', '2026-11-16', 'فاتورة ديجيتال دريمز الضريبية SO-4-4310 (سنترال UCM6304A + راوتر ER8411)', 59625, 'تحويل / شيك', 'ETA SO-4-4310', 'توريد وتركيب السنترال الذكي والراوتر الموحد'
+INSERT INTO public.payments (id, paid_on, item, amount, method, ref, notes, owner_approval_status, owner_approved_by, owner_approved_at, owner_approval_note) VALUES (
+  'pay-12', '2026-11-16', 'فاتورة ديجيتال دريمز الضريبية SO-4-4310 (سنترال UCM6304A + راوتر ER8411)', 59625, 'تحويل / شيك', 'ETA SO-4-4310', 'توريد وتركيب السنترال الذكي والراوتر الموحد', 'pending_owner_approval', NULL, NULL, NULL
 );
 
 -- ----------------------------------------------------------------------------
@@ -1541,34 +1557,34 @@ CREATE TABLE public.deliverables (
 );
 
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-01', 'app-4b-unified', 'التخطيط والمتطلبات', 'اعتماد وثيقة المتطلبات PRD ودورة الرحلة', 'المشرف العام', 'تم الاستلام', 100, 'اجتاز', '', '2026-12-20', ''
+  'dlv-4b-01', 'app-4b-unified', 'التخطيط والمتطلبات', 'اعتماد وثيقة المتطلبات PRD ودورة الرحلة', 'سامح', 'تم الاستلام', 100, 'اجتاز', '', '2026-12-20', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-02', 'app-4b-unified', 'التخطيط والمتطلبات', 'اعتماد تسعير الرحلات وهيكلة الأسطول والكباتن', 'المشرف العام', 'تم الاستلام', 100, 'اجتاز', '', '2026-12-20', ''
+  'dlv-4b-02', 'app-4b-unified', 'التخطيط والمتطلبات', 'اعتماد تسعير الرحلات وهيكلة الأسطول والكباتن', 'سامح', 'تم الاستلام', 100, 'اجتاز', '', '2026-12-20', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-03', 'app-4b-unified', 'التصميم', 'اعتماد الهوية البصرية وشاشات الراكب والكابتن', 'المشرف العام', 'تم الاستلام', 100, 'اجتاز', '', '2026-12-20', ''
+  'dlv-4b-03', 'app-4b-unified', 'التصميم', 'اعتماد الهوية البصرية وشاشات الراكب والكابتن', 'سامح', 'تم الاستلام', 100, 'اجتاز', '', '2026-12-20', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-04', 'app-4b-unified', 'التصميم', 'اعتماد لوحة العمليات والنموذج التفاعلي', 'المشرف العام', 'تم الاستلام', 100, 'اجتاز', '', '2026-12-20', ''
+  'dlv-4b-04', 'app-4b-unified', 'التصميم', 'اعتماد لوحة العمليات والنموذج التفاعلي', 'سامح', 'تم الاستلام', 100, 'اجتاز', '', '2026-12-20', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-05', 'app-4b-unified', 'التطوير', 'برمجة الواجهة الخلفية وقاعدة البيانات وGPS', 'المشرف العام', 'جاري', 65, 'لم يُختبر', '', '2027-01-05', ''
+  'dlv-4b-05', 'app-4b-unified', 'التطوير', 'برمجة الواجهة الخلفية وقاعدة البيانات وGPS', 'سامح', 'جاري', 65, 'لم يُختبر', '', '2027-01-05', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-06', 'app-4b-unified', 'التطوير', 'تكامل الدفع والرسائل والخرائط وCompreFace وLTRA', 'المشرف العام', 'جاري', 50, 'لم يُختبر', '', '2027-01-10', ''
+  'dlv-4b-06', 'app-4b-unified', 'التطوير', 'تكامل الدفع والرسائل والخرائط وCompreFace وLTRA', 'سامح', 'جاري', 50, 'لم يُختبر', '', '2027-01-10', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-07', 'app-4b-unified', 'الاختبار والجودة', 'فحص الأمان واختبار الضغط والأداء الميداني', 'المشرف العام', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-01-15', ''
+  'dlv-4b-07', 'app-4b-unified', 'الاختبار والجودة', 'فحص الأمان واختبار الضغط والأداء الميداني', 'سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-01-15', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-08', 'app-4b-unified', 'الاختبار والجودة', 'استلام السورس كود وملفات APK/AAB والتوثيق', 'المشرف العام', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-01-15', ''
+  'dlv-4b-08', 'app-4b-unified', 'الاختبار والجودة', 'استلام السورس كود وملفات APK/AAB والتوثيق', 'سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-01-15', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-09', 'app-4b-unified', 'الإطلاق والتشغيل', 'نشر التطبيق على Google Play وApp Store', 'المشرف العام', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-01-18', ''
+  'dlv-4b-09', 'app-4b-unified', 'الإطلاق والتشغيل', 'نشر التطبيق على Google Play وApp Store', 'سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-01-18', ''
 );
 INSERT INTO public.deliverables (id, app_id, stage, item, owner, status, progress_pct, acceptance, received_on, end_date, notes) VALUES (
-  'dlv-4b-10', 'app-4b-unified', 'الإطلاق والتشغيل', 'التدشين التشغيلي الفعلي بتاريخ 21 يناير', 'المشرف العام', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-01-21', ''
+  'dlv-4b-10', 'app-4b-unified', 'الإطلاق والتشغيل', 'التدشين التشغيلي الفعلي بتاريخ 21 يناير', 'سامح', 'لم يبدأ', 0, 'لم يُختبر', '', '2027-01-21', ''
 );
 
 -- ----------------------------------------------------------------------------
@@ -1800,29 +1816,31 @@ CREATE TABLE public.infra_handover_timeline (
 );
 
 INSERT INTO public.infra_handover_timeline (id, order_num, phase_tag, title, details, category, owner, status, progress_pct, related_asset, company_id, updated_at) VALUES (
-  'infra-01', 1, 'المرحلة 1 · التأسيس', 'تأسيس مقر المعادي وغرفة السيرفر والراك 27U وسويتش Cisco 3850', '', 'تأسيس_وغرفة', 'المشرف العام', 'مكتمل', 100, 'Rack 27U · Cisco 3850', 'default-company', '2026-12-17T19:24:40.691Z'
+  'infra-01', 1, 'المرحلة 1 · التأسيس', 'تأسيس مقر المعادي وغرفة السيرفر والراك 27U وسويتش Cisco 3850', '', 'تأسيس_وغرفة', 'سامح', 'مكتمل', 100, 'Rack 27U · Cisco 3850', 'default-company', '2026-12-17T19:40:56.777Z'
 );
 INSERT INTO public.infra_handover_timeline (id, order_num, phase_tag, title, details, category, owner, status, progress_pct, related_asset, company_id, updated_at) VALUES (
-  'infra-02', 2, 'المرحلة 2 · الخوادم', 'تشغيل سيرفر Dell R640 ومحطات HP Z440 وأجهزة الموظفين', '', 'خوادم_وأجهزة', 'المشرف العام', 'مكتمل', 100, 'Dell R640 · HP Z440', 'default-company', '2026-12-17T19:24:40.691Z'
+  'infra-02', 2, 'المرحلة 2 · الخوادم', 'تشغيل سيرفر Dell R640 ومحطات HP Z440 وأجهزة الموظفين', '', 'خوادم_وأجهزة', 'سامح', 'مكتمل', 100, 'Dell R640 · HP Z440', 'default-company', '2026-12-17T19:40:56.777Z'
 );
 INSERT INTO public.infra_handover_timeline (id, order_num, phase_tag, title, details, category, owner, status, progress_pct, related_asset, company_id, updated_at) VALUES (
-  'infra-03', 3, 'المرحلة 3 · الشبكات', 'تشغيل راوتر ER8411 وخطوط WE وStatic IP وفودافون 5G والشرائح', '', 'شبكات_واتصالات', 'المشرف العام', 'مكتمل', 100, 'ER8411 · WE Fiber · 5G', 'default-company', '2026-12-17T19:24:40.691Z'
+  'infra-03', 3, 'المرحلة 3 · الشبكات', 'تشغيل راوتر ER8411 وخطوط WE وStatic IP وفودافون 5G والشرائح', '', 'شبكات_واتصالات', 'سامح', 'مكتمل', 100, 'ER8411 · WE Fiber · 5G', 'default-company', '2026-12-17T19:40:56.777Z'
 );
 INSERT INTO public.infra_handover_timeline (id, order_num, phase_tag, title, details, category, owner, status, progress_pct, related_asset, company_id, updated_at) VALUES (
-  'infra-04', 4, 'المرحلة 4 · السنترال والأمان', 'تشغيل سنترال 604A وكاميرات Hikvision 16ch والطابعة الشبكية', '', 'سنترال_وأمان', 'المشرف العام', 'مكتمل', 100, 'UCM6304A · Hikvision NVR', 'default-company', '2026-12-17T19:24:40.691Z'
+  'infra-04', 4, 'المرحلة 4 · السنترال والأمان', 'تشغيل سنترال 604A وكاميرات Hikvision 16ch والطابعة الشبكية', '', 'سنترال_وأمان', 'سامح', 'مكتمل', 100, 'UCM6304A · Hikvision NVR', 'default-company', '2026-12-17T19:40:56.777Z'
 );
 INSERT INTO public.infra_handover_timeline (id, order_num, phase_tag, title, details, category, owner, status, progress_pct, related_asset, company_id, updated_at) VALUES (
-  'infra-05', 5, 'المرحلة 5 · السحابة والاستكمال', 'تفعيل WE Cloud وF5 WAF وZoho مع استكمال UPS والبصمة والسماعات', '', 'سحابة_ونطاقات', 'المشرف العام', 'جاري', 70, 'WE Cloud · Zoho · UPS', 'default-company', '2026-12-17T19:24:40.691Z'
+  'infra-05', 5, 'المرحلة 5 · السحابة والاستكمال', 'تفعيل WE Cloud وF5 WAF وZoho مع استكمال UPS والبصمة والسماعات', '', 'سحابة_ونطاقات', 'سامح', 'جاري', 70, 'WE Cloud · Zoho · UPS', 'default-company', '2026-12-17T19:40:56.777Z'
 );
 INSERT INTO public.infra_handover_timeline (id, order_num, phase_tag, title, details, category, owner, status, progress_pct, related_asset, company_id, updated_at) VALUES (
-  'infra-06', 6, 'المرحلة 6 · التسليم', 'اختبار الاستقرار وتوقيع محضر التسليم النهائي للمقر', '', 'تسليم_وتشغيل', 'المشرف العام', 'لم يبدأ', 0, 'محضر الاستلام النهائي', 'default-company', '2026-12-17T19:24:40.691Z'
+  'infra-06', 6, 'المرحلة 6 · التسليم', 'اختبار الاستقرار وتوقيع محضر التسليم النهائي للمقر', '', 'تسليم_وتشغيل', 'سامح', 'لم يبدأ', 0, 'محضر الاستلام النهائي', 'default-company', '2026-12-17T19:40:56.777Z'
 );
 
--- Restore Supabase privileges on newly created tables & sequences
+-- Restore Supabase privileges on newly created tables & sequences (including direct anon/authenticated browser sync)
 GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, service_role;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role, anon, authenticated;
 GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO postgres, service_role;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO postgres, service_role;
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, service_role, anon, authenticated;
 
 COMMIT;
